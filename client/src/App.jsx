@@ -1,4 +1,7 @@
 import { useState, useEffect } from 'react'
+import {
+  LineChart, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, AreaChart, Area
+} from 'recharts'
 import './App.css'
 
 function App() {
@@ -6,7 +9,6 @@ function App() {
   const [trades, setTrades] = useState([])
   const [loading, setLoading] = useState(false)
 
-  // Connect to SSE for real-time updates
   useEffect(() => {
     const evtSource = new EventSource('/api/events')
 
@@ -17,11 +19,6 @@ function App() {
       }
     }
 
-    evtSource.onerror = () => {
-      console.log('SSE connection error')
-    }
-
-    // Also fetch trades periodically
     const fetchTrades = () => {
       fetch('/api/trades')
         .then(r => r.json())
@@ -62,6 +59,12 @@ function App() {
     setLoading(false)
   }
 
+  const formatTime = (ts) => {
+    if (!ts) return ''
+    const d = new Date(ts)
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  }
+
   if (!status) {
     return (
       <div className="loading">
@@ -70,6 +73,16 @@ function App() {
       </div>
     )
   }
+
+  const priceData = (status.priceHistory || []).map(p => ({
+    time: formatTime(p.time),
+    price: p.price
+  }))
+
+  const equityData = (status.equityHistory || []).map(e => ({
+    time: formatTime(e.time),
+    equity: e.equity
+  }))
 
   return (
     <div className="app">
@@ -102,6 +115,99 @@ function App() {
             <div className="stat-label">Signal</div>
             <div className={`stat-value signal ${status.lastSignal}`}>
               {status.lastSignal?.toUpperCase() || 'HOLD'}
+            </div>
+          </div>
+        </div>
+
+        {/* Charts */}
+        <div className="charts-row">
+          <div className="panel chart-panel">
+            <h2>Price Chart — {status.symbol}</h2>
+            <div className="chart-container">
+              {priceData.length > 1 ? (
+                <ResponsiveContainer width="100%" height={220}>
+                  <AreaChart data={priceData}>
+                    <defs>
+                      <linearGradient id="priceGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="#38bdf8" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <XAxis 
+                      dataKey="time" 
+                      tick={{ fill: '#64748b', fontSize: 11 }} 
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis 
+                      domain={['auto', 'auto']} 
+                      tick={{ fill: '#64748b', fontSize: 11 }} 
+                      axisLine={false}
+                      tickLine={false}
+                      width={70}
+                    />
+                    <Tooltip 
+                      contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8 }}
+                      labelStyle={{ color: '#94a3b8' }}
+                    />
+                    <Area 
+                      type="monotone" 
+                      dataKey="price" 
+                      stroke="#38bdf8" 
+                      fill="url(#priceGradient)" 
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="chart-empty">Waiting for price data...</div>
+              )}
+            </div>
+          </div>
+
+          <div className="panel chart-panel">
+            <h2>Equity Curve</h2>
+            <div className="chart-container">
+              {equityData.length > 1 ? (
+                <ResponsiveContainer width="100%" height={220}>
+                  <AreaChart data={equityData}>
+                    <defs>
+                      <linearGradient id="equityGradient" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#34d399" stopOpacity={0.3}/>
+                        <stop offset="95%" stopColor="#34d399" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <XAxis 
+                      dataKey="time" 
+                      tick={{ fill: '#64748b', fontSize: 11 }} 
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis 
+                      domain={['auto', 'auto']} 
+                      tick={{ fill: '#64748b', fontSize: 11 }} 
+                      axisLine={false}
+                      tickLine={false}
+                      width={70}
+                    />
+                    <Tooltip 
+                      contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8 }}
+                      labelStyle={{ color: '#94a3b8' }}
+                    />
+                    <Area 
+                      type="monotone" 
+                      dataKey="equity" 
+                      stroke="#34d399" 
+                      fill="url(#equityGradient)" 
+                      strokeWidth={2}
+                      dot={false}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="chart-empty">Start the bot to see equity</div>
+              )}
             </div>
           </div>
         </div>

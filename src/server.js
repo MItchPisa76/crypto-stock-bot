@@ -26,13 +26,28 @@ let botRunning = false;
 let lastSignal = 'hold';
 let lastPrice = 0;
 let lastCandleTime = null;
-let clients = []; // SSE clients
+let clients = [];
+
+// History for charts (keep last 100 points)
+const priceHistory = [];
+const equityHistory = [];
+const MAX_HISTORY = 100;
 
 // ---------- Bot Logic ----------
 async function bootstrapHistory() {
   try {
     const candles = await cryptoExchange.fetchOHLCV(SYMBOL, config.crypto.timeframe, 100);
     closes = candles.map(c => c.close);
+
+    // Seed price history
+    priceHistory.length = 0;
+    candles.forEach(c => {
+      priceHistory.push({
+        time: c.timestamp,
+        price: c.close
+      });
+    });
+
     logger.info(`Loaded ${closes.length} historical candles`);
   } catch (err) {
     logger.error(`Bootstrap error: ${err.message}`);
@@ -47,7 +62,17 @@ function onNewCandle(candle) {
   lastCandleTime = candle.timestamp;
   lastSignal = smaCrossSignal(closes);
 
+  // Update price history
+  priceHistory.push({ time: candle.timestamp, price: candle.close });
+  if (priceHistory.length > MAX_HISTORY) priceHistory.shift();
+
   executor.execute(lastSignal, SYMBOL, lastPrice).then(() => {
+    const stats = executor.getStats();
+
+    // Update equity history
+    equityHistory.push({ time: Date.now(), equity: stats.equity });
+    if (equityHistory.length > MAX_HISTORY) equityHistory.shift();
+
     broadcastStatus();
   });
 }
@@ -71,7 +96,9 @@ function broadcastStatus() {
       cash: stats.cash,
       openPositions: stats.openPositions,
       totalTrades: stats.totalTrades,
-      mode: config.mode
+      mode: config.mode,
+      priceHistory: priceHistory.slice(-60),
+      equityHistory: equityHistory.slice(-60)
     }
   };
 
@@ -96,7 +123,9 @@ app.get('/api/status', (req, res) => {
     cash: stats.cash,
     openPositions: stats.openPositions,
     totalTrades: stats.totalTrades,
-    mode: config.mode
+    mode: config.mode,
+    priceHistory: priceHistory.slice(-60),
+    equityHistory: equityHistory.slice(-60)
   });
 });
 
@@ -107,8 +136,6 @@ app.get('/api/events', (req, res) => {
   res.flushHeaders();
 
   clients.push(res);
-
-  // Send current status immediately
   broadcastStatus();
 
   req.on('close', () => {
@@ -126,6 +153,11 @@ app.post('/api/start', async (req, res) => {
     cryptoWs.onKline(onNewCandle);
     cryptoWs.connect();
     botRunning = true;
+
+    // Seed equity history
+    equityHistory.length = 0;
+    equityHistory.push({ time: Date.now(), equity: 10000 });
+
     logger.info('Bot started from web interface');
     broadcastStatus();
     res.json({ success: true, message: 'Bot started' });
@@ -150,15 +182,12 @@ app.get('/api/trades', (req, res) => {
   res.json(executor.trades || []);
 });
 
-// Serve React build in production
+// Serve React build
 app.use(express.static(path.join(__dirname, '../client/dist')));
-
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '../client/dist/index.html'));
 });
 
-// ---------- Start Server ----------
 app.listen(PORT, () => {
   logger.info(`Web dashboard running at http://localhost:${PORT}`);
-  logger.info(`API available at http://localhost:${PORT}/api/status`);
 });
