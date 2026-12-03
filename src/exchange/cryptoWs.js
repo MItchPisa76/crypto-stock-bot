@@ -35,7 +35,7 @@ class CryptoWebSocket {
 
   connect() {
     const baseUrl = config.crypto.testnet
-      ? 'wss://testnet.binance.vision/ws'
+      ? 'wss://stream.testnet.binance.vision/ws'
       : 'wss://stream.binance.com:9443/ws';
 
     const stream = `${this.symbol}@kline_${this.timeframe}`;
