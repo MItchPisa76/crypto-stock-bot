@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { SMA, RSI } from 'technicalindicators';
 import config from './config.js';
 import logger from './logger.js';
 import cryptoWs from './exchange/cryptoWs.js';
@@ -28,27 +29,49 @@ let lastPrice = 0;
 let lastCandleTime = null;
 let clients = [];
 
-// History for charts (keep last 100 points)
-const priceHistory = [];
+const priceHistory = [];   // { time, price, smaFast, smaSlow, rsi }
 const equityHistory = [];
 const MAX_HISTORY = 100;
+
+const FAST = config.strategy.fastPeriod || 9;
+const SLOW = config.strategy.slowPeriod || 21;
+
+// ---------- Helpers ----------
+function computeIndicators(closesArr) {
+  const smaFast = SMA.calculate({ period: FAST, values: closesArr });
+  const smaSlow = SMA.calculate({ period: SLOW, values: closesArr });
+  const rsi = RSI.calculate({ period: 14, values: closesArr });
+
+  return {
+    smaFast: smaFast[smaFast.length - 1] ?? null,
+    smaSlow: smaSlow[smaSlow.length - 1] ?? null,
+    rsi: rsi[rsi.length - 1] ?? null,
+  };
+}
 
 // ---------- Bot Logic ----------
 async function bootstrapHistory() {
   try {
-    const candles = await cryptoExchange.fetchOHLCV(SYMBOL, config.crypto.timeframe, 100);
+    const candles = await cryptoExchange.fetchOHLCV(SYMBOL, config.crypto.timeframe, 120);
     closes = candles.map(c => c.close);
 
-    // Seed price history
     priceHistory.length = 0;
-    candles.forEach(c => {
-      priceHistory.push({
-        time: c.timestamp,
-        price: c.close
-      });
-    });
 
-    logger.info(`Loaded ${closes.length} historical candles`);
+    // Build history with indicators
+    for (let i = 0; i < candles.length; i++) {
+      const slice = closes.slice(0, i + 1);
+      const indicators = slice.length >= SLOW ? computeIndicators(slice) : { smaFast: null, smaSlow: null, rsi: null };
+
+      priceHistory.push({
+        time: candles[i].timestamp,
+        price: candles[i].close,
+        smaFast: indicators.smaFast,
+        smaSlow: indicators.smaSlow,
+        rsi: indicators.rsi,
+      });
+    }
+
+    logger.info(`Loaded ${closes.length} historical candles with indicators`);
   } catch (err) {
     logger.error(`Bootstrap error: ${err.message}`);
   }
@@ -56,23 +79,27 @@ async function bootstrapHistory() {
 
 function onNewCandle(candle) {
   closes.push(candle.close);
-  if (closes.length > 150) closes.shift();
+  if (closes.length > 200) closes.shift();
 
   lastPrice = candle.close;
   lastCandleTime = candle.timestamp;
   lastSignal = smaCrossSignal(closes);
 
-  // Update price history
-  priceHistory.push({ time: candle.timestamp, price: candle.close });
+  const indicators = computeIndicators(closes);
+
+  priceHistory.push({
+    time: candle.timestamp,
+    price: candle.close,
+    smaFast: indicators.smaFast,
+    smaSlow: indicators.smaSlow,
+    rsi: indicators.rsi,
+  });
   if (priceHistory.length > MAX_HISTORY) priceHistory.shift();
 
   executor.execute(lastSignal, SYMBOL, lastPrice).then(() => {
     const stats = executor.getStats();
-
-    // Update equity history
     equityHistory.push({ time: Date.now(), equity: stats.equity });
     if (equityHistory.length > MAX_HISTORY) equityHistory.shift();
-
     broadcastStatus();
   });
 }
@@ -80,6 +107,7 @@ function onNewCandle(candle) {
 function broadcastStatus() {
   const health = cryptoWs.getHealth();
   const stats = executor.getStats();
+  const last = priceHistory[priceHistory.length - 1] || {};
 
   const payload = {
     type: 'status',
@@ -97,8 +125,11 @@ function broadcastStatus() {
       openPositions: stats.openPositions,
       totalTrades: stats.totalTrades,
       mode: config.mode,
-      priceHistory: priceHistory.slice(-60),
-      equityHistory: equityHistory.slice(-60)
+      smaFast: last.smaFast,
+      smaSlow: last.smaSlow,
+      rsi: last.rsi,
+      priceHistory: priceHistory.slice(-80),
+      equityHistory: equityHistory.slice(-80),
     }
   };
 
@@ -106,10 +137,12 @@ function broadcastStatus() {
   clients.forEach(res => res.write(data));
 }
 
-// ---------- API Routes ----------
+// ---------- API ----------
 app.get('/api/status', (req, res) => {
   const health = cryptoWs.getHealth();
   const stats = executor.getStats();
+  const last = priceHistory[priceHistory.length - 1] || {};
+
   res.json({
     running: botRunning,
     connected: health.connected,
@@ -124,8 +157,11 @@ app.get('/api/status', (req, res) => {
     openPositions: stats.openPositions,
     totalTrades: stats.totalTrades,
     mode: config.mode,
-    priceHistory: priceHistory.slice(-60),
-    equityHistory: equityHistory.slice(-60)
+    smaFast: last.smaFast,
+    smaSlow: last.smaSlow,
+    rsi: last.rsi,
+    priceHistory: priceHistory.slice(-80),
+    equityHistory: equityHistory.slice(-80),
   });
 });
 
@@ -144,9 +180,7 @@ app.get('/api/events', (req, res) => {
 });
 
 app.post('/api/start', async (req, res) => {
-  if (botRunning) {
-    return res.json({ success: false, message: 'Bot already running' });
-  }
+  if (botRunning) return res.json({ success: false, message: 'Bot already running' });
 
   try {
     await bootstrapHistory();
@@ -154,7 +188,6 @@ app.post('/api/start', async (req, res) => {
     cryptoWs.connect();
     botRunning = true;
 
-    // Seed equity history
     equityHistory.length = 0;
     equityHistory.push({ time: Date.now(), equity: 10000 });
 
@@ -167,9 +200,7 @@ app.post('/api/start', async (req, res) => {
 });
 
 app.post('/api/stop', (req, res) => {
-  if (!botRunning) {
-    return res.json({ success: false, message: 'Bot is not running' });
-  }
+  if (!botRunning) return res.json({ success: false, message: 'Bot is not running' });
 
   cryptoWs.close();
   botRunning = false;
@@ -182,7 +213,6 @@ app.get('/api/trades', (req, res) => {
   res.json(executor.trades || []);
 });
 
-// Serve React build
 app.use(express.static(path.join(__dirname, '../client/dist')));
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '../client/dist/index.html'));
