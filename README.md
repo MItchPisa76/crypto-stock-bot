@@ -34,6 +34,16 @@ Then open: **http://localhost:3000**
 > - Terminal 1: `npm start` (backend on port 3000)
 > - Terminal 2: `cd client && npm run dev` (Vite on port 5173)
 
+## Behavior, risk and leverage (new)
+- **Behavior** (`BEHAVIOR` or `POST /api/settings`): `auto` trades alone, `approve` waits for you (`/api/pending/:id/approve`), `signals` only logs.
+- **Risk**: per-trade risk sizing, stop-loss / take-profit on every position, daily loss limit, max-drawdown kill switch, `/api/panic` to close everything.
+- **Leverage**: chosen at runtime (`POST /api/settings {"leverage": 2}`), default 1x, always clamped to `MAX_LEVERAGE_CEILING`. Paper/testnet only; isolated-margin model with liquidation.
+- **Several coins**: `SYMBOLS=BTC/USDT,ETH/USDT,SOL/USDT`.
+- Server binds to `127.0.0.1`; set `DASHBOARD_TOKEN` to require `X-Auth-Token` on control endpoints.
+- `npm test` runs the unit tests.
+
+> Live trading is intentionally not implemented yet. Stocks (Alpaca) are not wired into the trader yet.
+
 ## Scripts
 - `npm start` / `npm run dev` → Start web dashboard + bot API
 - `npm run bot` → Run the bot in pure terminal mode
