@@ -24,6 +24,13 @@ export function saveState(state, file = FILE) {
   fs.renameSync(tmp, file);
 }
 
+/** Copy the saved state next to it (data/state-<time>.json) before it is replaced. Returns the copy's path. */
+export function backupState(file = FILE, now = Date.now()) {
+  const copy = file.replace(/(\.json)?$/, `-${new Date(now).toISOString().replace(/[:.]/g, '-')}.json`);
+  fs.copyFileSync(file, copy);
+  return copy;
+}
+
 export function clearState(file = FILE) {
   try { fs.unlinkSync(file); } catch { /* nothing saved */ }
 }

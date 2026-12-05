@@ -90,3 +90,39 @@ test('a stop hit while the bot was off closes the restored position on start', a
   assert.equal(b.executor.trades.at(-1).reason, 'stop-loss');
   b.stop();
 });
+
+test('a new STARTING_EQUITY starts a fresh account, keeps settings and backs up the old one', () => {
+  const a = make();
+  a.executor.positions = {};
+  a.executor.open('kraken:SOL/USD', 100, { qty: 5, stopLossPct: 0.5 });
+  updateSettings({ behavior: 'auto' });
+  a.save({ running: true });
+  updateSettings({ behavior: 'approve' });
+
+  const before = new Set(fs.readdirSync(os.tmpdir()));
+  const b = new Trader({
+    assets: parseAssets(['binance:BTC/USDT']), demo: true, persist: true, stateFile: file,
+    executor: new PaperExecutor(1000, { feePct: 0.001, slippagePct: 0 }), risk: new RiskManager({ startingEquity: 1000 }),
+  });
+  assert.equal(b.executor.cash, 1000);
+  assert.equal(b.executor.startingEquity, 1000);
+  assert.equal(b.executor.openCount(), 0);
+  assert.equal(b.risk.peakEquity, 1000);
+  assert.deepEqual(b.restored.newAccount, { from: 10_000, to: 1000, backedUp: true });
+  assert.equal(b.restored.wasRunning, true);
+  assert.equal(getSettings().behavior, 'auto');
+
+  const backups = fs.readdirSync(os.tmpdir()).filter(f => !before.has(f) && f.startsWith(`state-${process.pid}-`));
+  assert.equal(backups.length, 1);
+  const old = JSON.parse(fs.readFileSync(path.join(os.tmpdir(), backups[0]), 'utf8'));
+  assert.equal(old.executor.startingEquity, 10_000);
+  fs.unlinkSync(path.join(os.tmpdir(), backups[0]));
+
+  // the next restart with the same amount restores normally
+  const c = new Trader({
+    assets: parseAssets(['binance:BTC/USDT']), demo: true, persist: true, stateFile: file,
+    executor: new PaperExecutor(1000, { feePct: 0.001, slippagePct: 0 }), risk: new RiskManager({ startingEquity: 1000 }),
+  });
+  assert.equal(c.restored.newAccount, undefined);
+  assert.equal(c.executor.cash, 1000);
+});
