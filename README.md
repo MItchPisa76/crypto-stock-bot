@@ -79,6 +79,20 @@ None of them is guaranteed to make money. Compare them on your own history (dash
 
 > Everything trades on paper unless you switch an asset to real money (below).
 
+### Email alerts (Gmail or any SMTP)
+Get an email when the bot buys or sells (including stop-loss, take-profit and trailing stop, paper or real), when an order waits for your approval ("Ask first"), or when a signal fires in "Alerts only" mode.
+
+1. Turn on 2-Step Verification on your Google account, then create an **app password** (Google account → Security → 2-Step Verification → App passwords). Your normal Gmail password does not work over SMTP.
+2. Add to `.env` and restart:
+   ```
+   SMTP_USER=you@gmail.com
+   SMTP_PASS=abcd efgh ijkl mnop   # the app password (spaces are ignored)
+   EMAIL_TO=you@gmail.com          # optional, defaults to SMTP_USER; several addresses: a,b
+   ```
+3. In the dashboard (Settings → Email alerts) switch the emails on or off, pick the events and send a test email. The choice is saved across restarts.
+
+Alerts a few seconds apart arrive in one email (`EMAIL_BATCH_SECONDS`, default 10) and at most `EMAIL_MAX_PER_HOUR` (default 20) emails go out an hour; skipped alerts are counted in the next email. Other providers: set `SMTP_HOST` and `SMTP_PORT` (465 = SSL, 587 = STARTTLS). `EMAIL_ALERTS=false` starts with emails off, `EMAIL_EVENTS=trade,approval,signal` sets the default events, `DASHBOARD_URL` adds a link. A failed email never affects trading; the error is logged and shown in Settings.
+
 ### Real money (per asset)
 
 Real orders are off by default and need three things: `LIVE_TRADING=true` in `.env`, live API keys for that venue, and switching the asset on in the dashboard (Settings tab, **Switch to real money**, then type the asset name). Supported: spot crypto on any exchange (Binance, Bybit, Kraken, Coinbase, OKX...) and Alpaca stocks. Not forex.

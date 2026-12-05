@@ -194,6 +194,18 @@ app.post('/api/compare', requireToken, async (req, res) => {
   }
 });
 
+// Email alerts: send a test email to EMAIL_TO
+app.post('/api/email/test', requireToken, async (req, res) => {
+  try {
+    await trader.notifier.sendTest();
+    broadcastStatus();
+    res.json({ success: true, to: trader.notifier.opts.to });
+  } catch (err) {
+    broadcastStatus();
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
 app.get('/api/trades', (req, res) => res.json(trader.getTrades()));
 
 // Real money, per asset: {"id": "binance:BTC/USDT", "on": true, "confirm": "binance:BTC/USDT"}

@@ -157,6 +157,21 @@ const config = {
   // Taker fee per venue, e.g. {"kraken":0.0026,"alpaca":0}; beats the built-in table
   fees: { ...(file.fees || {}), ...parseJsonEnv('FEES') },
 
+  // Email alerts over SMTP (Gmail by default: SMTP_USER = your address, SMTP_PASS = an app password)
+  email: {
+    host: process.env.SMTP_HOST || 'smtp.gmail.com',
+    port: num(process.env.SMTP_PORT, 465),
+    user: process.env.SMTP_USER || '',
+    pass: (process.env.SMTP_PASS || '').replace(/\s+/g, ''), // Google shows app passwords in groups of 4
+    from: process.env.EMAIL_FROM || process.env.SMTP_USER || '',
+    to: process.env.EMAIL_TO || process.env.SMTP_USER || '',
+    on: bool(process.env.EMAIL_ALERTS, true),          // can be switched in the dashboard
+    events: (process.env.EMAIL_EVENTS || 'signal,approval,trade').split(',').map(s => s.trim()).filter(Boolean),
+    maxPerHour: num(process.env.EMAIL_MAX_PER_HOUR, 20),
+    batchMs: num(process.env.EMAIL_BATCH_SECONDS, 10) * 1000, // events this close together go in one email
+    dashboardUrl: process.env.DASHBOARD_URL || '',
+  },
+
   server: {
     port: num(process.env.PORT, 3000),
     host: process.env.HOST || '127.0.0.1',

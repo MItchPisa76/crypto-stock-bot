@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { money, pct, signedMoney, splitId, venueName } from '../format.js'
+import { dateTime, money, pct, signedMoney, splitId, venueName } from '../format.js'
 import { Dialog } from './Controls.jsx'
 
 const BEHAVIOR_CHOICES = [
@@ -175,7 +175,54 @@ function StrategyRows({ name, s }) {
   )
 }
 
-export default function SettingsPanel({ status, config, asset, busy, onBehavior, onLeverage, onRisk, onLive, onStrategy }) {
+const EMAIL_CHOICES = [
+  { value: 'trade', name: 'Buys and sells', desc: 'Every position opened or closed, including stop-loss, take-profit and trailing stop.' },
+  { value: 'approval', name: 'Orders waiting for you', desc: 'In "Ask first" mode, when a buy or sell needs your approval.' },
+  { value: 'signal', name: 'Signals', desc: 'In "Alerts only" mode, when the strategy would buy or sell.' },
+]
+
+function EmailAlerts({ email, busy, onEmail, onTestEmail }) {
+  if (!email) return null
+  if (!email.configured) {
+    return (
+      <>
+        <h3 className="group__title">Email alerts</h3>
+        <p className="group__hint">
+          Get an email when the bot buys or sells, or needs your approval. Not set up yet: add these lines to your .env file and restart.
+          For Gmail, the password is an app password (Google account, Security, 2-Step Verification, App passwords), not your normal one.
+        </p>
+        <pre className="snippet">{'SMTP_USER=you@gmail.com\nSMTP_PASS=abcd efgh ijkl mnop\nEMAIL_TO=you@gmail.com'}</pre>
+      </>
+    )
+  }
+  const toggle = (ev) => onEmail({ events: email.events.includes(ev) ? email.events.filter((e) => e !== ev) : [...email.events, ev] })
+  return (
+    <>
+      <h3 className="group__title">Email alerts</h3>
+      <label className="check">
+        <input type="checkbox" checked={email.on} disabled={busy} onChange={(e) => onEmail({ on: e.target.checked })} />
+        <span>Email me at <strong>{email.to}</strong></span>
+      </label>
+      <div className={`choice ${email.on ? '' : 'choice--off'}`} role="group" aria-label="Email me about">
+        {EMAIL_CHOICES.map((c) => (
+          <label key={c.value}>
+            <input type="checkbox" disabled={busy || !email.on} checked={email.events.includes(c.value)} onChange={() => toggle(c.value)} />
+            <span className="choice__name">{c.name}</span>
+            <span className="choice__desc">{c.desc}</span>
+          </label>
+        ))}
+      </div>
+      <p className="group__hint">
+        Alerts a few seconds apart arrive in one email, at most {email.maxPerHour} emails an hour.
+        {email.lastSentAt ? ` Last email sent ${dateTime(email.lastSentAt)}.` : ''}
+      </p>
+      {email.lastError && <p className="loss" role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>The last email failed: {email.lastError.message}</p>}
+      <button className="btn btn--small" disabled={busy} onClick={onTestEmail}>Send a test email</button>
+    </>
+  )
+}
+
+export default function SettingsPanel({ status, config, asset, busy, onBehavior, onLeverage, onRisk, onLive, onStrategy, onEmail, onTestEmail }) {
   const overrides = status.riskOverrides || {}
   const defaults = config?.riskDefaults || {}
   const limits = status.riskLimits || {}
@@ -260,6 +307,7 @@ export default function SettingsPanel({ status, config, asset, busy, onBehavior,
             />
           )
         })}
+        {onEmail && <EmailAlerts email={status.email} busy={busy} onEmail={onEmail} onTestEmail={onTestEmail} />}
       </div>
     </div>
   )
