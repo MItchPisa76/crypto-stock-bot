@@ -57,7 +57,7 @@ export function TradesTable({ trades, onlyThis, symbolKey }) {
     <div className="tablewrap">
       <table>
         <thead>
-          <tr><th>Closed</th><th>Asset</th><th className="num">Bought at</th><th className="num">Sold at</th><th className="num">Profit</th><th>Ended by</th></tr>
+          <tr><th>Closed</th><th>Asset</th><th className="num">Bought at</th><th className="num">Sold at</th><th className="num">Profit</th><th className="num">Fees</th><th>Ended by</th></tr>
         </thead>
         <tbody>
           {rows.slice(0, 100).map((t, i) => (
@@ -67,6 +67,7 @@ export function TradesTable({ trades, onlyThis, symbolKey }) {
               <td className="num">{price(t.entry)}</td>
               <td className="num">{price(t.exit)}</td>
               <td className={`num ${tone(t.pnl)}`}>{signedMoney(t.pnl)} ({pct(t.pnlPct * (t.leverage || 1), 1, true)})</td>
+              <td className="num" title="Trading fees paid on the buy and the sell">${money(t.fees ?? 0)}</td>
               <td><span className={`chip ${t.reason === 'stop-loss' || t.reason === 'liquidation' ? 'chip--loss' : t.reason === 'take-profit' ? 'chip--gain' : ''}`}>{REASONS[t.reason] || t.reason}</span></td>
             </tr>
           ))}

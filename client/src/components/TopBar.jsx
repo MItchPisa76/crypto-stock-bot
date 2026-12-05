@@ -6,7 +6,7 @@ const BEHAVIORS = [
   { value: 'signals', label: 'Alerts only', title: 'The bot never trades, it only shows signals' },
 ]
 
-export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onToken, busy }) {
+export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onRefresh, onToken, busy }) {
   const ceiling = status?.leverageCeiling || 1
   const levels = [1, 2, 3, 5, 10].filter((l) => l <= ceiling)
   if (!levels.includes(ceiling) && ceiling > 1 && ceiling < 10) levels.push(ceiling)
@@ -42,6 +42,17 @@ export default function TopBar({ version, serverVersion, status, online, config,
                 value={status.leverage}
                 options={levels.map((l) => ({ value: l, label: `${l}x` }))}
                 onChange={onLeverage}
+              />
+            </div>
+          )}
+          {status.refreshOptions && (
+            <div className="control">
+              <span>Refresh</span>
+              <Segmented
+                label="Refresh rate"
+                value={status.refreshSeconds}
+                options={status.refreshOptions.map((s) => ({ value: s, label: s < 60 ? `${s}s` : '1m', title: `Update prices and stops every ${s} seconds` }))}
+                onChange={onRefresh}
               />
             </div>
           )}

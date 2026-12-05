@@ -11,6 +11,7 @@ import { PositionsTable, TradesTable } from './components/Tables.jsx'
 import SettingsPanel from './components/SettingsPanel.jsx'
 import BacktestPanel from './components/BacktestPanel.jsx'
 import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
+import AddAssetDialog from './components/AddAssetDialog.jsx'
 
 // Injected by Vite from the root package.json at build time.
 const UI_VERSION = __APP_VERSION__
@@ -27,7 +28,8 @@ export default function App() {
   const [tab, setTab] = useLocalState('bot-tab', 'positions')
   const [theme, setTheme] = useLocalState('bot-theme', '')
   const { status, online } = useLiveStatus(selected || undefined)
-  const config = useConfig()
+  const assetKey = status?.symbols?.map((s) => s.symbol).join(',') || ''
+  const config = useConfig(assetKey)
   const rawTrades = useTrades(status?.totalTrades)
   const now = useNow(1000)
 
@@ -35,6 +37,8 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [tokenOpen, setTokenOpen] = useState(false)
   const [confirmAuto, setConfirmAuto] = useState(false)
+  const [addOpen, setAddOpen] = useState(false)
+  const [removing, setRemoving] = useState(false)
 
   useEffect(() => {
     const open = () => setTokenOpen(true)
@@ -90,6 +94,8 @@ export default function App() {
     else act(`Now set to ${value === 'approve' ? 'ask first' : 'alerts only'}`, () => api.post('/api/settings', { behavior: value }))
   }
   const { venue, symbol: pair } = splitId(symbol)
+  const updatedAt = status.symbols.find((s) => s.symbol === symbol)?.updatedAt
+  const updatedAgo = updatedAt ? Math.max(0, Math.round((now - updatedAt) / 1000)) : null
   const fastLabel = asset ? `${asset.strategy.type.toUpperCase()} ${asset.strategy.fastPeriod}` : 'Fast average'
   const slowLabel = asset ? `${asset.strategy.type.toUpperCase()} ${asset.strategy.slowPeriod}` : 'Slow average'
 
@@ -109,11 +115,12 @@ export default function App() {
         onPanic={() => act('All positions closed. Trading is halted.', () => api.post('/api/panic'))}
         onBehavior={setBehavior}
         onLeverage={(l) => act(`Leverage set to ${l}x`, () => api.post('/api/settings', { leverage: l }))}
+        onRefresh={(s) => act(`Refreshing every ${s} seconds`, () => api.post('/api/settings', { refreshSeconds: s }))}
         onToken={() => setTokenOpen(true)}
       />
 
       <div className="body">
-        <Watchlist symbols={status.symbols} positions={status.positions} selected={symbol} onSelect={setSelected} />
+        <Watchlist symbols={status.symbols} positions={status.positions} selected={symbol} onSelect={setSelected} onAdd={() => setAddOpen(true)} />
 
         <main className="main">
           {status.risk?.halted && (
@@ -143,6 +150,8 @@ export default function App() {
               <h2 className="board__title">{pair}</h2>
               <span className="board__price">{price(status.lastPrice)}</span>
               <span style={{ color: 'var(--ink-2)', fontSize: 13 }}>{venueName(venue)}, {status.timeframe} candles</span>
+              {updatedAgo !== null && <span className="board__age" title="Time since the last price update">Updated {updatedAgo < 2 ? 'just now' : `${updatedAgo}s ago`}</span>}
+              <button className="btn btn--small btn--quiet" onClick={() => setRemoving(true)}>Remove from list</button>
               <div className="legend" aria-hidden="true">
                 <span><i style={{ background: 'var(--price)' }} />Price</span>
                 <span><i style={{ background: 'var(--fast)' }} />{fastLabel}</span>
@@ -202,6 +211,38 @@ export default function App() {
         }
       >
         <p>The bot will place paper orders as soon as a signal appears, without waiting for you. Stops, targets and your daily loss limit stay active.</p>
+      </Dialog>
+
+      <AddAssetDialog
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        existing={status.symbols.map((s) => s.symbol)}
+        onAdded={(a) => { setAddOpen(false); setSelected(a.id); setToast({ text: `${a.symbol} added` }) }}
+      />
+
+      <Dialog
+        open={removing}
+        onClose={() => setRemoving(false)}
+        title={`Remove ${pair} from your list?`}
+        actions={
+          <>
+            <button className="btn" onClick={() => setRemoving(false)}>Keep it</button>
+            <button
+              className="btn btn--solid"
+              onClick={() => {
+                setRemoving(false)
+                act(`${pair} removed`, async () => {
+                  await api.post('/api/assets/remove', { id: symbol })
+                  setSelected('')
+                })
+              }}
+            >
+              Remove
+            </button>
+          </>
+        }
+      >
+        <p>The bot stops watching it. Past trades stay in your history. An open position has to be closed first.</p>
       </Dialog>
 
       <TokenDialog

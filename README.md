@@ -15,31 +15,21 @@ Starts in pure paper/simulation mode. Designed so you can later switch to live w
 ## Quick Start
 
 ```bash
-# 1. Install backend dependencies
-npm install
-
-# 2. Install frontend dependencies
-cd client && npm install && cd ..
-
-# 3. Copy environment file
-cp .env.example .env
-
-# 4. Start the server + dashboard
-npm start
+cp .env.example .env     # optional: defaults already paper trade
+npm start                # installs what is missing, builds the dashboard, starts bot + server
 ```
 
-Then open: **http://localhost:3000**
+Then open **http://localhost:3000**. One command does everything; `npm start` also works on a fresh clone.
 
-> For development with hot-reload of the React app:
-> - Terminal 1: `npm start` (backend on port 3000)
-> - Terminal 2: `cd client && npm run dev` (Vite on port 5173)
+| Command | What it does |
+|---|---|
+| `npm start` | Bot + server + dashboard (add `-- --open` to open the browser) |
+| `npm run demo` | Same, with made-up market data: no keys, no internet |
+| `npm run dev` | Backend restarts on code changes and the dashboard hot-reloads (http://localhost:5173) |
+| `npm run bot` | Terminal only, no dashboard |
+| `npm run setup` | Install both sets of dependencies without starting |
 
 ## Dashboard
-```bash
-cd client && npm install && npm run build && cd ..   # once, and after UI changes
-npm start                                             # http://localhost:3000
-npm run demo                                          # same dashboard with made-up market data: no keys, no network
-```
 - **Asset list** with live price, signal and open-position profit for every asset (any exchange, plus stocks).
 - **Strip chart**: price with its two averages on graph paper, buy/sell markers, the open position's stop-loss and target, RSI underneath; hover or touch to read any candle.
 - **Approval tickets**: in "Ask first" mode each buy or sell waits for you, with a countdown and a warning if the price moved since the signal.
@@ -48,7 +38,9 @@ npm run demo                                          # same dashboard with made
 - **Backtest results**: drop the file made by `npm run backtest -- ... --json result.json` to see metrics, the equity curve with drawdown, trades and walk-forward windows.
 - The version (from `package.json`, shown next to the title) appears in the top bar; if the dashboard was built for an older version than the running bot it shows "Rebuild needed".
 - Light and dark themes; works on a phone. If you set `DASHBOARD_TOKEN`, the dashboard asks for it once.
-- UI development with hot reload: `npm start` in one terminal, `cd client && npm run dev` in another (port 5173).
+- **Refresh rate** (top bar, `REFRESH_SECONDS`, or `POST /api/settings {"refreshSeconds": 2}`): how often the live price, account value and stops update. Binance streams the forming candle; other exchanges and Alpaca are polled (at least every 3 seconds). Stops and targets are checked on every update; buy and sell signals still use closed candles only.
+- **Add / remove assets** with the Add asset button (exchange + pair, or a stock ticker). The list is saved in `data/assets.json`; delete that file to go back to `ASSETS`.
+- **Fees** are shown in the summary, per trade and in Settings.
 
 ## Behavior, risk and leverage (new)
 - **Behavior** (`BEHAVIOR` or `POST /api/settings`): `auto` trades alone, `approve` waits for you (`/api/pending/:id/approve`), `signals` only logs.
@@ -57,6 +49,9 @@ npm run demo                                          # same dashboard with made
 - **Several coins**: `SYMBOLS=BTC/USDT,ETH/USDT,SOL/USDT`.
 - Server binds to `127.0.0.1`; set `DASHBOARD_TOKEN` to require `X-Auth-Token` on control endpoints.
 - `npm test` runs the unit tests.
+
+### Commissions
+Every buy and sell pays a fee. The rate comes from, in order: a per-asset override, `FEES` (per exchange, e.g. `{"kraken":0.0026}`), `STOCK_FEE_PCT` for stocks, `FEE_PCT` if you set it, the fee the exchange reports, a built-in table of typical taker fees (Binance 0.1%, Kraken 0.26%, Coinbase 0.6% ...), else 0.1%. Alpaca stocks are commission free. Slippage (`SLIPPAGE_PCT`) is charged on top.
 
 ### Exchanges and stocks
 `ASSETS=binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL` - any [ccxt](https://github.com/ccxt/ccxt) exchange (Binance uses a real-time WebSocket, the others are polled) plus Alpaca stocks (market-hours aware, 1x only, no commission). Paper trading only needs public market data, so exchange keys are not required; Alpaca needs paper keys for its data API. An asset that fails to load is disabled without stopping the others.
@@ -88,7 +83,8 @@ npm run backtest -- --help   # all options (--csv, --json, --leverage, --fee, --
 Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / Calmar, profit factor, win rate, exposure and exit reasons, with warnings for too few trades, too little history and overfitting. Only trust the out-of-sample numbers from `--walkforward`. `--synthetic` generates random data to test the tooling; it says nothing about real markets.
 
 ## Scripts
-- `npm start` / `npm run dev` → Start web dashboard + bot API
+- `npm start` → One command: install, build, bot + server + dashboard (`-- --demo`, `-- --open`)
+- `npm run dev` → Backend auto-restart + dashboard hot reload
 - `npm run bot` → Run the bot in pure terminal mode
 - `npm run backtest` → Backtest / optimize / walk-forward (see above)
 - `npm run build` → Build the React dashboard for production

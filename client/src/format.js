@@ -64,7 +64,7 @@ export function pairTrades(raw) {
       const e = open[t.symbol]
       closed.push({
         symbol: t.symbol, entryTime: e.time, exitTime: t.time, entry: e.price, exit: t.price,
-        qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100, reason: t.reason, leverage: e.leverage,
+        qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100, reason: t.reason, leverage: e.leverage, fees: (e.fee || 0) + (t.fee || 0),
       })
       delete open[t.symbol]
     }

@@ -1,6 +1,9 @@
 import config from './config.js';
 
 const BEHAVIORS = ['auto', 'approve', 'signals'];
+const REFRESH_OPTIONS = [1, 2, 5, 15, 30, 60];
+const REFRESH_MIN = 1;
+const REFRESH_MAX = 300;
 
 // Risk values that can be tuned while the bot runs, with allowed ranges.
 const RISK_LIMITS = {
@@ -29,6 +32,7 @@ const settings = {
   behavior: BEHAVIORS.includes(config.behavior) ? config.behavior : 'approve',
   leverage: clampLeverage(config.risk.leverage),
   riskOverrides: {},
+  refreshSeconds: null, // null = use REFRESH_SECONDS / per-asset value
 };
 
 export function getSettings() {
@@ -36,10 +40,17 @@ export function getSettings() {
     behavior: settings.behavior,
     leverage: settings.leverage,
     riskOverrides: { ...settings.riskOverrides },
+    refreshSeconds: settings.refreshSeconds ?? config.refreshSeconds,
+    refreshOptions: REFRESH_OPTIONS,
     leverageCeiling: config.risk.leverageCeiling,
     behaviors: BEHAVIORS,
     riskLimits: RISK_LIMITS,
   };
+}
+
+/** Runtime refresh override in seconds, or null when the user has not changed it. */
+export function getRefreshOverride() {
+  return settings.refreshSeconds;
 }
 
 export function getRiskOverrides() {
@@ -55,6 +66,14 @@ export function updateSettings(patch = {}) {
   }
   if (patch.leverage !== undefined) {
     settings.leverage = clampLeverage(patch.leverage);
+  }
+  if (patch.refreshSeconds !== undefined) {
+    if (patch.refreshSeconds === null) settings.refreshSeconds = null;
+    else {
+      const n = Number(patch.refreshSeconds);
+      if (!Number.isFinite(n) || n < REFRESH_MIN || n > REFRESH_MAX) throw new Error(`refreshSeconds must be between ${REFRESH_MIN} and ${REFRESH_MAX}`);
+      settings.refreshSeconds = n;
+    }
   }
   if (patch.risk !== undefined) {
     if (patch.risk === null || typeof patch.risk !== 'object') throw new Error('risk must be an object');

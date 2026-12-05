@@ -10,9 +10,9 @@ export function useNow(intervalMs = 1000) {
   return now
 }
 
-export function useConfig() {
+export function useConfig(assetKey = '') {
   const [config, setConfig] = useState(null)
-  useEffect(() => { api.get('/api/config').then(setConfig).catch(() => {}) }, [])
+  useEffect(() => { api.get('/api/config').then(setConfig).catch(() => {}) }, [assetKey])
   return config
 }
 

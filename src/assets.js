@@ -1,6 +1,7 @@
 import ccxt from 'ccxt';
 import config from './config.js';
-import { getRiskOverrides } from './settings.js';
+import { getRiskOverrides, getRefreshOverride } from './settings.js';
+import { feeFor, feeSource } from './fees.js';
 
 const STOCK_VENUE = 'alpaca';
 
@@ -45,21 +46,34 @@ export function parseAssets(specs = config.assets) {
   return out;
 }
 
+function resolveFee(asset, ov) {
+  if (ov.risk && ov.risk.feePct !== undefined) return { fee: ov.risk.feePct, source: 'override' };
+  if (config.fees[asset.venue] !== undefined) return { fee: config.fees[asset.venue], source: 'config' };
+  if (asset.type === 'stock') return { fee: config.risk.stockFeePct, source: 'config' };
+  if (config.risk.feePctSet) return { fee: config.risk.feePct, source: 'config' };
+  return { fee: feeFor(asset, config.risk.feePct), source: feeSource(asset) };
+}
+
 /**
  * Effective parameters for one asset.
  * Priority (low -> high): defaults/env/file  <  per-asset overrides  <  runtime settings (risk only).
+ * The trading fee follows the order described in fees.js.
  */
 export function getAssetParams(asset) {
   const ov = config.overrides[asset.id] || config.overrides[asset.symbol] || {};
   const defaultTf = asset.type === 'stock' ? config.stocks.timeframe : config.crypto.timeframe;
+  const { fee, source } = resolveFee(asset, ov);
   return {
     timeframe: ov.timeframe || defaultTf,
     strategy: { ...config.strategy, ...(ov.strategy || {}) },
     risk: {
       ...config.risk,
-      ...(asset.type === 'stock' ? { feePct: config.risk.stockFeePct } : {}),
       ...(ov.risk || {}),
       ...getRiskOverrides(),
+      feePct: fee,
     },
+    feeSource: source,
+    // runtime setting > per-asset override > REFRESH_SECONDS
+    refreshSeconds: getRefreshOverride() ?? ov.refreshSeconds ?? config.refreshSeconds,
   };
 }

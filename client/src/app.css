@@ -218,3 +218,19 @@ dialog input[type='password'], dialog input[type='text'] { width: 100%; padding:
   .equity__value { font-size: 48px; }
   .ticket { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* ---- asset management, refresh, fees ---- */
+.watch__add { padding: 10px 20px 0; }
+.board__age { font-size: 12px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.addasset { display: grid; gap: 14px; min-width: min(380px, 80vw); }
+.addasset .field { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.addasset input, .addasset select {
+  font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--rule);
+  border-radius: 8px; padding: 8px 10px;
+}
+.presets { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip--btn { cursor: pointer; border: 1px solid var(--rule); background: var(--panel-2); font: inherit; font-size: 12px; }
+.chip--btn:hover { color: var(--ink); border-color: var(--ink-2); }
+.form-error { color: var(--loss, #b3261e); font-size: 13px; margin: 0; }
+.addasset + .dialog__actions, .addasset ~ .dialog__actions { margin-top: 18px; }
+dialog .addasset { margin-bottom: 18px; }

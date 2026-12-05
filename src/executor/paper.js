@@ -159,6 +159,7 @@ class PaperExecutor {
       closedTrades: closed.length,
       winRatePct: closed.length ? (wins / closed.length) * 100 : 0,
       realizedPnl: closed.reduce((s, t) => s + t.pnl, 0),
+      feesPaid: this.trades.reduce((s, t) => s + (t.fee || 0), 0),
     };
   }
 }

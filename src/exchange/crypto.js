@@ -1,6 +1,7 @@
 import ccxt from 'ccxt';
 import config from '../config.js';
 import logger from '../logger.js';
+import { learnFee } from '../fees.js';
 
 /** Any ccxt exchange (binance, bybit, okx, kraken, coinbase, kucoin, bitget, gate, ...). */
 export class CryptoExchange {
@@ -27,6 +28,7 @@ export class CryptoExchange {
   async fetchOHLCV(symbol, timeframe = config.crypto.timeframe, limit = 100, since = undefined) {
     try {
       const ohlcv = await this.exchange.fetchOHLCV(symbol, timeframe, since, limit);
+      learnFee(`${this.venue}:${symbol}`, this.exchange.markets?.[symbol]?.taker)
       return ohlcv.map(c => ({
         timestamp: c[0],
         open: c[1],

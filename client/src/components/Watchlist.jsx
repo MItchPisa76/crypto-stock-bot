@@ -1,6 +1,6 @@
 import { price, pct, splitId, venueName, tone } from '../format.js'
 
-export default function Watchlist({ symbols, positions, selected, onSelect }) {
+export default function Watchlist({ symbols, positions, selected, onSelect, onAdd }) {
   const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
   return (
     <nav className="watch" aria-label="Assets">
@@ -34,6 +34,7 @@ export default function Watchlist({ symbols, positions, selected, onSelect }) {
           )
         })}
       </ul>
+      <div className="watch__add"><button className="btn btn--small" onClick={onAdd}>Add asset</button></div>
     </nav>
   )
 }

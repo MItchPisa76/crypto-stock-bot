@@ -18,6 +18,9 @@ export class CryptoWebSocket {
     this.ws = null;
     this.klineCallbacks = [];
     this.reconnectCallbacks = [];
+    this.tickCallbacks = [];
+    this.refreshMs = 5000;
+    this.lastTickAt = 0;
     this.reconnectAttempts = 0;
     this.reconnectTimer = null;
     this.shouldRun = false;
@@ -34,6 +37,15 @@ export class CryptoWebSocket {
     this.klineCallbacks.push(callback);
   }
 
+  /** Live (still forming) candle price, at most once per refresh interval. */
+  onTick(callback) {
+    this.tickCallbacks.push(callback);
+  }
+
+  setRefreshMs(ms) {
+    this.refreshMs = Math.max(500, ms);
+  }
+
   onReconnect(callback) {
     this.reconnectCallbacks.push(callback);
   }
@@ -42,6 +54,7 @@ export class CryptoWebSocket {
   clearCallbacks() {
     this.klineCallbacks = [];
     this.reconnectCallbacks = [];
+    this.tickCallbacks = [];
   }
 
   getHealth() {
@@ -110,6 +123,14 @@ export class CryptoWebSocket {
       this.isAlive = true;
       try {
         const k = JSON.parse(data.toString()).k;
+        if (k && !k.x) {
+          const now = Date.now();
+          if (now - this.lastTickAt >= this.refreshMs) {
+            this.lastTickAt = now;
+            const price = parseFloat(k.c);
+            this.tickCallbacks.forEach(cb => { try { cb(price, now); } catch (err) { logger.error(`[WS ${this.symbolName}] tick callback error: ${err.message}`); } });
+          }
+        }
         if (k && k.x && k.t > this.lastCandleTs) {
           this.lastCandleTs = k.t;
           this.lastCandleAt = Date.now();
