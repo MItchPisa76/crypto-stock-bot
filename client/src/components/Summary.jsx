@@ -35,6 +35,7 @@ export default function Summary({ status }) {
         <div className="stats">
           <div><div className="stat__label">Cash</div><div className="stat__value">${money(status.cash)}</div></div>
           <div><div className="stat__label">Realized profit</div><div className={`stat__value ${tone(status.realizedPnl)}`}>{signedMoney(status.realizedPnl)}</div></div>
+          <div><div className="stat__label">Fees paid</div><div className="stat__value" title="Commissions paid to the exchange on every buy and sell">${money(status.feesPaid || 0)}</div></div>
           <div><div className="stat__label">Win rate</div><div className="stat__value">{status.totalTrades ? pct(status.winRatePct, 0) : '–'}</div></div>
           <div><div className="stat__label">Open positions</div><div className="stat__value">{status.openPositions} of {status.limits?.maxOpenPositions ?? '–'}</div></div>
         </div>

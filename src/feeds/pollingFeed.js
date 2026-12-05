@@ -14,7 +14,8 @@ export class PollingFeed {
     this.symbolName = asset.id;
     this.timeframe = timeframe;
     this.tfMs = timeframeToMs(timeframe);
-    this.intervalMs = intervalMs || Math.min(Math.max(this.tfMs / 10, 15_000), 60_000);
+    this.intervalMs = intervalMs || 5000;
+    this.tickCallbacks = [];
 
     this.klineCallbacks = [];
     this.reconnectCallbacks = [];
@@ -33,7 +34,17 @@ export class PollingFeed {
 
   onKline(cb) { this.klineCallbacks.push(cb); }
   onReconnect(cb) { this.reconnectCallbacks.push(cb); }
-  clearCallbacks() { this.klineCallbacks = []; this.reconnectCallbacks = []; }
+  onTick(cb) { this.tickCallbacks.push(cb); }
+  clearCallbacks() { this.klineCallbacks = []; this.reconnectCallbacks = []; this.tickCallbacks = []; }
+
+  /** Poll faster or slower. Never below 3 s: REST endpoints rate-limit (Alpaca: 200 calls/min). */
+  setRefreshMs(ms) {
+    this.intervalMs = Math.max(3000, ms);
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = setInterval(() => this.#tick(), this.intervalMs);
+    }
+  }
 
   /** Tell the feed which candle the caller already has (set after bootstrap). */
   setLastTs(ts) { this.lastTs = Math.max(this.lastTs, ts || 0); }
@@ -92,14 +103,20 @@ export class PollingFeed {
         return;
       }
 
-      const candles = await fetchClosedCandles(this.asset, this.timeframe, {
+      const all = await fetchClosedCandles(this.asset, this.timeframe, {
         limit: 10,
         since: this.lastTs ? this.lastTs + 1 : undefined,
+        includeForming: true,
       });
+      const candles = all.filter(c => c.timestamp + this.tfMs <= Date.now());
+      const forming = all.find(c => c.timestamp + this.tfMs > Date.now());
       this.isAlive = true;
       this.errors = 0;
       this.lastMessageAt = Date.now();
       if (wasDown) this.reconnectCallbacks.forEach(cb => { try { cb(); } catch { /* ignore */ } });
+
+      const livePrice = forming ? forming.close : candles.length ? candles[candles.length - 1].close : null
+      if (livePrice > 0) this.tickCallbacks.forEach(cb => { try { cb(livePrice, Date.now()); } catch { /* ignore */ } })
 
       const fresh = candles.filter(c => c.timestamp > this.lastTs).sort((a, b) => a.timestamp - b.timestamp);
       fresh.forEach((candle, i) => {

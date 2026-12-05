@@ -1,8 +1,9 @@
 import { SMA, EMA, RSI } from 'technicalindicators';
 import config from './config.js';
 import logger from './logger.js';
-import { getSettings } from './settings.js';
-import { parseAssets, getAssetParams } from './assets.js';
+import { getSettings, getRefreshOverride } from './settings.js';
+import { parseAsset, parseAssets, getAssetParams } from './assets.js';
+import { saveStoredAssets } from './assetStore.js';
 import { fetchClosedCandles } from './exchange/data.js';
 import { createFeed } from './feeds/index.js';
 import { DemoFeed, DemoMarket } from './feeds/demoFeed.js';
@@ -12,6 +13,7 @@ import { RiskManager } from './risk/riskManager.js';
 import { timeframeToMs } from './utils/time.js';
 
 const MAX_HISTORY = 200;
+const MAX_ASSETS = 30;
 
 function computeIndicators(closes, strategy) {
   const MA = strategy.type === 'ema' ? EMA : SMA;
@@ -51,25 +53,31 @@ export class Trader {
     this.listeners = [];
     this.equityHistory = [];
 
-    for (const asset of assets) {
-      const params = getAssetParams(asset);
-      this.state[asset.id] = {
-        asset,
-        timeframe: params.timeframe,
-        tfMs: timeframeToMs(params.timeframe),
-        feed: null,
-        market: demo ? new DemoMarket(asset) : null,
-        error: null,
-        closes: [],
-        lastSignal: 'hold',
-        lastPrice: 0,
-        lastCandleTime: null,
-        lastTs: 0,
-        candleCount: 0,
-        cooldownUntil: 0,
-        priceHistory: [],
-      };
-    }
+    this.lastEmitAt = 0;
+    this.emitTimer = null;
+
+    for (const asset of assets) this.#initState(asset);
+  }
+
+  #initState(asset) {
+    const params = getAssetParams(asset);
+    this.state[asset.id] = {
+      asset,
+      timeframe: params.timeframe,
+      tfMs: timeframeToMs(params.timeframe),
+      feed: null,
+      market: this.demo ? new DemoMarket(asset) : null,
+      error: null,
+      closes: [],
+      lastSignal: 'hold',
+      lastPrice: 0,
+      lastCandleTime: null,
+      lastTickAt: null,
+      lastTs: 0,
+      candleCount: 0,
+      cooldownUntil: 0,
+      priceHistory: [],
+    };
   }
 
   onUpdate(cb) {
@@ -78,6 +86,7 @@ export class Trader {
   }
 
   #emit() {
+    this.lastEmitAt = Date.now();
     for (const cb of this.listeners) {
       try { cb(); } catch (err) { logger.error(`listener error: ${err.message}`); }
     }
@@ -102,21 +111,62 @@ export class Trader {
     const ok = this.assets.filter(a => !this.state[a.id].error);
     if (!ok.length) throw new Error('No asset could be started - check the log for the reasons');
 
-    for (const asset of ok) {
-      const st = this.state[asset.id];
-      const feed = this.demo ? new DemoFeed(asset, st.timeframe, st.market, st.lastTs) : createFeed(asset, st.timeframe);
-      feed.setLastTs?.(st.lastTs);
-      feed.onKline((candle, meta = {}) => this.handleCandle(asset.id, candle, { quiet: !!meta.quiet }));
-      feed.onReconnect(() => this.#backfill(asset.id).catch(err => logger.error(`backfill ${asset.id}: ${err.message}`)));
-      feed.start();
-      st.feed = feed;
-    }
+    for (const asset of ok) this.#startFeed(asset);
 
     this.running = true;
     this.equityHistory.push({ time: Date.now(), equity: this.executor.getEquity() });
     const s = getSettings();
     logger.info(`Trader started | ${ok.map(a => a.id).join(', ')} | behavior=${s.behavior} leverage=${s.leverage}x`);
     this.#emit();
+  }
+
+  #startFeed(asset) {
+    const st = this.state[asset.id];
+    const feed = this.demo ? new DemoFeed(asset, st.timeframe, st.market, st.lastTs) : createFeed(asset, st.timeframe);
+    feed.setLastTs?.(st.lastTs);
+    feed.onKline((candle, meta = {}) => this.handleCandle(asset.id, candle, { quiet: !!meta.quiet }));
+    feed.onTick?.((price) => this.handleTick(asset.id, price));
+    feed.onReconnect(() => this.#backfill(asset.id).catch(err => logger.error(`backfill ${asset.id}: ${err.message}`)));
+    feed.setRefreshMs?.(getAssetParams(asset).refreshSeconds * 1000);
+    feed.start();
+    st.feed = feed;
+  }
+
+  /** Apply changed runtime settings (refresh rate) to the running feeds. */
+  applySettings() {
+    for (const st of Object.values(this.state)) {
+      if (st.feed) st.feed.setRefreshMs?.(getAssetParams(st.asset).refreshSeconds * 1000);
+    }
+    this.#emit();
+  }
+
+  /**
+   * Live price between candle closes. Updates the shown price and account value and checks
+   * stop-loss / take-profit / trailing stop right away. Signals still wait for closed candles.
+   */
+  handleTick(id, price) {
+    const st = this.state[id];
+    if (!st || !this.running || !st.lastTs || !(price > 0)) return;
+    const now = Date.now();
+    st.lastTick = price;
+    st.lastPrice = price;
+    st.lastTickAt = now;
+
+    const stopped = this.executor.markToMarket(id, { timestamp: now, open: price, high: price, low: price, close: price });
+    if (stopped) st.cooldownUntil = st.candleCount + getAssetParams(st.asset).strategy.cooldownCandles;
+    this.risk.update(this.executor.getEquity(), now);
+    this.#emitSoon(!!stopped);
+  }
+
+  /** Dashboard pushes at most once per refresh interval (trades and candles go out at once). */
+  #emitSoon(immediate = false) {
+    const refreshMs = (getRefreshOverride() ?? config.refreshSeconds) * 1000;
+    const wait = this.lastEmitAt + refreshMs - Date.now();
+    if (immediate || wait <= 0) return this.#emit();
+    if (!this.emitTimer) {
+      this.emitTimer = setTimeout(() => { this.emitTimer = null; this.#emit(); }, wait);
+    }
+    return undefined;
   }
 
   stop() {
@@ -128,6 +178,8 @@ export class Trader {
         st.feed = null;
       }
     }
+    clearTimeout(this.emitTimer);
+    this.emitTimer = null;
     this.running = false;
     logger.info('Trader stopped (open positions, if any, stay open in memory)');
     this.#emit();
@@ -340,6 +392,53 @@ export class Trader {
     this.#emit();
   }
 
+  // ---------- assets ----------
+
+  #persistAssets() {
+    if (this.demo) return;
+    try { saveStoredAssets(this.assets.map(a => a.id)); } catch (err) { logger.error(`Could not save the asset list: ${err.message}`); }
+  }
+
+  /** Add an asset ("bybit:ETH/USDT", "alpaca:AAPL", ...). Loads its history first when the bot is running. */
+  async addAsset(spec) {
+    const asset = parseAsset(spec); // throws a readable error for unknown exchanges / bad symbols
+    if (this.state[asset.id]) throw new Error(`${asset.id} is already in the list`);
+    if (this.assets.length >= MAX_ASSETS) throw new Error(`At most ${MAX_ASSETS} assets are supported`);
+
+    this.#initState(asset);
+    if (this.running) {
+      try {
+        await this.#bootstrap(asset.id);
+      } catch (err) {
+        delete this.state[asset.id];
+        throw new Error(`Could not load ${asset.id}: ${err.message}`);
+      }
+      this.#startFeed(asset);
+    }
+    this.assets.push(asset);
+    this.symbols.push(asset.id);
+    this.#persistAssets();
+    logger.info(`[${asset.id}] added`);
+    this.#emit();
+    return asset;
+  }
+
+  removeAsset(id) {
+    const st = this.state[id];
+    if (!st) throw new Error('Unknown asset');
+    if (this.executor.getPosition(id)) throw new Error('Close the open position first');
+    if (this.assets.length <= 1) throw new Error('Keep at least one asset in the list');
+
+    if (st.feed) { st.feed.clearCallbacks(); st.feed.stop(); }
+    delete this.state[id];
+    this.assets = this.assets.filter(a => a.id !== id);
+    this.symbols = this.symbols.filter(s => s !== id);
+    for (const [pid, p] of this.pending) if (p.symbol === id) this.pending.delete(pid);
+    this.#persistAssets();
+    logger.info(`[${id}] removed`);
+    this.#emit();
+  }
+
   /** Close one position at the latest price (dashboard button). */
   closePosition(id) {
     const st = this.state[id];
@@ -384,6 +483,7 @@ export class Trader {
       totalTrades: stats.totalTrades,
       winRatePct: stats.winRatePct,
       realizedPnl: stats.realizedPnl,
+      feesPaid: stats.feesPaid,
       mode: config.mode,
       smaFast: last.smaFast,
       smaSlow: last.smaSlow,
@@ -391,6 +491,9 @@ export class Trader {
       priceHistory: st.priceHistory.slice(-150),
       equityHistory: this.equityHistory.slice(-150),
       demo: this.demo,
+      refreshSeconds: settings.refreshSeconds,
+      refreshOptions: settings.refreshOptions,
+      updatedAt: st.lastTickAt || st.lastCandleTime,
       startingEquity: this.executor.startingEquity,
       limits: {
         maxDailyLossPct: this.risk.cfg.maxDailyLossPct,
@@ -414,6 +517,7 @@ export class Trader {
           timeframe: s.timeframe,
           lastPrice: s.lastPrice,
           lastSignal: s.lastSignal,
+          updatedAt: s.lastTickAt || s.lastCandleTime,
           connected: s.feed ? s.feed.getHealth().connected : false,
           error: s.error,
         };

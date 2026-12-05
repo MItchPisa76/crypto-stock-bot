@@ -1,5 +1,6 @@
 import fs from 'fs';
 import dotenv from 'dotenv';
+import { loadStoredAssets } from './assetStore.js';
 dotenv.config();
 
 const DEMO_MODE = ['true', '1', 'yes', 'on'].includes(String(process.env.DEMO).toLowerCase()) || process.argv.includes('--demo');
@@ -37,7 +38,9 @@ function parseJsonEnv(name) {
 // "BTC/USDT" alone uses the default EXCHANGE, a bare "AAPL" is an Alpaca stock.
 // SYMBOLS is the old name and still works.
 const DEMO_ASSETS = 'binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL';
-const rawAssets = file.assets
+const storedAssets = DEMO_MODE ? null : loadStoredAssets(); // saved from the dashboard
+const rawAssets = storedAssets
+  || file.assets
   || (process.env.ASSETS || process.env.SYMBOLS || (DEMO_MODE ? DEMO_ASSETS : 'BTC/USDT')).split(',');
 const assetSpecs = rawAssets.map(s => String(s).trim()).filter(Boolean);
 
@@ -48,7 +51,11 @@ const config = {
   demo: DEMO_MODE, // fake market data, no network or keys needed (dashboard preview)
   logLevel: process.env.LOG_LEVEL || 'info',
 
+  // How often live prices, stops and the dashboard refresh (seconds). Signals still use closed candles.
+  refreshSeconds: num(file.refreshSeconds ?? process.env.REFRESH_SECONDS, 5),
+
   assets: assetSpecs,
+  assetsFromDashboard: !!storedAssets,
 
   crypto: {
     exchange: (process.env.EXCHANGE || 'binance').toLowerCase(), // default venue for bare "BTC/USDT"
@@ -98,7 +105,8 @@ const config = {
     maxDailyLossPct: num(process.env.MAX_DAILY_LOSS_PCT, 0.03),
     maxDrawdownPct: num(process.env.MAX_DRAWDOWN_PCT, 0.1),
     maxOpenPositions: num(process.env.MAX_OPEN_POSITIONS, 3),
-    feePct: num(process.env.FEE_PCT, 0.001),
+    feePct: num(process.env.FEE_PCT, 0.001), // used when FEE_PCT / file sets it; otherwise the per-exchange fee applies
+    feePctSet: process.env.FEE_PCT !== undefined || (file.risk && file.risk.feePct !== undefined),
     stockFeePct: num(process.env.STOCK_FEE_PCT, 0), // Alpaca is commission-free
     slippagePct: num(process.env.SLIPPAGE_PCT, 0.0005),
     leverage: num(process.env.LEVERAGE, 1), // chosen at runtime, 1 = no leverage (crypto only)
@@ -110,6 +118,9 @@ const config = {
   // Per-asset overrides, keyed by asset id ("bybit:ETH/USDT"), e.g.
   // {"alpaca:AAPL": {"timeframe":"1h","strategy":{"type":"ema","fastPeriod":5},"risk":{"stopLossPct":0.03}}}
   overrides: { ...(file.overrides || {}), ...parseJsonEnv('ASSET_OVERRIDES') },
+
+  // Taker fee per venue, e.g. {"kraken":0.0026,"alpaca":0}; beats the built-in table
+  fees: { ...(file.fees || {}), ...parseJsonEnv('FEES') },
 
   server: {
     port: num(process.env.PORT, 3000),

@@ -85,10 +85,36 @@ app.get('/api/config', (req, res) => {
     authRequired: !!TOKEN,
     assets: trader.assets.map(a => {
       const p = getAssetParams(a);
-      return { ...a, timeframe: p.timeframe, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'slippagePct']) };
+      return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'slippagePct']) };
     }),
     riskDefaults: pick(config.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'maxDailyLossPct', 'maxDrawdownPct']),
   });
+});
+
+// Assets: add / remove while the bot runs (saved to data/assets.json)
+const EXCHANGES = ['binance', 'bybit', 'okx', 'kraken', 'coinbase', 'kucoin', 'bitget', 'gate', 'alpaca'];
+const PRESETS = {
+  crypto: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT', 'XRP/USDT', 'ADA/USDT', 'DOGE/USDT'],
+  stocks: ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'SPY'],
+};
+app.get('/api/markets', (req, res) => res.json({ exchanges: EXCHANGES, presets: PRESETS, max: 30 }));
+app.post('/api/assets', requireToken, async (req, res) => {
+  try {
+    const asset = await trader.addAsset(String(req.body?.spec || '').trim());
+    broadcastStatus();
+    res.json({ success: true, asset });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+app.post('/api/assets/remove', requireToken, (req, res) => {
+  try {
+    trader.removeAsset(String(req.body?.id || ''));
+    broadcastStatus();
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
 });
 
 app.get('/api/trades', (req, res) => res.json(trader.executor.trades));
@@ -98,7 +124,8 @@ app.get('/api/settings', (req, res) => res.json(getSettings()));
 app.post('/api/settings', requireToken, (req, res) => {
   try {
     const s = updateSettings(req.body || {});
-    logger.info(`Settings changed: behavior=${s.behavior} leverage=${s.leverage}x`);
+    logger.info(`Settings changed: behavior=${s.behavior} leverage=${s.leverage}x refresh=${s.refreshSeconds}s`);
+    trader.applySettings();
     broadcastStatus();
     res.json({ success: true, settings: s });
   } catch (err) {

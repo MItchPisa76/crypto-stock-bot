@@ -1,0 +1,45 @@
+/**
+ * Trading commissions.
+ *
+ * Paper trades pay the taker fee on both the buy and the sell (market-style orders).
+ * Resolution order for an asset (see getAssetParams in assets.js):
+ *   per-asset override  >  FEES / "fees" by venue  >  FEE_PCT  >  fee reported by the exchange
+ *   >  built-in table below  >  0.1 %
+ * Stocks use STOCK_FEE_PCT (Alpaca is commission free; tiny regulatory fees on sells are ignored).
+ */
+
+// Approximate public base-tier TAKER fees (fraction of the trade value). Your real fee depends on your
+// volume tier and on paying fees in the exchange token, so override them with FEES if yours differ.
+export const VENUE_TAKER_FEES = {
+  binance: 0.001,
+  bybit: 0.001,
+  okx: 0.001,
+  kraken: 0.0026,
+  coinbase: 0.006,
+  kucoin: 0.001,
+  bitget: 0.001,
+  gate: 0.002,
+  alpaca: 0,
+};
+
+const learned = new Map();
+
+/** Remember the taker fee an exchange reports for a market (ccxt loads it with the market list). */
+export function learnFee(assetId, taker) {
+  if (typeof taker === 'number' && Number.isFinite(taker) && taker >= 0 && taker < 0.05) learned.set(assetId, taker);
+}
+
+export function feeFor(asset, fallback = 0.001) {
+  if (learned.has(asset.id)) return learned.get(asset.id);
+  return VENUE_TAKER_FEES[asset.venue] ?? fallback;
+}
+
+/** Where the fee comes from, for display: 'exchange' | 'table' | 'default'. */
+export function feeSource(asset) {
+  if (learned.has(asset.id)) return 'exchange';
+  return VENUE_TAKER_FEES[asset.venue] !== undefined ? 'table' : 'default';
+}
+
+export function clearLearnedFees() {
+  learned.clear();
+}

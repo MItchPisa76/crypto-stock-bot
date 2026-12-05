@@ -68,6 +68,9 @@ export class DemoFeed {
     this.lastTs = lastTs;
     this.intervalMs = intervalMs;
     this.klineCallbacks = [];
+    this.tickCallbacks = [];
+    this.refreshMs = 5000;
+    this.tickTimer = null;
     this.timer = null;
     this.connectedAt = null;
     this.lastMessageAt = null;
@@ -76,7 +79,21 @@ export class DemoFeed {
 
   onKline(cb) { this.klineCallbacks.push(cb); }
   onReconnect() {}
-  clearCallbacks() { this.klineCallbacks = []; }
+  onTick(cb) { this.tickCallbacks.push(cb); }
+  setRefreshMs(ms) {
+    this.refreshMs = Math.max(500, ms);
+    if (this.timer) this.#startTicks();
+  }
+  clearCallbacks() { this.klineCallbacks = []; this.tickCallbacks = []; }
+
+  #startTicks() {
+    clearInterval(this.tickTimer);
+    this.tickTimer = setInterval(() => {
+      const price = this.market.price * (1 + (Math.random() - 0.5) * 0.001);
+      this.lastMessageAt = Date.now();
+      this.tickCallbacks.forEach(cb => cb(price, Date.now()));
+    }, this.refreshMs);
+  }
   setLastTs() {}
   ping() {}
   forceReconnect() {}
@@ -97,6 +114,7 @@ export class DemoFeed {
     this.isAlive = true;
     this.connectedAt = Date.now();
     this.lastMessageAt = Date.now();
+    this.#startTicks();
     this.timer = setInterval(() => {
       this.lastTs += this.tfMs;
       this.lastMessageAt = Date.now();
@@ -107,6 +125,7 @@ export class DemoFeed {
 
   stop() {
     clearInterval(this.timer);
+    clearInterval(this.tickTimer);
     this.timer = null;
     this.isAlive = false;
   }
