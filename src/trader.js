@@ -4,7 +4,7 @@ import logger from './logger.js';
 import { getSettings, getRefreshOverride, snapshotSettings, restoreSettings } from './settings.js';
 import { parseAsset, parseAssets, getAssetParams } from './assets.js';
 import { saveStoredAssets } from './assetStore.js';
-import { loadState, saveState, STATE_FILE } from './stateStore.js';
+import { loadState, saveState, backupState, STATE_FILE } from './stateStore.js';
 import { fetchClosedCandles } from './exchange/data.js';
 import { createFeed } from './feeds/index.js';
 import { DemoFeed, DemoMarket } from './feeds/demoFeed.js';
@@ -74,6 +74,27 @@ export class Trader {
     const s = loadState(this.stateFile);
     if (!s) return;
     try {
+      // a new STARTING_EQUITY means a new paper account: keep the settings, back up the old account
+      const savedStart = s.executor?.startingEquity;
+      const wantStart = this.executor.startingEquity;
+      if (Number.isFinite(savedStart) && Math.abs(savedStart - wantStart) > 1e-9) {
+        restoreSettings(s.settings);
+        let backup = null;
+        try { backupState(this.stateFile); backup = true; } catch (err) { logger.error(`Could not back up ${this.stateFile}: ${err.message}`); }
+        this.restored = {
+          savedAt: s.savedAt,
+          wasRunning: !!s.running,
+          newAccount: { from: savedStart, to: wantStart, backedUp: !!backup },
+          positions: 0,
+          trades: 0,
+        };
+        logger.warn(
+          `Starting equity changed from ${savedStart} to ${wantStart}: starting a fresh paper account` +
+          `${backup ? ' (the old one is backed up next to ' + this.stateFile + ')' : ''}`
+        );
+        this.save({ running: !!s.running });
+        return;
+      }
       this.executor.restore(s.executor);
       this.risk.restore(s.risk);
       restoreSettings(s.settings);

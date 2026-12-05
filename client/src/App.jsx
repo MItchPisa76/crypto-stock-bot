@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, setToken } from './api.js'
 import { useConfig, useLiveStatus, useLocalState, useNow, useTrades } from './hooks.js'
-import { dateTime, pairTrades, price, splitId, venueName } from './format.js'
+import { dateTime, money, pairTrades, price, splitId, venueName } from './format.js'
 import TopBar from './components/TopBar.jsx'
 import Watchlist from './components/Watchlist.jsx'
 import Summary from './components/Summary.jsx'
@@ -133,7 +133,9 @@ export default function App() {
           {status.restored && restoredSeen !== status.restored.savedAt && (
             <div className="banner banner--info" role="status">
               <span>
-                Picked up where you left off on {dateTime(status.restored.savedAt)}: {status.restored.positions} open {status.restored.positions === 1 ? 'position' : 'positions'} and {status.restored.trades} {status.restored.trades === 1 ? 'trade' : 'trades'} restored.
+                {status.restored.newAccount
+                  ? `Your starting equity changed from $${money(status.restored.newAccount.from, 0)} to $${money(status.restored.newAccount.to, 0)}, so the paper account started over. Your settings were kept${status.restored.newAccount.backedUp ? ' and the old account is backed up in the data folder' : ''}.`
+                  : <>Picked up where you left off on {dateTime(status.restored.savedAt)}: {status.restored.positions} open {status.restored.positions === 1 ? 'position' : 'positions'} and {status.restored.trades} {status.restored.trades === 1 ? 'trade' : 'trades'} restored.</>}
                 {status.restored.wasRunning ? ' The bot was running, so it started again.' : ''}
               </span>
               <button className="btn btn--small" onClick={() => setRestoredSeen(status.restored.savedAt)}>Got it</button>
