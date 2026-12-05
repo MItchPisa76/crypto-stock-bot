@@ -6,6 +6,7 @@ import config from './config.js';
 import logger from './logger.js';
 import { getSettings, updateSettings } from './settings.js';
 import Trader from './trader.js';
+import { getAssetParams } from './assets.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -29,9 +30,12 @@ function requireToken(req, res, next) {
 const trader = new Trader();
 let clients = [];
 
+// each dashboard connection follows one symbol (?symbol=...), the rest of the status is shared
 function broadcastStatus() {
-  const payload = `data: ${JSON.stringify({ type: 'status', data: trader.getStatus() })}\n\n`;
-  clients.forEach(res => res.write(payload));
+  for (const client of clients) {
+    const payload = `data: ${JSON.stringify({ type: 'status', data: trader.getStatus(client.symbol) })}\n\n`;
+    client.res.write(payload);
+  }
 }
 trader.onUpdate(broadcastStatus);
 
@@ -47,9 +51,10 @@ app.get('/api/events', (req, res) => {
   res.setHeader('Cache-Control', 'no-cache');
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders();
-  clients.push(res);
-  broadcastStatus();
-  req.on('close', () => { clients = clients.filter(c => c !== res); });
+  const client = { res, symbol: req.query.symbol };
+  clients.push(client);
+  res.write(`data: ${JSON.stringify({ type: 'status', data: trader.getStatus(client.symbol) })}\n\n`);
+  req.on('close', () => { clients = clients.filter(c => c !== client); });
 });
 
 app.post('/api/start', requireToken, async (req, res) => {
@@ -69,6 +74,21 @@ app.post('/api/stop', requireToken, (req, res) => {
   res.json({ success: true, message: 'Bot stopped' });
 });
 
+// Static configuration for the dashboard: assets with their effective parameters and the defaults
+app.get('/api/config', (req, res) => {
+  const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
+  res.json({
+    mode: config.mode,
+    demo: config.demo,
+    authRequired: !!TOKEN,
+    assets: trader.assets.map(a => {
+      const p = getAssetParams(a);
+      return { ...a, timeframe: p.timeframe, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'slippagePct']) };
+    }),
+    riskDefaults: pick(config.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'maxDailyLossPct', 'maxDrawdownPct']),
+  });
+});
+
 app.get('/api/trades', (req, res) => res.json(trader.executor.trades));
 
 // Runtime settings: behavior (auto|approve|signals) and leverage (clamped to the ceiling)
@@ -77,7 +97,7 @@ app.post('/api/settings', requireToken, (req, res) => {
   try {
     const s = updateSettings(req.body || {});
     logger.info(`Settings changed: behavior=${s.behavior} leverage=${s.leverage}x`);
-    trader.getStatus && broadcastStatus();
+    broadcastStatus();
     res.json({ success: true, settings: s });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
@@ -102,6 +122,15 @@ app.post('/api/pending/:id/reject', requireToken, (req, res) => {
   }
 });
 
+app.post('/api/close', requireToken, (req, res) => {
+  try {
+    trader.closePosition(req.body?.symbol);
+    res.json({ success: true });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
 // Kill switch: close all positions and halt new entries
 app.post('/api/panic', requireToken, (req, res) => {
   trader.panic();
@@ -119,5 +148,6 @@ app.get('*', (req, res) => {
 });
 
 app.listen(PORT, HOST, () => {
-  logger.info(`Web dashboard running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}`);
+  logger.info(`Web dashboard running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}${config.demo ? ' (DEMO data)' : ''}`);
+  if (config.demo) trader.start().catch(err => logger.error(`Demo start failed: ${err.message}`));
 });

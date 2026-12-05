@@ -2,6 +2,8 @@ import fs from 'fs';
 import dotenv from 'dotenv';
 dotenv.config();
 
+const DEMO_MODE = ['true', '1', 'yes', 'on'].includes(String(process.env.DEMO).toLowerCase()) || process.argv.includes('--demo');
+
 const num = (v, d) => {
   const n = parseFloat(v);
   return Number.isFinite(n) ? n : d;
@@ -34,14 +36,16 @@ function parseJsonEnv(name) {
 // ASSETS="binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL,alpaca:TSLA"
 // "BTC/USDT" alone uses the default EXCHANGE, a bare "AAPL" is an Alpaca stock.
 // SYMBOLS is the old name and still works.
+const DEMO_ASSETS = 'binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL';
 const rawAssets = file.assets
-  || (process.env.ASSETS || process.env.SYMBOLS || 'BTC/USDT').split(',');
+  || (process.env.ASSETS || process.env.SYMBOLS || (DEMO_MODE ? DEMO_ASSETS : 'BTC/USDT')).split(',');
 const assetSpecs = rawAssets.map(s => String(s).trim()).filter(Boolean);
 
 const LEVERAGE_CEILING = num(process.env.MAX_LEVERAGE_CEILING, 5);
 
 const config = {
   mode: process.env.MODE || 'paper',
+  demo: DEMO_MODE, // fake market data, no network or keys needed (dashboard preview)
   logLevel: process.env.LOG_LEVEL || 'info',
 
   assets: assetSpecs,
@@ -99,7 +103,7 @@ const config = {
     slippagePct: num(process.env.SLIPPAGE_PCT, 0.0005),
     leverage: num(process.env.LEVERAGE, 1), // chosen at runtime, 1 = no leverage (crypto only)
     leverageCeiling: LEVERAGE_CEILING,
-    pendingTtlMs: num(process.env.PENDING_TTL_MS, 15 * 60 * 1000),
+    pendingTtlMs: num(process.env.PENDING_TTL_MS, DEMO_MODE ? 40_000 : 15 * 60 * 1000), // demo candles arrive every few seconds
     ...(file.risk || {}),
   },
 

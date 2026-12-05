@@ -15,6 +15,13 @@ export class RiskManager {
     this.haltReason = null;
   }
 
+  /** Apply new limits (e.g. runtime settings) without resetting the risk state. */
+  configure(patch = {}) {
+    for (const k of ['maxDailyLossPct', 'maxDrawdownPct', 'maxOpenPositions']) {
+      if (patch[k] !== undefined) this.cfg[k] = patch[k];
+    }
+  }
+
   /** Call on every equity update. Tracks day start, peak and kill switch. */
   update(equity, now = Date.now()) {
     const key = new Date(now).toISOString().slice(0, 10); // UTC day

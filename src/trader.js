@@ -5,12 +5,13 @@ import { getSettings } from './settings.js';
 import { parseAssets, getAssetParams } from './assets.js';
 import { fetchClosedCandles } from './exchange/data.js';
 import { createFeed } from './feeds/index.js';
+import { DemoFeed, DemoMarket } from './feeds/demoFeed.js';
 import { crossoverSignal, warmupCandles } from './strategy/crossover.js';
 import PaperExecutor from './executor/paper.js';
 import { RiskManager } from './risk/riskManager.js';
 import { timeframeToMs } from './utils/time.js';
 
-const MAX_HISTORY = 100;
+const MAX_HISTORY = 200;
 
 function computeIndicators(closes, strategy) {
   const MA = strategy.type === 'ema' ? EMA : SMA;
@@ -34,7 +35,9 @@ export class Trader {
     assets = parseAssets(),
     executor = new PaperExecutor(),
     risk = new RiskManager(),
+    demo = config.demo,
   } = {}) {
+    this.demo = demo;
     this.assets = assets;
     this.symbols = assets.map(a => a.id); // asset ids, e.g. "binance:BTC/USDT"
     this.timeframe = config.crypto.timeframe; // default label; each asset has its own in state[id].timeframe
@@ -55,6 +58,7 @@ export class Trader {
         timeframe: params.timeframe,
         tfMs: timeframeToMs(params.timeframe),
         feed: null,
+        market: demo ? new DemoMarket(asset) : null,
         error: null,
         closes: [],
         lastSignal: 'hold',
@@ -100,7 +104,7 @@ export class Trader {
 
     for (const asset of ok) {
       const st = this.state[asset.id];
-      const feed = createFeed(asset, st.timeframe);
+      const feed = this.demo ? new DemoFeed(asset, st.timeframe, st.market, st.lastTs) : createFeed(asset, st.timeframe);
       feed.setLastTs?.(st.lastTs);
       feed.onKline((candle, meta = {}) => this.handleCandle(asset.id, candle, { quiet: !!meta.quiet }));
       feed.onReconnect(() => this.#backfill(asset.id).catch(err => logger.error(`backfill ${asset.id}: ${err.message}`)));
@@ -150,7 +154,9 @@ export class Trader {
     const st = this.state[id];
     const { strategy } = getAssetParams(st.asset);
     const need = Math.min(1000, Math.max(150, warmupCandles(strategy) * 3));
-    const candles = await fetchClosedCandles(st.asset, st.timeframe, { limit: need });
+    const candles = this.demo
+      ? st.market.history(need, st.timeframe)
+      : await fetchClosedCandles(st.asset, st.timeframe, { limit: need });
     if (!candles.length) throw new Error('no candles returned (wrong symbol, or market closed with no recent data?)');
 
     st.closes = candles.map(c => c.close);
@@ -199,6 +205,7 @@ export class Trader {
     const stopped = this.executor.markToMarket(id, candle);
     if (stopped) st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles;
 
+    this.risk.configure(params.risk);
     this.risk.update(this.executor.getEquity(), candle.timestamp);
 
     const ind = computeIndicators(st.closes, params.strategy);
@@ -279,7 +286,7 @@ export class Trader {
     const params = getAssetParams(st.asset);
 
     if (side === 'sell') {
-      const trade = this.executor.close(id, price, 'signal');
+      const trade = this.executor.close(id, price, 'signal', { time: st.lastCandleTime ?? Date.now() });
       if (trade) st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles;
       return trade;
     }
@@ -304,6 +311,7 @@ export class Trader {
       takeProfitPct: params.risk.takeProfitPct,
       trailingStopPct: params.risk.trailingStopPct,
       feePct: params.risk.feePct,
+      time: st.lastCandleTime ?? Date.now(),
     });
   }
 
@@ -332,10 +340,19 @@ export class Trader {
     this.#emit();
   }
 
+  /** Close one position at the latest price (dashboard button). */
+  closePosition(id) {
+    const st = this.state[id];
+    if (!st || !this.executor.getPosition(id)) throw new Error('No open position for this asset');
+    const trade = this.executor.close(id, st.lastPrice, 'manual', { time: st.lastCandleTime ?? Date.now() });
+    this.#emit();
+    return trade;
+  }
+
   /** Manual kill switch: close everything and halt new entries. */
   panic() {
     for (const id of Object.keys(this.executor.positions)) {
-      this.executor.close(id, this.state[id]?.lastPrice || this.executor.lastPrices[id], 'panic');
+      this.executor.close(id, this.state[id]?.lastPrice || this.executor.lastPrices[id], 'panic', { time: this.state[id]?.lastCandleTime ?? Date.now() });
     }
     this.risk.halt('manual', 'Panic button');
     this.pending.clear();
@@ -371,13 +388,21 @@ export class Trader {
       smaFast: last.smaFast,
       smaSlow: last.smaSlow,
       rsi: last.rsi,
-      priceHistory: st.priceHistory.slice(-80),
-      equityHistory: this.equityHistory.slice(-80),
+      priceHistory: st.priceHistory.slice(-150),
+      equityHistory: this.equityHistory.slice(-150),
+      demo: this.demo,
+      startingEquity: this.executor.startingEquity,
+      limits: {
+        maxDailyLossPct: this.risk.cfg.maxDailyLossPct,
+        maxDrawdownPct: this.risk.cfg.maxDrawdownPct,
+        maxOpenPositions: this.risk.cfg.maxOpenPositions,
+      },
       // extra fields (ignored by the old dashboard, usable by a new one)
       behavior: settings.behavior,
       leverage: settings.leverage,
       leverageCeiling: settings.leverageCeiling,
       riskOverrides: settings.riskOverrides,
+      riskLimits: settings.riskLimits,
       risk: this.risk.getState(),
       pending: [...this.pending.values()],
       positions: Object.values(this.executor.positions),

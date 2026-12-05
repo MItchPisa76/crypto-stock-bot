@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node src/server.js",
+    "demo": "node src/server.js --demo",
     "bot": "node src/index.js",
     "backtest": "node src/backtest.js",
     "walkforward": "node src/backtest.js --walkforward",

@@ -34,6 +34,21 @@ Then open: **http://localhost:3000**
 > - Terminal 1: `npm start` (backend on port 3000)
 > - Terminal 2: `cd client && npm run dev` (Vite on port 5173)
 
+## Dashboard
+```bash
+cd client && npm install && npm run build && cd ..   # once, and after UI changes
+npm start                                             # http://localhost:3000
+npm run demo                                          # same dashboard with made-up market data: no keys, no network
+```
+- **Asset list** with live price, signal and open-position profit for every asset (any exchange, plus stocks).
+- **Strip chart**: price with its two averages on graph paper, buy/sell markers, the open position's stop-loss and target, RSI underneath; hover or touch to read any candle.
+- **Approval tickets**: in "Ask first" mode each buy or sell waits for you, with a countdown and a warning if the price moved since the signal.
+- **Controls**: Auto / Ask first / Alerts only, leverage (up to your ceiling), start/stop, close a single position, and a hold-to-confirm button that closes everything and halts trading.
+- **Settings**: risk limits as sliders (position size, stop-loss, take-profit, trailing stop, daily loss and drawdown limits) that apply immediately, with reset to the default.
+- **Backtest results**: drop the file made by `npm run backtest -- ... --json result.json` to see metrics, the equity curve with drawdown, trades and walk-forward windows.
+- Light and dark themes; works on a phone. If you set `DASHBOARD_TOKEN`, the dashboard asks for it once.
+- UI development with hot reload: `npm start` in one terminal, `cd client && npm run dev` in another (port 5173).
+
 ## Behavior, risk and leverage (new)
 - **Behavior** (`BEHAVIOR` or `POST /api/settings`): `auto` trades alone, `approve` waits for you (`/api/pending/:id/approve`), `signals` only logs.
 - **Risk**: per-trade risk sizing, stop-loss / take-profit on every position, daily loss limit, max-drawdown kill switch, `/api/panic` to close everything.
