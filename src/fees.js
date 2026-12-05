@@ -16,7 +16,7 @@ export const VENUE_TAKER_FEES = {
   bybit: 0.001,
   okx: 0.001,
   kraken: 0.0026,
-  coinbase: 0.006,
+  coinbase: 0.012, // Advanced Trade, first tier (under USD 1K a month): 1.2% taker, 0.6% maker
   kucoin: 0.001,
   bitget: 0.001,
   gate: 0.002,

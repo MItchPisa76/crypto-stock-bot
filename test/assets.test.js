@@ -32,3 +32,11 @@ test('runtime risk settings validate, apply, and reset with null', () => {
   updateSettings({ risk: { stopLossPct: null } });
   assert.equal(getAssetParams(a).risk.stopLossPct, base);
 });
+
+test('coinbase pairs parse and use the first-tier taker fee until the exchange reports one', () => {
+  const a = parseAsset('coinbase:btc/usd');
+  assert.deepEqual(a, { id: 'coinbase:BTC/USD', venue: 'coinbase', symbol: 'BTC/USD', type: 'crypto' });
+  const p = getAssetParams(a);
+  assert.equal(p.risk.feePct, 0.012);
+  assert.equal(p.feeSource, 'table');
+});

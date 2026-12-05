@@ -37,7 +37,7 @@ function parseJsonEnv(name) {
 // ASSETS="binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL,alpaca:TSLA,oanda:EUR/USD"
 // "BTC/USDT" alone uses the default EXCHANGE, a bare "AAPL" is an Alpaca stock.
 // SYMBOLS is the old name and still works.
-const DEMO_ASSETS = 'binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL,oanda:EUR/USD';
+const DEMO_ASSETS = 'binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,coinbase:BTC/USD,alpaca:AAPL,oanda:EUR/USD';
 const storedAssets = DEMO_MODE ? null : loadStoredAssets(); // saved from the dashboard
 const rawAssets = storedAssets
   || file.assets
