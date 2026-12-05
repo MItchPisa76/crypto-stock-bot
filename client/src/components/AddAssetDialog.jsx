@@ -18,7 +18,8 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
   }, [open, markets])
 
   const cryptoExchanges = (markets?.exchanges || ['binance']).filter((e) => e !== 'alpaca' && e !== 'oanda')
-  const presets = markets?.presets[{ crypto: 'crypto', stock: 'stocks', forex: 'forex' }[kind]]
+  const usdQuote = kind === 'crypto' && (markets?.usdExchanges || []).includes(exchange)
+  const presets = markets?.presets[{ crypto: usdQuote ? 'cryptoUsd' : 'crypto', stock: 'stocks', forex: 'forex' }[kind]]
   const venue = { crypto: exchange, stock: 'alpaca', forex: 'oanda' }[kind]
   const spec = pair.trim() ? `${venue}:${pair.trim().toUpperCase()}` : ''
   const taken = !!spec && existing.includes(spec)
@@ -67,8 +68,8 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
         )}
 
         <label className="field">
-          <span>{{ crypto: 'Pair, for example ETH/USDT', stock: 'Ticker, for example AAPL', forex: 'Currency pair, for example EUR/USD' }[kind]}</span>
-          <input value={pair} onChange={(e) => setPair(e.target.value)} placeholder={{ crypto: 'ETH/USDT', stock: 'AAPL', forex: 'EUR/USD' }[kind]} autoComplete="off" spellCheck="false" />
+          <span>{{ crypto: `Pair, for example ${usdQuote ? 'ETH/USD' : 'ETH/USDT'}`, stock: 'Ticker, for example AAPL', forex: 'Currency pair, for example EUR/USD' }[kind]}</span>
+          <input value={pair} onChange={(e) => setPair(e.target.value)} placeholder={{ crypto: usdQuote ? 'ETH/USD' : 'ETH/USDT', stock: 'AAPL', forex: 'EUR/USD' }[kind]} autoComplete="off" spellCheck="false" />
         </label>
 
         {presets && (
@@ -79,6 +80,7 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
           </div>
         )}
 
+        {kind === 'crypto' && exchange === 'coinbase' && <p className="group__hint">Coinbase prices are public, so no keys are needed. Most coins trade against USD or USDC, and the first fee tier is 1.2% per buy and per sell.</p>}
         {kind === 'stock' && <p className="group__hint">Stocks come from Alpaca and need ALPACA_API_KEY and ALPACA_SECRET_KEY in your .env file. They trade during market hours only.</p>}
         {kind === 'forex' && <p className="group__hint">Currency prices come from OANDA and need OANDA_API_TOKEN in your .env file (a free practice account works). There is no commission: each buy and sell pays half the live spread. The market is closed from Friday 5 pm to Sunday 5 pm New York time.</p>}
         {taken && <p className="form-error" role="alert">This one is already in your list.</p>}
