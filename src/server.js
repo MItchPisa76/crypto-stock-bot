@@ -7,6 +7,7 @@ import logger from './logger.js';
 import { getSettings, updateSettings } from './settings.js';
 import Trader from './trader.js';
 import { getAssetParams } from './assets.js';
+import { VERSION } from './version.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -78,6 +79,7 @@ app.post('/api/stop', requireToken, (req, res) => {
 app.get('/api/config', (req, res) => {
   const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
   res.json({
+    version: VERSION,
     mode: config.mode,
     demo: config.demo,
     authRequired: !!TOKEN,
@@ -148,6 +150,6 @@ app.get('*', (req, res) => {
 });
 
 app.listen(PORT, HOST, () => {
-  logger.info(`Web dashboard running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}${config.demo ? ' (DEMO data)' : ''}`);
+  logger.info(`Bot desk v${VERSION} running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}${config.demo ? ' (DEMO data)' : ''}`);
   if (config.demo) trader.start().catch(err => logger.error(`Demo start failed: ${err.message}`));
 });
