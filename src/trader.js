@@ -1,9 +1,10 @@
 import { SMA, EMA, RSI } from 'technicalindicators';
 import config from './config.js';
 import logger from './logger.js';
-import { getSettings, getRefreshOverride } from './settings.js';
+import { getSettings, getRefreshOverride, snapshotSettings, restoreSettings } from './settings.js';
 import { parseAsset, parseAssets, getAssetParams } from './assets.js';
 import { saveStoredAssets } from './assetStore.js';
+import { loadState, saveState, STATE_FILE } from './stateStore.js';
 import { fetchClosedCandles } from './exchange/data.js';
 import { createFeed } from './feeds/index.js';
 import { DemoFeed, DemoMarket } from './feeds/demoFeed.js';
@@ -38,8 +39,12 @@ export class Trader {
     executor = new PaperExecutor(),
     risk = new RiskManager(),
     demo = config.demo,
+    persist = !demo, // save and restore the account in data/state.json (never for demo data)
+    stateFile = STATE_FILE,
   } = {}) {
     this.demo = demo;
+    this.persist = persist;
+    this.stateFile = stateFile;
     this.assets = assets;
     this.symbols = assets.map(a => a.id); // asset ids, e.g. "binance:BTC/USDT"
     this.timeframe = config.crypto.timeframe; // default label; each asset has its own in state[id].timeframe
@@ -55,8 +60,76 @@ export class Trader {
 
     this.lastEmitAt = 0;
     this.emitTimer = null;
+    this.saveTimer = null;
+    this.restored = null; // { savedAt, wasRunning, positions, trades } after a restart
+    this.resumeFrom = {}; // asset id -> last candle handled before the restart
 
-    for (const asset of assets) this.#initState(asset);
+    if (persist) this.#restore(assets);
+    for (const asset of this.assets) this.#initState(asset);
+  }
+
+  // ---------- saving / restoring ----------
+
+  #restore(assets) {
+    const s = loadState(this.stateFile);
+    if (!s) return;
+    try {
+      this.executor.restore(s.executor);
+      this.risk.restore(s.risk);
+      restoreSettings(s.settings);
+      if (Array.isArray(s.equityHistory)) this.equityHistory = s.equityHistory.slice(-MAX_HISTORY);
+      this.resumeFrom = s.lastTs || {};
+      // an open position keeps its asset in the list, even if the list changed meanwhile
+      for (const id of Object.keys(this.executor.positions)) {
+        if (assets.some(a => a.id === id)) continue;
+        try { assets.push(parseAsset(id)); this.symbols.push(id); } catch { delete this.executor.positions[id]; }
+      }
+      this.restored = {
+        savedAt: s.savedAt,
+        wasRunning: !!s.running,
+        positions: Object.keys(this.executor.positions).length,
+        trades: this.executor.trades.length,
+      };
+      logger.info(
+        `Restored the paper account saved ${new Date(s.savedAt).toISOString()}: cash ${this.executor.cash.toFixed(2)}, ` +
+        `${this.restored.positions} open position(s), ${this.restored.trades} trade(s)${this.risk.halted ? ', trading halted' : ''}`
+      );
+    } catch (err) {
+      logger.error(`Could not restore ${this.stateFile}: ${err.message} (starting fresh)`);
+    }
+  }
+
+  /** Write the current state now (also called on shutdown). */
+  save({ running = this.running } = {}) {
+    if (!this.persist) return;
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    try {
+      saveState({
+        running,
+        executor: this.executor.snapshot(),
+        risk: this.risk.snapshot(),
+        settings: snapshotSettings(),
+        equityHistory: this.equityHistory,
+        lastTs: Object.fromEntries(Object.entries(this.state).filter(([, st]) => st.lastTs).map(([id, st]) => [id, st.lastTs])),
+      }, this.stateFile);
+    } catch (err) {
+      logger.error(`Could not save the bot state: ${err.message}`);
+    }
+  }
+
+  /** Save shortly after a change; bursts of updates cause one write. */
+  saveSoon(delayMs = 1000) {
+    if (!this.persist || this.saveTimer) return;
+    this.saveTimer = setTimeout(() => this.save(), delayMs);
+    this.saveTimer.unref?.();
+  }
+
+  /** Process exit: save with the current running flag so the next start resumes trading, then stop. */
+  shutdown() {
+    this.save();
+    this.persist = false; // stop() must not overwrite running=true
+    this.stop();
   }
 
   #initState(asset) {
@@ -87,6 +160,7 @@ export class Trader {
 
   #emit() {
     this.lastEmitAt = Date.now();
+    this.saveSoon();
     for (const cb of this.listeners) {
       try { cb(); } catch (err) { logger.error(`listener error: ${err.message}`); }
     }
@@ -134,6 +208,7 @@ export class Trader {
 
   /** Apply changed runtime settings (refresh rate) to the running feeds. */
   applySettings() {
+    this.saveSoon();
     for (const st of Object.values(this.state)) {
       if (st.feed) st.feed.setRefreshMs?.(getAssetParams(st.asset).refreshSeconds * 1000);
     }
@@ -181,8 +256,9 @@ export class Trader {
     clearTimeout(this.emitTimer);
     this.emitTimer = null;
     this.running = false;
-    logger.info('Trader stopped (open positions, if any, stay open in memory)');
+    logger.info('Trader stopped (open positions stay open and are saved)');
     this.#emit();
+    this.save();
   }
 
   /** Called periodically: ping sockets and refresh stale feeds. */
@@ -222,6 +298,26 @@ export class Trader {
     }
     st.lastPrice = st.closes[st.closes.length - 1];
     logger.info(`[${id}] loaded ${st.closes.length} historical candles (${st.timeframe})`);
+    this.#catchUpRestored(id, candles);
+  }
+
+  /**
+   * After a restart, run a restored position's stop-loss / take-profit / trailing stop over the candles
+   * that closed while the bot was off, so a stop hit meanwhile closes it at a realistic price.
+   */
+  #catchUpRestored(id, candles) {
+    const since = this.resumeFrom[id];
+    delete this.resumeFrom[id];
+    if (!since || !this.executor.getPosition(id)) return;
+    const missed = candles.filter(c => c.timestamp > since);
+    for (const c of missed) {
+      const trade = this.executor.markToMarket(id, c);
+      if (trade) {
+        logger.warn(`[${id}] ${trade.reason} was hit while the bot was off (${new Date(c.timestamp).toISOString()})`);
+        break;
+      }
+    }
+    if (missed.length && this.executor.getPosition(id)) this.executor.lastPrices[id] = candles[candles.length - 1].close;
   }
 
   /** After a reconnect, replay candles missed while offline. */
@@ -363,6 +459,7 @@ export class Trader {
       takeProfitPct: params.risk.takeProfitPct,
       trailingStopPct: params.risk.trailingStopPct,
       feePct: params.risk.feePct,
+      sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
     });
   }
@@ -495,6 +592,7 @@ export class Trader {
       refreshOptions: settings.refreshOptions,
       updatedAt: st.lastTickAt || st.lastCandleTime,
       startingEquity: this.executor.startingEquity,
+      restored: this.restored,
       limits: {
         maxDailyLossPct: this.risk.cfg.maxDailyLossPct,
         maxDrawdownPct: this.risk.cfg.maxDrawdownPct,

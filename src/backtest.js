@@ -14,7 +14,7 @@ const HELP = `
 Usage: npm run backtest -- [options]
 
 Data
-  --asset <venue:SYMBOL>   e.g. binance:BTC/USDT, bybit:ETH/USDT, alpaca:AAPL   (default: first asset in config)
+  --asset <venue:SYMBOL>   e.g. binance:BTC/USDT, bybit:ETH/USDT, alpaca:AAPL, oanda:EUR/USD   (default: first asset in config)
   --tf <timeframe>         5m, 15m, 1h, 4h, 1d ...                               (default: asset timeframe)
   --days <n>               how much history to use                              (default: 730)
   --download               (re)download history even if a cached copy exists
@@ -123,7 +123,8 @@ async function main() {
     leverage: numArg(args.leverage) || 1,
     startingEquity: numArg(args.equity) || 10_000,
   };
-  console.log(`Fees ${(risk.feePct * 100).toFixed(3)}% + slippage ${(risk.slippagePct * 100).toFixed(3)}% per fill | orders fill at the NEXT candle open | leverage ${asset.type === 'stock' ? 1 : baseOpts.leverage}x`);
+  const reg = asset.type === 'stock' && risk.sellFees ? ` (sells also pay SEC ${(risk.sellFees.secPct * 100).toFixed(5)}% + FINRA $${risk.sellFees.tafPerShare}/share, max $${risk.sellFees.tafMax})` : '';
+  console.log(`Fees ${(risk.feePct * 100).toFixed(3)}%${reg} + slippage ${(risk.slippagePct * 100).toFixed(3)}% per fill | orders fill at the NEXT candle open | leverage ${asset.type === 'stock' ? 1 : baseOpts.leverage}x`);
 
   const grid = args.grid ? parseGrid(args.grid) : DEFAULT_GRID;
   const objective = args.objective || 'sharpe';

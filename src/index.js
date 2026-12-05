@@ -27,12 +27,14 @@ async function main() {
     trader.heartbeat();
   }, HEARTBEAT_INTERVAL);
 
-  process.on('SIGINT', () => {
-    logger.info('Shutting down gracefully...');
-    clearInterval(hb);
-    trader.stop();
-    process.exit(0);
-  });
+  for (const sig of ['SIGINT', 'SIGTERM']) {
+    process.on(sig, () => {
+      logger.info('Saving state and shutting down...');
+      clearInterval(hb);
+      trader.shutdown();
+      process.exit(0);
+    });
+  }
 }
 
 main().catch(err => {

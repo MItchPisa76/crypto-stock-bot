@@ -1,10 +1,11 @@
 import config from '../config.js';
 import logger from '../logger.js';
+import { regulatorySellFee } from '../fees.js';
 
 /**
  * Paper executor (long-only) with:
  *  - fractional quantities
- *  - fees + slippage
+ *  - fees + slippage (plus sell-only regulatory fees for stocks)
  *  - optional leverage (margin model, isolated) with liquidation
  *  - stop-loss / take-profit checked on every candle (stop first = conservative)
  *  - mark-to-market equity (the old version valued positions at entry price)
@@ -29,7 +30,7 @@ class PaperExecutor {
   }
 
   /** Open a long. Returns the position or null if it could not be opened. */
-  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, trailingStopPct = 0, feePct = this.feePct, time = Date.now() }) {
+  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, trailingStopPct = 0, feePct = this.feePct, sellFees = null, time = Date.now() }) {
     if (this.positions[symbol]) return null;
     if (!(qty > 0) || !(price > 0)) return null;
 
@@ -54,6 +55,7 @@ class PaperExecutor {
       leverage: lev,
       entryFee: fee,
       feePct,
+      sellFees,
       trailingStopPct,
       highest: fill,
       stop: stopLossPct > 0 ? fill * (1 - stopLossPct) : null,
@@ -80,7 +82,7 @@ class PaperExecutor {
 
     const fill = exact ? price : price * (1 - this.slippagePct);
     const notional = pos.qty * fill;
-    const fee = notional * (pos.feePct ?? this.feePct);
+    const fee = notional * (pos.feePct ?? this.feePct) + (pos.sellFees ? regulatorySellFee(pos.qty, fill, pos.sellFees) : 0);
 
     let pnl;
     if (reason === 'liquidation') {
@@ -146,6 +148,25 @@ class PaperExecutor {
       equity += pos.margin + (last - pos.entry) * pos.qty;
     }
     return equity;
+  }
+
+  /** Everything needed to rebuild the account after a restart. */
+  snapshot() {
+    return {
+      startingEquity: this.startingEquity,
+      cash: this.cash,
+      positions: this.positions,
+      lastPrices: this.lastPrices,
+      trades: this.trades,
+    };
+  }
+
+  restore(s = {}) {
+    if (Number.isFinite(s.startingEquity)) this.startingEquity = s.startingEquity;
+    if (Number.isFinite(s.cash)) this.cash = s.cash;
+    if (s.positions && typeof s.positions === 'object') this.positions = s.positions;
+    if (s.lastPrices && typeof s.lastPrices === 'object') this.lastPrices = s.lastPrices;
+    if (Array.isArray(s.trades)) this.trades = s.trades;
   }
 
   getStats() {

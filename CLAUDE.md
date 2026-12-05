@@ -1,6 +1,6 @@
 # crypto-stock-bot
 
-Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange) and Alpaca stocks, with a React dashboard. Long-only, paper only; live trading is not implemented.
+Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), Alpaca stocks and OANDA forex, with a React dashboard. Long-only, paper only; live trading is not implemented.
 
 ## Commands
 - `npm start` – installs missing deps, builds the dashboard, runs bot + server (http://localhost:3000). Flags: `-- --demo`, `-- --open`
@@ -13,9 +13,10 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange) and Alpaca stocks
 ## Layout
 - `src/trader.js` – orchestrates assets (id = `venue:SYMBOL`): feed -> strategy -> behavior (auto/approve/signals) -> risk -> executor; live ticks, add/remove assets
 - `src/assets.js`, `src/fees.js`, `src/assetStore.js` – asset parsing, per-asset params, fee resolution, saved asset list (`data/assets.json`)
+- `src/stateStore.js` – saves/restores the paper account, risk state, settings and running flag (`data/state.json`, not in demo)
 - `src/settings.js` – runtime settings (behavior, leverage clamped to ceiling, risk overrides, refresh rate)
 - `src/executor/paper.js`, `src/risk/riskManager.js`, `src/strategy/crossover.js`
-- `src/feeds/*`, `src/exchange/*` – Binance WebSocket, polling feed for other venues/Alpaca, demo feed
+- `src/feeds/*`, `src/exchange/*` – Binance WebSocket, polling feed for other venues/Alpaca/OANDA (`exchange/forex.js`, weekend-aware), demo feed
 - `src/backtest/*` – backtester reusing the same strategy/risk/executor (signals at close, fills at next open)
 - `src/server.js` – Express + SSE API; `client/src/*` – React 18 + Vite dashboard (custom SVG charts)
 

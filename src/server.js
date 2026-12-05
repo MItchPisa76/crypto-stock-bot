@@ -85,17 +85,18 @@ app.get('/api/config', (req, res) => {
     authRequired: !!TOKEN,
     assets: trader.assets.map(a => {
       const p = getAssetParams(a);
-      return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'slippagePct']) };
+      return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'sellFees', 'slippagePct']) };
     }),
     riskDefaults: pick(config.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'maxDailyLossPct', 'maxDrawdownPct']),
   });
 });
 
 // Assets: add / remove while the bot runs (saved to data/assets.json)
-const EXCHANGES = ['binance', 'bybit', 'okx', 'kraken', 'coinbase', 'kucoin', 'bitget', 'gate', 'alpaca'];
+const EXCHANGES = ['binance', 'bybit', 'okx', 'kraken', 'coinbase', 'kucoin', 'bitget', 'gate', 'alpaca', 'oanda'];
 const PRESETS = {
   crypto: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT', 'XRP/USDT', 'ADA/USDT', 'DOGE/USDT'],
   stocks: ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'SPY'],
+  forex: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'USD/CAD', 'EUR/GBP'],
 };
 app.get('/api/markets', (req, res) => res.json({ exchanges: EXCHANGES, presets: PRESETS, max: 30 }));
 app.post('/api/assets', requireToken, async (req, res) => {
@@ -167,6 +168,7 @@ app.post('/api/panic', requireToken, (req, res) => {
 });
 app.post('/api/resume', requireToken, (req, res) => {
   trader.risk.resume();
+  trader.save();
   broadcastStatus();
   res.json({ success: true });
 });
@@ -179,4 +181,17 @@ app.get('*', (req, res) => {
 app.listen(PORT, HOST, () => {
   logger.info(`Bot desk v${VERSION} running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}${config.demo ? ' (DEMO data)' : ''}`);
   if (config.demo) trader.start().catch(err => logger.error(`Demo start failed: ${err.message}`));
+  else if (trader.restored?.wasRunning) {
+    logger.info('The bot was running before the restart: starting it again');
+    trader.start().catch(err => logger.error(`Restart failed: ${err.message}`));
+  }
 });
+
+// Save the account before exiting so the next start restores it (and resumes trading if it was running).
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    logger.info('Saving state and shutting down...');
+    trader.shutdown();
+    process.exit(0);
+  });
+}

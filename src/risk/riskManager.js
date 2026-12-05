@@ -79,6 +79,18 @@ export class RiskManager {
     return qty > 0 ? qty : 0;
   }
 
+  snapshot() {
+    return { peakEquity: this.peakEquity, dayKey: this.dayKey, dayStartEquity: this.dayStartEquity, halted: this.halted, haltReason: this.haltReason };
+  }
+
+  restore(s = {}) {
+    if (Number.isFinite(s.peakEquity)) this.peakEquity = s.peakEquity;
+    if (Number.isFinite(s.dayStartEquity)) this.dayStartEquity = s.dayStartEquity;
+    if (typeof s.dayKey === 'string') this.dayKey = s.dayKey;
+    this.halted = !!s.halted;
+    this.haltReason = s.halted ? s.haltReason || 'manual' : null;
+  }
+
   getState() {
     return {
       halted: this.halted,

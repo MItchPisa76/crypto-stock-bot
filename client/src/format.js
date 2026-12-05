@@ -6,7 +6,7 @@ export const money = (v, d = 2) =>
 export const price = (v) => {
   if (v === null || v === undefined || Number.isNaN(v)) return '–'
   const a = Math.abs(v)
-  const d = a >= 1000 ? 2 : a >= 1 ? 3 : 6
+  const d = a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 5 : 6 // currency pairs need 5 decimals
   return Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: d })
 }
 
@@ -35,7 +35,7 @@ export const countdown = (ms) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-const VENUES = { binance: 'Binance', bybit: 'Bybit', okx: 'OKX', kraken: 'Kraken', coinbase: 'Coinbase', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca' }
+const VENUES = { binance: 'Binance', bybit: 'Bybit', okx: 'OKX', kraken: 'Kraken', coinbase: 'Coinbase', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca', oanda: 'OANDA' }
 export const venueName = (v) => VENUES[v] || (v ? v[0].toUpperCase() + v.slice(1) : '')
 
 export const splitId = (id) => {

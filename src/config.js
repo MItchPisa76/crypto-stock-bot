@@ -34,10 +34,10 @@ function parseJsonEnv(name) {
 }
 
 // ---- assets ---------------------------------------------------------------------------
-// ASSETS="binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL,alpaca:TSLA"
+// ASSETS="binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL,alpaca:TSLA,oanda:EUR/USD"
 // "BTC/USDT" alone uses the default EXCHANGE, a bare "AAPL" is an Alpaca stock.
 // SYMBOLS is the old name and still works.
-const DEMO_ASSETS = 'binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL';
+const DEMO_ASSETS = 'binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL,oanda:EUR/USD';
 const storedAssets = DEMO_MODE ? null : loadStoredAssets(); // saved from the dashboard
 const rawAssets = storedAssets
   || file.assets
@@ -75,6 +75,14 @@ const config = {
     symbol: 'AAPL',
   },
 
+  // Forex market data from OANDA (v20 REST). A free practice account token is enough for paper trading.
+  forex: {
+    token: process.env.OANDA_API_TOKEN || '',
+    env: (process.env.OANDA_ENV || 'practice').toLowerCase(), // practice | live (only changes the data host)
+    timeframe: process.env.FOREX_TIMEFRAME || process.env.TIMEFRAME || '5m',
+    slippagePct: num(process.env.FOREX_SLIPPAGE_PCT, 0.00002), // the spread is charged as the fee; this is extra
+  },
+
   // Entry/exit rules (can be overridden per asset, see `overrides`).
   strategy: {
     type: process.env.STRATEGY_TYPE || 'sma',      // sma | ema
@@ -108,6 +116,12 @@ const config = {
     feePct: num(process.env.FEE_PCT, 0.001), // used when FEE_PCT / file sets it; otherwise the per-exchange fee applies
     feePctSet: process.env.FEE_PCT !== undefined || (file.risk && file.risk.feePct !== undefined),
     stockFeePct: num(process.env.STOCK_FEE_PCT, 0), // Alpaca is commission-free
+    // regulatory fees on stock sells (see fees.js); set STOCK_SEC_FEE_PCT=0 and STOCK_TAF_PER_SHARE=0 to ignore them
+    stockSellFees: {
+      secPct: num(process.env.STOCK_SEC_FEE_PCT, 0.0000206),
+      tafPerShare: num(process.env.STOCK_TAF_PER_SHARE, 0.000195),
+      tafMax: num(process.env.STOCK_TAF_MAX, 9.79),
+    },
     slippagePct: num(process.env.SLIPPAGE_PCT, 0.0005),
     leverage: num(process.env.LEVERAGE, 1), // chosen at runtime, 1 = no leverage (crypto only)
     leverageCeiling: LEVERAGE_CEILING,

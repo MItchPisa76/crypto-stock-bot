@@ -5,7 +5,8 @@
  * Resolution order for an asset (see getAssetParams in assets.js):
  *   per-asset override  >  FEES / "fees" by venue  >  FEE_PCT  >  fee reported by the exchange
  *   >  built-in table below  >  0.1 %
- * Stocks use STOCK_FEE_PCT (Alpaca is commission free; tiny regulatory fees on sells are ignored).
+ * Forex (OANDA) charges no commission: each fill pays half the live bid/ask spread instead.
+ * Stocks use STOCK_FEE_PCT (Alpaca charges no commission) plus the US regulatory fees on sells below.
  */
 
 // Approximate public base-tier TAKER fees (fraction of the trade value). Your real fee depends on your
@@ -20,6 +21,7 @@ export const VENUE_TAKER_FEES = {
   bitget: 0.001,
   gate: 0.002,
   alpaca: 0,
+  oanda: 0.00007, // no commission; half a typical EUR/USD spread (about 1.4 pips) per fill until the live spread is known
 };
 
 const learned = new Map();
@@ -34,12 +36,25 @@ export function feeFor(asset, fallback = 0.001) {
   return VENUE_TAKER_FEES[asset.venue] ?? fallback;
 }
 
-/** Where the fee comes from, for display: 'exchange' | 'table' | 'default'. */
+/** Where the fee comes from, for display: 'exchange' | 'spread' | 'table' | 'default'. */
 export function feeSource(asset) {
-  if (learned.has(asset.id)) return 'exchange';
+  if (learned.has(asset.id)) return asset.type === 'forex' ? 'spread' : 'exchange';
   return VENUE_TAKER_FEES[asset.venue] !== undefined ? 'table' : 'default';
 }
 
 export function clearLearnedFees() {
   learned.clear();
+}
+
+/**
+ * US regulatory fees Alpaca passes on for stock SELLS (buys pay none):
+ *  - SEC Section 31 fee: a fraction of the sale value (USD 20.60 per million since April 2026)
+ *  - FINRA trading activity fee (TAF): per share sold, capped per trade (2026: USD 0.000195, max USD 9.79)
+ * Each is rounded up to the next cent, with a one-cent minimum. Override with STOCK_SEC_FEE_PCT,
+ * STOCK_TAF_PER_SHARE and STOCK_TAF_MAX when the rates change.
+ */
+export function regulatorySellFee(qty, price, { secPct = 0, tafPerShare = 0, tafMax = Infinity } = {}) {
+  if (!(qty > 0) || !(price > 0)) return 0;
+  const cents = (v) => (v > 0 ? Math.max(0.01, Math.ceil(v * 100 - 1e-9) / 100) : 0);
+  return cents(qty * price * secPct) + cents(Math.min(qty * tafPerShare, tafMax));
 }

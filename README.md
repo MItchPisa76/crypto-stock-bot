@@ -40,6 +40,7 @@ Then open **http://localhost:3000**. One command does everything; `npm start` al
 - Light and dark themes; works on a phone. If you set `DASHBOARD_TOKEN`, the dashboard asks for it once.
 - **Refresh rate** (top bar, `REFRESH_SECONDS`, or `POST /api/settings {"refreshSeconds": 2}`): how often the live price, account value and stops update. Binance streams the forming candle; other exchanges and Alpaca are polled (at least every 3 seconds). Stops and targets are checked on every update; buy and sell signals still use closed candles only.
 - **Add / remove assets** with the Add asset button (exchange + pair, or a stock ticker). The list is saved in `data/assets.json`; delete that file to go back to `ASSETS`.
+- **Survives restarts.** Cash, open positions, trade history, the account chart, risk limits (peak, today's start, a halt) and your dashboard settings are saved in `data/state.json` a moment after every change and on shutdown. On the next start the bot picks up where it left off, starts trading again if it was running, and checks open positions' stop-loss / take-profit against the candles that closed while it was off. Pending approvals are not kept. Delete `data/state.json` (or set `STATE_FILE`) to start over with a fresh account. Demo mode never saves.
 - **Fees** are shown in the summary, per trade and in Settings.
 
 ## Behavior, risk and leverage (new)
@@ -51,10 +52,10 @@ Then open **http://localhost:3000**. One command does everything; `npm start` al
 - `npm test` runs the unit tests.
 
 ### Commissions
-Every buy and sell pays a fee. The rate comes from, in order: a per-asset override, `FEES` (per exchange, e.g. `{"kraken":0.0026}`), `STOCK_FEE_PCT` for stocks, `FEE_PCT` if you set it, the fee the exchange reports, a built-in table of typical taker fees (Binance 0.1%, Kraken 0.26%, Coinbase 0.6% ...), else 0.1%. Alpaca stocks are commission free. Slippage (`SLIPPAGE_PCT`) is charged on top.
+Every buy and sell pays a fee. The rate comes from, in order: a per-asset override, `FEES` (per exchange, e.g. `{"kraken":0.0026}`), `STOCK_FEE_PCT` for stocks, `FEE_PCT` if you set it, the fee the exchange reports, a built-in table of typical taker fees (Binance 0.1%, Kraken 0.26%, Coinbase 0.6% ...), else 0.1%. Alpaca stocks are commission free, but sells pay the US regulatory fees Alpaca passes on: the SEC fee (`STOCK_SEC_FEE_PCT`, default 0.00206% of the sale) and the FINRA trading activity fee (`STOCK_TAF_PER_SHARE`, default $0.000195 per share, at most `STOCK_TAF_MAX` $9.79), each rounded up to the cent. Forex has no commission: each buy and sell pays half the live bid/ask spread OANDA reports (until the first price arrives, half a typical EUR/USD spread). Slippage (`SLIPPAGE_PCT`, or `FOREX_SLIPPAGE_PCT` for forex) is charged on top.
 
 ### Exchanges and stocks
-`ASSETS=binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL` - any [ccxt](https://github.com/ccxt/ccxt) exchange (Binance uses a real-time WebSocket, the others are polled) plus Alpaca stocks (market-hours aware, 1x only, no commission). Paper trading only needs public market data, so exchange keys are not required; Alpaca needs paper keys for its data API. An asset that fails to load is disabled without stopping the others.
+`ASSETS=binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL` - any [ccxt](https://github.com/ccxt/ccxt) exchange (Binance uses a real-time WebSocket, the others are polled) plus Alpaca stocks (market-hours aware, 1x only, no commission) and forex pairs from OANDA (`oanda:EUR/USD`, needs a free practice-account `OANDA_API_TOKEN`; no polling over the Friday 5 pm to Sunday 5 pm New York weekend; leverage works as for crypto). Paper trading only needs public market data, so exchange keys are not required; Alpaca needs paper keys for its data API. An asset that fails to load is disabled without stopping the others.
 
 ### Custom parameters
 - **Strategy**: `STRATEGY_TYPE` (sma/ema), fast/slow periods, `TREND_PERIOD` (EMA trend filter), `RSI_BUY_MAX`, `RSI_EXIT`, `EXIT_ON_CROSS`, `COOLDOWN_CANDLES`.
