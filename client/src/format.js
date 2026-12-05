@@ -1,0 +1,73 @@
+export const money = (v, d = 2) =>
+  v === null || v === undefined || Number.isNaN(v)
+    ? '–'
+    : Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })
+
+export const price = (v) => {
+  if (v === null || v === undefined || Number.isNaN(v)) return '–'
+  const a = Math.abs(v)
+  const d = a >= 1000 ? 2 : a >= 1 ? 3 : 6
+  return Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: d })
+}
+
+export const pct = (v, d = 2, sign = false) =>
+  v === null || v === undefined || Number.isNaN(v)
+    ? '–'
+    : `${sign && v > 0 ? '+' : ''}${Number(v).toFixed(d)}%`
+
+export const signedMoney = (v) =>
+  v === null || v === undefined ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${money(Math.abs(v))}`
+
+export const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '')
+
+export const clock = (ts) =>
+  ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '–'
+
+export const dateTime = (ts) =>
+  ts ? new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–'
+
+export const day = (ts) =>
+  ts ? new Date(ts).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '–'
+
+export const countdown = (ms) => {
+  if (ms <= 0) return '0:00'
+  const s = Math.floor(ms / 1000)
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+const VENUES = { binance: 'Binance', bybit: 'Bybit', okx: 'OKX', kraken: 'Kraken', coinbase: 'Coinbase', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca' }
+export const venueName = (v) => VENUES[v] || (v ? v[0].toUpperCase() + v.slice(1) : '')
+
+export const splitId = (id) => {
+  const i = id.indexOf(':')
+  return i < 0 ? { venue: '', symbol: id } : { venue: id.slice(0, i), symbol: id.slice(i + 1) }
+}
+
+export const REASONS = {
+  signal: 'Signal',
+  'stop-loss': 'Stop-loss',
+  'take-profit': 'Take-profit',
+  'trailing-stop': 'Trailing stop',
+  liquidation: 'Liquidated',
+  panic: 'Stopped by you',
+  manual: 'Closed by you',
+  'end-of-test': 'End of test',
+}
+
+/** Pair raw buy/sell records into closed trades (newest first) and keep the open buys apart. */
+export function pairTrades(raw) {
+  const closed = []
+  const open = {}
+  for (const t of raw) {
+    if (t.side === 'buy') open[t.symbol] = t
+    else if (t.side === 'sell' && open[t.symbol]) {
+      const e = open[t.symbol]
+      closed.push({
+        symbol: t.symbol, entryTime: e.time, exitTime: t.time, entry: e.price, exit: t.price,
+        qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100, reason: t.reason, leverage: e.leverage,
+      })
+      delete open[t.symbol]
+    }
+  }
+  return closed.reverse()
+}

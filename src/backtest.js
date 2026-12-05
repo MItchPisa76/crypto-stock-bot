@@ -1,39 +1,163 @@
-import cryptoExchange from './exchange/crypto.js';
-import { BacktestEngine } from './backtest/engine.js';
+import fs from 'fs';
 import config from './config.js';
 import logger from './logger.js';
+import { parseAsset, getAssetParams } from './assets.js';
+import { timeframeToMs } from './utils/time.js';
+import { runBacktest } from './backtest/engine.js';
+import { DEFAULT_GRID, applyParams, optimize, parseGrid, walkForward } from './backtest/optimize.js';
+import {
+  DAY, cachePath, countGaps, downloadHistory, generateSynthetic, loadCandles, loadCsv, saveCandles,
+} from './backtest/data.js';
+import { printMetrics, printRanking, printWalkForward } from './backtest/report.js';
 
-async function runBacktest() {
-  const symbol = config.crypto.symbol;
-  const timeframe = config.crypto.timeframe;
-  const limit = 500;
+const HELP = `
+Usage: npm run backtest -- [options]
 
-  logger.info(`Starting backtest → ${symbol} ${timeframe} (${limit} candles)`);
+Data
+  --asset <venue:SYMBOL>   e.g. binance:BTC/USDT, bybit:ETH/USDT, alpaca:AAPL   (default: first asset in config)
+  --tf <timeframe>         5m, 15m, 1h, 4h, 1d ...                               (default: asset timeframe)
+  --days <n>               how much history to use                              (default: 730)
+  --download               (re)download history even if a cached copy exists
+  --download-only          just download and cache, then exit
+  --csv <file>             use your own CSV (timestamp,open,high,low,close[,volume])
+  --synthetic              generated random data - ONLY to test the tooling, not real performance
 
-  const candles = await cryptoExchange.fetchOHLCV(symbol, timeframe, limit);
-  logger.info(`Loaded ${candles.length} candles`);
+Modes (default = single backtest with the configured parameters)
+  --optimize               grid search on all data (in-sample: expect optimistic results)
+  --walkforward            grid search on train windows, measured on unseen test windows (recommended)
+  --grid "fastPeriod=5,9;slowPeriod=21,34;type=sma,ema;stopLossPct=0.02,0.04"
+  --objective <name>       sharpe | sortino | return | calmar | profitFactor        (default: sharpe)
+  --min-trades <n>         ignore parameter sets with fewer trades in training       (default: 10)
+  --train <days> --test <days>   walk-forward window sizes                          (default: 180 / 60)
 
-  const engine = new BacktestEngine({
-    initialCapital: 10_000,
-    commission: 0.001,
-    positionSizePct: 0.95,
-  });
+Overrides (also set per asset in bot.config.json)
+  --fast --slow --strategy-type --trend --rsi-buy-max --rsi-exit --cooldown
+  --stop --take-profit --trailing --risk-per-trade --leverage --fee --slippage --equity
+  --json <file>            save full results (metrics, trades, equity curve)
+`;
 
-  const results = engine.run(candles);
+function parseArgs(argv) {
+  const out = {};
+  for (let i = 0; i < argv.length; i++) {
+    if (!argv[i].startsWith('--')) continue;
+    const key = argv[i].slice(2);
+    const next = argv[i + 1];
+    if (next === undefined || next.startsWith('--')) out[key] = true;
+    else { out[key] = next; i++; }
+  }
+  return out;
+}
+const numArg = (v) => (v === undefined ? undefined : Number(v));
 
-  console.log('\n========== BACKTEST RESULTS ==========');
-  console.log(`Symbol:              ${symbol}`);
-  console.log(`Timeframe:           ${timeframe}`);
-  console.log(`Initial Capital:     $${results.initialCapital.toFixed(2)}`);
-  console.log(`Final Equity:        $${results.finalEquity.toFixed(2)}`);
-  console.log(`Total Return:        ${results.totalReturnPct.toFixed(2)}%`);
-  console.log(`Max Drawdown:        ${results.maxDrawdownPct.toFixed(2)}%`);
-  console.log(`Total Trades:        ${results.totalTrades}`);
-  console.log(`Win Rate:            ${results.winRatePct.toFixed(1)}%`);
-  console.log('======================================\n');
+async function loadData(args, asset, timeframe, days) {
+  if (args.synthetic) {
+    console.log('! SYNTHETIC random data: this only tests the tooling and says nothing about real markets.');
+    const n = Math.floor((days * DAY) / timeframeToMs(timeframe));
+    return generateSynthetic({ n, timeframe, seed: numArg(args.seed) || 1 });
+  }
+  if (args.csv) return loadCsv(args.csv);
+
+  const file = cachePath(asset, timeframe);
+  const since = Date.now() - days * DAY;
+  let candles = [];
+  if (!args.download && fs.existsSync(file)) {
+    candles = loadCandles(file);
+    const covers = candles.length && candles[0].timestamp <= since + 7 * DAY;
+    if (!covers) { console.log(`Cached data (${file}) does not cover ${days} days: downloading...`); candles = []; }
+  }
+  if (!candles.length) {
+    console.log(`Downloading ${asset.id} ${timeframe}, ${days} days...`);
+    try {
+      let last = 0;
+      candles = await downloadHistory(asset, timeframe, since, {
+        onProgress: (n) => { if (n - last >= 5000) { last = n; console.log(`  ${n} candles...`); } },
+      });
+    } catch (err) {
+      throw new Error(`Could not download data (${err.message}).\n  Run where the exchange is reachable, or use --csv <file>. (--synthetic only tests the tooling.)`);
+    }
+    if (!candles.length) throw new Error('The exchange returned no candles - check the symbol and timeframe.');
+    saveCandles(file, candles);
+    console.log(`Saved ${candles.length} candles to ${file}`);
+  }
+  return candles;
 }
 
-runBacktest().catch(err => {
-  logger.error(err.message);
+async function main() {
+  const args = parseArgs(process.argv.slice(2));
+  if (args.help) return console.log(HELP);
+  logger.silent = true; // we print our own output
+  config.crypto.testnet = false; // history must come from the real market, not the Binance testnet
+
+  const asset = parseAsset(args.asset || config.assets[0]);
+  const params = getAssetParams(asset);
+  const timeframe = args.tf || params.timeframe;
+  const days = numArg(args.days) || 730;
+
+  let candles = await loadData(args, asset, timeframe, days);
+  if (!args.csv && !args.synthetic) candles = candles.filter(c => c.timestamp >= Date.now() - days * DAY);
+  if (args['download-only']) return console.log('Done.');
+  if (candles.length < 200) throw new Error(`Only ${candles.length} candles: need at least 200 for a meaningful test.`);
+
+  const gaps = asset.type === 'crypto' ? countGaps(candles, timeframe) : 0;
+  console.log(`\n${asset.id} ${timeframe} | ${candles.length} candles | ${new Date(candles[0].timestamp).toISOString().slice(0, 10)} -> ${new Date(candles[candles.length - 1].timestamp).toISOString().slice(0, 10)}${gaps > 0 ? ` | ${gaps} missing candles` : ''}`);
+
+  // parameters: asset defaults < CLI overrides
+  const strategy = { ...params.strategy };
+  if (args['strategy-type']) strategy.type = args['strategy-type'];
+  if (args.fast) strategy.fastPeriod = numArg(args.fast);
+  if (args.slow) strategy.slowPeriod = numArg(args.slow);
+  if (args.trend !== undefined) strategy.trendPeriod = numArg(args.trend);
+  if (args['rsi-buy-max']) strategy.rsiBuyMax = numArg(args['rsi-buy-max']);
+  if (args['rsi-exit']) strategy.rsiExit = numArg(args['rsi-exit']);
+  if (args.cooldown !== undefined) strategy.cooldownCandles = numArg(args.cooldown);
+  const risk = { ...params.risk };
+  if (args.stop) risk.stopLossPct = numArg(args.stop);
+  if (args['take-profit'] !== undefined) risk.takeProfitPct = numArg(args['take-profit']);
+  if (args.trailing !== undefined) risk.trailingStopPct = numArg(args.trailing);
+  if (args['risk-per-trade']) risk.riskPerTradePct = numArg(args['risk-per-trade']);
+  if (args.fee !== undefined) risk.feePct = numArg(args.fee);
+  if (args.slippage !== undefined) risk.slippagePct = numArg(args.slippage);
+
+  const baseOpts = {
+    strategy, risk, timeframe, symbol: asset.symbol, assetType: asset.type,
+    leverage: numArg(args.leverage) || 1,
+    startingEquity: numArg(args.equity) || 10_000,
+  };
+  console.log(`Fees ${(risk.feePct * 100).toFixed(3)}% + slippage ${(risk.slippagePct * 100).toFixed(3)}% per fill | orders fill at the NEXT candle open | leverage ${asset.type === 'stock' ? 1 : baseOpts.leverage}x`);
+
+  const grid = args.grid ? parseGrid(args.grid) : DEFAULT_GRID;
+  const objective = args.objective || 'sharpe';
+  const minTrades = numArg(args['min-trades']) || 10;
+  let saved;
+
+  if (args.walkforward) {
+    const tfMs = timeframeToMs(timeframe);
+    const trainBars = Math.round(((numArg(args.train) || 180) * DAY) / tfMs);
+    const testBars = Math.round(((numArg(args.test) || 60) * DAY) / tfMs);
+    if (candles.length < trainBars + testBars) throw new Error('Not enough data for one train+test window: use more --days or smaller --train/--test.');
+    console.log(`Walk-forward: train ${args.train || 180}d / test ${args.test || 60}d, objective=${objective}, min trades ${minTrades}...`);
+    const wf = walkForward(candles, { grid, trainBars, testBars, objective, minTrades, baseOpts });
+    printWalkForward(wf);
+    saved = { mode: 'walkforward', summary: wf.summary, folds: wf.folds.map(({ oosEquity, ...f }) => f) };
+  } else if (args.optimize) {
+    const ranked = optimize(candles, grid, baseOpts, { objective, minTrades });
+    printRanking(ranked);
+    saved = { mode: 'optimize', ranked: ranked.slice(0, 50) };
+  } else {
+    const res = runBacktest(candles, baseOpts);
+    console.log(`Parameters: ${JSON.stringify(res.params.strategy)}\n            stop ${res.params.risk.stopLossPct} tp ${res.params.risk.takeProfitPct} trail ${res.params.risk.trailingStopPct} risk/trade ${res.params.risk.riskPerTradePct}`);
+    printMetrics(res.metrics, 'BACKTEST');
+    if (res.halted) console.log(`! trading was halted by the risk manager (${res.halted})`);
+    saved = { mode: 'single', ...res };
+  }
+
+  if (args.json) {
+    fs.writeFileSync(args.json, JSON.stringify(saved, null, 2));
+    console.log(`Saved ${args.json}`);
+  }
+}
+
+main().catch((err) => {
+  console.error(`\nError: ${err.message}`);
   process.exit(1);
 });
