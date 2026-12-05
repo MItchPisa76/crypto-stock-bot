@@ -120,6 +120,17 @@ app.post('/api/assets/remove', requireToken, (req, res) => {
   }
 });
 
+// Candle size per asset: {"id": "binance:BTC/USDT", "timeframe": "15m"} (null = back to the configured size)
+app.post('/api/assets/timeframe', requireToken, async (req, res) => {
+  try {
+    const timeframe = await trader.setTimeframe(String(req.body?.id || ''), req.body?.timeframe ?? null);
+    broadcastStatus();
+    res.json({ success: true, timeframe });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
 app.get('/api/trades', (req, res) => res.json(trader.executor.trades));
 
 // Runtime settings: behavior (auto|approve|signals) and leverage (clamped to the ceiling)

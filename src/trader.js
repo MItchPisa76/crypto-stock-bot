@@ -1,7 +1,7 @@
 import { SMA, EMA, RSI } from 'technicalindicators';
 import config from './config.js';
 import logger from './logger.js';
-import { getSettings, getRefreshOverride, snapshotSettings, restoreSettings } from './settings.js';
+import { getSettings, getRefreshOverride, snapshotSettings, restoreSettings, getTimeframeOverride, setTimeframeOverride } from './settings.js';
 import { parseAsset, parseAssets, getAssetParams } from './assets.js';
 import { saveStoredAssets } from './assetStore.js';
 import { loadState, saveState, backupState, STATE_FILE } from './stateStore.js';
@@ -541,6 +541,45 @@ export class Trader {
     return asset;
   }
 
+  /**
+   * Change one asset's candle size. Reloads its history at the new size and restarts its feed;
+   * on failure (e.g. the exchange does not offer that size) the old size is kept.
+   * Open positions, stops and targets are untouched. `tf` null goes back to the configured size.
+   */
+  async setTimeframe(id, tf) {
+    const st = this.state[id];
+    if (!st) throw new Error('Unknown asset');
+    const previous = getTimeframeOverride(id);
+    setTimeframeOverride(st.asset, tf); // validates
+    const next = getAssetParams(st.asset).timeframe;
+    if (next === st.timeframe) { this.saveSoon(); this.#emit(); return next; }
+
+    const old = { timeframe: st.timeframe, tfMs: st.tfMs, closes: st.closes, priceHistory: st.priceHistory, lastTs: st.lastTs, candleCount: st.candleCount, cooldownUntil: st.cooldownUntil, lastSignal: st.lastSignal };
+    const wasFeeding = !!st.feed;
+    if (st.feed) { st.feed.clearCallbacks(); st.feed.stop(); st.feed = null; }
+    st.timeframe = next;
+    st.tfMs = timeframeToMs(next);
+    st.lastSignal = 'hold';
+    st.candleCount = 0;
+    st.cooldownUntil = 0;
+    for (const [pid, p] of this.pending) if (p.symbol === id) this.pending.delete(pid); // signals from the old candles
+    try {
+      if (this.running) await this.#bootstrap(id);
+      else { st.closes = []; st.priceHistory = []; st.lastTs = 0; }
+      st.error = null;
+    } catch (err) {
+      Object.assign(st, old);
+      setTimeframeOverride(st.asset, previous);
+      if (wasFeeding) this.#startFeed(st.asset);
+      throw new Error(`Could not switch ${id} to ${next} candles: ${err.message}`);
+    }
+    if (this.running) this.#startFeed(st.asset);
+    logger.info(`[${id}] candles changed from ${old.timeframe} to ${next}`);
+    this.saveSoon();
+    this.#emit();
+    return next;
+  }
+
   removeAsset(id) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
@@ -552,6 +591,7 @@ export class Trader {
     this.assets = this.assets.filter(a => a.id !== id);
     this.symbols = this.symbols.filter(s => s !== id);
     for (const [pid, p] of this.pending) if (p.symbol === id) this.pending.delete(pid);
+    setTimeframeOverride(st.asset, null);
     this.#persistAssets();
     logger.info(`[${id}] removed`);
     this.#emit();
@@ -611,6 +651,7 @@ export class Trader {
       demo: this.demo,
       refreshSeconds: settings.refreshSeconds,
       refreshOptions: settings.refreshOptions,
+      timeframeOptions: settings.timeframeOptions[st.asset.type] || settings.timeframeOptions.crypto,
       updatedAt: st.lastTickAt || st.lastCandleTime,
       startingEquity: this.executor.startingEquity,
       restored: this.restored,

@@ -1,6 +1,6 @@
 import ccxt from 'ccxt';
 import config from './config.js';
-import { getRiskOverrides, getRefreshOverride } from './settings.js';
+import { getRiskOverrides, getRefreshOverride, getTimeframeOverride } from './settings.js';
 import { feeFor, feeSource } from './fees.js';
 
 const STOCK_VENUE = 'alpaca';
@@ -74,7 +74,8 @@ export function getAssetParams(asset) {
   const defaultTf = asset.type === 'stock' ? config.stocks.timeframe : asset.type === 'forex' ? config.forex.timeframe : config.crypto.timeframe;
   const { fee, source } = resolveFee(asset, ov);
   return {
-    timeframe: ov.timeframe || defaultTf,
+    // runtime setting (dashboard) > per-asset override > default
+    timeframe: getTimeframeOverride(asset.id) || ov.timeframe || defaultTf,
     strategy: { ...config.strategy, ...(ov.strategy || {}) },
     risk: {
       ...config.risk,
