@@ -250,3 +250,10 @@ table.pick tbody tr[aria-selected='true'] td { background: var(--panel-2); }
 table.pick tbody tr[aria-selected='true'] td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
 table.pick tbody tr:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
 table.pick tr.muted td { color: var(--ink-2); }
+
+/* email alerts */
+.check { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 14px; cursor: pointer; }
+.check input { accent-color: var(--ink); width: 16px; height: 16px; }
+.choice--off { opacity: .55; }
+.choice + .group__hint { margin-top: 10px; }
+.snippet { margin: 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel-2); font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }

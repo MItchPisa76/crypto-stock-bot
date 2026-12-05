@@ -11,9 +11,23 @@ import { strategySignal, warmupFor, indicatorLines, describeStrategy } from './s
 import PaperExecutor from './executor/paper.js';
 import { RiskManager } from './risk/riskManager.js';
 import { LiveDesk } from './live/liveDesk.js';
+import { EmailNotifier } from './notify/email.js';
 import { timeframeToMs } from './utils/time.js';
 
 const MAX_HISTORY = 200;
+
+const fmtPrice = (p) => (p >= 1000 ? p.toLocaleString('en-US', { maximumFractionDigits: 2 }) : p >= 1 ? p.toFixed(p >= 100 ? 2 : 4) : p.toPrecision(4));
+const REASON_TEXT = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit': 'take-profit', 'trailing-stop': 'trailing stop', liquidation: 'liquidation', manual: 'closed by you', panic: 'close everything', external: 'sold outside the bot' };
+
+/** Email text for one executed trade. */
+function tradeAlert(t, asset) {
+  const pair = asset?.symbol || t.symbol.split(':').slice(1).join(':');
+  const where = `${asset?.venue || t.symbol.split(':')[0]}, ${t.live ? 'REAL MONEY' : 'paper'}`;
+  const qty = Number(t.qty.toPrecision(6));
+  if (t.side === 'buy') return { short: `Bought ${pair}`, line: `Bought ${qty} ${pair} at ${fmtPrice(t.price)} (${where}).` };
+  const pnl = `${t.pnl >= 0 ? '+' : '-'}${Math.abs(t.pnl).toFixed(2)}`;
+  return { short: `Sold ${pair} ${pnl}`, line: `Sold ${qty} ${pair} at ${fmtPrice(t.price)}: ${REASON_TEXT[t.reason] || t.reason}, profit ${pnl} (${where}).` };
+}
 const MAX_ASSETS = 30;
 
 
@@ -29,6 +43,7 @@ export class Trader {
     risk = new RiskManager(),
     live = new LiveDesk(),
     demo = config.demo,
+    notifier = new EmailNotifier({ demo }),
     persist = !demo, // save and restore the account in data/state.json (never for demo data)
     stateFile = STATE_FILE,
   } = {}) {
@@ -42,6 +57,8 @@ export class Trader {
     this.risk = risk;
     this.live = live; // real-money positions (assets switched on in the dashboard)
     this.live.onChange = () => { this.saveSoon(); this.#emitSoon(true); };
+    this.notifier = notifier; // email alerts (off unless SMTP is set up)
+    this.seenTrades = new WeakSet(); // trades already emailed (or from before this start)
     this.liveTimer = null;
 
     this.running = false;
@@ -58,6 +75,7 @@ export class Trader {
     this.resumeFrom = {}; // asset id -> last candle handled before the restart
 
     if (persist) this.#restore(assets);
+    for (const t of this.getTrades()) this.seenTrades.add(t);
     for (const asset of this.assets) this.#initState(asset);
   }
 
@@ -177,6 +195,7 @@ export class Trader {
 
   #emit() {
     this.lastEmitAt = Date.now();
+    this.#emailNewTrades();
     this.saveSoon();
     for (const cb of this.listeners) {
       try { cb(); } catch (err) { logger.error(`listener error: ${err.message}`); }
@@ -275,6 +294,7 @@ export class Trader {
       }
     }
     clearTimeout(this.emitTimer);
+    this.notifier.stop?.();
     clearInterval(this.liveTimer);
     this.liveTimer = null;
     this.emitTimer = null;
@@ -402,6 +422,17 @@ export class Trader {
     this.#emit();
   }
 
+  /** Email every buy and sell (paper or real, signal or stop) that happened since the last check. */
+  #emailNewTrades() {
+    for (const list of [this.executor.trades, this.live.trades]) {
+      for (let i = list.length - 1; i >= 0 && !this.seenTrades.has(list[i]); i--) {
+        const t = list[i];
+        this.seenTrades.add(t);
+        this.notifier.notify('trade', tradeAlert(t, this.state[t.symbol]?.asset));
+      }
+    }
+  }
+
   #onSignal(id, side, price, params) {
     const st = this.state[id];
     const behavior = getSettings().behavior;
@@ -424,6 +455,8 @@ export class Trader {
 
     if (behavior === 'signals') {
       logger.info(`[SIGNAL ONLY] ${side.toUpperCase()} ${id} @ ${price.toFixed(4)}`);
+      const pair = st.asset.symbol;
+      this.notifier.notify('signal', { short: `${side.toUpperCase()} signal ${pair}`, line: `${side === 'buy' ? 'Buy' : 'Sell'} signal for ${pair} (${st.asset.venue}) at ${fmtPrice(price)}, ${describeStrategy(params.strategy).label.toLowerCase()}. Alerts only: the bot did not trade.` });
       return;
     }
     if (behavior === 'auto') {
@@ -440,6 +473,7 @@ export class Trader {
       createdAt: Date.now(),
       expiresAt: Date.now() + config.risk.pendingTtlMs,
     });
+    this.notifier.notify('approval', { short: `Approve ${side.toUpperCase()} ${st.asset.symbol}?`, line: `${side === 'buy' ? 'Buy' : 'Sell'} ${st.asset.symbol} (${st.asset.venue}) at ${fmtPrice(price)} is waiting for your approval${this.live.isLive(id) ? ' (real money)' : ''}. It expires in ${Math.round(config.risk.pendingTtlMs / 60000)} minutes.` });
     logger.info(`[APPROVAL NEEDED] #${pid} ${side.toUpperCase()} ${id} @ ${price.toFixed(4)} (expires in ${Math.round(config.risk.pendingTtlMs / 60000)} min)`);
   }
 
@@ -745,6 +779,7 @@ export class Trader {
       priceHistory: st.priceHistory.slice(-150),
       equityHistory: this.equityHistory.slice(-150),
       demo: this.demo,
+      email: this.notifier.status(),
       refreshSeconds: settings.refreshSeconds,
       refreshOptions: settings.refreshOptions,
       timeframeOptions: settings.timeframeOptions[st.asset.type] || settings.timeframeOptions.crypto,

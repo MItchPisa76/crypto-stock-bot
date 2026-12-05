@@ -211,6 +211,8 @@ export default function App() {
                   busy={busy}
                   onBehavior={setBehavior}
                   onStrategy={setStrategy}
+                  onEmail={(patch) => act(patch.on === false ? 'Email alerts off' : patch.on ? 'Email alerts on' : null, () => api.post('/api/settings', { email: patch }))}
+                  onTestEmail={() => act(`Test email sent to ${status.email?.to}`, () => api.post('/api/email/test'))}
                   onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
                   onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}

@@ -2,6 +2,7 @@ import config from './config.js';
 import { STRATEGY_NAMES } from './strategy/index.js';
 
 const BEHAVIORS = ['auto', 'approve', 'signals'];
+const EMAIL_EVENTS = ['signal', 'approval', 'trade'];
 const REFRESH_OPTIONS = [1, 2, 5, 15, 30, 60];
 // Candle sizes offered per asset type (an exchange may still refuse one, e.g. Coinbase has no 4h)
 const TIMEFRAME_OPTIONS = {
@@ -42,6 +43,7 @@ const settings = {
   refreshSeconds: null, // null = use REFRESH_SECONDS / per-asset value
   timeframes: {}, // asset id -> candle size chosen in the dashboard
   strategies: {}, // asset id -> strategy name chosen in the dashboard
+  email: { on: config.email.on, events: EMAIL_EVENTS.filter(e => config.email.events.includes(e)) },
 };
 
 export function getSettings() {
@@ -55,6 +57,8 @@ export function getSettings() {
     timeframes: { ...settings.timeframes },
     strategies: { ...settings.strategies },
     strategyNames: STRATEGY_NAMES,
+    email: { on: settings.email.on, events: [...settings.email.events] },
+    emailEvents: EMAIL_EVENTS,
     leverageCeiling: config.risk.leverageCeiling,
     behaviors: BEHAVIORS,
     riskLimits: RISK_LIMITS,
@@ -114,6 +118,15 @@ export function updateSettings(patch = {}) {
       settings.refreshSeconds = n;
     }
   }
+  if (patch.email !== undefined) {
+    const e = patch.email;
+    if (e === null || typeof e !== 'object') throw new Error('email must be an object');
+    if (e.on !== undefined) settings.email.on = !!e.on;
+    if (e.events !== undefined) {
+      if (!Array.isArray(e.events) || e.events.some(x => !EMAIL_EVENTS.includes(x))) throw new Error(`email.events must be a list of: ${EMAIL_EVENTS.join(', ')}`);
+      settings.email.events = EMAIL_EVENTS.filter(x => e.events.includes(x));
+    }
+  }
   if (patch.risk !== undefined) {
     if (patch.risk === null || typeof patch.risk !== 'object') throw new Error('risk must be an object');
     for (const [key, value] of Object.entries(patch.risk)) {
@@ -130,7 +143,7 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies } };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] } };
 }
 
 /** Re-apply saved settings; anything no longer valid (e.g. a lower leverage ceiling) is clamped or dropped. */
@@ -142,6 +155,7 @@ export function restoreSettings(s = {}) {
   for (const [k, v] of Object.entries(s.riskOverrides || {})) tryApply({ risk: { [k]: v } });
   for (const [id, tf] of Object.entries(s.timeframes || {})) if (typeof tf === 'string') settings.timeframes[id] = tf;
   for (const [id, n] of Object.entries(s.strategies || {})) if (STRATEGY_NAMES.includes(n)) settings.strategies[id] = n;
+  if (s.email) tryApply({ email: { on: s.email.on, events: Array.isArray(s.email.events) ? s.email.events.filter(x => EMAIL_EVENTS.includes(x)) : undefined } });
 }
 
 export { settings };
