@@ -39,6 +39,7 @@
 }
 .seg button[aria-checked='true'] { background: var(--btn); color: var(--btn-ink); }
 .seg button:hover:not([aria-checked='true']) { color: var(--ink); }
+.seg--small button { padding: 3px 8px; font-size: 12px; }
 
 .hold {
   position: relative; overflow: hidden; border: 1px solid var(--loss); color: var(--loss); background: transparent;

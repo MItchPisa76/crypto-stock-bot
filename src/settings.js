@@ -2,6 +2,12 @@ import config from './config.js';
 
 const BEHAVIORS = ['auto', 'approve', 'signals'];
 const REFRESH_OPTIONS = [1, 2, 5, 15, 30, 60];
+// Candle sizes offered per asset type (an exchange may still refuse one, e.g. Coinbase has no 4h)
+const TIMEFRAME_OPTIONS = {
+  crypto: ['1m', '5m', '15m', '30m', '1h', '4h', '1d'],
+  stock: ['1m', '5m', '15m', '30m', '1h', '1d'],
+  forex: ['1m', '5m', '15m', '30m', '1h', '4h', '1d'],
+};
 const REFRESH_MIN = 1;
 const REFRESH_MAX = 300;
 
@@ -33,6 +39,7 @@ const settings = {
   leverage: clampLeverage(config.risk.leverage),
   riskOverrides: {},
   refreshSeconds: null, // null = use REFRESH_SECONDS / per-asset value
+  timeframes: {}, // asset id -> candle size chosen in the dashboard
 };
 
 export function getSettings() {
@@ -42,6 +49,8 @@ export function getSettings() {
     riskOverrides: { ...settings.riskOverrides },
     refreshSeconds: settings.refreshSeconds ?? config.refreshSeconds,
     refreshOptions: REFRESH_OPTIONS,
+    timeframeOptions: TIMEFRAME_OPTIONS,
+    timeframes: { ...settings.timeframes },
     leverageCeiling: config.risk.leverageCeiling,
     behaviors: BEHAVIORS,
     riskLimits: RISK_LIMITS,
@@ -51,6 +60,20 @@ export function getSettings() {
 /** Runtime refresh override in seconds, or null when the user has not changed it. */
 export function getRefreshOverride() {
   return settings.refreshSeconds;
+}
+
+/** Candle size chosen in the dashboard for one asset, or null. */
+export function getTimeframeOverride(id) {
+  return settings.timeframes[id] ?? null;
+}
+
+/** Set (or with null, clear) an asset's candle size. Throws on a size not offered for its type. */
+export function setTimeframeOverride(asset, tf) {
+  if (tf === null || tf === undefined) { delete settings.timeframes[asset.id]; return null; }
+  const options = TIMEFRAME_OPTIONS[asset.type] || TIMEFRAME_OPTIONS.crypto;
+  if (!options.includes(tf)) throw new Error(`Candle size must be one of: ${options.join(', ')}`);
+  settings.timeframes[asset.id] = tf;
+  return tf;
 }
 
 export function getRiskOverrides() {
@@ -91,7 +114,7 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes } };
 }
 
 /** Re-apply saved settings; anything no longer valid (e.g. a lower leverage ceiling) is clamped or dropped. */
@@ -101,6 +124,7 @@ export function restoreSettings(s = {}) {
   if (s.leverage !== undefined) tryApply({ leverage: s.leverage });
   if (s.refreshSeconds !== undefined) tryApply({ refreshSeconds: s.refreshSeconds });
   for (const [k, v] of Object.entries(s.riskOverrides || {})) tryApply({ risk: { [k]: v } });
+  for (const [id, tf] of Object.entries(s.timeframes || {})) if (typeof tf === 'string') settings.timeframes[id] = tf;
 }
 
 export { settings };

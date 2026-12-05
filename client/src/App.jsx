@@ -29,7 +29,7 @@ export default function App() {
   const [theme, setTheme] = useLocalState('bot-theme', '')
   const [restoredSeen, setRestoredSeen] = useLocalState('bot-restored-seen', 0)
   const { status, online } = useLiveStatus(selected || undefined)
-  const assetKey = status?.symbols?.map((s) => s.symbol).join(',') || ''
+  const assetKey = status?.symbols?.map((s) => `${s.symbol}@${s.timeframe}`).join(',') || ''
   const config = useConfig(assetKey)
   const rawTrades = useTrades(status?.totalTrades)
   const now = useNow(1000)
@@ -162,6 +162,17 @@ export default function App() {
               <h2 className="board__title">{pair}</h2>
               <span className="board__price">{price(status.lastPrice)}</span>
               <span style={{ color: 'var(--ink-2)', fontSize: 13 }}>{venueName(venue)}, {status.timeframe} candles</span>
+              {status.timeframeOptions && (
+                <div className="seg seg--small" role="radiogroup" aria-label="Candle size">
+                  {status.timeframeOptions.map((tf) => (
+                    <button
+                      key={tf} type="button" role="radio" aria-checked={status.timeframe === tf} disabled={busy}
+                      title={`Use ${tf} candles for ${pair}`}
+                      onClick={() => status.timeframe !== tf && act(`${pair} now uses ${tf} candles`, () => api.post('/api/assets/timeframe', { id: status.symbol, timeframe: tf }))}
+                    >{tf}</button>
+                  ))}
+                </div>
+              )}
               {updatedAgo !== null && <span className="board__age" title="Time since the last price update">Updated {updatedAgo < 2 ? 'just now' : `${updatedAgo}s ago`}</span>}
               <button className="btn btn--small btn--quiet" onClick={() => setRemoving(true)}>Remove from list</button>
               <div className="legend" aria-hidden="true">

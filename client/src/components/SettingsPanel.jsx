@@ -112,7 +112,7 @@ export default function SettingsPanel({ status, config, asset, onBehavior, onLev
         {asset && (
           <>
             <h3 className="group__title">{symbol} strategy</h3>
-            <p className="group__hint">{venueName(venue)}, {asset.timeframe} candles. Change these in bot.config.json or your .env file, then restart.</p>
+            <p className="group__hint">{venueName(venue)}, {asset.timeframe} candles (change the size above the chart). Change the rest in bot.config.json or your .env file, then restart.</p>
             <dl className="params">
               <dt>Averages</dt><dd>{strat.type.toUpperCase()}, fast {strat.fastPeriod} and slow {strat.slowPeriod}</dd>
               <dt>Trend filter</dt><dd>{strat.trendPeriod ? `Only buy above the ${strat.trendPeriod}-candle trend` : 'Off'}</dd>
