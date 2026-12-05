@@ -1,0 +1,69 @@
+import { runBacktest } from './engine.js';
+import { STRATEGIES, STRATEGY_NAMES, describeStrategy, warmupFor } from '../strategy/index.js';
+
+/** Keep at most `max` points of an equity curve (for the dashboard). */
+function thin(curve, max = 300) {
+  if (curve.length <= max) return curve;
+  const step = curve.length / max;
+  const out = [];
+  for (let i = 0; i < max; i++) out.push(curve[Math.floor(i * step)]);
+  out.push(curve[curve.length - 1]);
+  return out;
+}
+
+/**
+ * Run every strategy on the same candles with the same costs and risk settings.
+ * Each one is measured on the whole period and, separately, on the most recent third
+ * (with the earlier candles as warm-up): a strategy that only worked long ago shows up there.
+ * Note: settings are each strategy's own defaults/config, not tuned - use --walkforward for that.
+ */
+export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAMES } = {}) {
+  const n = candles.length;
+  const recentFrom = Math.floor((n * 2) / 3);
+  const rows = names.map((name) => {
+    const strategy = { ...(baseOpts.strategy || {}), name };
+    const full = runBacktest(candles, { ...baseOpts, strategy });
+    const recent = runBacktest(candles, { ...baseOpts, strategy, tradeFrom: Math.max(recentFrom, Math.min(n - 1, warmupFor(strategy))) });
+    const d = describeStrategy(strategy);
+    return {
+      name, label: d.label,
+      metrics: full.metrics,
+      recent: recent.metrics,
+      halted: full.halted,
+      equityCurve: thin(full.equityCurve),
+    };
+  });
+  const best = rows
+    .filter(r => r.metrics.trades >= 5 && r.metrics.totalReturnPct > 0)
+    .sort((a, b) => (b.metrics.sharpe ?? -Infinity) - (a.metrics.sharpe ?? -Infinity))[0];
+  const notes = [];
+  if (!best) notes.push(rows.some(r => r.metrics.trades >= 5) ? 'No strategy made money over this period.' : 'No strategy made at least 5 trades: use more history or smaller candles.');
+  for (const r of rows) {
+    if (r.halted) notes.push(`${r.label} stopped trading when the ${r.halted === 'max-drawdown' ? 'drawdown limit (MAX_DRAWDOWN_PCT)' : 'daily loss limit (MAX_DAILY_LOSS_PCT)'} was hit, so its result covers only part of the period.`);
+  }
+  for (const r of rows) {
+    if (r.metrics.totalReturnPct > 0 && r.recent.totalReturnPct < 0) notes.push(`${r.label} made money over the whole period but lost in the most recent third.`);
+  }
+  if (rows.every(r => r.metrics.totalReturnPct < r.metrics.buyHoldReturnPct)) notes.push('Simply buying and holding beat every strategy over this period.');
+  notes.push('Each strategy uses its default settings. A walk-forward test (npm run walkforward) tunes them on past data and checks them on unseen data.');
+  return {
+    mode: 'compare',
+    from: candles[0]?.timestamp, to: candles[n - 1]?.timestamp, candles: n,
+    recentFrom: candles[recentFrom]?.timestamp,
+    buyHoldReturnPct: rows[0]?.metrics.buyHoldReturnPct ?? null,
+    best: best?.name ?? null,
+    rows, notes,
+  };
+}
+
+export { STRATEGIES };
+
+/** compareStrategies in a worker thread (used by the server). */
+export function compareInWorker(candles, baseOpts) {
+  return import('worker_threads').then(({ Worker }) => new Promise((resolve, reject) => {
+    const w = new Worker(new URL('./compareWorker.js', import.meta.url), { workerData: { candles, baseOpts } });
+    w.once('message', (m) => (m.ok ? resolve(m.result) : reject(new Error(m.message))));
+    w.once('error', reject);
+    w.once('exit', (code) => code !== 0 && reject(new Error(`Comparison stopped (code ${code})`)));
+  }));
+}

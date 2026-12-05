@@ -241,3 +241,12 @@ dialog input[type='password'], dialog input[type='text'] { width: 100%; padding:
 .form-error { color: var(--loss, #b3261e); font-size: 13px; margin: 0; }
 .addasset + .dialog__actions, .addasset ~ .dialog__actions { margin-top: 18px; }
 dialog .addasset { margin-bottom: 18px; }
+
+/* strategy comparison */
+.compare { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); }
+.compare > div:first-child { flex: 1 1 280px; }
+table.pick tbody tr[aria-selected] { cursor: pointer; }
+table.pick tbody tr[aria-selected='true'] td { background: var(--panel-2); }
+table.pick tbody tr[aria-selected='true'] td:first-child { box-shadow: inset 3px 0 0 var(--ink); }
+table.pick tbody tr:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+table.pick tr.muted td { color: var(--ink-2); }

@@ -8,7 +8,7 @@ Starts in pure paper/simulation mode. Designed so you can later switch to live w
 - Real-time WebSocket klines (Binance)
 - Heartbeat + stale connection monitoring
 - Paper trading executor
-- SMA Crossover strategy
+- Three strategies, chosen per asset: follow the trend (moving-average crossover), breakout, buy dips
 - **Web Dashboard** (React + dark mode) with Start/Stop and live status
 - Custom JavaScript backtester
 
@@ -35,7 +35,8 @@ Then open **http://localhost:3000**. One command does everything; `npm start` al
 - **Approval tickets**: in "Ask first" mode each buy or sell waits for you, with a countdown and a warning if the price moved since the signal.
 - **Controls**: Auto / Ask first / Alerts only, leverage (up to your ceiling), start/stop, close a single position, and a hold-to-confirm button that closes everything and halts trading.
 - **Settings**: risk limits as sliders (position size, stop-loss, take-profit, trailing stop, daily loss and drawdown limits) that apply immediately, with reset to the default.
-- **Backtest results**: drop the file made by `npm run backtest -- ... --json result.json` to see metrics, the equity curve with drawdown, trades and walk-forward windows.
+- **Backtest results**: **Compare strategies** runs every strategy on the selected asset's past prices (3 months, 1 year or 2 years at its candle size) and shows return, the most recent third, worst drop, trades, win rate and Sharpe next to buy and hold, the equity curve of each, and a button to use one. You can also drop the file made by `npm run backtest -- ... --json result.json` to see metrics, the equity curve with drawdown, trades and walk-forward windows.
+- **Strategy per asset** (Settings tab, or `POST /api/assets/strategy {"id": "binance:BTC/USDT", "name": "breakout"}`): see [Strategies](#strategies). Saved across restarts; `null` goes back to `STRATEGY`. An open position is kept and closed by the new strategy's rules or its stops; pending approvals for that asset are dropped.
 - The version (from `package.json`, shown next to the title) appears in the top bar; if the dashboard was built for an older version than the running bot it shows "Rebuild needed".
 - Light and dark themes; works on a phone. If you set `DASHBOARD_TOKEN`, the dashboard asks for it once.
 - **Candle size** (buttons above the chart, or `POST /api/assets/timeframe {"id": "binance:BTC/USDT", "timeframe": "15m"}`): 1m, 5m, 15m, 30m, 1h, 4h or 1d per asset. The bot reloads that asset's history at the new size; signals use the new candles, open positions and their stops are kept. The choice is saved across restarts and beats `TIMEFRAME` and per-asset overrides; `null` goes back to the configured size.
@@ -58,8 +59,19 @@ Every buy and sell pays a fee. The rate comes from, in order: a per-asset overri
 ### Exchanges and stocks
 `ASSETS=binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL` - any [ccxt](https://github.com/ccxt/ccxt) exchange (Binance uses a real-time WebSocket, the others are polled) plus Alpaca stocks (market-hours aware, 1x only, no commission) and forex pairs from OANDA (`oanda:EUR/USD`, needs a free practice-account `OANDA_API_TOKEN`; no polling over the Friday 5 pm to Sunday 5 pm New York weekend; leverage works as for crypto). Paper trading only needs public market data, so exchange keys are not required; Alpaca needs paper keys for its data API. An asset that fails to load is disabled without stopping the others.
 
+### Strategies
+All three read closed candles only, are long only, and use the same stop-loss, take-profit, trailing stop and position sizing. Pick one with `STRATEGY` (default `crossover`), per asset in `bot.config.json` (`"strategy": {"name": "dip"}`), or in the dashboard.
+
+| Name | Buys | Sells | Good at | Weak at |
+|---|---|---|---|---|
+| `crossover` (follow the trend) | the fast average crosses above the slow one | the cross back (or RSI exit) | long trends | sideways markets: many small losses |
+| `breakout` | the close is above the highest close of the last `BREAKOUT_ENTRY` (20) candles, optionally only above EMA(`BREAKOUT_TREND`) | the close is below the lowest close of the last `BREAKOUT_EXIT` (10) | big moves | false breakouts; wins rarely |
+| `dip` (buy dips) | in an uptrend (above EMA(`DIP_TREND`), 200), RSI(`DIP_RSI_PERIOD`, 2) at or below `DIP_BUY_BELOW` (10) | RSI reaches `DIP_SELL_ABOVE` (70) or the close is above SMA(`DIP_EXIT_PERIOD`, 5) | rising markets with pullbacks | crashes; small frequent gains, rare large losses |
+
+None of them is guaranteed to make money. Compare them on your own history (dashboard or `npm run compare`) and check a walk-forward test before trusting one.
+
 ### Custom parameters
-- **Strategy**: `STRATEGY_TYPE` (sma/ema), fast/slow periods, `TREND_PERIOD` (EMA trend filter), `RSI_BUY_MAX`, `RSI_EXIT`, `EXIT_ON_CROSS`, `COOLDOWN_CANDLES`.
+- **Strategy**: `STRATEGY` (crossover/breakout/dip). Crossover: `STRATEGY_TYPE` (sma/ema), fast/slow periods, `TREND_PERIOD` (EMA trend filter), `RSI_BUY_MAX`, `RSI_EXIT`, `EXIT_ON_CROSS`. Breakout: `BREAKOUT_ENTRY`, `BREAKOUT_EXIT`, `BREAKOUT_TREND`. Dip: `DIP_TREND`, `DIP_RSI_PERIOD`, `DIP_BUY_BELOW`, `DIP_SELL_ABOVE`, `DIP_EXIT_PERIOD`. All: `COOLDOWN_CANDLES`.
 - **Risk**: risk per trade, stop-loss, take-profit, `TRAILING_STOP_PCT`, max open positions, daily loss / drawdown limits, fees, slippage.
 - **Per asset**: copy `bot.config.example.json` to `bot.config.json` (or use `ASSET_OVERRIDES` JSON) to give each asset its own timeframe, strategy and risk values.
 - **While running**: `POST /api/settings {"risk": {"stopLossPct": 0.03, "trailingStopPct": 0.02}}` (validated ranges; `null` resets a value). Runtime values override file/env values for new positions.
@@ -90,18 +102,26 @@ npm run backtest -- --asset binance:BTC/USDT --tf 1h --days 730
 # grid search on all data (in-sample: optimistic by construction)
 npm run backtest -- --asset bybit:ETH/USDT --tf 1h --optimize --grid "fastPeriod=5,9,13;slowPeriod=21,34,55;type=sma,ema;stopLossPct=0.02,0.04"
 
+# compare every strategy on the same data (whole period and the most recent third, vs buy and hold)
+npm run compare -- --asset binance:BTC/USDT --tf 1h --days 730
+
+# test or tune one strategy (the walk-forward grid defaults to that strategy's settings)
+npm run backtest -- --asset binance:BTC/USDT --tf 1h --strategy breakout --breakout-entry 40
+npm run walkforward -- --asset binance:BTC/USDT --tf 1h --strategy dip
+
 # recommended: walk-forward - pick parameters on 180 days, measure on the NEXT unseen 60 days, repeat
 npm run backtest -- --asset binance:BTC/USDT --tf 1h --days 730 --walkforward --train 180 --test 60
 
 npm run backtest -- --help   # all options (--csv, --json, --leverage, --fee, --objective, ...)
 ```
-Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / Calmar, profit factor, win rate, exposure and exit reasons, with warnings for too few trades, too little history and overfitting. Only trust the out-of-sample numbers from `--walkforward`. `--synthetic` generates random data to test the tooling; it says nothing about real markets.
+Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / Calmar, profit factor, win rate, exposure and exit reasons, with warnings for too few trades, too little history and overfitting. Only trust the out-of-sample numbers from `--walkforward`. The dashboard comparison uses history cached in `data/candles` (from the CLI) when it covers the period, otherwise it downloads it; with `BINANCE_TESTNET=true` that download comes from the Binance testnet, so run `npm run compare` once for real Binance history. `--synthetic` generates random data to test the tooling; it says nothing about real markets.
 
 ## Scripts
 - `npm start` → One command: install, build, bot + server + dashboard (`-- --demo`, `-- --open`)
 - `npm run dev` → Backend auto-restart + dashboard hot reload
 - `npm run bot` → Run the bot in pure terminal mode
 - `npm run backtest` → Backtest / optimize / walk-forward (see above)
+- `npm run compare` → All strategies side by side on the same history
 - `npm run build` → Build the React dashboard for production
 
 ## Structure

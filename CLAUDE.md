@@ -7,7 +7,7 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), Alpaca stocks an
 - `npm run dev` – backend auto-restart + Vite hot reload (http://localhost:5173)
 - `npm run demo` – synthetic market data, no keys or network
 - `npm test` – `node --test test/*.test.js` (keep green; version in root and `client/package.json` must match)
-- `npm run backtest` / `npm run walkforward` – see README
+- `npm run backtest` / `npm run walkforward` / `npm run compare` – see README
 - `npm run build` – build the dashboard into `client/dist`
 
 ## Layout
@@ -16,9 +16,10 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), Alpaca stocks an
 - `src/stateStore.js` – saves/restores the paper account, risk state, settings and running flag (`data/state.json`, not in demo)
 - `src/live/brokers.js`, `src/live/liveDesk.js` – real orders (ccxt spot, Alpaca): caps, exchange stop after every buy, reconcile loop; tests use fake brokers only
 - `src/settings.js` – runtime settings (behavior, leverage clamped to ceiling, risk overrides, refresh rate)
+- `src/strategy/index.js` – strategy registry (crossover, breakout, dip): signal, warm-up, chart lines; chosen per asset (`STRATEGY`, config, dashboard via `settings.strategies`)
 - `src/executor/paper.js`, `src/risk/riskManager.js`, `src/strategy/crossover.js`
 - `src/feeds/*`, `src/exchange/*` – Binance WebSocket, polling feed for other venues/Alpaca/OANDA (`exchange/forex.js`, weekend-aware), demo feed
-- `src/backtest/*` – backtester reusing the same strategy/risk/executor (signals at close, fills at next open)
+- `src/backtest/*` – backtester reusing the same strategy/risk/executor (signals at close, fills at next open); `compare.js` runs all strategies (server runs it in a worker)
 - `src/server.js` – Express + SSE API; `client/src/*` – React 18 + Vite dashboard (custom SVG charts)
 
 ## Conventions

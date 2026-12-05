@@ -1,14 +1,13 @@
-import { SMA, EMA, RSI } from 'technicalindicators';
 import config from './config.js';
 import logger from './logger.js';
-import { getSettings, getRefreshOverride, snapshotSettings, restoreSettings, getTimeframeOverride, setTimeframeOverride } from './settings.js';
+import { getSettings, getRefreshOverride, snapshotSettings, restoreSettings, getTimeframeOverride, setTimeframeOverride, getStrategyOverride, setStrategyOverride } from './settings.js';
 import { parseAsset, parseAssets, getAssetParams } from './assets.js';
 import { saveStoredAssets } from './assetStore.js';
 import { loadState, saveState, backupState, STATE_FILE } from './stateStore.js';
 import { fetchClosedCandles } from './exchange/data.js';
 import { createFeed } from './feeds/index.js';
 import { DemoFeed, DemoMarket } from './feeds/demoFeed.js';
-import { crossoverSignal, warmupCandles } from './strategy/crossover.js';
+import { strategySignal, warmupFor, indicatorLines, describeStrategy } from './strategy/index.js';
 import PaperExecutor from './executor/paper.js';
 import { RiskManager } from './risk/riskManager.js';
 import { LiveDesk } from './live/liveDesk.js';
@@ -17,17 +16,6 @@ import { timeframeToMs } from './utils/time.js';
 const MAX_HISTORY = 200;
 const MAX_ASSETS = 30;
 
-function computeIndicators(closes, strategy) {
-  const MA = strategy.type === 'ema' ? EMA : SMA;
-  const f = MA.calculate({ period: strategy.fastPeriod, values: closes });
-  const s = MA.calculate({ period: strategy.slowPeriod, values: closes });
-  const r = RSI.calculate({ period: strategy.rsiPeriod || 14, values: closes });
-  return {
-    smaFast: f[f.length - 1] ?? null,
-    smaSlow: s[s.length - 1] ?? null,
-    rsi: r[r.length - 1] ?? null,
-  };
-}
 
 /**
  * Orchestrates N assets (crypto on any ccxt exchange + Alpaca stocks):
@@ -316,7 +304,7 @@ export class Trader {
   async #bootstrap(id) {
     const st = this.state[id];
     const { strategy } = getAssetParams(st.asset);
-    const need = Math.min(1000, Math.max(150, warmupCandles(strategy) * 3));
+    const need = Math.min(1000, Math.max(150, warmupFor(strategy) * 3));
     const candles = this.demo
       ? st.market.history(need, st.timeframe)
       : await fetchClosedCandles(st.asset, st.timeframe, { limit: need });
@@ -328,7 +316,7 @@ export class Trader {
     const histStart = Math.max(0, candles.length - MAX_HISTORY);
     for (let i = histStart; i < candles.length; i++) {
       const slice = st.closes.slice(0, i + 1);
-      const ind = slice.length >= strategy.slowPeriod ? computeIndicators(slice, strategy) : { smaFast: null, smaSlow: null, rsi: null };
+      const ind = indicatorLines(slice, strategy);
       st.priceHistory.push({ time: candles[i].timestamp, price: st.closes[i], ...ind });
     }
     st.lastPrice = st.closes[st.closes.length - 1];
@@ -375,7 +363,7 @@ export class Trader {
     const st = this.state[id];
     if (!st || candle.timestamp <= st.lastTs) return; // dedupe
     const params = getAssetParams(st.asset);
-    const maxCloses = Math.min(1500, Math.max(400, warmupCandles(params.strategy) * 4));
+    const maxCloses = Math.min(1500, Math.max(400, warmupFor(params.strategy) * 4));
 
     st.lastTs = candle.timestamp;
     st.candleCount++;
@@ -392,7 +380,7 @@ export class Trader {
     this.risk.configure(params.risk);
     this.risk.update(this.executor.getEquity(), candle.timestamp);
 
-    const ind = computeIndicators(st.closes, params.strategy);
+    const ind = indicatorLines(st.closes, params.strategy);
     st.priceHistory.push({ time: candle.timestamp, price: candle.close, ...ind });
     if (st.priceHistory.length > MAX_HISTORY) st.priceHistory.shift();
 
@@ -400,7 +388,7 @@ export class Trader {
 
     st.lastSignal = quiet
       ? 'hold'
-      : crossoverSignal(st.closes, params.strategy, { inPosition: !!this.#position(id) });
+      : strategySignal(st.closes, params.strategy, { inPosition: !!this.#position(id) });
     if (st.lastSignal !== 'hold') this.#onSignal(id, st.lastSignal, candle.close, params);
 
     const eq = this.executor.getEquity();
@@ -630,6 +618,37 @@ export class Trader {
     return next;
   }
 
+  /**
+   * Change one asset's strategy. Reloads its history (a strategy may need more candles) and restarts
+   * its feed; an open position stays and is now closed by the new strategy's rules and its stops.
+   * `name` null goes back to the configured strategy.
+   */
+  async setStrategy(id, name) {
+    const st = this.state[id];
+    if (!st) throw new Error('Unknown asset');
+    const previous = getStrategyOverride(id);
+    setStrategyOverride(id, name); // validates
+    for (const [pid, p] of this.pending) if (p.symbol === id) this.pending.delete(pid); // decided by the old strategy
+    st.lastSignal = 'hold';
+    st.cooldownUntil = 0;
+    const wasFeeding = !!st.feed;
+    if (this.running) {
+      if (st.feed) { st.feed.clearCallbacks(); st.feed.stop(); st.feed = null; }
+      try {
+        await this.#bootstrap(id);
+      } catch (err) {
+        setStrategyOverride(id, previous);
+        if (wasFeeding) this.#startFeed(st.asset);
+        throw new Error(`Could not switch ${id} to the new strategy: ${err.message}`);
+      }
+      this.#startFeed(st.asset);
+    }
+    logger.info(`[${id}] strategy is now ${describeStrategy(getAssetParams(st.asset).strategy).label}`);
+    this.saveSoon();
+    this.#emit();
+    return getAssetParams(st.asset).strategy.name;
+  }
+
   removeAsset(id) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
@@ -643,6 +662,7 @@ export class Trader {
     this.symbols = this.symbols.filter(s => s !== id);
     for (const [pid, p] of this.pending) if (p.symbol === id) this.pending.delete(pid);
     setTimeframeOverride(st.asset, null);
+    setStrategyOverride(id, null);
     this.#persistAssets();
     logger.info(`[${id}] removed`);
     this.#emit();
@@ -728,6 +748,7 @@ export class Trader {
       refreshSeconds: settings.refreshSeconds,
       refreshOptions: settings.refreshOptions,
       timeframeOptions: settings.timeframeOptions[st.asset.type] || settings.timeframeOptions.crypto,
+      strategy: describeStrategy(getAssetParams(st.asset).strategy),
       updatedAt: st.lastTickAt || st.lastCandleTime,
       startingEquity: this.executor.startingEquity,
       restored: this.restored,

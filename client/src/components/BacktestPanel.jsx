@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { api } from '../api.js'
 import { EquityCurve } from './Charts.jsx'
 import { day, money, pct, price, tone, REASONS } from '../format.js'
 
@@ -145,7 +146,65 @@ function Ranking({ r }) {
   )
 }
 
-export default function BacktestPanel() {
+const PERIODS = [
+  { days: 90, label: '3 months' },
+  { days: 365, label: '1 year' },
+  { days: 730, label: '2 years' },
+]
+
+function Compare({ r, current, busy, onUse }) {
+  const [pick, setPick] = useState(r.best || r.rows[0]?.name)
+  useEffect(() => setPick(r.best || r.rows[0]?.name), [r])
+  const row = r.rows.find((x) => x.name === pick) || r.rows[0]
+  return (
+    <>
+      <p className="group__hint">
+        {r.asset ? `${r.asset}, ${r.timeframe} candles, ` : ''}{day(r.from)} to {day(r.to)} ({r.candles.toLocaleString('en-US')} candles).
+        Same fees, stops and position size for every strategy. "Recent third" is the result since {day(r.recentFrom)} only.
+      </p>
+      <Notes items={r.notes} />
+      <div className="tablewrap">
+        <table className="pick">
+          <thead><tr><th>Strategy</th><th className="num">Return</th><th className="num">Recent third</th><th className="num">Worst drop</th><th className="num">Trades</th><th className="num">Won</th><th className="num">Sharpe</th></tr></thead>
+          <tbody>
+            {r.rows.map((x) => (
+              <tr key={x.name} aria-selected={x.name === row?.name} onClick={() => setPick(x.name)} tabIndex={0} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setPick(x.name))}>
+                <td>
+                  {x.label}
+                  {x.name === r.best && <span className="chip chip--gain" style={{ marginLeft: 8 }}>Best</span>}
+                  {x.name === current && <span className="chip" style={{ marginLeft: 8 }}>In use</span>}
+                </td>
+                <td className={`num ${tone(x.metrics.totalReturnPct)}`}>{pct(x.metrics.totalReturnPct, 1, true)}</td>
+                <td className={`num ${tone(x.recent.totalReturnPct)}`}>{pct(x.recent.totalReturnPct, 1, true)}</td>
+                <td className="num">{pct(x.metrics.maxDrawdownPct, 1)}</td>
+                <td className="num">{x.metrics.trades}</td>
+                <td className="num">{pct(x.metrics.winRatePct, 0)}</td>
+                <td className="num">{n2(x.metrics.sharpe)}</td>
+              </tr>
+            ))}
+            <tr className="muted"><td>Buy and hold</td><td className="num">{pct(r.buyHoldReturnPct, 1, true)}</td><td colSpan={5} /></tr>
+          </tbody>
+        </table>
+      </div>
+      {r.best && <p className="group__hint">"Best" has the highest Sharpe ratio (return for the risk taken) among strategies that made money with at least 5 trades.</p>}
+      {row && (
+        <>
+          <div className="board__head" style={{ padding: 0 }}>
+            <h3 className="group__title" style={{ margin: 0 }}>{row.label}: account value</h3>
+            {onUse && r.asset && row.name !== current && (
+              <button className="btn btn--small" disabled={busy} onClick={() => onUse(row.name)}>Use {row.label.toLowerCase()} for this asset</button>
+            )}
+          </div>
+          <EquityCurve points={row.equityCurve} startingEquity={row.metrics.startingEquity} />
+        </>
+      )}
+    </>
+  )
+}
+
+export default function BacktestPanel({ asset, pair, timeframe, current, busy, onUse }) {
+  const [days, setDays] = useState(365)
+  const [running, setRunning] = useState(false)
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [over, setOver] = useState(false)
@@ -154,7 +213,7 @@ export default function BacktestPanel() {
     setError('')
     try {
       const data = JSON.parse(await file.text())
-      if (!['single', 'walkforward', 'optimize'].includes(data.mode)) throw new Error('This file was not made by the backtester.')
+      if (!['single', 'walkforward', 'optimize', 'compare'].includes(data.mode)) throw new Error('This file was not made by the backtester.')
       setResult({ ...data, name: file.name })
     } catch (e) {
       setResult(null)
@@ -162,8 +221,35 @@ export default function BacktestPanel() {
     }
   }
 
+  const compare = async () => {
+    setError('')
+    setRunning(true)
+    try {
+      const data = await api.post('/api/compare', { id: asset, days })
+      setResult({ ...data, name: `${pair} strategies` })
+    } catch (e) {
+      setError(e.message || 'The comparison failed.')
+    } finally {
+      setRunning(false)
+    }
+  }
+
   return (
     <div style={{ display: 'grid', gap: 20 }}>
+      {asset && (
+        <div className="compare">
+          <div>
+            <strong>Compare strategies on {pair}</strong>
+            <div className="group__hint" style={{ margin: '4px 0 0' }}>Runs every strategy on past {pair} prices with {timeframe} candles. Takes a few seconds; longer if the history has to be downloaded.</div>
+          </div>
+          <div className="seg seg--small" role="radiogroup" aria-label="Period to test">
+            {PERIODS.map((p) => (
+              <button key={p.days} type="button" role="radio" aria-checked={days === p.days} onClick={() => setDays(p.days)}>{p.label}</button>
+            ))}
+          </div>
+          <button className="btn btn--solid" disabled={running} onClick={compare}>{running ? 'Testing…' : 'Compare strategies'}</button>
+        </div>
+      )}
       <div
         className={`drop ${over ? 'drop--over' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true) }}
@@ -185,6 +271,7 @@ export default function BacktestPanel() {
       {result?.mode === 'single' && <Single r={result} />}
       {result?.mode === 'walkforward' && <WalkForward r={result} />}
       {result?.mode === 'optimize' && <Ranking r={result} />}
+      {result?.mode === 'compare' && <Compare r={result} current={result.asset === asset ? current : null} busy={busy} onUse={result.asset === asset ? onUse : null} />}
     </div>
   )
 }

@@ -94,6 +94,8 @@ const config = {
 
   // Entry/exit rules (can be overridden per asset, see `overrides`).
   strategy: {
+    name: process.env.STRATEGY || 'crossover',     // crossover | breakout | dip (see src/strategy/index.js)
+    // crossover
     type: process.env.STRATEGY_TYPE || 'sma',      // sma | ema
     fastPeriod: num(process.env.FAST_PERIOD, 9),
     slowPeriod: num(process.env.SLOW_PERIOD, 21),
@@ -102,7 +104,17 @@ const config = {
     rsiBuyMax: num(process.env.RSI_BUY_MAX, 100),     // skip buys when RSI is above this (100 = off)
     rsiExit: num(process.env.RSI_EXIT, 0),            // sell when RSI reaches this (0 = off)
     exitOnCross: bool(process.env.EXIT_ON_CROSS, true), // false: leave only via stop / take-profit / trailing
-    cooldownCandles: num(process.env.COOLDOWN_CANDLES, 0), // wait N candles after closing before re-entering
+    cooldownCandles: num(process.env.COOLDOWN_CANDLES, 0), // wait N candles after closing before re-entering (all strategies)
+    // breakout: buy above the highest close of N candles, sell below the lowest close of M candles
+    breakoutEntry: num(process.env.BREAKOUT_ENTRY, 20),
+    breakoutExit: num(process.env.BREAKOUT_EXIT, 10),
+    breakoutTrend: num(process.env.BREAKOUT_TREND, 0), // >0: only buy above EMA(n)
+    // dip: in an uptrend, buy a sharp short drop, sell the bounce
+    dipTrend: num(process.env.DIP_TREND, 200),         // only buy above EMA(n)
+    dipRsiPeriod: num(process.env.DIP_RSI_PERIOD, 2),
+    dipBuyBelow: num(process.env.DIP_BUY_BELOW, 10),   // buy when RSI(dipRsiPeriod) is at or below this
+    dipSellAbove: num(process.env.DIP_SELL_ABOVE, 70), // sell when RSI reaches this...
+    dipExitPeriod: num(process.env.DIP_EXIT_PERIOD, 5), // ...or the close is above SMA(n)
     ...(file.strategy || {}),
   },
 

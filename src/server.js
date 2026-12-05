@@ -8,6 +8,11 @@ import { getSettings, updateSettings } from './settings.js';
 import Trader from './trader.js';
 import { getAssetParams } from './assets.js';
 import { VERSION } from './version.js';
+import fs from 'fs';
+import { compareInWorker } from './backtest/compare.js';
+import { cachePath, loadCandles, saveCandles, downloadHistory, cleanCandles } from './backtest/data.js';
+import { DemoMarket } from './feeds/demoFeed.js';
+import { timeframeToMs } from './utils/time.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -128,6 +133,64 @@ app.post('/api/assets/timeframe', requireToken, async (req, res) => {
     res.json({ success: true, timeframe });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
+  }
+});
+
+// Strategy per asset: {"id": "binance:BTC/USDT", "name": "breakout"} (null = back to the configured strategy)
+app.post('/api/assets/strategy', requireToken, async (req, res) => {
+  try {
+    const name = await trader.setStrategy(String(req.body?.id || ''), req.body?.name ?? null);
+    broadcastStatus();
+    res.json({ success: true, name });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
+// Compare every strategy on one asset's history: {"id": "binance:BTC/USDT", "days": 365}
+const MAX_COMPARE_CANDLES = 20_000;
+let comparing = false;
+app.post('/api/compare', requireToken, async (req, res) => {
+  const asset = trader.assets.find(a => a.id === String(req.body?.id || ''));
+  if (!asset) return res.status(400).json({ success: false, message: 'Unknown asset' });
+  if (comparing) return res.status(429).json({ success: false, message: 'A comparison is already running' });
+  const days = Math.min(1825, Math.max(30, Number(req.body?.days) || 365));
+  const params = getAssetParams(asset);
+  const timeframe = params.timeframe;
+  const tf = timeframeToMs(timeframe);
+  const since = Date.now() - days * 86_400_000;
+  const warnings = [];
+  comparing = true;
+  try {
+    let candles;
+    if (config.demo) {
+      candles = new DemoMarket(asset).history(Math.min(MAX_COMPARE_CANDLES + 1, Math.ceil((days * 86_400_000) / tf)), timeframe);
+      warnings.push('Demo mode: this uses made-up prices, so the result says nothing about real markets.');
+    } else {
+      const file = cachePath(asset, timeframe);
+      candles = fs.existsSync(file) ? loadCandles(file) : [];
+      if (!candles.length || candles[0].timestamp > since + 7 * 86_400_000 || candles[candles.length - 1].timestamp < Date.now() - 3 * tf) {
+        if (asset.venue === 'binance' && config.crypto.testnet) warnings.push('Prices come from the Binance testnet, which can differ from the real market. For real Binance history run: npm run compare -- --asset ' + asset.id);
+        candles = await downloadHistory(asset, timeframe, since, { maxPages: Math.ceil(MAX_COMPARE_CANDLES / 1000) + 1 });
+        if (candles.length) saveCandles(file, candles);
+      }
+      candles = cleanCandles(candles).filter(c => c.timestamp >= since);
+    }
+    if (candles.length > MAX_COMPARE_CANDLES) {
+      candles = candles.slice(-MAX_COMPARE_CANDLES);
+      warnings.push(`Only the latest ${MAX_COMPARE_CANDLES.toLocaleString('en-US')} candles were used. Pick larger candles to test a longer period.`);
+    }
+    if (candles.length < 200) throw new Error(`Only ${candles.length} candles of history: need at least 200. Pick a longer period or smaller candles.`);
+    const result = await compareInWorker(candles, {
+      strategy: params.strategy, risk: params.risk, timeframe, symbol: asset.symbol, assetType: asset.type,
+      leverage: 1, startingEquity: 10_000,
+    });
+    result.notes.unshift(...warnings);
+    res.json({ success: true, asset: asset.id, timeframe, current: params.strategy.name, ...result });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  } finally {
+    comparing = false;
   }
 });
 

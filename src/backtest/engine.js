@@ -2,7 +2,7 @@ import config from '../config.js';
 import logger from '../logger.js';
 import PaperExecutor from '../executor/paper.js';
 import { RiskManager } from '../risk/riskManager.js';
-import { crossoverSignal, warmupCandles } from '../strategy/crossover.js';
+import { strategySignal, warmupFor } from '../strategy/index.js';
 import { computeMetrics, toRoundTrips } from './metrics.js';
 
 /**
@@ -38,7 +38,7 @@ function run(candles, opts = {}) {
   const executor = new PaperExecutor(startingEquity, { feePct: r.feePct, slippagePct: r.slippagePct });
   const riskMgr = new RiskManager({ ...r, startingEquity });
 
-  const win = Math.min(1500, Math.max(120, warmupCandles(s) * 3));
+  const win = Math.min(1500, Math.max(120, warmupFor(s) * 3));
   const closes = [];
   const equityCurve = [];
   let pending = null;
@@ -80,7 +80,7 @@ function run(candles, opts = {}) {
     // 3) decide on this candle's close; the order is filled on the next candle
     if (trading && i < n - 1) {
       const inPos = !!executor.getPosition(symbol);
-      const sig = crossoverSignal(closes, s, { inPosition: inPos });
+      const sig = strategySignal(closes, s, { inPosition: inPos });
       if (sig === 'buy' && !inPos && i >= cooldownUntil && riskMgr.canOpen(executor.openCount(), r.maxOpenPositions).ok) pending = 'buy';
       else if (sig === 'sell' && inPos) pending = 'sell';
     }

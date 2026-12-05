@@ -1,4 +1,5 @@
 import config from './config.js';
+import { STRATEGY_NAMES } from './strategy/index.js';
 
 const BEHAVIORS = ['auto', 'approve', 'signals'];
 const REFRESH_OPTIONS = [1, 2, 5, 15, 30, 60];
@@ -40,6 +41,7 @@ const settings = {
   riskOverrides: {},
   refreshSeconds: null, // null = use REFRESH_SECONDS / per-asset value
   timeframes: {}, // asset id -> candle size chosen in the dashboard
+  strategies: {}, // asset id -> strategy name chosen in the dashboard
 };
 
 export function getSettings() {
@@ -51,6 +53,8 @@ export function getSettings() {
     refreshOptions: REFRESH_OPTIONS,
     timeframeOptions: TIMEFRAME_OPTIONS,
     timeframes: { ...settings.timeframes },
+    strategies: { ...settings.strategies },
+    strategyNames: STRATEGY_NAMES,
     leverageCeiling: config.risk.leverageCeiling,
     behaviors: BEHAVIORS,
     riskLimits: RISK_LIMITS,
@@ -74,6 +78,18 @@ export function setTimeframeOverride(asset, tf) {
   if (!options.includes(tf)) throw new Error(`Candle size must be one of: ${options.join(', ')}`);
   settings.timeframes[asset.id] = tf;
   return tf;
+}
+
+/** Strategy chosen in the dashboard for one asset, or null. */
+export function getStrategyOverride(id) {
+  return settings.strategies[id] ?? null;
+}
+
+export function setStrategyOverride(id, name) {
+  if (name === null || name === undefined) { delete settings.strategies[id]; return null; }
+  if (!STRATEGY_NAMES.includes(name)) throw new Error(`Strategy must be one of: ${STRATEGY_NAMES.join(', ')}`);
+  settings.strategies[id] = name;
+  return name;
 }
 
 export function getRiskOverrides() {
@@ -114,7 +130,7 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes } };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies } };
 }
 
 /** Re-apply saved settings; anything no longer valid (e.g. a lower leverage ceiling) is clamped or dropped. */
@@ -125,6 +141,7 @@ export function restoreSettings(s = {}) {
   if (s.refreshSeconds !== undefined) tryApply({ refreshSeconds: s.refreshSeconds });
   for (const [k, v] of Object.entries(s.riskOverrides || {})) tryApply({ risk: { [k]: v } });
   for (const [id, tf] of Object.entries(s.timeframes || {})) if (typeof tf === 'string') settings.timeframes[id] = tf;
+  for (const [id, n] of Object.entries(s.strategies || {})) if (STRATEGY_NAMES.includes(n)) settings.strategies[id] = n;
 }
 
 export { settings };
