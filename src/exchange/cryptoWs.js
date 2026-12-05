@@ -2,68 +2,117 @@ import WebSocket from 'ws';
 import config from '../config.js';
 import logger from '../logger.js';
 
-class CryptoWebSocket {
-  constructor() {
+/**
+ * One Binance kline stream for one symbol.
+ * - stop() really stops (no auto-reconnect afterwards)
+ * - a single reconnect path (the 'close' handler); forceReconnect only terminates the socket
+ * - unlimited reconnects with capped exponential backoff
+ * - emits 'reconnect' callbacks so the caller can backfill candles missed while offline
+ */
+export class CryptoWebSocket {
+  constructor(symbol = config.crypto.symbol, timeframe = config.crypto.timeframe) {
+    this.symbolName = symbol;
+    this.symbol = symbol.replace('/', '').toLowerCase();
+    this.timeframe = timeframe;
+
     this.ws = null;
-    this.symbol = config.crypto.symbol.replace('/', '').toLowerCase();
-    this.timeframe = config.crypto.timeframe;
-    this.callbacks = [];
+    this.klineCallbacks = [];
+    this.reconnectCallbacks = [];
     this.reconnectAttempts = 0;
-    this.maxReconnectAttempts = 15;
+    this.reconnectTimer = null;
+    this.shouldRun = false;
+    this.hasConnectedBefore = false;
 
     this.lastMessageAt = null;
     this.lastCandleAt = null;
+    this.lastCandleTs = 0;
     this.connectedAt = null;
     this.isAlive = false;
   }
 
   onKline(callback) {
-    this.callbacks.push(callback);
+    this.klineCallbacks.push(callback);
+  }
+
+  onReconnect(callback) {
+    this.reconnectCallbacks.push(callback);
+  }
+
+  /** Remove all listeners (used on stop so a restart does not duplicate callbacks). */
+  clearCallbacks() {
+    this.klineCallbacks = [];
+    this.reconnectCallbacks = [];
   }
 
   getHealth() {
     return {
+      symbol: this.symbolName,
       connected: this.isAlive,
       lastMessageAt: this.lastMessageAt,
       lastCandleAt: this.lastCandleAt,
-      uptimeSeconds: this.connectedAt
-        ? Math.floor((Date.now() - this.connectedAt) / 1000)
-        : 0,
+      uptimeSeconds: this.connectedAt ? Math.floor((Date.now() - this.connectedAt) / 1000) : 0,
       reconnectAttempts: this.reconnectAttempts,
     };
   }
 
-  connect() {
+  start() {
+    if (this.shouldRun) return;
+    this.shouldRun = true;
+    this.#open();
+  }
+
+  /** Fully stop: no more reconnects, socket closed. */
+  stop() {
+    this.shouldRun = false;
+    clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    if (this.ws) {
+      const ws = this.ws;
+      this.ws = null;
+      ws.removeAllListeners();
+      ws.on('error', () => {}); // swallow late errors
+      try { ws.terminate(); } catch { /* ignore */ }
+    }
+    this.isAlive = false;
+  }
+
+  #url() {
     const baseUrl = config.crypto.testnet
       ? 'wss://stream.testnet.binance.vision/ws'
       : 'wss://stream.binance.com:9443/ws';
+    return `${baseUrl}/${this.symbol}@kline_${this.timeframe}`;
+  }
 
-    const stream = `${this.symbol}@kline_${this.timeframe}`;
-    const url = `${baseUrl}/${stream}`;
+  #open() {
+    if (!this.shouldRun) return;
+    const url = this.#url();
+    logger.info(`[WS ${this.symbolName}] connecting: ${url}`);
 
-    logger.info(`Connecting to Binance WebSocket: ${url}`);
+    const ws = new WebSocket(url);
+    this.ws = ws;
 
-    this.ws = new WebSocket(url);
-
-    this.ws.on('open', () => {
+    ws.on('open', () => {
       this.isAlive = true;
       this.connectedAt = Date.now();
       this.lastMessageAt = Date.now();
       this.reconnectAttempts = 0;
-      logger.info('WebSocket connected – real-time klines active');
+      logger.info(`[WS ${this.symbolName}] connected`);
+      if (this.hasConnectedBefore) {
+        this.reconnectCallbacks.forEach(cb => {
+          try { cb(); } catch (err) { logger.error(`reconnect callback error: ${err.message}`); }
+        });
+      }
+      this.hasConnectedBefore = true;
     });
 
-    this.ws.on('message', (data) => {
+    ws.on('message', (data) => {
       this.lastMessageAt = Date.now();
       this.isAlive = true;
-
       try {
-        const message = JSON.parse(data.toString());
-        const k = message.k;
-
-        if (k && k.x) {
+        const k = JSON.parse(data.toString()).k;
+        if (k && k.x && k.t > this.lastCandleTs) {
+          this.lastCandleTs = k.t;
           this.lastCandleAt = Date.now();
-
           const candle = {
             timestamp: k.t,
             open: parseFloat(k.o),
@@ -73,58 +122,61 @@ class CryptoWebSocket {
             volume: parseFloat(k.v),
             closed: true,
           };
-
-          this.callbacks.forEach(cb => cb(candle));
+          this.klineCallbacks.forEach(cb => {
+            try { cb(candle, {}); } catch (err) {
+              logger.error(`[WS ${this.symbolName}] kline callback error: ${err.message}`);
+            }
+          });
         }
       } catch (err) {
-        logger.error(`WebSocket message parse error: ${err.message}`);
+        logger.error(`[WS ${this.symbolName}] message parse error: ${err.message}`);
       }
     });
 
-    this.ws.on('close', () => {
+    ws.on('close', () => {
       this.isAlive = false;
-      logger.warn('WebSocket disconnected');
-      this.reconnect();
+      if (this.ws === ws) this.ws = null;
+      if (!this.shouldRun) return;
+      logger.warn(`[WS ${this.symbolName}] disconnected`);
+      this.#scheduleReconnect();
     });
 
-    this.ws.on('error', (err) => {
+    ws.on('error', (err) => {
       this.isAlive = false;
-      logger.error(`WebSocket error: ${err.message}`);
+      logger.error(`[WS ${this.symbolName}] error: ${err.message}`);
+      // 'close' follows an error and handles the reconnect
     });
 
-    this.ws.on('pong', () => {
+    ws.on('pong', () => {
       this.lastMessageAt = Date.now();
       this.isAlive = true;
     });
   }
 
+  /** Kill the socket; the 'close' handler performs the single reconnect. */
   forceReconnect(reason = 'manual') {
-    logger.warn(`Forcing WebSocket reconnect (${reason})`);
+    logger.warn(`[WS ${this.symbolName}] forcing reconnect (${reason})`);
     if (this.ws) {
       this.ws.terminate();
+    } else if (this.shouldRun && !this.reconnectTimer) {
+      this.#scheduleReconnect();
     }
-    this.isAlive = false;
-    this.reconnect();
   }
 
-  reconnect() {
-    if (this.reconnectAttempts >= this.maxReconnectAttempts) {
-      logger.error('Max reconnect attempts reached. Manual intervention needed.');
-      return;
-    }
+  ping() {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.ping();
+  }
 
+  #scheduleReconnect() {
+    if (this.reconnectTimer || !this.shouldRun) return;
     this.reconnectAttempts++;
-    const delay = Math.min(1000 * Math.pow(1.5, this.reconnectAttempts), 60000);
-
-    logger.info(`Reconnecting in ${Math.round(delay / 1000)}s (attempt ${this.reconnectAttempts})...`);
-    setTimeout(() => this.connect(), delay);
-  }
-
-  close() {
-    if (this.ws) {
-      this.ws.close();
-    }
+    const delay = Math.min(1000 * Math.pow(1.5, this.reconnectAttempts), 60_000);
+    logger.info(`[WS ${this.symbolName}] reconnecting in ${Math.round(delay / 1000)}s (attempt ${this.reconnectAttempts})`);
+    this.reconnectTimer = setTimeout(() => {
+      this.reconnectTimer = null;
+      this.#open();
+    }, delay);
   }
 }
 
-export default new CryptoWebSocket();
+export default CryptoWebSocket;

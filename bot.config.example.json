@@ -1,0 +1,24 @@
+{
+  "assets": ["binance:BTC/USDT", "bybit:ETH/USDT", "kraken:SOL/USD", "alpaca:AAPL", "alpaca:TSLA"],
+  "timeframe": "1h",
+  "behavior": "approve",
+  "strategy": {
+    "type": "ema",
+    "fastPeriod": 9,
+    "slowPeriod": 21,
+    "trendPeriod": 200,
+    "rsiBuyMax": 70,
+    "cooldownCandles": 3
+  },
+  "risk": {
+    "riskPerTradePct": 0.01,
+    "stopLossPct": 0.03,
+    "takeProfitPct": 0.06,
+    "trailingStopPct": 0.025,
+    "maxOpenPositions": 3
+  },
+  "overrides": {
+    "alpaca:AAPL": { "timeframe": "1h", "strategy": { "fastPeriod": 5, "slowPeriod": 13 }, "risk": { "stopLossPct": 0.02 } },
+    "kraken:SOL/USD": { "risk": { "stopLossPct": 0.05, "takeProfitPct": 0.1 } }
+  }
+}

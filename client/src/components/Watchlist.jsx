@@ -1,0 +1,39 @@
+import { price, pct, splitId, venueName, tone } from '../format.js'
+
+export default function Watchlist({ symbols, positions, selected, onSelect }) {
+  const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
+  return (
+    <nav className="watch" aria-label="Assets">
+      <h2 className="watch__title">Assets</h2>
+      <ul className="watch__list">
+        {symbols.map((s) => {
+          const { venue, symbol } = splitId(s.symbol)
+          const pos = posBy[s.symbol]
+          const pnl = pos && s.lastPrice ? ((s.lastPrice - pos.entry) / pos.entry) * 100 * pos.leverage : null
+          return (
+            <li key={s.symbol}>
+              <button className="asset" aria-current={selected === s.symbol} onClick={() => onSelect(s.symbol)}>
+                <span className={`dot ${s.error ? 'dot--off' : s.connected ? 'dot--on' : 'dot--warn'}`} aria-hidden="true" />
+                <span className="asset__name">{symbol}</span>
+                <span className="asset__price">{s.lastPrice ? price(s.lastPrice) : '–'}</span>
+                <span className="asset__sub">{venueName(venue)}, {s.timeframe}</span>
+                <span className="asset__tag">
+                  {pos ? (
+                    <span className={`chip chip--${pnl >= 0 ? 'gain' : 'loss'}`}>In position {pct(pnl, 1, true)}</span>
+                  ) : s.lastSignal === 'buy' ? (
+                    <span className="chip chip--gain">Buy signal</span>
+                  ) : s.lastSignal === 'sell' ? (
+                    <span className="chip chip--loss">Sell signal</span>
+                  ) : (
+                    <span className={tone(0)}>No signal</span>
+                  )}
+                </span>
+                {s.error && <span className="asset__err">Could not load: {s.error}</span>}
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </nav>
+  )
+}

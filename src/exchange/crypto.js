@@ -2,24 +2,31 @@ import ccxt from 'ccxt';
 import config from '../config.js';
 import logger from '../logger.js';
 
-class CryptoExchange {
-  constructor() {
-    this.exchange = new ccxt.binance({
-      apiKey: config.crypto.apiKey,
-      secret: config.crypto.secret,
+/** Any ccxt exchange (binance, bybit, okx, kraken, coinbase, kucoin, bitget, gate, ...). */
+export class CryptoExchange {
+  constructor(venue = config.crypto.exchange) {
+    if (!ccxt.exchanges.includes(venue)) throw new Error(`Unknown exchange "${venue}"`);
+    this.venue = venue;
+
+    const keyPrefix = venue.toUpperCase();
+    const isBinance = venue === 'binance';
+    this.exchange = new ccxt[venue]({
+      apiKey: isBinance ? config.crypto.apiKey : process.env[`${keyPrefix}_API_KEY`] || '',
+      secret: isBinance ? config.crypto.secret : process.env[`${keyPrefix}_SECRET`] || '',
       enableRateLimit: true,
       options: { defaultType: 'spot' },
     });
 
-    if (config.crypto.testnet) {
+    // Paper trading only needs public market data, so only Binance uses its testnet.
+    if (isBinance && config.crypto.testnet) {
       this.exchange.setSandboxMode(true);
-      logger.info('Crypto exchange running in TESTNET / paper mode');
+      logger.info('Binance running in TESTNET / paper mode');
     }
   }
 
-  async fetchOHLCV(symbol = config.crypto.symbol, timeframe = config.crypto.timeframe, limit = 100) {
+  async fetchOHLCV(symbol, timeframe = config.crypto.timeframe, limit = 100, since = undefined) {
     try {
-      const ohlcv = await this.exchange.fetchOHLCV(symbol, timeframe, undefined, limit);
+      const ohlcv = await this.exchange.fetchOHLCV(symbol, timeframe, since, limit);
       return ohlcv.map(c => ({
         timestamp: c[0],
         open: c[1],
@@ -29,14 +36,28 @@ class CryptoExchange {
         volume: c[5],
       }));
     } catch (err) {
-      logger.error(`Failed to fetch OHLCV: ${err.message}`);
+      logger.error(`[${this.venue}] failed to fetch OHLCV ${symbol}: ${err.message}`);
       throw err;
     }
   }
 
-  async fetchTicker(symbol = config.crypto.symbol) {
+  async fetchTicker(symbol) {
     return this.exchange.fetchTicker(symbol);
   }
 }
 
-export default new CryptoExchange();
+const cache = new Map();
+/** One shared instance per venue. */
+export function getCryptoExchange(venue = config.crypto.exchange) {
+  if (!cache.has(venue)) cache.set(venue, new CryptoExchange(venue));
+  return cache.get(venue);
+}
+
+// Backward compatible default export (used by the backtester).
+export default new Proxy({}, {
+  get: (_, prop) => {
+    const ex = getCryptoExchange();
+    const v = ex[prop];
+    return typeof v === 'function' ? v.bind(ex) : v;
+  },
+});

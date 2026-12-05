@@ -1,267 +1,210 @@
-import { useState, useEffect } from 'react'
-import {
-  AreaChart, Area, Line, XAxis, YAxis, Tooltip, ResponsiveContainer, Legend
-} from 'recharts'
-import './App.css'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { api, setToken } from './api.js'
+import { useConfig, useLiveStatus, useLocalState, useNow, useTrades } from './hooks.js'
+import { pairTrades, price, splitId, venueName } from './format.js'
+import TopBar from './components/TopBar.jsx'
+import Watchlist from './components/Watchlist.jsx'
+import Summary from './components/Summary.jsx'
+import Tickets from './components/Tickets.jsx'
+import { PriceChart } from './components/Charts.jsx'
+import { PositionsTable, TradesTable } from './components/Tables.jsx'
+import SettingsPanel from './components/SettingsPanel.jsx'
+import BacktestPanel from './components/BacktestPanel.jsx'
+import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
 
-function App() {
-  const [status, setStatus] = useState(null)
-  const [trades, setTrades] = useState([])
-  const [loading, setLoading] = useState(false)
+const TABS = [
+  { id: 'positions', label: 'Positions' },
+  { id: 'trades', label: 'Trades' },
+  { id: 'settings', label: 'Settings' },
+  { id: 'backtest', label: 'Backtest results' },
+]
+
+export default function App() {
+  const [selected, setSelected] = useLocalState('bot-asset', '')
+  const [tab, setTab] = useLocalState('bot-tab', 'positions')
+  const [theme, setTheme] = useLocalState('bot-theme', '')
+  const { status, online } = useLiveStatus(selected || undefined)
+  const config = useConfig()
+  const rawTrades = useTrades(status?.totalTrades)
+  const now = useNow(1000)
+
+  const [toast, setToast] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [tokenOpen, setTokenOpen] = useState(false)
+  const [confirmAuto, setConfirmAuto] = useState(false)
 
   useEffect(() => {
-    const evtSource = new EventSource('/api/events')
+    const open = () => setTokenOpen(true)
+    window.addEventListener('auth-required', open)
+    return () => window.removeEventListener('auth-required', open)
+  }, [])
 
-    evtSource.onmessage = (event) => {
-      const msg = JSON.parse(event.data)
-      if (msg.type === 'status') setStatus(msg.data)
-    }
+  useEffect(() => {
+    if (!toast) return undefined
+    const id = setTimeout(() => setToast(null), 3500)
+    return () => clearTimeout(id)
+  }, [toast])
 
-    const fetchTrades = () => {
-      fetch('/api/trades').then(r => r.json()).then(setTrades).catch(console.error)
-    }
-    fetchTrades()
-    const interval = setInterval(fetchTrades, 10000)
+  useEffect(() => {
+    const dark = theme === 'dark' || (theme !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+    document.documentElement.setAttribute('data-theme', theme || (dark ? 'dark' : 'light'))
+  }, [theme])
 
-    return () => {
-      evtSource.close()
-      clearInterval(interval)
+  const act = useCallback(async (doneText, fn) => {
+    setBusy(true)
+    try {
+      await fn()
+      if (doneText) setToast({ text: doneText })
+    } catch (e) {
+      setToast({ text: e.message, error: true })
+    } finally {
+      setBusy(false)
     }
   }, [])
 
-  const startBot = async () => {
-    setLoading(true)
-    try {
-      const res = await fetch('/api/start', { method: 'POST' })
-      const data = await res.json()
-      if (!data.success) alert(data.message)
-    } catch { alert('Error starting bot') }
-    setLoading(false)
-  }
-
-  const stopBot = async () => {
-    setLoading(true)
-    try {
-      const res = await fetch('/api/stop', { method: 'POST' })
-      const data = await res.json()
-      if (!data.success) alert(data.message)
-    } catch { alert('Error stopping bot') }
-    setLoading(false)
-  }
-
-  const formatTime = (ts) => {
-    if (!ts) return ''
-    return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  }
+  const trades = useMemo(() => pairTrades(rawTrades), [rawTrades])
+  const symbol = status?.symbol
+  const asset = config?.assets?.find((a) => a.id === symbol)
+  const position = status?.positions?.find((p) => p.symbol === symbol) || null
+  const markers = useMemo(
+    () => rawTrades.filter((t) => t.symbol === symbol).slice(-60).map((t) => ({ side: t.side, price: t.price, time: t.time, pnl: t.pnl })),
+    [rawTrades, symbol],
+  )
 
   if (!status) {
     return (
-      <div className="loading">
-        <div className="spinner"></div>
-        <p>Connecting to bot...</p>
+      <div className="splash" role="status">
+        <div>
+          <strong>Bot desk</strong>
+          {online === false ? 'Looking for the bot on this computer. Start it with npm start.' : 'Loading the latest numbers.'}
+        </div>
       </div>
     )
   }
 
-  const priceData = (status.priceHistory || []).map(p => ({
-    time: formatTime(p.time),
-    price: p.price,
-    smaFast: p.smaFast,
-    smaSlow: p.smaSlow,
-  }))
-
-  const equityData = (status.equityHistory || []).map(e => ({
-    time: formatTime(e.time),
-    equity: e.equity
-  }))
-
-  const rsiValue = status.rsi != null ? status.rsi.toFixed(1) : '—'
-  const rsiClass = status.rsi > 70 ? 'sell' : status.rsi < 30 ? 'buy' : 'hold'
+  const setBehavior = (value) => {
+    if (value === 'auto' && status.behavior !== 'auto') setConfirmAuto(true)
+    else act(`Now set to ${value === 'approve' ? 'ask first' : 'alerts only'}`, () => api.post('/api/settings', { behavior: value }))
+  }
+  const { venue, symbol: pair } = splitId(symbol)
+  const fastLabel = asset ? `${asset.strategy.type.toUpperCase()} ${asset.strategy.fastPeriod}` : 'Fast average'
+  const slowLabel = asset ? `${asset.strategy.type.toUpperCase()} ${asset.strategy.slowPeriod}` : 'Slow average'
 
   return (
-    <div className="app">
-      <header>
-        <div className="logo">
-          <span className="logo-icon">◈</span>
-          <h1>Crypto Stock Bot</h1>
-        </div>
-        <div className={`status-badge ${status.running ? 'running' : 'stopped'}`}>
-          {status.running ? '● RUNNING' : '○ STOPPED'}
-        </div>
-      </header>
+    <div className="desk">
+      <TopBar
+        status={status}
+        online={online}
+        config={config}
+        theme={document.documentElement.getAttribute('data-theme')}
+        busy={busy}
+        onTheme={() => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark')}
+        onStart={() => act('Bot started', () => api.post('/api/start'))}
+        onStop={() => act('Bot stopped', () => api.post('/api/stop'))}
+        onPanic={() => act('All positions closed. Trading is halted.', () => api.post('/api/panic'))}
+        onBehavior={setBehavior}
+        onLeverage={(l) => act(`Leverage set to ${l}x`, () => api.post('/api/settings', { leverage: l }))}
+        onToken={() => setTokenOpen(true)}
+      />
 
-      <main>
-        {/* Stats */}
-        <div className="stats-grid">
-          <div className="stat-card">
-            <div className="stat-label">Equity</div>
-            <div className="stat-value equity">${status.equity?.toFixed(2) || '0.00'}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Last Price</div>
-            <div className="stat-value">{status.lastPrice?.toFixed(2) || '—'}</div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">Signal</div>
-            <div className={`stat-value signal ${status.lastSignal}`}>
-              {status.lastSignal?.toUpperCase() || 'HOLD'}
-            </div>
-          </div>
-          <div className="stat-card">
-            <div className="stat-label">RSI (14)</div>
-            <div className={`stat-value signal ${rsiClass}`}>{rsiValue}</div>
-          </div>
-        </div>
+      <div className="body">
+        <Watchlist symbols={status.symbols} positions={status.positions} selected={symbol} onSelect={setSelected} />
 
-        {/* Indicators row */}
-        <div className="indicators-row">
-          <div className="indicator">
-            <span className="ind-label">SMA Fast ({status.smaFast ? '9' : '—'})</span>
-            <span className="ind-value blue">{status.smaFast?.toFixed(2) || '—'}</span>
-          </div>
-          <div className="indicator">
-            <span className="ind-label">SMA Slow (21)</span>
-            <span className="ind-value purple">{status.smaSlow?.toFixed(2) || '—'}</span>
-          </div>
-          <div className="indicator">
-            <span className="ind-label">RSI (14)</span>
-            <span className={`ind-value ${rsiClass}`}>{rsiValue}</span>
-          </div>
-          <div className="indicator">
-            <span className="ind-label">Cash</span>
-            <span className="ind-value">${status.cash?.toFixed(2) || '0.00'}</span>
-          </div>
-        </div>
-
-        {/* Charts */}
-        <div className="charts-row">
-          <div className="panel chart-panel">
-            <h2>Price + SMA — {status.symbol}</h2>
-            <div className="chart-container">
-              {priceData.length > 5 ? (
-                <ResponsiveContainer width="100%" height={260}>
-                  <AreaChart data={priceData}>
-                    <defs>
-                      <linearGradient id="priceGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#38bdf8" stopOpacity={0.25}/>
-                        <stop offset="95%" stopColor="#38bdf8" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <XAxis dataKey="time" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <YAxis domain={['auto', 'auto']} tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} width={70} />
-                    <Tooltip contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8 }} />
-                    <Legend verticalAlign="top" height={30} />
-                    <Area type="monotone" dataKey="price" name="Price" stroke="#38bdf8" fill="url(#priceGradient)" strokeWidth={2} dot={false} />
-                    <Line type="monotone" dataKey="smaFast" name="SMA 9" stroke="#fbbf24" strokeWidth={1.5} dot={false} connectNulls />
-                    <Line type="monotone" dataKey="smaSlow" name="SMA 21" stroke="#a78bfa" strokeWidth={1.5} dot={false} connectNulls />
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="chart-empty">Waiting for price data...</div>
-              )}
-            </div>
-          </div>
-
-          <div className="panel chart-panel">
-            <h2>Equity Curve</h2>
-            <div className="chart-container">
-              {equityData.length > 1 ? (
-                <ResponsiveContainer width="100%" height={260}>
-                  <AreaChart data={equityData}>
-                    <defs>
-                      <linearGradient id="equityGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#34d399" stopOpacity={0.3}/>
-                        <stop offset="95%" stopColor="#34d399" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <XAxis dataKey="time" tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} />
-                    <YAxis domain={['auto', 'auto']} tick={{ fill: '#64748b', fontSize: 11 }} axisLine={false} tickLine={false} width={70} />
-                    <Tooltip contentStyle={{ background: '#1e293b', border: '1px solid #334155', borderRadius: 8 }} />
-                    <Area type="monotone" dataKey="equity" name="Equity" stroke="#34d399" fill="url(#equityGradient)" strokeWidth={2} dot={false} />
-                  </AreaChart>
-                </ResponsiveContainer>
-              ) : (
-                <div className="chart-empty">Start the bot to see equity</div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Controls + Status */}
-        <div className="panel-row">
-          <div className="panel">
-            <h2>Bot Status</h2>
-            <div className="info-grid">
-              <div><span>Symbol</span><strong>{status.symbol}</strong></div>
-              <div><span>Timeframe</span><strong>{status.timeframe}</strong></div>
-              <div><span>Mode</span><strong>{status.mode?.toUpperCase()}</strong></div>
-              <div><span>Connected</span>
-                <strong className={status.connected ? 'green' : 'red'}>
-                  {status.connected ? 'Yes' : 'No'}
-                </strong>
-              </div>
-              <div><span>Uptime</span><strong>{status.uptime || 0}s</strong></div>
-              <div><span>Total Trades</span><strong>{status.totalTrades || 0}</strong></div>
-            </div>
-          </div>
-
-          <div className="panel controls">
-            <h2>Controls</h2>
-            <div className="buttons">
-              <button className="btn start" onClick={startBot} disabled={status.running || loading}>
-                Start Bot
-              </button>
-              <button className="btn stop" onClick={stopBot} disabled={!status.running || loading}>
-                Stop Bot
-              </button>
-            </div>
-            <p className="hint">
-              Paper mode only. SMA 9/21 crossover + RSI(14) indicators active.
-            </p>
-          </div>
-        </div>
-
-        {/* Trades */}
-        <div className="panel">
-          <h2>Recent Trades</h2>
-          {trades.length === 0 ? (
-            <p className="empty">No trades yet</p>
-          ) : (
-            <div className="table-wrapper">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Side</th>
-                    <th>Price</th>
-                    <th>Qty</th>
-                    <th>PnL</th>
-                    <th>Time</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {trades.slice(-10).reverse().map((t, i) => (
-                    <tr key={i}>
-                      <td className={t.side}>{t.side?.toUpperCase()}</td>
-                      <td>{t.price?.toFixed(2)}</td>
-                      <td>{t.qty?.toFixed(6)}</td>
-                      <td className={t.pnl >= 0 ? 'green' : 'red'}>
-                        {t.pnl !== undefined ? `${t.pnl >= 0 ? '+' : ''}${t.pnl.toFixed(2)}` : '—'}
-                      </td>
-                      <td>{t.time ? new Date(t.time).toLocaleString() : '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+        <main className="main">
+          {status.risk?.halted && (
+            <div className="banner" role="alert">
+              <span>Trading is halted ({status.risk.haltReason === 'daily-loss' ? 'daily loss limit reached' : status.risk.haltReason === 'max-drawdown' ? 'drawdown limit reached' : 'stopped by you'}). New buys are blocked.</span>
+              <button className="btn btn--small" onClick={() => act('Trading resumed', () => api.post('/api/resume'))}>Resume trading</button>
             </div>
           )}
-        </div>
-      </main>
+          {status.demo && (
+            <div className="banner banner--warn">
+              This is made-up market data so you can try the dashboard. Nothing here comes from a real exchange.
+            </div>
+          )}
 
-      <footer>
-        Local Paper Trading Dashboard • {status.symbol} • SMA + RSI
-      </footer>
+          <Summary status={status} />
+
+          <Tickets
+            pending={status.pending || []}
+            symbols={status.symbols}
+            now={now}
+            onApprove={(p) => act(`Approved ${p.side} ${splitId(p.symbol).symbol}`, () => api.post(`/api/pending/${p.id}/approve`))}
+            onReject={(p) => act(`Skipped ${p.side} ${splitId(p.symbol).symbol}`, () => api.post(`/api/pending/${p.id}/reject`))}
+          />
+
+          <section className="board" aria-label={`${pair} chart`}>
+            <div className="board__head">
+              <h2 className="board__title">{pair}</h2>
+              <span className="board__price">{price(status.lastPrice)}</span>
+              <span style={{ color: 'var(--ink-2)', fontSize: 13 }}>{venueName(venue)}, {status.timeframe} candles</span>
+              <div className="legend" aria-hidden="true">
+                <span><i style={{ background: 'var(--price)' }} />Price</span>
+                <span><i style={{ background: 'var(--fast)' }} />{fastLabel}</span>
+                <span><i style={{ background: 'var(--slow)' }} />{slowLabel}</span>
+              </div>
+            </div>
+            <PriceChart data={status.priceHistory} position={position} markers={markers} symbolKey={symbol} fastLabel={fastLabel} slowLabel={slowLabel} />
+          </section>
+
+          <section>
+            <div className="tabs" role="tablist" aria-label="Details">
+              {TABS.map((t) => (
+                <button key={t.id} className="tab" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`panel-${t.id}`} onClick={() => setTab(t.id)}>
+                  {t.label}{t.id === 'positions' && status.openPositions ? ` (${status.openPositions})` : ''}
+                </button>
+              ))}
+            </div>
+            <div className="tabpanel" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
+              {tab === 'positions' && (
+                <PositionsTable
+                  positions={status.positions || []}
+                  symbols={status.symbols}
+                  onClose={(p) => act(`Closed ${splitId(p.symbol).symbol}`, () => api.post('/api/close', { symbol: p.symbol }))}
+                />
+              )}
+              {tab === 'trades' && <TradesTable trades={trades} onlyThis={false} symbolKey={symbol} />}
+              {tab === 'settings' && (
+                <SettingsPanel
+                  status={status}
+                  config={config}
+                  asset={asset}
+                  onBehavior={setBehavior}
+                  onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
+                  onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
+                />
+              )}
+              {tab === 'backtest' && <BacktestPanel />}
+            </div>
+          </section>
+        </main>
+      </div>
+
+      <Dialog
+        open={confirmAuto}
+        onClose={() => setConfirmAuto(false)}
+        title="Let the bot trade on its own?"
+        actions={
+          <>
+            <button className="btn" onClick={() => setConfirmAuto(false)}>Keep asking me</button>
+            <button
+              className="btn btn--solid"
+              onClick={() => { setConfirmAuto(false); act('Now trading automatically', () => api.post('/api/settings', { behavior: 'auto' })) }}
+            >
+              Trade automatically
+            </button>
+          </>
+        }
+      >
+        <p>The bot will place paper orders as soon as a signal appears, without waiting for you. Stops, targets and your daily loss limit stay active.</p>
+      </Dialog>
+
+      <TokenDialog
+        open={tokenOpen}
+        onClose={() => setTokenOpen(false)}
+        onSave={(t) => { setToken(t); setTokenOpen(false); setToast({ text: 'Token saved' }) }}
+      />
+      <Toast toast={toast} />
     </div>
   )
 }
-
-export default App

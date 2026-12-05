@@ -1,33 +1,121 @@
+import fs from 'fs';
 import dotenv from 'dotenv';
 dotenv.config();
 
+const DEMO_MODE = ['true', '1', 'yes', 'on'].includes(String(process.env.DEMO).toLowerCase()) || process.argv.includes('--demo');
+
+const num = (v, d) => {
+  const n = parseFloat(v);
+  return Number.isFinite(n) ? n : d;
+};
+const bool = (v, d) => (v === undefined || v === '' ? d : !['false', '0', 'no', 'off'].includes(String(v).toLowerCase()));
+
+// ---- optional JSON config file (bot.config.json or $BOT_CONFIG) ----------------------
+// Merged over the defaults/env. Keys: assets, timeframe, behavior, strategy, risk, overrides.
+function loadFile() {
+  const file = process.env.BOT_CONFIG || 'bot.config.json';
+  try {
+    if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (err) {
+    console.error(`Could not read ${file}: ${err.message}`);
+    process.exit(1);
+  }
+  return {};
+}
+const file = loadFile();
+
+function parseJsonEnv(name) {
+  if (!process.env[name]) return {};
+  try { return JSON.parse(process.env[name]); } catch {
+    console.error(`${name} is not valid JSON`);
+    process.exit(1);
+  }
+}
+
+// ---- assets ---------------------------------------------------------------------------
+// ASSETS="binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL,alpaca:TSLA"
+// "BTC/USDT" alone uses the default EXCHANGE, a bare "AAPL" is an Alpaca stock.
+// SYMBOLS is the old name and still works.
+const DEMO_ASSETS = 'binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL';
+const rawAssets = file.assets
+  || (process.env.ASSETS || process.env.SYMBOLS || (DEMO_MODE ? DEMO_ASSETS : 'BTC/USDT')).split(',');
+const assetSpecs = rawAssets.map(s => String(s).trim()).filter(Boolean);
+
+const LEVERAGE_CEILING = num(process.env.MAX_LEVERAGE_CEILING, 5);
+
 const config = {
   mode: process.env.MODE || 'paper',
+  demo: DEMO_MODE, // fake market data, no network or keys needed (dashboard preview)
   logLevel: process.env.LOG_LEVEL || 'info',
 
+  assets: assetSpecs,
+
   crypto: {
+    exchange: (process.env.EXCHANGE || 'binance').toLowerCase(), // default venue for bare "BTC/USDT"
     apiKey: process.env.BINANCE_API_KEY || '',
     secret: process.env.BINANCE_SECRET || '',
-    testnet: process.env.BINANCE_TESTNET !== 'false',
-    symbol: 'BTC/USDT',
-    timeframe: '5m',
+    testnet: bool(process.env.BINANCE_TESTNET, true), // only used for Binance; other venues use public market data
+    symbol: assetSpecs.find(s => s.includes('/'))?.split(':').pop() || 'BTC/USDT', // primary crypto symbol (backtest)
+    timeframe: file.timeframe || process.env.TIMEFRAME || '5m',
   },
 
   stocks: {
     apiKey: process.env.ALPACA_API_KEY || '',
     secret: process.env.ALPACA_SECRET_KEY || '',
-    paper: process.env.ALPACA_PAPER !== 'false',
+    paper: bool(process.env.ALPACA_PAPER, true),
+    feed: process.env.ALPACA_FEED || 'iex', // iex (free) | sip (paid)
+    timeframe: process.env.STOCK_TIMEFRAME || '5m',
     symbol: 'AAPL',
   },
 
+  // Entry/exit rules (can be overridden per asset, see `overrides`).
   strategy: {
-    fastPeriod: 9,
-    slowPeriod: 21,
+    type: process.env.STRATEGY_TYPE || 'sma',      // sma | ema
+    fastPeriod: num(process.env.FAST_PERIOD, 9),
+    slowPeriod: num(process.env.SLOW_PERIOD, 21),
+    trendPeriod: num(process.env.TREND_PERIOD, 0),    // >0: only buy when price is above EMA(trendPeriod)
+    rsiPeriod: num(process.env.RSI_PERIOD, 14),
+    rsiBuyMax: num(process.env.RSI_BUY_MAX, 100),     // skip buys when RSI is above this (100 = off)
+    rsiExit: num(process.env.RSI_EXIT, 0),            // sell when RSI reaches this (0 = off)
+    exitOnCross: bool(process.env.EXIT_ON_CROSS, true), // false: leave only via stop / take-profit / trailing
+    cooldownCandles: num(process.env.COOLDOWN_CANDLES, 0), // wait N candles after closing before re-entering
+    ...(file.strategy || {}),
   },
 
+  // How the bot acts on a signal:
+  //   auto     -> executes by itself
+  //   approve  -> creates a pending order that you must approve (dashboard/API)
+  //   signals  -> only logs / alerts, never trades
+  behavior: file.behavior || process.env.BEHAVIOR || 'approve',
+
   risk: {
-    maxPositionPct: 0.1,
-  }
+    startingEquity: num(process.env.STARTING_EQUITY, 10_000),
+    maxPositionPct: num(process.env.MAX_POSITION_PCT, 0.25), // max margin per position (fraction of equity)
+    riskPerTradePct: num(process.env.RISK_PER_TRADE_PCT, 0.01), // equity risked per trade
+    stopLossPct: num(process.env.STOP_LOSS_PCT, 0.02),
+    takeProfitPct: num(process.env.TAKE_PROFIT_PCT, 0.04), // 0 disables
+    trailingStopPct: num(process.env.TRAILING_STOP_PCT, 0), // 0 disables; follows the highest price
+    maxDailyLossPct: num(process.env.MAX_DAILY_LOSS_PCT, 0.03),
+    maxDrawdownPct: num(process.env.MAX_DRAWDOWN_PCT, 0.1),
+    maxOpenPositions: num(process.env.MAX_OPEN_POSITIONS, 3),
+    feePct: num(process.env.FEE_PCT, 0.001),
+    stockFeePct: num(process.env.STOCK_FEE_PCT, 0), // Alpaca is commission-free
+    slippagePct: num(process.env.SLIPPAGE_PCT, 0.0005),
+    leverage: num(process.env.LEVERAGE, 1), // chosen at runtime, 1 = no leverage (crypto only)
+    leverageCeiling: LEVERAGE_CEILING,
+    pendingTtlMs: num(process.env.PENDING_TTL_MS, DEMO_MODE ? 40_000 : 15 * 60 * 1000), // demo candles arrive every few seconds
+    ...(file.risk || {}),
+  },
+
+  // Per-asset overrides, keyed by asset id ("bybit:ETH/USDT"), e.g.
+  // {"alpaca:AAPL": {"timeframe":"1h","strategy":{"type":"ema","fastPeriod":5},"risk":{"stopLossPct":0.03}}}
+  overrides: { ...(file.overrides || {}), ...parseJsonEnv('ASSET_OVERRIDES') },
+
+  server: {
+    port: num(process.env.PORT, 3000),
+    host: process.env.HOST || '127.0.0.1',
+    token: process.env.DASHBOARD_TOKEN || '', // optional; if set, API calls need X-Auth-Token
+  },
 };
 
 export default config;

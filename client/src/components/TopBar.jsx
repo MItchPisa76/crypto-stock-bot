@@ -1,0 +1,56 @@
+import { HoldButton, Segmented } from './Controls.jsx'
+
+const BEHAVIORS = [
+  { value: 'auto', label: 'Auto', title: 'The bot places paper orders on its own' },
+  { value: 'approve', label: 'Ask first', title: 'Every buy and sell waits for your approval' },
+  { value: 'signals', label: 'Alerts only', title: 'The bot never trades, it only shows signals' },
+]
+
+export default function TopBar({ status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onToken, busy }) {
+  const ceiling = status?.leverageCeiling || 1
+  const levels = [1, 2, 3, 5, 10].filter((l) => l <= ceiling)
+  if (!levels.includes(ceiling) && ceiling > 1 && ceiling < 10) levels.push(ceiling)
+
+  return (
+    <header className="topbar">
+      <span className="brand">Bot desk</span>
+      <span className={`pill ${status?.demo ? 'pill--demo' : ''}`}>{status?.demo ? 'Demo data' : status?.mode === 'live' ? 'Live' : 'Paper trading'}</span>
+      <span className="pill" aria-live="polite">
+        <span className={`dot ${online ? (status?.running ? 'dot--on' : 'dot--warn') : 'dot--off'}`} />
+        {!online ? 'Reconnecting to the bot' : status?.running ? 'Bot running' : 'Bot stopped'}
+      </span>
+
+      <span className="topbar__spacer" />
+
+      {status && (
+        <>
+          <div className="control">
+            <span id="behavior-label">When a signal fires</span>
+            <Segmented label="When a signal fires" value={status.behavior} options={BEHAVIORS} onChange={onBehavior} />
+          </div>
+          {levels.length > 1 && (
+            <div className="control">
+              <span>Leverage</span>
+              <Segmented
+                label="Leverage"
+                value={status.leverage}
+                options={levels.map((l) => ({ value: l, label: `${l}x` }))}
+                onChange={onLeverage}
+              />
+            </div>
+          )}
+          {status.running ? (
+            <button className="btn" onClick={onStop} disabled={busy}>Stop bot</button>
+          ) : (
+            <button className="btn btn--solid" onClick={onStart} disabled={busy}>Start bot</button>
+          )}
+          <HoldButton onConfirm={onPanic} disabled={!status.running && !status.positions?.length}>Hold to close everything</HoldButton>
+        </>
+      )}
+      {config?.authRequired && <button className="btn btn--quiet" onClick={onToken}>Token</button>}
+      <button className="btn iconbtn" onClick={onTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title="Switch theme">
+        {theme === 'dark' ? '☀' : '☾'}
+      </button>
+    </header>
+  )
+}
