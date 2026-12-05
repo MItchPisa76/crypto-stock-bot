@@ -2,10 +2,11 @@ import logger from '../logger.js';
 import { timeframeToMs } from '../utils/time.js';
 import { fetchClosedCandles } from '../exchange/data.js';
 import stocksExchange from '../exchange/stocks.js';
+import { forexMarketOpen } from '../exchange/forex.js';
 
 /**
  * Candle feed for venues without a WebSocket client here (all ccxt exchanges except Binance,
- * and Alpaca stocks). It polls closed candles and emits each new one once.
+ * Alpaca stocks and OANDA forex). It polls closed candles and emits each new one once.
  * Same interface as CryptoWebSocket so the Trader treats them alike.
  */
 export class PollingFeed {
@@ -83,12 +84,12 @@ export class PollingFeed {
 
   ping() { /* nothing to ping */ }
 
-  /** Stocks only poll while the market is open (plus 15 min after the close to catch the last bar). */
+  /** Stocks and forex only poll while the market is open (plus 15 min after the close to catch the last bar). */
   async #isActive() {
-    if (this.asset.type !== 'stock') return true;
-    const clock = await stocksExchange.getClock();
-    if (clock.isOpen) this.lastOpenSeenAt = Date.now();
-    return clock.isOpen || Date.now() - this.lastOpenSeenAt < 15 * 60_000;
+    if (this.asset.type === 'crypto') return true;
+    const isOpen = this.asset.type === 'forex' ? forexMarketOpen() : (await stocksExchange.getClock()).isOpen;
+    if (isOpen) this.lastOpenSeenAt = Date.now();
+    return isOpen || Date.now() - this.lastOpenSeenAt < 15 * 60_000;
   }
 
   async #tick() {

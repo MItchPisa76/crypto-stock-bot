@@ -3,7 +3,7 @@ import { api } from '../api.js'
 import { Dialog } from './Controls.jsx'
 import { venueName } from '../format.js'
 
-/** Add a crypto pair on any supported exchange, or a stock on Alpaca. */
+/** Add a crypto pair on any supported exchange, a stock on Alpaca, or a currency pair on OANDA. */
 export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
   const [markets, setMarkets] = useState(null)
   const [kind, setKind] = useState('crypto')
@@ -17,9 +17,10 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
     if (open) { setError(''); setPair('') }
   }, [open, markets])
 
-  const cryptoExchanges = (markets?.exchanges || ['binance']).filter((e) => e !== 'alpaca')
-  const presets = kind === 'crypto' ? markets?.presets.crypto : markets?.presets.stocks
-  const spec = pair.trim() ? (kind === 'crypto' ? `${exchange}:${pair.trim().toUpperCase()}` : `alpaca:${pair.trim().toUpperCase()}`) : ''
+  const cryptoExchanges = (markets?.exchanges || ['binance']).filter((e) => e !== 'alpaca' && e !== 'oanda')
+  const presets = markets?.presets[{ crypto: 'crypto', stock: 'stocks', forex: 'forex' }[kind]]
+  const venue = { crypto: exchange, stock: 'alpaca', forex: 'oanda' }[kind]
+  const spec = pair.trim() ? `${venue}:${pair.trim().toUpperCase()}` : ''
   const taken = !!spec && existing.includes(spec)
 
   const submit = async (e) => {
@@ -51,7 +52,7 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
     >
       <form className="addasset" onSubmit={submit}>
         <div className="seg" role="radiogroup" aria-label="Asset type">
-          {[['crypto', 'Crypto'], ['stock', 'Stock']].map(([v, l]) => (
+          {[['crypto', 'Crypto'], ['stock', 'Stock'], ['forex', 'Forex']].map(([v, l]) => (
             <button key={v} type="button" role="radio" aria-checked={kind === v} onClick={() => { setKind(v); setPair('') }}>{l}</button>
           ))}
         </div>
@@ -66,8 +67,8 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
         )}
 
         <label className="field">
-          <span>{kind === 'crypto' ? 'Pair, for example ETH/USDT' : 'Ticker, for example AAPL'}</span>
-          <input value={pair} onChange={(e) => setPair(e.target.value)} placeholder={kind === 'crypto' ? 'ETH/USDT' : 'AAPL'} autoComplete="off" spellCheck="false" />
+          <span>{{ crypto: 'Pair, for example ETH/USDT', stock: 'Ticker, for example AAPL', forex: 'Currency pair, for example EUR/USD' }[kind]}</span>
+          <input value={pair} onChange={(e) => setPair(e.target.value)} placeholder={{ crypto: 'ETH/USDT', stock: 'AAPL', forex: 'EUR/USD' }[kind]} autoComplete="off" spellCheck="false" />
         </label>
 
         {presets && (
@@ -78,7 +79,8 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
           </div>
         )}
 
-        {kind === 'stock' && <p className="group__hint">Stocks come from Alpaca and need ALPACA_KEY and ALPACA_SECRET in your .env file. They trade during market hours only.</p>}
+        {kind === 'stock' && <p className="group__hint">Stocks come from Alpaca and need ALPACA_API_KEY and ALPACA_SECRET_KEY in your .env file. They trade during market hours only.</p>}
+        {kind === 'forex' && <p className="group__hint">Currency prices come from OANDA and need OANDA_API_TOKEN in your .env file (a free practice account works). There is no commission: each buy and sell pays half the live spread. The market is closed from Friday 5 pm to Sunday 5 pm New York time.</p>}
         {taken && <p className="form-error" role="alert">This one is already in your list.</p>}
         {error && <p className="form-error" role="alert">{error}</p>}
       </form>

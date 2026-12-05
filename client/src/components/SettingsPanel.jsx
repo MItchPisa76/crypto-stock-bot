@@ -11,6 +11,7 @@ const FEE_SOURCES = {
   override: 'your setting',
   config: 'your setting',
   exchange: 'reported by the exchange',
+  spread: 'half the live spread, no commission',
   table: 'typical rate for this exchange',
   default: 'default rate',
 }

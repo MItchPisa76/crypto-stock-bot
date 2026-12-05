@@ -34,10 +34,10 @@ function parseJsonEnv(name) {
 }
 
 // ---- assets ---------------------------------------------------------------------------
-// ASSETS="binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL,alpaca:TSLA"
+// ASSETS="binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL,alpaca:TSLA,oanda:EUR/USD"
 // "BTC/USDT" alone uses the default EXCHANGE, a bare "AAPL" is an Alpaca stock.
 // SYMBOLS is the old name and still works.
-const DEMO_ASSETS = 'binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL';
+const DEMO_ASSETS = 'binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL,oanda:EUR/USD';
 const storedAssets = DEMO_MODE ? null : loadStoredAssets(); // saved from the dashboard
 const rawAssets = storedAssets
   || file.assets
@@ -73,6 +73,14 @@ const config = {
     feed: process.env.ALPACA_FEED || 'iex', // iex (free) | sip (paid)
     timeframe: process.env.STOCK_TIMEFRAME || '5m',
     symbol: 'AAPL',
+  },
+
+  // Forex market data from OANDA (v20 REST). A free practice account token is enough for paper trading.
+  forex: {
+    token: process.env.OANDA_API_TOKEN || '',
+    env: (process.env.OANDA_ENV || 'practice').toLowerCase(), // practice | live (only changes the data host)
+    timeframe: process.env.FOREX_TIMEFRAME || process.env.TIMEFRAME || '5m',
+    slippagePct: num(process.env.FOREX_SLIPPAGE_PCT, 0.00002), // the spread is charged as the fee; this is extra
   },
 
   // Entry/exit rules (can be overridden per asset, see `overrides`).

@@ -14,7 +14,7 @@ const HELP = `
 Usage: npm run backtest -- [options]
 
 Data
-  --asset <venue:SYMBOL>   e.g. binance:BTC/USDT, bybit:ETH/USDT, alpaca:AAPL   (default: first asset in config)
+  --asset <venue:SYMBOL>   e.g. binance:BTC/USDT, bybit:ETH/USDT, alpaca:AAPL, oanda:EUR/USD   (default: first asset in config)
   --tf <timeframe>         5m, 15m, 1h, 4h, 1d ...                               (default: asset timeframe)
   --days <n>               how much history to use                              (default: 730)
   --download               (re)download history even if a cached copy exists

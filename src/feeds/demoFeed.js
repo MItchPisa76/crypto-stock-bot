@@ -1,5 +1,6 @@
 import { timeframeToMs } from '../utils/time.js';
 
+const FOREX_PRICES = { 'EUR/USD': 1.08, 'GBP/USD': 1.27, 'USD/JPY': 150, 'USD/CHF': 0.88, 'AUD/USD': 0.66, 'USD/CAD': 1.37, 'NZD/USD': 0.6, 'EUR/GBP': 0.85 };
 const BASE_PRICES = { BTC: 91000, ETH: 3300, SOL: 190, BNB: 640, XRP: 2.3, ADA: 0.9, DOGE: 0.38, AAPL: 232, TSLA: 355, NVDA: 140, MSFT: 430, AMZN: 210 };
 
 function hash(str) {
@@ -17,8 +18,11 @@ export class DemoMarket {
     const seed = hash(asset.id);
     this.a = seed;
     this.phase = (seed % 628) / 100;
-    const base = BASE_PRICES[asset.symbol.split('/')[0]] || 50 + (seed % 400);
+    const base = asset.type === 'forex'
+      ? FOREX_PRICES[asset.symbol] || 1 + (seed % 100) / 100
+      : BASE_PRICES[asset.symbol.split('/')[0]] || 50 + (seed % 400);
     this.base = base;
+    this.vol = asset.type === 'forex' ? 0.15 : 1; // currencies move far less than crypto
     this.price = base;
     this.i = 0;
   }
@@ -34,10 +38,11 @@ export class DemoMarket {
 
   next(timestamp) {
     this.i++;
-    const target = this.base * (1 + 0.035 * Math.sin(this.i / 9 + this.phase) + 0.02 * Math.sin(this.i / 31 + this.phase * 2));
+    const v = this.vol;
+    const target = this.base * (1 + v * (0.035 * Math.sin(this.i / 9 + this.phase) + 0.02 * Math.sin(this.i / 31 + this.phase * 2)));
     const open = this.price;
-    const close = Math.max(0.0001, open + (target - open) * 0.3 + open * 0.0025 * this.#gauss());
-    const wick = Math.abs(this.#gauss()) * 0.0012 * open;
+    const close = Math.max(0.0001, open + (target - open) * 0.3 + open * v * 0.0025 * this.#gauss());
+    const wick = Math.abs(this.#gauss()) * v * 0.0012 * open;
     this.price = close;
     return {
       timestamp, open, close,

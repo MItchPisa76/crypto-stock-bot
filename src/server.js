@@ -92,10 +92,11 @@ app.get('/api/config', (req, res) => {
 });
 
 // Assets: add / remove while the bot runs (saved to data/assets.json)
-const EXCHANGES = ['binance', 'bybit', 'okx', 'kraken', 'coinbase', 'kucoin', 'bitget', 'gate', 'alpaca'];
+const EXCHANGES = ['binance', 'bybit', 'okx', 'kraken', 'coinbase', 'kucoin', 'bitget', 'gate', 'alpaca', 'oanda'];
 const PRESETS = {
   crypto: ['BTC/USDT', 'ETH/USDT', 'SOL/USDT', 'BNB/USDT', 'XRP/USDT', 'ADA/USDT', 'DOGE/USDT'],
   stocks: ['AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN', 'SPY'],
+  forex: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'USD/CAD', 'EUR/GBP'],
 };
 app.get('/api/markets', (req, res) => res.json({ exchanges: EXCHANGES, presets: PRESETS, max: 30 }));
 app.post('/api/assets', requireToken, async (req, res) => {

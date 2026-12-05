@@ -5,6 +5,7 @@ export function periodsPerYear(timeframe, assetType = 'crypto') {
   if (assetType === 'stock') {
     return tfMs >= 86_400_000 ? 252 / (tfMs / 86_400_000) : (252 * 6.5 * 3_600_000) / tfMs;
   }
+  if (assetType === 'forex') return (260 * 86_400_000) / tfMs; // 24 hours, 5 days a week
   return (365 * 86_400_000) / tfMs;
 }
 

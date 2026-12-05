@@ -4,10 +4,13 @@ import { getRiskOverrides, getRefreshOverride } from './settings.js';
 import { feeFor, feeSource } from './fees.js';
 
 const STOCK_VENUE = 'alpaca';
+const FOREX_VENUE = 'oanda';
+const FOREX_ALIASES = ['oanda', 'forex', 'fx'];
 
 /**
  * "binance:BTC/USDT" | "kraken:ETH/USD" | "BTC/USDT" (default exchange) | "alpaca:AAPL" | "AAPL"
- * -> { id, venue, symbol, type: 'crypto' | 'stock' }
+ * | "oanda:EUR/USD" (also "forex:EURUSD", "fx:EUR_USD")
+ * -> { id, venue, symbol, type: 'crypto' | 'stock' | 'forex' }
  */
 export function parseAsset(spec) {
   let venue;
@@ -21,6 +24,13 @@ export function parseAsset(spec) {
   } else {
     venue = STOCK_VENUE;
     symbol = s;
+  }
+
+  if (FOREX_ALIASES.includes(venue)) {
+    const m = /^([A-Za-z]{3})[/_]?([A-Za-z]{3})$/.exec(symbol);
+    if (!m) throw new Error(`Forex pair "${spec}" must look like EUR/USD, e.g. oanda:EUR/USD`);
+    symbol = `${m[1]}/${m[2]}`.toUpperCase();
+    return { id: `${FOREX_VENUE}:${symbol}`, venue: FOREX_VENUE, symbol, type: 'forex' };
   }
 
   const type = venue === STOCK_VENUE ? 'stock' : 'crypto';
@@ -61,7 +71,7 @@ function resolveFee(asset, ov) {
  */
 export function getAssetParams(asset) {
   const ov = config.overrides[asset.id] || config.overrides[asset.symbol] || {};
-  const defaultTf = asset.type === 'stock' ? config.stocks.timeframe : config.crypto.timeframe;
+  const defaultTf = asset.type === 'stock' ? config.stocks.timeframe : asset.type === 'forex' ? config.forex.timeframe : config.crypto.timeframe;
   const { fee, source } = resolveFee(asset, ov);
   return {
     timeframe: ov.timeframe || defaultTf,
@@ -70,6 +80,8 @@ export function getAssetParams(asset) {
       ...config.risk,
       ...(ov.risk || {}),
       ...getRiskOverrides(),
+      // forex pays the spread as its fee, so the generic crypto slippage would double count it
+      ...(asset.type === 'forex' && ov.risk?.slippagePct === undefined ? { slippagePct: config.forex.slippagePct } : {}),
       feePct: fee,
       // sell-only regulatory fees (stocks)
       sellFees: asset.type === 'stock' ? { ...config.risk.stockSellFees, ...(ov.risk?.sellFees || {}) } : null,

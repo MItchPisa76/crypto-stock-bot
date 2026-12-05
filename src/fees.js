@@ -5,6 +5,7 @@
  * Resolution order for an asset (see getAssetParams in assets.js):
  *   per-asset override  >  FEES / "fees" by venue  >  FEE_PCT  >  fee reported by the exchange
  *   >  built-in table below  >  0.1 %
+ * Forex (OANDA) charges no commission: each fill pays half the live bid/ask spread instead.
  * Stocks use STOCK_FEE_PCT (Alpaca charges no commission) plus the US regulatory fees on sells below.
  */
 
@@ -20,6 +21,7 @@ export const VENUE_TAKER_FEES = {
   bitget: 0.001,
   gate: 0.002,
   alpaca: 0,
+  oanda: 0.00007, // no commission; half a typical EUR/USD spread (about 1.4 pips) per fill until the live spread is known
 };
 
 const learned = new Map();
@@ -34,9 +36,9 @@ export function feeFor(asset, fallback = 0.001) {
   return VENUE_TAKER_FEES[asset.venue] ?? fallback;
 }
 
-/** Where the fee comes from, for display: 'exchange' | 'table' | 'default'. */
+/** Where the fee comes from, for display: 'exchange' | 'spread' | 'table' | 'default'. */
 export function feeSource(asset) {
-  if (learned.has(asset.id)) return 'exchange';
+  if (learned.has(asset.id)) return asset.type === 'forex' ? 'spread' : 'exchange';
   return VENUE_TAKER_FEES[asset.venue] !== undefined ? 'table' : 'default';
 }
 
