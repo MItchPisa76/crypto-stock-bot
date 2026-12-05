@@ -6,7 +6,7 @@ const BEHAVIORS = [
   { value: 'signals', label: 'Alerts only', title: 'The bot never trades, it only shows signals' },
 ]
 
-export default function TopBar({ status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onToken, busy }) {
+export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onToken, busy }) {
   const ceiling = status?.leverageCeiling || 1
   const levels = [1, 2, 3, 5, 10].filter((l) => l <= ceiling)
   if (!levels.includes(ceiling) && ceiling > 1 && ceiling < 10) levels.push(ceiling)
@@ -14,6 +14,12 @@ export default function TopBar({ status, online, config, theme, onTheme, onStart
   return (
     <header className="topbar">
       <span className="brand">Bot desk</span>
+      <span className="version" title={`Dashboard version ${version}, built with React`}>v{version}</span>
+      {serverVersion && serverVersion !== version && (
+        <span className="pill pill--demo" title={`The bot is v${serverVersion} but this dashboard was built for v${version}. Run npm run build.`}>
+          Rebuild needed
+        </span>
+      )}
       <span className={`pill ${status?.demo ? 'pill--demo' : ''}`}>{status?.demo ? 'Demo data' : status?.mode === 'live' ? 'Live' : 'Paper trading'}</span>
       <span className="pill" aria-live="polite">
         <span className={`dot ${online ? (status?.running ? 'dot--on' : 'dot--warn') : 'dot--off'}`} />

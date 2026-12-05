@@ -12,6 +12,9 @@ import SettingsPanel from './components/SettingsPanel.jsx'
 import BacktestPanel from './components/BacktestPanel.jsx'
 import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
 
+// Injected by Vite from the root package.json at build time.
+const UI_VERSION = __APP_VERSION__
+
 const TABS = [
   { id: 'positions', label: 'Positions' },
   { id: 'trades', label: 'Trades' },
@@ -93,6 +96,8 @@ export default function App() {
   return (
     <div className="desk">
       <TopBar
+        version={UI_VERSION}
+        serverVersion={config?.version}
         status={status}
         online={online}
         config={config}

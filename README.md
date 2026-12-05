@@ -46,6 +46,7 @@ npm run demo                                          # same dashboard with made
 - **Controls**: Auto / Ask first / Alerts only, leverage (up to your ceiling), start/stop, close a single position, and a hold-to-confirm button that closes everything and halts trading.
 - **Settings**: risk limits as sliders (position size, stop-loss, take-profit, trailing stop, daily loss and drawdown limits) that apply immediately, with reset to the default.
 - **Backtest results**: drop the file made by `npm run backtest -- ... --json result.json` to see metrics, the equity curve with drawdown, trades and walk-forward windows.
+- The version (from `package.json`, shown next to the title) appears in the top bar; if the dashboard was built for an older version than the running bot it shows "Rebuild needed".
 - Light and dark themes; works on a phone. If you set `DASHBOARD_TOKEN`, the dashboard asks for it once.
 - UI development with hot reload: `npm start` in one terminal, `cd client && npm run dev` in another (port 5173).
 
