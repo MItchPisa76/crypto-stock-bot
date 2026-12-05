@@ -4,11 +4,13 @@ import logger from './logger.js';
 import { parseAsset, getAssetParams } from './assets.js';
 import { timeframeToMs } from './utils/time.js';
 import { runBacktest } from './backtest/engine.js';
-import { DEFAULT_GRID, applyParams, optimize, parseGrid, walkForward } from './backtest/optimize.js';
+import { DEFAULT_GRIDS, applyParams, optimize, parseGrid, walkForward } from './backtest/optimize.js';
+import { compareStrategies } from './backtest/compare.js';
+import { resolveStrategy } from './strategy/index.js';
 import {
   DAY, cachePath, countGaps, downloadHistory, generateSynthetic, loadCandles, loadCsv, saveCandles,
 } from './backtest/data.js';
-import { printMetrics, printRanking, printWalkForward } from './backtest/report.js';
+import { printCompare, printMetrics, printRanking, printWalkForward } from './backtest/report.js';
 
 const HELP = `
 Usage: npm run backtest -- [options]
@@ -23,6 +25,7 @@ Data
   --synthetic              generated random data - ONLY to test the tooling, not real performance
 
 Modes (default = single backtest with the configured parameters)
+  --compare                run every strategy (crossover, breakout, dip) on the same data, side by side
   --optimize               grid search on all data (in-sample: expect optimistic results)
   --walkforward            grid search on train windows, measured on unseen test windows (recommended)
   --grid "fastPeriod=5,9;slowPeriod=21,34;type=sma,ema;stopLossPct=0.02,0.04"
@@ -31,7 +34,10 @@ Modes (default = single backtest with the configured parameters)
   --train <days> --test <days>   walk-forward window sizes                          (default: 180 / 60)
 
 Overrides (also set per asset in bot.config.json)
-  --fast --slow --strategy-type --trend --rsi-buy-max --rsi-exit --cooldown
+  --strategy <name>        crossover | breakout | dip
+  --fast --slow --strategy-type --trend --rsi-buy-max --rsi-exit --cooldown       (crossover)
+  --breakout-entry --breakout-exit --breakout-trend                               (breakout)
+  --dip-trend --dip-buy-below --dip-sell-above --dip-exit                         (dip)
   --stop --take-profit --trailing --risk-per-trade --leverage --fee --slippage --equity
   --json <file>            save full results (metrics, trades, equity curve)
 `;
@@ -110,6 +116,11 @@ async function main() {
   if (args['rsi-buy-max']) strategy.rsiBuyMax = numArg(args['rsi-buy-max']);
   if (args['rsi-exit']) strategy.rsiExit = numArg(args['rsi-exit']);
   if (args.cooldown !== undefined) strategy.cooldownCandles = numArg(args.cooldown);
+  if (args.strategy) strategy.name = args.strategy;
+  for (const [flag, key] of [['breakout-entry', 'breakoutEntry'], ['breakout-exit', 'breakoutExit'], ['breakout-trend', 'breakoutTrend'],
+    ['dip-trend', 'dipTrend'], ['dip-buy-below', 'dipBuyBelow'], ['dip-sell-above', 'dipSellAbove'], ['dip-exit', 'dipExitPeriod']]) {
+    if (args[flag] !== undefined) strategy[key] = numArg(args[flag]);
+  }
   const risk = { ...params.risk };
   if (args.stop) risk.stopLossPct = numArg(args.stop);
   if (args['take-profit'] !== undefined) risk.takeProfitPct = numArg(args['take-profit']);
@@ -126,12 +137,16 @@ async function main() {
   const reg = asset.type === 'stock' && risk.sellFees ? ` (sells also pay SEC ${(risk.sellFees.secPct * 100).toFixed(5)}% + FINRA $${risk.sellFees.tafPerShare}/share, max $${risk.sellFees.tafMax})` : '';
   console.log(`Fees ${(risk.feePct * 100).toFixed(3)}%${reg} + slippage ${(risk.slippagePct * 100).toFixed(3)}% per fill | orders fill at the NEXT candle open | leverage ${asset.type === 'stock' ? 1 : baseOpts.leverage}x`);
 
-  const grid = args.grid ? parseGrid(args.grid) : DEFAULT_GRID;
+  const grid = args.grid ? parseGrid(args.grid) : DEFAULT_GRIDS[resolveStrategy(strategy).name];
   const objective = args.objective || 'sharpe';
   const minTrades = numArg(args['min-trades']) || 10;
   let saved;
 
-  if (args.walkforward) {
+  if (args.compare) {
+    const cmp = compareStrategies(candles, baseOpts);
+    printCompare(cmp);
+    saved = cmp;
+  } else if (args.walkforward) {
     const tfMs = timeframeToMs(timeframe);
     const trainBars = Math.round(((numArg(args.train) || 180) * DAY) / tfMs);
     const testBars = Math.round(((numArg(args.test) || 60) * DAY) / tfMs);

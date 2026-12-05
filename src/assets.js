@@ -1,6 +1,6 @@
 import ccxt from 'ccxt';
 import config from './config.js';
-import { getRiskOverrides, getRefreshOverride, getTimeframeOverride } from './settings.js';
+import { getRiskOverrides, getRefreshOverride, getTimeframeOverride, getStrategyOverride } from './settings.js';
 import { feeFor, feeSource } from './fees.js';
 
 const STOCK_VENUE = 'alpaca';
@@ -76,7 +76,8 @@ export function getAssetParams(asset) {
   return {
     // runtime setting (dashboard) > per-asset override > default
     timeframe: getTimeframeOverride(asset.id) || ov.timeframe || defaultTf,
-    strategy: { ...config.strategy, ...(ov.strategy || {}) },
+    // strategy chosen in the dashboard > per-asset override > STRATEGY
+    strategy: { ...config.strategy, ...(ov.strategy || {}), ...(getStrategyOverride(asset.id) ? { name: getStrategyOverride(asset.id) } : {}) },
     risk: {
       ...config.risk,
       ...(ov.risk || {}),

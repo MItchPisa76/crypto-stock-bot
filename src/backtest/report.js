@@ -46,3 +46,15 @@ export function printWalkForward({ folds, summary }) {
     `avg in-sample ${pct(summary.avgInSampleReturnPct)} vs out-of-sample ${pct(summary.avgOutOfSampleReturnPct)}`);
   summary.warnings.filter(w => !summary.metrics.warnings.includes(w)).forEach(w => console.log(`! ${w}`));
 }
+
+export function printCompare(c) {
+  console.log(`\nStrategies on the same data (${date(c.from)} -> ${date(c.to)}, ${c.candles} candles; recent = since ${date(c.recentFrom)}):`);
+  console.log('strategy           return%   recent%   maxDD%  trades  win%   sharpe');
+  for (const r of c.rows) {
+    const m = r.metrics;
+    console.log(`${(r.label + (r.name === c.best ? ' *' : '')).padEnd(17)} ${f2(m.totalReturnPct).padStart(8)} ${f2(r.recent.totalReturnPct).padStart(9)} ${f2(m.maxDrawdownPct).padStart(8)} ${String(m.trades).padStart(6)} ${f2(m.winRatePct, 0).padStart(5)} ${f2(m.sharpe).padStart(8)}`);
+  }
+  console.log(`${'Buy and hold'.padEnd(17)} ${f2(c.buyHoldReturnPct).padStart(8)}`);
+  if (c.best) console.log('* best risk-adjusted (Sharpe) among the profitable ones with at least 5 trades');
+  c.notes.forEach(n => console.log(`! ${n}`));
+}

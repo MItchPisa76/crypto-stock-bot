@@ -8,7 +8,7 @@ import Summary from './components/Summary.jsx'
 import Tickets from './components/Tickets.jsx'
 import { PriceChart } from './components/Charts.jsx'
 import { PositionsTable, TradesTable } from './components/Tables.jsx'
-import SettingsPanel from './components/SettingsPanel.jsx'
+import SettingsPanel, { STRATEGY_CHOICES } from './components/SettingsPanel.jsx'
 import BacktestPanel from './components/BacktestPanel.jsx'
 import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
 import AddAssetDialog from './components/AddAssetDialog.jsx'
@@ -97,8 +97,9 @@ export default function App() {
   const { venue, symbol: pair } = splitId(symbol)
   const updatedAt = status.symbols.find((s) => s.symbol === symbol)?.updatedAt
   const updatedAgo = updatedAt ? Math.max(0, Math.round((now - updatedAt) / 1000)) : null
-  const fastLabel = asset ? `${asset.strategy.type.toUpperCase()} ${asset.strategy.fastPeriod}` : 'Fast average'
-  const slowLabel = asset ? `${asset.strategy.type.toUpperCase()} ${asset.strategy.slowPeriod}` : 'Slow average'
+  const [fastLabel, slowLabel] = status.strategy?.lines || ['Fast average', 'Slow average']
+  const strategyLabel = status.strategy?.label
+  const setStrategy = (name) => act(`${pair} now uses ${STRATEGY_CHOICES.find((c) => c.value === name)?.name.toLowerCase() || name}`, () => api.post('/api/assets/strategy', { id: status.symbol, name }))
 
   return (
     <div className="desk">
@@ -162,7 +163,7 @@ export default function App() {
               <h2 className="board__title">{pair}</h2>
               {status.live?.on && <span className="chip chip--real">{status.live.sandbox ? 'Exchange test account' : 'Real money'}</span>}
               <span className="board__price">{price(status.lastPrice)}</span>
-              <span style={{ color: 'var(--ink-2)', fontSize: 13 }}>{venueName(venue)}, {status.timeframe} candles</span>
+              <span style={{ color: 'var(--ink-2)', fontSize: 13 }}>{venueName(venue)}, {status.timeframe} candles{strategyLabel ? `, ${strategyLabel.toLowerCase()}` : ''}</span>
               {status.timeframeOptions && (
                 <div className="seg seg--small" role="radiogroup" aria-label="Candle size">
                   {status.timeframeOptions.map((tf) => (
@@ -207,13 +208,15 @@ export default function App() {
                   status={status}
                   config={config}
                   asset={asset}
+                  busy={busy}
                   onBehavior={setBehavior}
+                  onStrategy={setStrategy}
                   onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
                   onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
                 />
               )}
-              {tab === 'backtest' && <BacktestPanel />}
+              {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={(name) => { setStrategy(name); setTab('settings') }} />}
             </div>
           </section>
         </main>

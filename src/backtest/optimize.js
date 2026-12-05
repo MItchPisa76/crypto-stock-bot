@@ -1,8 +1,9 @@
 import { runBacktest } from './engine.js';
 import { computeMetrics } from './metrics.js';
-import { warmupCandles } from '../strategy/crossover.js';
+import { warmupFor } from '../strategy/index.js';
 
-const STRATEGY_KEYS = new Set(['type', 'fastPeriod', 'slowPeriod', 'trendPeriod', 'rsiPeriod', 'rsiBuyMax', 'rsiExit', 'exitOnCross', 'cooldownCandles']);
+const STRATEGY_KEYS = new Set(['type', 'fastPeriod', 'slowPeriod', 'trendPeriod', 'rsiPeriod', 'rsiBuyMax', 'rsiExit', 'exitOnCross', 'cooldownCandles',
+  'breakoutEntry', 'breakoutExit', 'breakoutTrend', 'dipTrend', 'dipRsiPeriod', 'dipBuyBelow', 'dipSellAbove', 'dipExitPeriod']);
 const RISK_KEYS = new Set(['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions']);
 
 export const DEFAULT_GRID = {
@@ -10,6 +11,13 @@ export const DEFAULT_GRID = {
   fastPeriod: [5, 9, 13],
   slowPeriod: [21, 34, 55],
   stopLossPct: [0.02, 0.04],
+};
+
+/** Default search grid per strategy (walk-forward / optimize). */
+export const DEFAULT_GRIDS = {
+  crossover: DEFAULT_GRID,
+  breakout: { breakoutEntry: [20, 40, 55], breakoutExit: [10, 20], stopLossPct: [0.03, 0.06] },
+  dip: { dipBuyBelow: [5, 10, 20], dipSellAbove: [60, 70, 80], dipTrend: [100, 200], stopLossPct: [0.03, 0.06] },
 };
 
 /** "fastPeriod=5,9;slowPeriod=21,34;type=sma,ema" -> { fastPeriod:[5,9], ... } */
@@ -92,7 +100,7 @@ export function walkForward(candles, { grid = DEFAULT_GRID, trainBars, testBars,
     const chosen = applyParams(baseOpts, params);
 
     // give the test window warm-up history from the end of training (not traded, not measured)
-    const ctx = Math.min(trainEnd - start, Math.min(1500, Math.max(120, warmupCandles({ ...chosen.strategy }) * 3)));
+    const ctx = Math.min(trainEnd - start, Math.min(1500, Math.max(120, warmupFor({ ...baseOpts.strategy, ...chosen.strategy }) * 3)));
     const slice = candles.slice(trainEnd - ctx, testEnd);
     const oos = runBacktest(slice, { ...chosen, tradeFrom: ctx });
 

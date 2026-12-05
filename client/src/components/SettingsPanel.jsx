@@ -139,12 +139,49 @@ function RealMoney({ status, symbol, onLive }) {
   )
 }
 
-export default function SettingsPanel({ status, config, asset, onBehavior, onLeverage, onRisk, onLive }) {
+export const STRATEGY_CHOICES = [
+  { value: 'crossover', name: 'Follow the trend', desc: 'Buys when the short average crosses above the long one and sells on the cross back. Does well in long trends, loses a little in sideways markets.' },
+  { value: 'breakout', name: 'Breakout', desc: 'Buys when the price closes above its recent high and sells when it falls below its recent low. Catches big moves, but many breakouts fail.' },
+  { value: 'dip', name: 'Buy dips', desc: 'In an uptrend, buys after a sharp short drop and sells on the bounce. Wins often with small gains, but a crash can hurt.' },
+]
+
+function StrategyRows({ name, s }) {
+  if (name === 'breakout') {
+    return (
+      <>
+        <dt>Buy above</dt><dd>The highest close of the last {s.breakoutEntry ?? 20} candles</dd>
+        <dt>Sell below</dt><dd>The lowest close of the last {s.breakoutExit ?? 10} candles</dd>
+        <dt>Trend filter</dt><dd>{s.breakoutTrend ? `Only buy above the ${s.breakoutTrend}-candle trend` : 'Off'}</dd>
+      </>
+    )
+  }
+  if (name === 'dip') {
+    return (
+      <>
+        <dt>Only buy in an uptrend</dt><dd>Price above the {s.dipTrend ?? 200}-candle trend</dd>
+        <dt>Buy when</dt><dd>{s.dipRsiPeriod ?? 2}-candle RSI is {s.dipBuyBelow ?? 10} or lower</dd>
+        <dt>Sell when</dt><dd>RSI reaches {s.dipSellAbove ?? 70}, or the price closes above its {s.dipExitPeriod ?? 5}-candle average</dd>
+      </>
+    )
+  }
+  return (
+    <>
+      <dt>Averages</dt><dd>{(s.type || 'sma').toUpperCase()}, fast {s.fastPeriod} and slow {s.slowPeriod}</dd>
+      <dt>Trend filter</dt><dd>{s.trendPeriod ? `Only buy above the ${s.trendPeriod}-candle trend` : 'Off'}</dd>
+      <dt>Skip buys when RSI is above</dt><dd>{s.rsiBuyMax < 100 ? s.rsiBuyMax : 'Off'}</dd>
+      <dt>Sell when RSI reaches</dt><dd>{s.rsiExit > 0 ? s.rsiExit : 'Off'}</dd>
+      <dt>Sell on the bearish cross</dt><dd>{s.exitOnCross ? 'Yes' : 'No, only stops and targets'}</dd>
+    </>
+  )
+}
+
+export default function SettingsPanel({ status, config, asset, busy, onBehavior, onLeverage, onRisk, onLive, onStrategy }) {
   const overrides = status.riskOverrides || {}
   const defaults = config?.riskDefaults || {}
   const limits = status.riskLimits || {}
   const ceiling = status.leverageCeiling || 1
   const strat = asset?.strategy
+  const stratName = status.strategy?.name || strat?.name || 'crossover'
   const { venue, symbol } = asset ? splitId(asset.id) : {}
 
   return (
@@ -179,13 +216,21 @@ export default function SettingsPanel({ status, config, asset, onBehavior, onLev
         {asset && (
           <>
             <h3 className="group__title">{symbol} strategy</h3>
-            <p className="group__hint">{venueName(venue)}, {asset.timeframe} candles (change the size above the chart). Change the rest in bot.config.json or your .env file, then restart.</p>
+            <p className="group__hint">Applies to {symbol} only. An open position stays and is closed by the new strategy's rules or its stops. Compare them on past prices in the Backtest results tab.</p>
+            {onStrategy && (
+              <div className="choice" role="radiogroup" aria-label={`${symbol} strategy`}>
+                {STRATEGY_CHOICES.map((c) => (
+                  <label key={c.value}>
+                    <input type="radio" name="strategy" disabled={busy} checked={stratName === c.value} onChange={() => onStrategy(c.value)} />
+                    <span className="choice__name">{c.name}</span>
+                    <span className="choice__desc">{c.desc}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+            <p className="group__hint">{venueName(venue)}, {status.timeframe || asset.timeframe} candles (change the size above the chart). Change the numbers below in bot.config.json or your .env file, then restart.</p>
             <dl className="params">
-              <dt>Averages</dt><dd>{strat.type.toUpperCase()}, fast {strat.fastPeriod} and slow {strat.slowPeriod}</dd>
-              <dt>Trend filter</dt><dd>{strat.trendPeriod ? `Only buy above the ${strat.trendPeriod}-candle trend` : 'Off'}</dd>
-              <dt>Skip buys when RSI is above</dt><dd>{strat.rsiBuyMax < 100 ? strat.rsiBuyMax : 'Off'}</dd>
-              <dt>Sell when RSI reaches</dt><dd>{strat.rsiExit > 0 ? strat.rsiExit : 'Off'}</dd>
-              <dt>Sell on the bearish cross</dt><dd>{strat.exitOnCross ? 'Yes' : 'No, only stops and targets'}</dd>
+              <StrategyRows name={stratName} s={strat} />
               <dt>Trading fee</dt><dd>{feeText(asset)}</dd>
               <dt>Price slippage</dt><dd>{pct((asset.risk.slippagePct || 0) * 100, 3)} per fill</dd>
               <dt>Wait after closing</dt><dd>{strat.cooldownCandles ? `${strat.cooldownCandles} candles` : 'No wait'}</dd>
