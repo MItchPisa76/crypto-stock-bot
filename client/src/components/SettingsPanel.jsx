@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { pct, splitId, venueName } from '../format.js'
+import { money, pct, signedMoney, splitId, venueName } from '../format.js'
+import { Dialog } from './Controls.jsx'
 
 const BEHAVIOR_CHOICES = [
-  { value: 'auto', name: 'Trade automatically', desc: 'The bot places paper orders on its own as soon as a signal appears.' },
+  { value: 'auto', name: 'Trade automatically', desc: 'The bot places orders on its own as soon as a signal appears (real ones for assets switched to real money).' },
   { value: 'approve', name: 'Ask me first', desc: 'Each buy or sell waits for your approval. Stops and targets still close positions without asking.' },
   { value: 'signals', name: 'Alerts only', desc: 'The bot never trades. You only see the signals.' },
 ]
@@ -72,7 +73,73 @@ function Slider({ row, value, defaultValue, limits, overridden, onCommit, onRese
   )
 }
 
-export default function SettingsPanel({ status, config, asset, onBehavior, onLeverage, onRisk }) {
+/** Paper / real-money switch for the selected asset. */
+function RealMoney({ status, symbol, onLive }) {
+  const live = status.live
+  const [confirming, setConfirming] = useState(false)
+  const [typed, setTyped] = useState('')
+  if (!live) return null
+  const quote = symbol?.includes('/') ? symbol.split('/')[1] : 'USD'
+  const pos = (status.positions || []).find((p) => p.symbol === status.symbol && p.live)
+  const error = live.errors?.[status.symbol]
+  const where = live.sandbox ? 'the exchange test account (no real money)' : 'real money'
+
+  return (
+    <div className="realmoney">
+      <h3 className="group__title">Real money</h3>
+      {live.on ? (
+        <p className="realmoney__state" style={{ color: 'var(--loss)', margin: 0 }}>{symbol} trades with {where}.</p>
+      ) : (
+        <p className="realmoney__state" style={{ margin: 0 }}>{symbol} trades on paper.</p>
+      )}
+      {!live.on && live.blocked && <p className="group__hint" style={{ margin: 0 }}>{live.blocked}</p>}
+      <ul>
+        <li>Each buy spends at most {money(live.maxOrder, 0)} {quote}, even if the risk settings would size it larger.</li>
+        <li>Right after a buy, a stop-loss order is placed on the exchange, so it works even when the bot is off. If it cannot be placed, the bot sells again.</li>
+        <li>The take-profit and the trailing stop only work while the bot runs.</li>
+        <li>At most {live.maxPositions} real {live.maxPositions === 1 ? 'position' : 'positions'} at once. New real buys stop for the day after {money(live.maxDailyLoss, 0)} of losses (today: {signedMoney(live.todayRealized || 0)}).</li>
+        <li>No leverage: real trades always use your own money only.</li>
+      </ul>
+      {error && <p className="form-error" role="alert" style={{ margin: 0 }}>Last real order failed: {error.message}</p>}
+      <div>
+        {live.on ? (
+          <button className="btn btn--small" disabled={!!pos} title={pos ? 'Close the real position first' : ''} onClick={() => onLive(false)}>Back to paper</button>
+        ) : (
+          <button className="btn btn--small" style={{ borderColor: 'var(--loss)', color: 'var(--loss)' }} disabled={!!live.blocked} onClick={() => { setTyped(''); setConfirming(true) }}>Switch to real money</button>
+        )}
+      </div>
+
+      <Dialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        title={`Trade ${symbol} with ${live.sandbox ? 'the exchange test account' : 'real money'}?`}
+        actions={
+          <>
+            <button className="btn" onClick={() => setConfirming(false)}>Cancel</button>
+            <button
+              className="btn btn--solid" style={{ background: 'var(--loss)', borderColor: 'var(--loss)' }}
+              disabled={typed.trim().toUpperCase() !== symbol?.toUpperCase()}
+              onClick={() => { setConfirming(false); onLive(true, status.symbol) }}
+            >Use {live.sandbox ? 'test account' : 'real money'}</button>
+          </>
+        }
+      >
+        <p style={{ marginTop: 0 }}>
+          {live.sandbox
+            ? 'The bot will send real orders to the exchange test account. No real money moves.'
+            : 'The bot will place real orders with your money on the exchange. Losses are real and cannot be undone.'}
+          {' '}Each buy spends at most {money(live.maxOrder, 0)} {quote}{status.behavior === 'auto' ? ', and the bot trades automatically.' : status.behavior === 'approve' ? ', and every buy and sell still waits for your approval.' : ', but the bot only shows alerts until you change how it acts.'}
+        </p>
+        <label className="field" style={{ display: 'grid', gap: 6 }}>
+          <span>Type {symbol} to confirm</span>
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={symbol} autoComplete="off" spellCheck="false" autoFocus />
+        </label>
+      </Dialog>
+    </div>
+  )
+}
+
+export default function SettingsPanel({ status, config, asset, onBehavior, onLeverage, onRisk, onLive }) {
   const overrides = status.riskOverrides || {}
   const defaults = config?.riskDefaults || {}
   const limits = status.riskLimits || {}
@@ -128,6 +195,7 @@ export default function SettingsPanel({ status, config, asset, onBehavior, onLev
       </div>
 
       <div className="group">
+        {asset && onLive && <RealMoney status={status} symbol={symbol} onLive={onLive} />}
         <h3 className="group__title">Risk limits</h3>
         <p className="group__hint">Changes apply to new positions and take effect right away. They override your config file until you reset them.</p>
         {RISK_ROWS.map((row) => {

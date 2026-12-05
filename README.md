@@ -65,7 +65,20 @@ Every buy and sell pays a fee. The rate comes from, in order: a per-asset overri
 - **While running**: `POST /api/settings {"risk": {"stopLossPct": 0.03, "trailingStopPct": 0.02}}` (validated ranges; `null` resets a value). Runtime values override file/env values for new positions.
 - Priority: defaults/env < `bot.config.json` < per-asset overrides < runtime settings.
 
-> Live trading is intentionally not implemented yet. The Alpaca integration has not been tested against the live Alpaca API yet; try it with paper keys first.
+> Everything trades on paper unless you switch an asset to real money (below).
+
+### Real money (per asset)
+
+Real orders are off by default and need three things: `LIVE_TRADING=true` in `.env`, live API keys for that venue, and switching the asset on in the dashboard (Settings tab, **Switch to real money**, then type the asset name). Supported: spot crypto on any exchange (Binance, Bybit, Kraken, Coinbase, OKX...) and Alpaca stocks. Not forex.
+
+- **Keys** use their own names so paper or data keys can never place real orders: `LIVE_BINANCE_API_KEY` / `LIVE_BINANCE_SECRET` (any exchange: `LIVE_<EXCHANGE>_API_KEY`, `_SECRET`, and `_PASSWORD` where the exchange has a passphrase, e.g. OKX, KuCoin, Bitget), `ALPACA_LIVE_API_KEY` / `ALPACA_LIVE_SECRET_KEY`. Give the keys trading permission only, never withdrawals.
+- **Try it first with `LIVE_SANDBOX=true`**: real orders on the exchange's test account (Binance spot testnet with testnet keys, Bybit/OKX/Gate testnets, or your Alpaca paper account), no real money. Kraken, Coinbase, KuCoin and Bitget have no test account.
+- **Limits that always apply**: each buy spends at most `LIVE_MAX_ORDER` (default 50, in the pair's quote currency: USD, USDT, EUR...), at most `LIVE_MAX_POSITIONS` (default 2) open real positions, no new real buys for the rest of the day (UTC) after `LIVE_MAX_DAILY_LOSS` (default 25) of realized losses, no leverage, long only. A halt (panic button, drawdown or daily loss limit of the paper account) also blocks real buys, and the panic button sells real positions too.
+- **Stops**: right after a buy the bot places a stop-loss order on the exchange (stop-limit, selling down to 1% below the trigger), so it works while the bot is off. If it cannot be placed, the bot sells the position again at once. Take-profit and the trailing stop are handled by the bot while it runs (it raises the exchange stop as the price climbs). Every 30 seconds the bot checks each real position against the exchange: a filled stop is recorded, a missing stop is placed again, a position sold in the exchange app is closed in the bot, and if the price gaps more than 1.5% below a stop-limit that did not fill, the bot sells at market.
+- **Alpaca**: market orders only while the market is open; fractional shares only allow day orders, so their stop is placed again each session (nothing protects them before the bot re-places it after the open).
+- Real positions and trades are saved with the rest of the state and shown with a red **Real** tag. The dashboard refuses the switch when it is reachable from other computers without `DASHBOARD_TOKEN`.
+
+> The real-order code is tested against simulated exchanges only. Start with `LIVE_SANDBOX=true`, then real money with a small `LIVE_MAX_ORDER`, and watch the first trades in the exchange app.
 
 ## Backtesting
 The backtester runs the **same strategy, risk manager and paper executor as the live bot**, so what you test is what runs. Orders are decided on a candle's close and filled at the **next candle's open**, with fees, slippage, stop-loss / take-profit / trailing stop and liquidation inside candles.

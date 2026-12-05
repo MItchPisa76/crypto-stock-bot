@@ -14,7 +14,7 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
             <li key={s.symbol}>
               <button className="asset" aria-current={selected === s.symbol} onClick={() => onSelect(s.symbol)}>
                 <span className={`dot ${s.error ? 'dot--off' : s.connected ? 'dot--on' : 'dot--warn'}`} aria-hidden="true" />
-                <span className="asset__name">{symbol}</span>
+                <span className="asset__name">{symbol}{s.live && <> <span className="chip chip--real" title="Trades with real money">Real</span></>}</span>
                 <span className="asset__price">{s.lastPrice ? price(s.lastPrice) : '–'}</span>
                 <span className="asset__sub">{venueName(venue)}, {s.timeframe}</span>
                 <span className="asset__tag">

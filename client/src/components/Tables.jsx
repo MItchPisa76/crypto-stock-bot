@@ -25,7 +25,7 @@ export function PositionsTable({ positions, symbols, onClose }) {
             const pnl = now ? (now - p.entry) * p.qty : null
             return (
               <tr key={p.symbol}>
-                <td><strong>{splitId(p.symbol).symbol}</strong></td>
+                <td><strong>{splitId(p.symbol).symbol}</strong>{p.live && <> <span className="chip chip--real">Real</span></>}</td>
                 <td className="num">{p.qty.toFixed(p.qty < 1 ? 5 : 3)}</td>
                 <td className="num">{price(p.entry)}</td>
                 <td className="num">{price(now)}</td>
@@ -63,7 +63,7 @@ export function TradesTable({ trades, onlyThis, symbolKey }) {
           {rows.slice(0, 100).map((t, i) => (
             <tr key={i}>
               <td>{dateTime(t.exitTime)}</td>
-              <td><strong>{splitId(t.symbol).symbol}</strong></td>
+              <td><strong>{splitId(t.symbol).symbol}</strong>{t.live && <> <span className="chip chip--real">Real</span></>}</td>
               <td className="num">{price(t.entry)}</td>
               <td className="num">{price(t.exit)}</td>
               <td className={`num ${tone(t.pnl)}`}>{signedMoney(t.pnl)} ({pct(t.pnlPct * (t.leverage || 1), 1, true)})</td>
