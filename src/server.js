@@ -167,6 +167,7 @@ app.post('/api/panic', requireToken, (req, res) => {
 });
 app.post('/api/resume', requireToken, (req, res) => {
   trader.risk.resume();
+  trader.save();
   broadcastStatus();
   res.json({ success: true });
 });
@@ -179,4 +180,17 @@ app.get('*', (req, res) => {
 app.listen(PORT, HOST, () => {
   logger.info(`Bot desk v${VERSION} running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}${config.demo ? ' (DEMO data)' : ''}`);
   if (config.demo) trader.start().catch(err => logger.error(`Demo start failed: ${err.message}`));
+  else if (trader.restored?.wasRunning) {
+    logger.info('The bot was running before the restart: starting it again');
+    trader.start().catch(err => logger.error(`Restart failed: ${err.message}`));
+  }
 });
+
+// Save the account before exiting so the next start restores it (and resumes trading if it was running).
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    logger.info('Saving state and shutting down...');
+    trader.shutdown();
+    process.exit(0);
+  });
+}

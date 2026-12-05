@@ -89,4 +89,18 @@ export function updateSettings(patch = {}) {
   return getSettings();
 }
 
+/** The values the user changed, for saving across restarts. */
+export function snapshotSettings() {
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds };
+}
+
+/** Re-apply saved settings; anything no longer valid (e.g. a lower leverage ceiling) is clamped or dropped. */
+export function restoreSettings(s = {}) {
+  const tryApply = (patch) => { try { updateSettings(patch); } catch { /* ignore stale value */ } };
+  if (s.behavior !== undefined) tryApply({ behavior: s.behavior });
+  if (s.leverage !== undefined) tryApply({ leverage: s.leverage });
+  if (s.refreshSeconds !== undefined) tryApply({ refreshSeconds: s.refreshSeconds });
+  for (const [k, v] of Object.entries(s.riskOverrides || {})) tryApply({ risk: { [k]: v } });
+}
+
 export { settings };

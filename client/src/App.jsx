@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, setToken } from './api.js'
 import { useConfig, useLiveStatus, useLocalState, useNow, useTrades } from './hooks.js'
-import { pairTrades, price, splitId, venueName } from './format.js'
+import { dateTime, pairTrades, price, splitId, venueName } from './format.js'
 import TopBar from './components/TopBar.jsx'
 import Watchlist from './components/Watchlist.jsx'
 import Summary from './components/Summary.jsx'
@@ -27,6 +27,7 @@ export default function App() {
   const [selected, setSelected] = useLocalState('bot-asset', '')
   const [tab, setTab] = useLocalState('bot-tab', 'positions')
   const [theme, setTheme] = useLocalState('bot-theme', '')
+  const [restoredSeen, setRestoredSeen] = useLocalState('bot-restored-seen', 0)
   const { status, online } = useLiveStatus(selected || undefined)
   const assetKey = status?.symbols?.map((s) => s.symbol).join(',') || ''
   const config = useConfig(assetKey)
@@ -127,6 +128,15 @@ export default function App() {
             <div className="banner" role="alert">
               <span>Trading is halted ({status.risk.haltReason === 'daily-loss' ? 'daily loss limit reached' : status.risk.haltReason === 'max-drawdown' ? 'drawdown limit reached' : 'stopped by you'}). New buys are blocked.</span>
               <button className="btn btn--small" onClick={() => act('Trading resumed', () => api.post('/api/resume'))}>Resume trading</button>
+            </div>
+          )}
+          {status.restored && restoredSeen !== status.restored.savedAt && (
+            <div className="banner banner--info" role="status">
+              <span>
+                Picked up where you left off on {dateTime(status.restored.savedAt)}: {status.restored.positions} open {status.restored.positions === 1 ? 'position' : 'positions'} and {status.restored.trades} {status.restored.trades === 1 ? 'trade' : 'trades'} restored.
+                {status.restored.wasRunning ? ' The bot was running, so it started again.' : ''}
+              </span>
+              <button className="btn btn--small" onClick={() => setRestoredSeen(status.restored.savedAt)}>Got it</button>
             </div>
           )}
           {status.demo && (

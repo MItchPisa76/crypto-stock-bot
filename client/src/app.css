@@ -96,6 +96,7 @@
 }
 .banner .btn { background: transparent; border-color: currentColor; color: inherit; }
 .banner--warn { background: var(--warn-bg); color: var(--warn); }
+.banner--info { background: var(--panel-2); color: var(--ink-2); border: 1px solid var(--rule); }
 
 /* ---------- approval tickets ---------- */
 .tickets { display: grid; gap: 10px; }

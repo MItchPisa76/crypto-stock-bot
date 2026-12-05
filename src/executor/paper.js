@@ -150,6 +150,25 @@ class PaperExecutor {
     return equity;
   }
 
+  /** Everything needed to rebuild the account after a restart. */
+  snapshot() {
+    return {
+      startingEquity: this.startingEquity,
+      cash: this.cash,
+      positions: this.positions,
+      lastPrices: this.lastPrices,
+      trades: this.trades,
+    };
+  }
+
+  restore(s = {}) {
+    if (Number.isFinite(s.startingEquity)) this.startingEquity = s.startingEquity;
+    if (Number.isFinite(s.cash)) this.cash = s.cash;
+    if (s.positions && typeof s.positions === 'object') this.positions = s.positions;
+    if (s.lastPrices && typeof s.lastPrices === 'object') this.lastPrices = s.lastPrices;
+    if (Array.isArray(s.trades)) this.trades = s.trades;
+  }
+
   getStats() {
     const closed = this.trades.filter(t => t.side === 'sell');
     const wins = closed.filter(t => t.pnl > 0).length;
