@@ -86,6 +86,7 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) return console.log(HELP);
   logger.silent = true; // we print our own output
+  config.crypto.testnet = false; // history must come from the real market, not the Binance testnet
 
   const asset = parseAsset(args.asset || config.assets[0]);
   const params = getAssetParams(asset);
