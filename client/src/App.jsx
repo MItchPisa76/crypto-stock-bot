@@ -31,7 +31,7 @@ export default function App() {
   const { status, online } = useLiveStatus(selected || undefined)
   const assetKey = status?.symbols?.map((s) => `${s.symbol}@${s.timeframe}`).join(',') || ''
   const config = useConfig(assetKey)
-  const rawTrades = useTrades(status?.totalTrades)
+  const rawTrades = useTrades((status?.totalTrades || 0) + (status?.live?.trades || 0))
   const now = useNow(1000)
 
   const [toast, setToast] = useState(null)
@@ -160,6 +160,7 @@ export default function App() {
           <section className="board" aria-label={`${pair} chart`}>
             <div className="board__head">
               <h2 className="board__title">{pair}</h2>
+              {status.live?.on && <span className="chip chip--real">{status.live.sandbox ? 'Exchange test account' : 'Real money'}</span>}
               <span className="board__price">{price(status.lastPrice)}</span>
               <span style={{ color: 'var(--ink-2)', fontSize: 13 }}>{venueName(venue)}, {status.timeframe} candles</span>
               {status.timeframeOptions && (
@@ -209,6 +210,7 @@ export default function App() {
                   onBehavior={setBehavior}
                   onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
                   onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
+                  onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
                 />
               )}
               {tab === 'backtest' && <BacktestPanel />}

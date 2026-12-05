@@ -83,6 +83,15 @@ const config = {
     slippagePct: num(process.env.FOREX_SLIPPAGE_PCT, 0.00002), // the spread is charged as the fee; this is extra
   },
 
+  // Real-money trading (off unless LIVE_TRADING=true). Each asset is switched on separately in the dashboard.
+  live: {
+    enabled: bool(process.env.LIVE_TRADING, false) && !DEMO_MODE,
+    sandbox: bool(process.env.LIVE_SANDBOX, false), // exchange test mode (Binance testnet, Alpaca paper...): real orders, fake money
+    maxOrder: num(process.env.LIVE_MAX_ORDER, 50), // most one real buy may spend, in the pair's quote currency (USD, USDT, EUR...)
+    maxDailyLoss: num(process.env.LIVE_MAX_DAILY_LOSS, 25), // realized real-money loss that blocks new real buys until tomorrow (UTC)
+    maxPositions: num(process.env.LIVE_MAX_POSITIONS, 2), // open real positions at once
+  },
+
   // Entry/exit rules (can be overridden per asset, see `overrides`).
   strategy: {
     type: process.env.STRATEGY_TYPE || 'sma',      // sma | ema

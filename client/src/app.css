@@ -69,6 +69,11 @@
 .chip--gain { background: var(--gain-bg); color: var(--gain); }
 .chip--loss { background: var(--loss-bg); color: var(--loss); }
 .chip--warn { background: var(--warn-bg); color: var(--warn); }
+.chip--real { background: var(--loss); color: #fff; }
+.pill--real { background: var(--loss); color: #fff; border-color: transparent; }
+.realmoney { border: 1px solid var(--loss); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
+.realmoney ul { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 13.5px; display: grid; gap: 3px; }
+.realmoney__state { font-weight: 600; }
 .gain { color: var(--gain); }
 .loss { color: var(--loss); }
 

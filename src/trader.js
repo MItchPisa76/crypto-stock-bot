@@ -11,6 +11,7 @@ import { DemoFeed, DemoMarket } from './feeds/demoFeed.js';
 import { crossoverSignal, warmupCandles } from './strategy/crossover.js';
 import PaperExecutor from './executor/paper.js';
 import { RiskManager } from './risk/riskManager.js';
+import { LiveDesk } from './live/liveDesk.js';
 import { timeframeToMs } from './utils/time.js';
 
 const MAX_HISTORY = 200;
@@ -38,6 +39,7 @@ export class Trader {
     assets = parseAssets(),
     executor = new PaperExecutor(),
     risk = new RiskManager(),
+    live = new LiveDesk(),
     demo = config.demo,
     persist = !demo, // save and restore the account in data/state.json (never for demo data)
     stateFile = STATE_FILE,
@@ -50,6 +52,9 @@ export class Trader {
     this.timeframe = config.crypto.timeframe; // default label; each asset has its own in state[id].timeframe
     this.executor = executor;
     this.risk = risk;
+    this.live = live; // real-money positions (assets switched on in the dashboard)
+    this.live.onChange = () => { this.saveSoon(); this.#emitSoon(true); };
+    this.liveTimer = null;
 
     this.running = false;
     this.state = {};
@@ -79,6 +84,7 @@ export class Trader {
       const wantStart = this.executor.startingEquity;
       if (Number.isFinite(savedStart) && Math.abs(savedStart - wantStart) > 1e-9) {
         restoreSettings(s.settings);
+        if (s.live) this.live.restore(s.live); // real positions are not part of the paper account
         let backup = null;
         try { backupState(this.stateFile); backup = true; } catch (err) { logger.error(`Could not back up ${this.stateFile}: ${err.message}`); }
         this.restored = {
@@ -97,6 +103,7 @@ export class Trader {
       }
       this.executor.restore(s.executor);
       this.risk.restore(s.risk);
+      if (s.live) this.live.restore(s.live);
       restoreSettings(s.settings);
       if (Array.isArray(s.equityHistory)) this.equityHistory = s.equityHistory.slice(-MAX_HISTORY);
       this.resumeFrom = s.lastTs || {};
@@ -130,6 +137,7 @@ export class Trader {
         running,
         executor: this.executor.snapshot(),
         risk: this.risk.snapshot(),
+        live: this.live.snapshot(),
         settings: snapshotSettings(),
         equityHistory: this.equityHistory,
         lastTs: Object.fromEntries(Object.entries(this.state).filter(([, st]) => st.lastTs).map(([id, st]) => [id, st.lastTs])),
@@ -209,6 +217,9 @@ export class Trader {
     for (const asset of ok) this.#startFeed(asset);
 
     this.running = true;
+    this.live.reconcile().catch(() => {});
+    this.liveTimer = setInterval(() => this.live.reconcile().catch(() => {}), 30_000);
+    this.liveTimer.unref?.();
     this.equityHistory.push({ time: Date.now(), equity: this.executor.getEquity() });
     const s = getSettings();
     logger.info(`Trader started | ${ok.map(a => a.id).join(', ')} | behavior=${s.behavior} leverage=${s.leverage}x`);
@@ -250,6 +261,7 @@ export class Trader {
 
     const stopped = this.executor.markToMarket(id, { timestamp: now, open: price, high: price, low: price, close: price });
     if (stopped) st.cooldownUntil = st.candleCount + getAssetParams(st.asset).strategy.cooldownCandles;
+    this.#livePrice(id, price, price);
     this.risk.update(this.executor.getEquity(), now);
     this.#emitSoon(!!stopped);
   }
@@ -275,6 +287,8 @@ export class Trader {
       }
     }
     clearTimeout(this.emitTimer);
+    clearInterval(this.liveTimer);
+    this.liveTimer = null;
     this.emitTimer = null;
     this.running = false;
     logger.info('Trader stopped (open positions stay open and are saved)');
@@ -373,6 +387,7 @@ export class Trader {
     // stop-loss / take-profit / trailing / liquidation first
     const stopped = this.executor.markToMarket(id, candle);
     if (stopped) st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles;
+    this.#livePrice(id, candle.close, candle.high);
 
     this.risk.configure(params.risk);
     this.risk.update(this.executor.getEquity(), candle.timestamp);
@@ -385,7 +400,7 @@ export class Trader {
 
     st.lastSignal = quiet
       ? 'hold'
-      : crossoverSignal(st.closes, params.strategy, { inPosition: !!this.executor.getPosition(id) });
+      : crossoverSignal(st.closes, params.strategy, { inPosition: !!this.#position(id) });
     if (st.lastSignal !== 'hold') this.#onSignal(id, st.lastSignal, candle.close, params);
 
     const eq = this.executor.getEquity();
@@ -402,13 +417,13 @@ export class Trader {
   #onSignal(id, side, price, params) {
     const st = this.state[id];
     const behavior = getSettings().behavior;
-    const pos = this.executor.getPosition(id);
+    const pos = this.#position(id);
 
     if (side === 'buy' && pos) return;
     if (side === 'sell' && !pos) return;
 
     if (side === 'buy') {
-      const check = this.risk.canOpen(this.executor.openCount(), params.risk.maxOpenPositions);
+      const check = this.#canBuy(id, params);
       if (!check.ok) {
         logger.warn(`[RISK] BUY ${id} skipped: ${check.reason}`);
         return;
@@ -433,7 +448,7 @@ export class Trader {
     }
     const pid = String(++this.pendingSeq);
     this.pending.set(pid, {
-      id: pid, symbol: id, side, price,
+      id: pid, symbol: id, side, price, live: this.live.isLive(id),
       createdAt: Date.now(),
       expiresAt: Date.now() + config.risk.pendingTtlMs,
     });
@@ -450,9 +465,44 @@ export class Trader {
     }
   }
 
+  /** Open position for an asset: the real one when it trades real money, else the paper one. */
+  #position(id) {
+    return this.live.isLive(id) ? this.live.getPosition(id) : this.executor.getPosition(id);
+  }
+
+  /** Buy checks: a halt (panic, drawdown, daily loss) blocks real buys too. */
+  #canBuy(id, params) {
+    if (!this.live.isLive(id)) return this.risk.canOpen(this.executor.openCount(), params.risk.maxOpenPositions);
+    if (this.risk.halted) return { ok: false, reason: `halted (${this.risk.haltReason})` };
+    return this.live.canBuy(id);
+  }
+
+  #livePrice(id, price, high) {
+    if (!this.live.getPosition(id)) return;
+    const st = this.state[id];
+    const pending = this.live.onPrice(id, price, high);
+    pending?.then((t) => { if (t?.side === 'sell') st.cooldownUntil = st.candleCount + getAssetParams(st.asset).strategy.cooldownCandles; });
+  }
+
+  /** Real-money order: runs in the background; the result (or the error) shows up in the status. */
+  #executeLive(side, id, price, params) {
+    const st = this.state[id];
+    const job = side === 'sell'
+      ? this.live.sell(id, price, 'signal').then((t) => { st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles; return t; })
+      : this.live.buy(st.asset, price, {
+        wantCost: this.live.opts.maxOrder,
+        stopLossPct: params.risk.stopLossPct,
+        takeProfitPct: params.risk.takeProfitPct,
+        trailingStopPct: params.risk.trailingStopPct,
+      });
+    job.catch(() => {}); // logged and shown by the live desk
+    return job;
+  }
+
   #execute(side, id, price) {
     const st = this.state[id];
     const params = getAssetParams(st.asset);
+    if (this.live.isLive(id)) return this.#executeLive(side, id, price, params);
 
     if (side === 'sell') {
       const trade = this.executor.close(id, price, 'signal', { time: st.lastCandleTime ?? Date.now() });
@@ -492,10 +542,10 @@ export class Trader {
 
     const st = this.state[p.symbol];
     const price = st.lastPrice || p.price;
-    const pos = this.executor.getPosition(p.symbol);
+    const pos = this.#position(p.symbol);
     if (p.side === 'buy') {
       if (pos) throw new Error('Position already open');
-      const check = this.risk.canOpen(this.executor.openCount(), getAssetParams(st.asset).risk.maxOpenPositions);
+      const check = this.#canBuy(p.symbol, getAssetParams(st.asset));
       if (!check.ok) throw new Error(`Risk check failed: ${check.reason}`);
     } else if (!pos) {
       throw new Error('No open position to sell');
@@ -583,7 +633,8 @@ export class Trader {
   removeAsset(id) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
-    if (this.executor.getPosition(id)) throw new Error('Close the open position first');
+    if (this.executor.getPosition(id) || this.live.getPosition(id)) throw new Error('Close the open position first');
+    if (this.live.isLive(id)) throw new Error('Switch it back to paper trading first');
     if (this.assets.length <= 1) throw new Error('Keep at least one asset in the list');
 
     if (st.feed) { st.feed.clearCallbacks(); st.feed.stop(); }
@@ -597,9 +648,33 @@ export class Trader {
     this.#emit();
   }
 
+  /**
+   * Switch an asset between paper and real money. Turning it on needs `confirm` to equal the asset id,
+   * no open paper position on it, and the checks in LiveDesk (LIVE_TRADING, keys).
+   */
+  setLive(id, on, confirm) {
+    const st = this.state[id];
+    if (!st) throw new Error('Unknown asset');
+    if (on) {
+      if (confirm !== id) throw new Error('Type the asset name to confirm real-money trading');
+      if (this.executor.getPosition(id)) throw new Error('Close the paper position on this asset first');
+    }
+    this.live.setLive(st.asset, !!on);
+    for (const [pid, p] of this.pending) if (p.symbol === id) this.pending.delete(pid); // decided under the other mode
+    this.save();
+    this.#emit();
+    return this.live.isLive(id);
+  }
+
+  /** Paper and real trades together, oldest first. */
+  getTrades() {
+    return [...this.executor.trades, ...this.live.trades].sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+  }
+
   /** Close one position at the latest price (dashboard button). */
   closePosition(id) {
     const st = this.state[id];
+    if (st && this.live.getPosition(id)) return this.live.sell(id, st.lastPrice, 'manual'); // a promise
     if (!st || !this.executor.getPosition(id)) throw new Error('No open position for this asset');
     const trade = this.executor.close(id, st.lastPrice, 'manual', { time: st.lastCandleTime ?? Date.now() });
     this.#emit();
@@ -611,6 +686,7 @@ export class Trader {
     for (const id of Object.keys(this.executor.positions)) {
       this.executor.close(id, this.state[id]?.lastPrice || this.executor.lastPrices[id], 'panic', { time: this.state[id]?.lastCandleTime ?? Date.now() });
     }
+    this.live.closeAll('panic').catch(() => {});
     this.risk.halt('manual', 'Panic button');
     this.pending.clear();
     this.#emit();
@@ -668,7 +744,8 @@ export class Trader {
       riskLimits: settings.riskLimits,
       risk: this.risk.getState(),
       pending: [...this.pending.values()],
-      positions: Object.values(this.executor.positions),
+      positions: [...Object.values(this.executor.positions), ...Object.values(this.live.positions)],
+      live: { ...this.live.status(), open: this.live.openCount(), trades: this.live.trades.length, blocked: this.live.blockedReason(st.asset), on: this.live.isLive(primary) },
       symbols: this.symbols.map(id => {
         const s = this.state[id];
         return {
@@ -680,6 +757,7 @@ export class Trader {
           updatedAt: s.lastTickAt || s.lastCandleTime,
           connected: s.feed ? s.feed.getHealth().connected : false,
           error: s.error,
+          live: this.live.isLive(id),
         };
       }),
     };

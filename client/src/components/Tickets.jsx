@@ -13,7 +13,7 @@ export default function Tickets({ pending, symbols, now, onApprove, onReject }) 
         return (
           <div key={p.id} className={`ticket ticket--${p.side}`}>
             <div>
-              <div className="ticket__what">{p.side === 'buy' ? 'Buy' : 'Sell'} {symbol}</div>
+              <div className="ticket__what">{p.side === 'buy' ? 'Buy' : 'Sell'} {symbol}{p.live && <> <span className="chip chip--real">Real money</span></>}</div>
               <div className="ticket__why">
                 Signal at {price(p.price)}, now {price(last[p.symbol])}
                 {Math.abs(drift) >= 0.3 && <> <span className="chip chip--warn">Price moved {pct(drift, 1, true)}</span></>}

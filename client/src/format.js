@@ -52,6 +52,8 @@ export const REASONS = {
   panic: 'Stopped by you',
   manual: 'Closed by you',
   'end-of-test': 'End of test',
+  'no-stop': 'Stop-loss failed',
+  outside: 'Sold outside the bot',
 }
 
 /** Pair raw buy/sell records into closed trades (newest first) and keep the open buys apart. */
@@ -64,7 +66,7 @@ export function pairTrades(raw) {
       const e = open[t.symbol]
       closed.push({
         symbol: t.symbol, entryTime: e.time, exitTime: t.time, entry: e.price, exit: t.price,
-        qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100, reason: t.reason, leverage: e.leverage, fees: (e.fee || 0) + (t.fee || 0),
+        qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100, reason: t.reason, leverage: e.leverage, fees: (e.fee || 0) + (t.fee || 0), live: !!t.live,
       })
       delete open[t.symbol]
     }

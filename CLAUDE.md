@@ -1,6 +1,6 @@
 # crypto-stock-bot
 
-Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), Alpaca stocks and OANDA forex, with a React dashboard. Long-only, paper only; live trading is not implemented.
+Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), Alpaca stocks and OANDA forex, with a React dashboard. Long-only. Paper by default; real money per asset only with `LIVE_TRADING=true`, live keys and the dashboard switch (`src/live/*`).
 
 ## Commands
 - `npm start` – installs missing deps, builds the dashboard, runs bot + server (http://localhost:3000). Flags: `-- --demo`, `-- --open`
@@ -14,6 +14,7 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), Alpaca stocks an
 - `src/trader.js` – orchestrates assets (id = `venue:SYMBOL`): feed -> strategy -> behavior (auto/approve/signals) -> risk -> executor; live ticks, add/remove assets
 - `src/assets.js`, `src/fees.js`, `src/assetStore.js` – asset parsing, per-asset params, fee resolution, saved asset list (`data/assets.json`)
 - `src/stateStore.js` – saves/restores the paper account, risk state, settings and running flag (`data/state.json`, not in demo)
+- `src/live/brokers.js`, `src/live/liveDesk.js` – real orders (ccxt spot, Alpaca): caps, exchange stop after every buy, reconcile loop; tests use fake brokers only
 - `src/settings.js` – runtime settings (behavior, leverage clamped to ceiling, risk overrides, refresh rate)
 - `src/executor/paper.js`, `src/risk/riskManager.js`, `src/strategy/crossover.js`
 - `src/feeds/*`, `src/exchange/*` – Binance WebSocket, polling feed for other venues/Alpaca/OANDA (`exchange/forex.js`, weekend-aware), demo feed
@@ -22,7 +23,7 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), Alpaca stocks an
 
 ## Conventions
 - Config priority: defaults/env < `bot.config.json` < per-asset overrides < runtime settings.
-- Never commit `.env`, API keys or tokens. Never add live-order code without an explicit request.
+- Never commit `.env`, API keys or tokens. Live-order code exists only in `src/live/*`; don't extend it, loosen its limits or enable it by default without an explicit request.
 - Dashboard copy is plain language, sentence case. UI changes: rebuild and check in a browser (Playwright is available).
 - Commits end with the `Co-Authored-By` line; open PRs against `main`.
 - When a change is finished and tests pass: push, open a PR against main and merge it.

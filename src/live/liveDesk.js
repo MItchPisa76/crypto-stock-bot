@@ -1,0 +1,298 @@
+import config from '../config.js';
+import logger from '../logger.js';
+import { getBroker, hasLiveKeys, liveKeyNames } from './brokers.js';
+
+const MOVE_STOP_EVERY_MS = 30_000; // trailing stop: at most one cancel + replace per asset every 30 s
+const MOVE_STOP_MIN_STEP = 0.002; // ...and only when it rises by at least 0.2%
+const GAP_SELL = 0.015; // price this far below the stop with the stop still open: sell at market
+const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
+
+/**
+ * Real-money positions, separate from the paper account.
+ * Rules that always apply: LIVE_TRADING=true, the asset switched on, at most `maxOrder` per buy,
+ * at most `maxPositions` open, no new buys after `maxDailyLoss` of realized losses today, spot only (1x),
+ * and a stop order on the exchange for every position (if it cannot be placed, the position is sold again).
+ * Take-profit and the trailing stop are handled by the bot while it runs.
+ */
+export class LiveDesk {
+  constructor({ opts = config.live, brokerFor = getBroker, now = () => Date.now() } = {}) {
+    this.opts = opts;
+    this.brokerFor = brokerFor;
+    this.now = now;
+    this.assets = new Set(); // ids switched to real money
+    this.positions = {};
+    this.trades = [];
+    this.daily = { day: dayKey(now()), realized: 0 };
+    this.errors = {}; // id -> { message, time }
+    this.busy = new Set();
+    this.lastPrices = {};
+    this.lastStopMove = {};
+    this.onChange = () => {};
+  }
+
+  // ---------- switch ----------
+
+  /** Why an asset cannot be switched to real money right now, or null. */
+  blockedReason(asset) {
+    if (!this.opts.enabled) return 'Real money is off. Add LIVE_TRADING=true to your .env file and restart.';
+    if (asset.type === 'forex') return 'Real money is not available for forex.';
+    if (!hasLiveKeys(asset.venue, this.opts.sandbox)) {
+      const n = liveKeyNames(asset.venue);
+      return asset.venue === 'alpaca' && this.opts.sandbox
+        ? 'Add ALPACA_API_KEY and ALPACA_SECRET_KEY (paper account) to your .env file and restart.'
+        : `Add ${n.key} and ${n.secret} to your .env file and restart.`;
+    }
+    return null;
+  }
+
+  isLive(id) { return this.assets.has(id); }
+  getPosition(id) { return this.positions[id] || null; }
+  openCount() { return Object.keys(this.positions).length; }
+
+  setLive(asset, on) {
+    if (on) {
+      const reason = this.blockedReason(asset);
+      if (reason) throw new Error(reason);
+      this.assets.add(asset.id);
+      logger.warn(`[LIVE] ${asset.id} now trades with ${this.opts.sandbox ? 'the exchange test account' : 'REAL MONEY'}`);
+    } else {
+      if (this.positions[asset.id]) throw new Error('Close the real position first');
+      this.assets.delete(asset.id);
+      logger.warn(`[LIVE] ${asset.id} back to paper trading`);
+    }
+    this.onChange();
+  }
+
+  // ---------- rules ----------
+
+  #rollDay() {
+    const d = dayKey(this.now());
+    if (d !== this.daily.day) this.daily = { day: d, realized: 0 };
+  }
+
+  canBuy(id) {
+    this.#rollDay();
+    if (!this.opts.enabled) return { ok: false, reason: 'real money is off (LIVE_TRADING)' };
+    if (!this.assets.has(id)) return { ok: false, reason: 'not switched to real money' };
+    if (this.busy.has(id)) return { ok: false, reason: 'an order is already in progress' };
+    if (this.positions[id]) return { ok: false, reason: 'position already open' };
+    if (this.openCount() >= this.opts.maxPositions) return { ok: false, reason: `at most ${this.opts.maxPositions} real positions (LIVE_MAX_POSITIONS)` };
+    if (this.opts.maxDailyLoss > 0 && -this.daily.realized >= this.opts.maxDailyLoss) {
+      return { ok: false, reason: `today's real losses reached ${this.opts.maxDailyLoss} (LIVE_MAX_DAILY_LOSS)` };
+    }
+    return { ok: true };
+  }
+
+  async #locked(id, fn) {
+    if (this.busy.has(id)) throw new Error('an order is already in progress for this asset');
+    this.busy.add(id);
+    try {
+      const out = await fn();
+      delete this.errors[id];
+      return out;
+    } catch (err) {
+      this.errors[id] = { message: err.message, time: this.now() };
+      logger.error(`[LIVE ${id}] ${err.message}`);
+      throw err;
+    } finally {
+      this.busy.delete(id);
+      this.onChange();
+    }
+  }
+
+  // ---------- orders ----------
+
+  /** Real market buy of about `wantCost` (capped), then a protective stop on the exchange. */
+  async buy(asset, price, { wantCost, stopLossPct, takeProfitPct = 0, trailingStopPct = 0 }) {
+    const check = this.canBuy(asset.id);
+    if (!check.ok) throw new Error(`real buy blocked: ${check.reason}`);
+    if (!(stopLossPct > 0)) throw new Error('real buys need a stop-loss');
+    return this.#locked(asset.id, async () => {
+      const broker = this.brokerFor(asset.venue);
+      await broker.check();
+      const free = await broker.freeCash(asset.symbol);
+      const cost = Math.min(wantCost, this.opts.maxOrder, free * 0.98);
+      const min = await broker.minCost(asset.symbol, price);
+      if (!(cost > 0) || cost < min) {
+        throw new Error(`order of ${cost.toFixed(2)} is below the exchange minimum of ${min.toFixed(2)} (cash available ${free.toFixed(2)}, cap ${this.opts.maxOrder})`);
+      }
+
+      const fill = await broker.buy(asset.symbol, cost, price);
+      const time = this.now();
+      this.trades.push({ side: 'buy', symbol: asset.id, price: fill.price, qty: fill.qty, fee: fill.fee, time, live: true, orderId: fill.orderId });
+      const stop = fill.price * (1 - stopLossPct);
+      const pos = {
+        symbol: asset.id, venue: asset.venue, market: asset.symbol, live: true,
+        qty: fill.qty, entry: fill.price, margin: fill.qty * fill.price, leverage: 1, entryFee: fill.fee,
+        stop, fixedStop: stop, takeProfit: takeProfitPct > 0 ? fill.price * (1 + takeProfitPct) : null,
+        trailingStopPct, highest: fill.price, stopOrderId: null, stopExpires: false, openedAt: time,
+      };
+      this.positions[asset.id] = pos;
+      this.lastPrices[asset.id] = fill.price;
+      logger.warn(`[LIVE] BUY ${fill.qty} ${asset.id} @ ${fill.price} for ${(fill.qty * fill.price).toFixed(2)} (fee ${fill.fee.toFixed(4)})`);
+
+      try {
+        const s = await broker.placeStop(asset.symbol, pos.qty, stop);
+        pos.stopOrderId = s.orderId;
+        pos.stopExpires = !!s.expires;
+      } catch (err) {
+        // never keep a real position without protection
+        logger.error(`[LIVE ${asset.id}] could not place the stop-loss (${err.message}): selling again`);
+        await this.#sellNow(asset.id, price, 'no-stop');
+        throw new Error(`could not place the stop-loss on the exchange, so the position was sold again: ${err.message}`);
+      }
+      return pos;
+    });
+  }
+
+  /** Sell a real position at market (cancels its stop first). */
+  async sell(id, price, reason = 'signal') {
+    if (!this.positions[id]) throw new Error('No real position for this asset');
+    return this.#locked(id, () => this.#sellNow(id, price, reason));
+  }
+
+  async #sellNow(id, price, reason) {
+    const pos = this.positions[id];
+    const broker = this.brokerFor(pos.venue);
+    if (pos.stopOrderId) {
+      await broker.cancel(pos.market, pos.stopOrderId);
+      const st = await broker.order(pos.market, pos.stopOrderId).catch(() => null);
+      if (st?.status === 'filled') return this.#closed(id, st.price, st.fee, this.#stopReason(pos)); // the stop beat us
+      pos.stopOrderId = null;
+    }
+    const held = await broker.held(pos.market);
+    const qty = Math.min(pos.qty, held);
+    if (!(qty > 0)) return this.#closed(id, price, 0, 'outside');
+    const fill = await broker.sell(pos.market, qty, price);
+    return this.#closed(id, fill.price, fill.fee, reason);
+  }
+
+  #stopReason(pos) { return pos.stop > pos.fixedStop * (1 + 1e-9) ? 'trailing-stop' : 'stop-loss'; }
+
+  #closed(id, price, fee, reason) {
+    const pos = this.positions[id];
+    const pnl = (price - pos.entry) * pos.qty - fee - pos.entryFee;
+    this.#rollDay();
+    this.daily.realized += pnl;
+    delete this.positions[id];
+    const trade = { side: 'sell', symbol: id, price, qty: pos.qty, pnl, reason, fee, time: this.now(), live: true };
+    this.trades.push(trade);
+    logger.warn(`[LIVE] SELL (${reason}) ${pos.qty} ${id} @ ${price} | PnL ${pnl.toFixed(2)} | today ${this.daily.realized.toFixed(2)}`);
+    this.onChange();
+    return trade;
+  }
+
+  /**
+   * Price update: take-profit and the trailing stop (the fixed stop is on the exchange).
+   * Returns a promise when it started an order, else null. Never throws.
+   */
+  onPrice(id, price, high = price) {
+    const pos = this.positions[id];
+    this.lastPrices[id] = price;
+    if (!pos || this.busy.has(id)) return null;
+    pos.highest = Math.max(pos.highest, high);
+    if (pos.takeProfit && price >= pos.takeProfit) {
+      return this.sell(id, price, 'take-profit').catch(() => null);
+    }
+    if (pos.trailingStopPct > 0) {
+      const want = pos.highest * (1 - pos.trailingStopPct);
+      const due = this.now() - (this.lastStopMove[id] || 0) >= MOVE_STOP_EVERY_MS;
+      if (want > pos.stop * (1 + MOVE_STOP_MIN_STEP) && want < price && due) {
+        this.lastStopMove[id] = this.now();
+        return this.#moveStop(id, want).catch(() => null);
+      }
+    }
+    return null;
+  }
+
+  async #moveStop(id, stop) {
+    return this.#locked(id, async () => {
+      const pos = this.positions[id];
+      if (!pos) return;
+      const broker = this.brokerFor(pos.venue);
+      if (pos.stopOrderId) {
+        await broker.cancel(pos.market, pos.stopOrderId);
+        const st = await broker.order(pos.market, pos.stopOrderId).catch(() => null);
+        if (st?.status === 'filled') { this.#closed(id, st.price, st.fee, this.#stopReason(pos)); return; }
+      }
+      try {
+        const s = await broker.placeStop(pos.market, pos.qty, stop);
+        Object.assign(pos, { stop, stopOrderId: s.orderId, stopExpires: !!s.expires });
+      } catch (err) {
+        try { // put the old stop back; if even that fails, do not stay unprotected
+          const s = await broker.placeStop(pos.market, pos.qty, pos.stop);
+          Object.assign(pos, { stopOrderId: s.orderId, stopExpires: !!s.expires });
+        } catch {
+          pos.stopOrderId = null;
+          await this.#sellNow(id, this.lastPrices[id] ?? pos.stop, 'no-stop');
+        }
+        throw new Error(`could not raise the trailing stop: ${err.message}`);
+      }
+    });
+  }
+
+  /** Check every real position against the exchange: stop filled, stop missing, sold elsewhere, price gapped below. */
+  async reconcile() {
+    for (const id of Object.keys(this.positions)) {
+      if (this.busy.has(id)) continue;
+      await this.#locked(id, async () => {
+        const pos = this.positions[id];
+        const broker = this.brokerFor(pos.venue);
+        const last = this.lastPrices[id];
+        if (pos.stopOrderId) {
+          const st = await broker.order(pos.market, pos.stopOrderId);
+          if (st.status === 'filled') return this.#closed(id, st.price, st.fee, this.#stopReason(pos));
+          if (st.status === 'open') {
+            if (last && last < pos.stop * (1 - GAP_SELL)) return this.#sellNow(id, last, this.#stopReason(pos)); // stop-limit skipped by a gap
+            return null;
+          }
+          pos.stopOrderId = null; // cancelled or expired
+        }
+        const held = await broker.held(pos.market);
+        if (held < pos.qty * 0.5) return this.#closed(id, last ?? pos.entry, 0, 'outside');
+        if (broker.marketOpen && !(await broker.marketOpen())) return null; // stocks: re-place when the market opens
+        const s = await broker.placeStop(pos.market, Math.min(pos.qty, held), pos.stop);
+        Object.assign(pos, { stopOrderId: s.orderId, stopExpires: !!s.expires });
+        logger.warn(`[LIVE ${id}] stop-loss placed again at ${pos.stop}`);
+        return null;
+      }).catch(() => null);
+    }
+  }
+
+  /** Panic button: sell every real position. */
+  async closeAll(reason = 'panic') {
+    await Promise.all(Object.keys(this.positions).map(id => this.sell(id, this.lastPrices[id], reason).catch(() => null)));
+  }
+
+  // ---------- state ----------
+
+  todayRealized() { this.#rollDay(); return this.daily.realized; }
+
+  status() {
+    return {
+      enabled: this.opts.enabled,
+      sandbox: this.opts.sandbox,
+      maxOrder: this.opts.maxOrder,
+      maxDailyLoss: this.opts.maxDailyLoss,
+      maxPositions: this.opts.maxPositions,
+      todayRealized: this.todayRealized(),
+      assets: [...this.assets],
+      busy: [...this.busy],
+      errors: this.errors,
+    };
+  }
+
+  snapshot() {
+    return { assets: [...this.assets], positions: this.positions, trades: this.trades, daily: this.daily };
+  }
+
+  restore(s = {}) {
+    if (Array.isArray(s.assets)) this.assets = new Set(s.assets);
+    if (s.positions && typeof s.positions === 'object') this.positions = s.positions;
+    if (Array.isArray(s.trades)) this.trades = s.trades;
+    if (s.daily?.day) this.daily = s.daily;
+    for (const p of Object.values(this.positions)) this.lastPrices[p.symbol] = p.entry;
+  }
+}
+
+export default LiveDesk;

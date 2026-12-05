@@ -131,7 +131,23 @@ app.post('/api/assets/timeframe', requireToken, async (req, res) => {
   }
 });
 
-app.get('/api/trades', (req, res) => res.json(trader.executor.trades));
+app.get('/api/trades', (req, res) => res.json(trader.getTrades()));
+
+// Real money, per asset: {"id": "binance:BTC/USDT", "on": true, "confirm": "binance:BTC/USDT"}
+const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '::1'];
+app.post('/api/live', requireToken, (req, res) => {
+  try {
+    const on = !!req.body?.on;
+    if (on && !TOKEN && !LOCAL_HOSTS.includes(HOST)) {
+      throw new Error('The dashboard is reachable from other computers: set DASHBOARD_TOKEN before using real money');
+    }
+    const live = trader.setLive(String(req.body?.id || ''), on, req.body?.confirm);
+    broadcastStatus();
+    res.json({ success: true, live });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
 
 // Runtime settings: behavior (auto|approve|signals) and leverage (clamped to the ceiling)
 app.get('/api/settings', (req, res) => res.json(getSettings()));
@@ -165,9 +181,9 @@ app.post('/api/pending/:id/reject', requireToken, (req, res) => {
   }
 });
 
-app.post('/api/close', requireToken, (req, res) => {
+app.post('/api/close', requireToken, async (req, res) => {
   try {
-    trader.closePosition(req.body?.symbol);
+    await trader.closePosition(req.body?.symbol);
     res.json({ success: true });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });

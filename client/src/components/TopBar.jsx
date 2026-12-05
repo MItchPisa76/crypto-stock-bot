@@ -21,6 +21,11 @@ export default function TopBar({ version, serverVersion, status, online, config,
         </span>
       )}
       <span className={`pill ${status?.demo ? 'pill--demo' : ''}`}>{status?.demo ? 'Demo data' : status?.mode === 'live' ? 'Live' : 'Paper trading'}</span>
+      {status?.live?.assets?.length > 0 && (
+        <span className={`pill ${status.live.sandbox ? 'pill--demo' : 'pill--real'}`} title={status.live.sandbox ? 'Real orders on the exchange test account, no real money' : 'Some assets trade with real money'}>
+          {status.live.sandbox ? 'Exchange test mode' : 'Real money'}: {status.live.assets.length} {status.live.assets.length === 1 ? 'asset' : 'assets'}
+        </span>
+      )}
       <span className="pill" aria-live="polite">
         <span className={`dot ${online ? (status?.running ? 'dot--on' : 'dot--warn') : 'dot--off'}`} />
         {!online ? 'Reconnecting to the bot' : status?.running ? 'Bot running' : 'Bot stopped'}

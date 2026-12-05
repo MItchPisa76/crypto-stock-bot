@@ -1,0 +1,245 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import os from 'node:os';
+import path from 'node:path';
+
+process.env.DEMO = 'true';
+process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-live-${process.pid}.json`);
+process.env.LIVE_BINANCE_API_KEY = 'k';
+process.env.LIVE_BINANCE_SECRET = 's';
+delete process.env.LIVE_KRAKEN_API_KEY;
+
+const { LiveDesk } = await import('../src/live/liveDesk.js');
+const { default: Trader } = await import('../src/trader.js');
+const { parseAsset, parseAssets } = await import('../src/assets.js');
+
+/** In-memory exchange: market orders fill at `price`, stops rest until told otherwise. */
+class FakeBroker {
+  constructor() {
+    this.price = 100; this.cash = 1000; this.base = 0; this.min = 5;
+    this.calls = []; this.orders = {}; this.seq = 0; this.failStop = false;
+  }
+  async check() { return true; }
+  async freeCash() { return this.cash; }
+  async minCost() { return this.min; }
+  async held() { return this.base; }
+  async buy(symbol, cost) {
+    this.calls.push(['buy', cost]);
+    const qty = cost / this.price;
+    this.cash -= cost; this.base += qty;
+    return { orderId: `b${++this.seq}`, qty, price: this.price, fee: cost * 0.001 };
+  }
+  async sell(symbol, qty) {
+    this.calls.push(['sell', qty]);
+    this.base -= qty; this.cash += qty * this.price;
+    return { orderId: `s${++this.seq}`, qty, price: this.price, fee: qty * this.price * 0.001 };
+  }
+  async placeStop(symbol, qty, stop) {
+    this.calls.push(['stop', stop]);
+    if (this.failStop) throw new Error('stop orders not allowed');
+    const id = `t${++this.seq}`;
+    this.orders[id] = { status: 'open', stop, qty };
+    return { orderId: id, expires: false };
+  }
+  async cancel(symbol, id) { this.calls.push(['cancel', id]); if (this.orders[id]?.status === 'open') this.orders[id].status = 'canceled'; }
+  async order(symbol, id) { const o = this.orders[id]; return { status: o.status, price: o.fill ?? null, qty: o.qty, fee: 0 }; }
+  fillStop(id, price) { const o = this.orders[id]; o.status = 'filled'; o.fill = price; this.base -= o.qty; }
+}
+
+const OPTS = { enabled: true, sandbox: false, maxOrder: 50, maxDailyLoss: 25, maxPositions: 2 };
+const BTC = parseAsset('binance:BTC/USDT');
+function desk(over = {}) {
+  const broker = new FakeBroker();
+  let t = 1_000_000;
+  const d = new LiveDesk({ opts: { ...OPTS, ...over }, brokerFor: () => broker, now: () => t });
+  d.setLive(BTC, true);
+  return { d, broker, tick: (ms) => { t += ms; } };
+}
+const BUY = { wantCost: 1000, stopLossPct: 0.05, takeProfitPct: 0.1, trailingStopPct: 0 };
+
+test('switching on needs LIVE_TRADING and live keys', () => {
+  const off = new LiveDesk({ opts: { ...OPTS, enabled: false } });
+  assert.match(off.blockedReason(BTC), /LIVE_TRADING=true/);
+  assert.throws(() => off.setLive(BTC, true), /LIVE_TRADING/);
+  const on = new LiveDesk({ opts: OPTS });
+  assert.equal(on.blockedReason(BTC), null);
+  assert.match(on.blockedReason(parseAsset('kraken:ETH/USD')), /LIVE_KRAKEN_API_KEY/);
+  assert.match(on.blockedReason(parseAsset('oanda:EUR/USD')), /not available for forex/);
+});
+
+test('a real buy is capped, then protected by a stop on the exchange', async () => {
+  const { d, broker } = desk();
+  const pos = await d.buy(BTC, 100, BUY);
+  assert.deepEqual(broker.calls[0], ['buy', 50]); // cap, not the 1000 asked for
+  assert.equal(pos.qty, 0.5);
+  assert.ok(Math.abs(pos.stop - 95) < 1e-9);
+  assert.deepEqual(broker.calls[1], ['stop', pos.stop]);
+  assert.ok(pos.stopOrderId);
+  assert.equal(d.trades.length, 1);
+  await assert.rejects(() => d.buy(BTC, 100, BUY), /position already open/);
+});
+
+test('cash and exchange minimum limit the order', async () => {
+  const { d, broker } = desk();
+  broker.cash = 20;
+  await d.buy(BTC, 100, BUY);
+  assert.ok(Math.abs(broker.calls[0][1] - 19.6) < 1e-9); // 98% of the free cash
+  const small = desk();
+  small.broker.cash = 3;
+  await assert.rejects(() => small.d.buy(BTC, 100, BUY), /below the exchange minimum/);
+  assert.equal(small.d.openCount(), 0);
+  assert.match(small.d.errors[BTC.id].message, /minimum/);
+});
+
+test('if the stop cannot be placed, the position is sold again', async () => {
+  const { d, broker } = desk();
+  broker.failStop = true;
+  await assert.rejects(() => d.buy(BTC, 100, BUY), /sold again/);
+  assert.equal(d.getPosition(BTC.id), null);
+  assert.equal(broker.calls.at(-1)[0], 'sell');
+  assert.equal(d.trades.at(-1).reason, 'no-stop');
+});
+
+test('take-profit sells at market and cancels the stop first', async () => {
+  const { d, broker } = desk();
+  const pos = await d.buy(BTC, 100, BUY);
+  const stopId = pos.stopOrderId;
+  broker.price = 111;
+  const trade = await d.onPrice(BTC.id, 111);
+  assert.equal(trade.reason, 'take-profit');
+  assert.deepEqual(broker.calls.slice(-2).map(c => c[0]), ['cancel', 'sell']);
+  assert.equal(broker.orders[stopId].status, 'canceled');
+  assert.ok(trade.pnl > 0);
+  assert.ok(d.todayRealized() > 0);
+});
+
+test('the trailing stop is raised on the exchange, at most every 30 s', async () => {
+  const { d, broker, tick } = desk();
+  const pos = await d.buy(BTC, 100, { ...BUY, takeProfitPct: 0, trailingStopPct: 0.03 });
+  const firstStop = pos.stop;
+  await d.onPrice(BTC.id, 110, 110);
+  assert.ok(Math.abs(pos.stop - 110 * 0.97) < 1e-9);
+  assert.notEqual(pos.stop, firstStop);
+  assert.equal(d.onPrice(BTC.id, 120, 120), null); // too soon
+  tick(31_000);
+  await d.onPrice(BTC.id, 120, 120);
+  assert.ok(Math.abs(pos.stop - 120 * 0.97) < 1e-9);
+  // a fill of the raised stop counts as a trailing stop
+  broker.fillStop(pos.stopOrderId, 116.4);
+  await d.reconcile();
+  assert.equal(d.trades.at(-1).reason, 'trailing-stop');
+});
+
+test('reconcile: filled stop, missing stop, sold elsewhere, and a gap below a stop-limit', async () => {
+  let { d, broker } = desk();
+  let pos = await d.buy(BTC, 100, BUY);
+  broker.fillStop(pos.stopOrderId, 95);
+  await d.reconcile();
+  assert.equal(d.getPosition(BTC.id), null);
+  assert.equal(d.trades.at(-1).reason, 'stop-loss');
+  assert.ok(d.todayRealized() < 0);
+
+  ({ d, broker } = desk());
+  pos = await d.buy(BTC, 100, BUY);
+  broker.orders[pos.stopOrderId].status = 'canceled'; // e.g. cancelled by hand on the exchange
+  await d.reconcile();
+  assert.equal(broker.calls.filter(c => c[0] === 'stop').length, 2);
+  assert.equal(broker.orders[d.getPosition(BTC.id).stopOrderId].status, 'open');
+
+  ({ d, broker } = desk());
+  pos = await d.buy(BTC, 100, BUY);
+  broker.orders[pos.stopOrderId].status = 'canceled';
+  broker.base = 0; // sold in the exchange app
+  await d.reconcile();
+  assert.equal(d.trades.at(-1).reason, 'outside');
+
+  ({ d, broker } = desk());
+  pos = await d.buy(BTC, 100, BUY);
+  broker.price = 90;
+  d.onPrice(BTC.id, 90); // far below the 95 stop, stop-limit still open
+  await d.reconcile();
+  assert.equal(d.getPosition(BTC.id), null);
+  assert.equal(broker.calls.at(-1)[0], 'sell');
+});
+
+test('daily loss limit and position limit block new real buys', async () => {
+  const { d, broker } = desk({ maxDailyLoss: 2 });
+  const pos = await d.buy(BTC, 100, BUY);
+  broker.fillStop(pos.stopOrderId, 95); // about -2.6 on 50
+  await d.reconcile();
+  assert.match(d.canBuy(BTC.id).reason, /today's real losses/);
+
+  const two = desk({ maxPositions: 1 });
+  await two.d.buy(BTC, 100, BUY);
+  const eth = parseAsset('binance:ETH/USDT');
+  two.d.setLive(eth, true);
+  assert.match(two.d.canBuy(eth.id).reason, /at most 1 real position/);
+});
+
+test('switching back to paper needs a flat position; state survives a snapshot', async () => {
+  const { d } = desk();
+  await d.buy(BTC, 100, BUY);
+  assert.throws(() => d.setLive(BTC, false), /Close the real position/);
+  const copy = new LiveDesk({ opts: OPTS });
+  copy.restore(JSON.parse(JSON.stringify(d.snapshot())));
+  assert.ok(copy.isLive(BTC.id));
+  assert.equal(copy.getPosition(BTC.id).qty, 0.5);
+  assert.equal(copy.trades.length, 1);
+});
+
+test('trader: confirmation, paper position check, routing of closes and the panic button', async () => {
+  const broker = new FakeBroker();
+  const live = new LiveDesk({ opts: OPTS, brokerFor: () => broker });
+  const t = new Trader({ assets: parseAssets(['binance:BTC/USDT', 'kraken:SOL/USD']), demo: true, live });
+  await t.start();
+  const id = 'binance:BTC/USDT';
+  assert.throws(() => t.setLive(id, true, 'nope'), /Type the asset name/);
+  t.executor.open(id, t.state[id].lastPrice, { qty: 0.001 });
+  assert.throws(() => t.setLive(id, true, id), /Close the paper position/);
+  t.executor.close(id, t.state[id].lastPrice);
+  assert.equal(t.setLive(id, true, id), true);
+  assert.throws(() => t.removeAsset(id), /back to paper/);
+
+  const s = t.getStatus(id);
+  assert.equal(s.live.on, true);
+  assert.ok(s.symbols.find(x => x.symbol === id).live);
+
+  broker.price = t.state[id].lastPrice;
+  await live.buy(t.state[id].asset, broker.price, BUY);
+  assert.ok(t.getStatus(id).positions.some(p => p.live && p.symbol === id));
+  await t.closePosition(id);
+  assert.equal(live.getPosition(id), null);
+  assert.equal(live.trades.at(-1).reason, 'manual');
+  assert.equal(t.getTrades().filter(x => x.live).length, 2);
+
+  await live.buy(t.state[id].asset, broker.price, BUY);
+  t.panic();
+  await new Promise(r => setTimeout(r, 20));
+  assert.equal(live.getPosition(id), null);
+  assert.equal(t.risk.halted, true);
+  t.stop();
+});
+
+test('crypto broker: fee taken in the coin shrinks the amount, stop-limit sits 1% under the trigger', async () => {
+  const { CryptoBroker } = await import('../src/live/brokers.js');
+  const b = new CryptoBroker('binance', { sandbox: false });
+  const calls = [];
+  b.ex = {
+    markets: { 'BTC/USDT': { base: 'BTC', quote: 'USDT', taker: 0.001, limits: { cost: { min: 5 }, amount: { min: 0.00001 } } } },
+    costToPrecision: (s, v) => v.toFixed(2),
+    amountToPrecision: (s, v) => (Math.floor(v * 1e5) / 1e5).toFixed(5),
+    priceToPrecision: (s, v) => v.toFixed(2),
+    createMarketBuyOrderWithCost: async (s, cost) => { calls.push(['buy', cost]); return { id: '1', status: 'closed', filled: 0.0005, average: 100000, cost: 50, fee: { cost: 0.0000005, currency: 'BTC' } }; },
+    fetchBalance: async () => ({ free: { BTC: 0.0004995, USDT: 100 }, total: { BTC: 0.0004995 } }),
+    createStopLimitOrder: async (...a) => { calls.push(['stop', ...a]); return { id: 'st' }; },
+  };
+  b.ready = Promise.resolve(true);
+  const fill = await b.buy('BTC/USDT', 50);
+  assert.deepEqual(calls[0], ['buy', 50]);
+  assert.equal(fill.qty, 0.00049); // 0.0005 - fee, rounded down to the exchange precision
+  assert.ok(Math.abs(fill.fee - 0.05) < 1e-9); // the coin fee, valued in USDT
+  const s = await b.placeStop('BTC/USDT', fill.qty, 95000);
+  assert.deepEqual(calls[1], ['stop', 'BTC/USDT', 'sell', 0.00049, 94050, 95000]);
+  assert.equal(s.orderId, 'st');
+  assert.equal(await b.minCost('BTC/USDT', 100000), 5);
+});
