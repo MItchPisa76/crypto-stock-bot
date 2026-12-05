@@ -54,10 +54,27 @@ Then open: **http://localhost:3000**
 
 > Live trading is intentionally not implemented yet. The Alpaca integration has not been tested against the live Alpaca API yet; try it with paper keys first.
 
+## Backtesting
+The backtester runs the **same strategy, risk manager and paper executor as the live bot**, so what you test is what runs. Orders are decided on a candle's close and filled at the **next candle's open**, with fees, slippage, stop-loss / take-profit / trailing stop and liquidation inside candles.
+
+```bash
+# download 2 years of history (cached in data/candles) and run with your configured parameters
+npm run backtest -- --asset binance:BTC/USDT --tf 1h --days 730
+
+# grid search on all data (in-sample: optimistic by construction)
+npm run backtest -- --asset bybit:ETH/USDT --tf 1h --optimize --grid "fastPeriod=5,9,13;slowPeriod=21,34,55;type=sma,ema;stopLossPct=0.02,0.04"
+
+# recommended: walk-forward - pick parameters on 180 days, measure on the NEXT unseen 60 days, repeat
+npm run backtest -- --asset binance:BTC/USDT --tf 1h --days 730 --walkforward --train 180 --test 60
+
+npm run backtest -- --help   # all options (--csv, --json, --leverage, --fee, --objective, ...)
+```
+Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / Calmar, profit factor, win rate, exposure and exit reasons, with warnings for too few trades, too little history and overfitting. Only trust the out-of-sample numbers from `--walkforward`. `--synthetic` generates random data to test the tooling; it says nothing about real markets.
+
 ## Scripts
 - `npm start` / `npm run dev` → Start web dashboard + bot API
 - `npm run bot` → Run the bot in pure terminal mode
-- `npm run backtest` → Run the SMA strategy backtest
+- `npm run backtest` → Backtest / optimize / walk-forward (see above)
 - `npm run build` → Build the React dashboard for production
 
 ## Structure

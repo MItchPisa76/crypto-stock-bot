@@ -9,6 +9,7 @@
     "dev": "node src/server.js",
     "bot": "node src/index.js",
     "backtest": "node src/backtest.js",
+    "walkforward": "node src/backtest.js --walkforward",
     "test": "node --test test/*.test.js",
     "client": "cd client && npm run dev",
     "build": "cd client && npm run build"
