@@ -15,6 +15,16 @@ const FEE_SOURCES = {
   default: 'default rate',
 }
 
+function feeText(asset) {
+  const fee = asset.risk.feePct || 0
+  const sell = asset.risk.sellFees
+  const base = fee > 0
+    ? `${pct(fee * 100, 3)} per buy and per sell (${FEE_SOURCES[asset.feeSource] || asset.feeSource})`
+    : 'No commission'
+  if (!sell || !(sell.secPct > 0 || sell.tafPerShare > 0)) return base
+  return `${base}. Sells also pay the SEC fee of ${pct(sell.secPct * 100, 5)} and the FINRA fee of $${sell.tafPerShare} per share (at most $${sell.tafMax}), each rounded up to the cent.`
+}
+
 const RISK_ROWS = [
   { key: 'riskPerTradePct', name: 'Risk per trade', hint: 'Share of your account you can lose if the stop-loss is hit. It sets the position size.', step: 0.0005, fmt: (v) => pct(v * 100, 2) },
   { key: 'stopLossPct', name: 'Stop-loss distance', hint: 'Sell automatically when price falls this far below your entry.', step: 0.001, fmt: (v) => pct(v * 100, 1) },
@@ -108,7 +118,7 @@ export default function SettingsPanel({ status, config, asset, onBehavior, onLev
               <dt>Skip buys when RSI is above</dt><dd>{strat.rsiBuyMax < 100 ? strat.rsiBuyMax : 'Off'}</dd>
               <dt>Sell when RSI reaches</dt><dd>{strat.rsiExit > 0 ? strat.rsiExit : 'Off'}</dd>
               <dt>Sell on the bearish cross</dt><dd>{strat.exitOnCross ? 'Yes' : 'No, only stops and targets'}</dd>
-              <dt>Trading fee</dt><dd>{pct((asset.risk.feePct || 0) * 100, 3)} per buy and per sell ({FEE_SOURCES[asset.feeSource] || asset.feeSource})</dd>
+              <dt>Trading fee</dt><dd>{feeText(asset)}</dd>
               <dt>Price slippage</dt><dd>{pct((asset.risk.slippagePct || 0) * 100, 3)} per fill</dd>
               <dt>Wait after closing</dt><dd>{strat.cooldownCandles ? `${strat.cooldownCandles} candles` : 'No wait'}</dd>
             </dl>

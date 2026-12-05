@@ -71,6 +71,8 @@ export function getAssetParams(asset) {
       ...(ov.risk || {}),
       ...getRiskOverrides(),
       feePct: fee,
+      // sell-only regulatory fees (stocks)
+      sellFees: asset.type === 'stock' ? { ...config.risk.stockSellFees, ...(ov.risk?.sellFees || {}) } : null,
     },
     feeSource: source,
     // runtime setting > per-asset override > REFRESH_SECONDS

@@ -108,6 +108,12 @@ const config = {
     feePct: num(process.env.FEE_PCT, 0.001), // used when FEE_PCT / file sets it; otherwise the per-exchange fee applies
     feePctSet: process.env.FEE_PCT !== undefined || (file.risk && file.risk.feePct !== undefined),
     stockFeePct: num(process.env.STOCK_FEE_PCT, 0), // Alpaca is commission-free
+    // regulatory fees on stock sells (see fees.js); set STOCK_SEC_FEE_PCT=0 and STOCK_TAF_PER_SHARE=0 to ignore them
+    stockSellFees: {
+      secPct: num(process.env.STOCK_SEC_FEE_PCT, 0.0000206),
+      tafPerShare: num(process.env.STOCK_TAF_PER_SHARE, 0.000195),
+      tafMax: num(process.env.STOCK_TAF_MAX, 9.79),
+    },
     slippagePct: num(process.env.SLIPPAGE_PCT, 0.0005),
     leverage: num(process.env.LEVERAGE, 1), // chosen at runtime, 1 = no leverage (crypto only)
     leverageCeiling: LEVERAGE_CEILING,

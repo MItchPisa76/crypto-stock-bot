@@ -60,7 +60,7 @@ function run(candles, opts = {}) {
         if (qty > 0) {
           executor.open(symbol, c.open, {
             qty, leverage: lev, stopLossPct: r.stopLossPct, takeProfitPct: r.takeProfitPct,
-            trailingStopPct: r.trailingStopPct, feePct: r.feePct, time: c.timestamp,
+            trailingStopPct: r.trailingStopPct, feePct: r.feePct, sellFees: assetType === 'stock' ? r.sellFees : null, time: c.timestamp,
           });
         }
       } else if (pending === 'sell' && executor.getPosition(symbol)) {

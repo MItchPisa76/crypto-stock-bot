@@ -85,7 +85,7 @@ app.get('/api/config', (req, res) => {
     authRequired: !!TOKEN,
     assets: trader.assets.map(a => {
       const p = getAssetParams(a);
-      return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'slippagePct']) };
+      return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'sellFees', 'slippagePct']) };
     }),
     riskDefaults: pick(config.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'maxDailyLossPct', 'maxDrawdownPct']),
   });

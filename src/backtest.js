@@ -123,7 +123,8 @@ async function main() {
     leverage: numArg(args.leverage) || 1,
     startingEquity: numArg(args.equity) || 10_000,
   };
-  console.log(`Fees ${(risk.feePct * 100).toFixed(3)}% + slippage ${(risk.slippagePct * 100).toFixed(3)}% per fill | orders fill at the NEXT candle open | leverage ${asset.type === 'stock' ? 1 : baseOpts.leverage}x`);
+  const reg = asset.type === 'stock' && risk.sellFees ? ` (sells also pay SEC ${(risk.sellFees.secPct * 100).toFixed(5)}% + FINRA $${risk.sellFees.tafPerShare}/share, max $${risk.sellFees.tafMax})` : '';
+  console.log(`Fees ${(risk.feePct * 100).toFixed(3)}%${reg} + slippage ${(risk.slippagePct * 100).toFixed(3)}% per fill | orders fill at the NEXT candle open | leverage ${asset.type === 'stock' ? 1 : baseOpts.leverage}x`);
 
   const grid = args.grid ? parseGrid(args.grid) : DEFAULT_GRID;
   const objective = args.objective || 'sharpe';

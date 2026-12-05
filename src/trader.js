@@ -363,6 +363,7 @@ export class Trader {
       takeProfitPct: params.risk.takeProfitPct,
       trailingStopPct: params.risk.trailingStopPct,
       feePct: params.risk.feePct,
+      sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
     });
   }
