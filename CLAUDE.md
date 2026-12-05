@@ -1,0 +1,26 @@
+# crypto-stock-bot
+
+Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange) and Alpaca stocks, with a React dashboard. Long-only, paper only; live trading is not implemented.
+
+## Commands
+- `npm start` – installs missing deps, builds the dashboard, runs bot + server (http://localhost:3000). Flags: `-- --demo`, `-- --open`
+- `npm run dev` – backend auto-restart + Vite hot reload (http://localhost:5173)
+- `npm run demo` – synthetic market data, no keys or network
+- `npm test` – `node --test test/*.test.js` (keep green; version in root and `client/package.json` must match)
+- `npm run backtest` / `npm run walkforward` – see README
+- `npm run build` – build the dashboard into `client/dist`
+
+## Layout
+- `src/trader.js` – orchestrates assets (id = `venue:SYMBOL`): feed -> strategy -> behavior (auto/approve/signals) -> risk -> executor; live ticks, add/remove assets
+- `src/assets.js`, `src/fees.js`, `src/assetStore.js` – asset parsing, per-asset params, fee resolution, saved asset list (`data/assets.json`)
+- `src/settings.js` – runtime settings (behavior, leverage clamped to ceiling, risk overrides, refresh rate)
+- `src/executor/paper.js`, `src/risk/riskManager.js`, `src/strategy/crossover.js`
+- `src/feeds/*`, `src/exchange/*` – Binance WebSocket, polling feed for other venues/Alpaca, demo feed
+- `src/backtest/*` – backtester reusing the same strategy/risk/executor (signals at close, fills at next open)
+- `src/server.js` – Express + SSE API; `client/src/*` – React 18 + Vite dashboard (custom SVG charts)
+
+## Conventions
+- Config priority: defaults/env < `bot.config.json` < per-asset overrides < runtime settings.
+- Never commit `.env`, API keys or tokens. Never add live-order code without an explicit request.
+- Dashboard copy is plain language, sentence case. UI changes: rebuild and check in a browser (Playwright is available).
+- Commits end with the `Co-Authored-By` line; open PRs against `main`.
