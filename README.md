@@ -42,7 +42,17 @@ Then open: **http://localhost:3000**
 - Server binds to `127.0.0.1`; set `DASHBOARD_TOKEN` to require `X-Auth-Token` on control endpoints.
 - `npm test` runs the unit tests.
 
-> Live trading is intentionally not implemented yet. Stocks (Alpaca) are not wired into the trader yet.
+### Exchanges and stocks
+`ASSETS=binance:BTC/USDT,bybit:ETH/USDT,kraken:SOL/USD,alpaca:AAPL` - any [ccxt](https://github.com/ccxt/ccxt) exchange (Binance uses a real-time WebSocket, the others are polled) plus Alpaca stocks (market-hours aware, 1x only, no commission). Paper trading only needs public market data, so exchange keys are not required; Alpaca needs paper keys for its data API. An asset that fails to load is disabled without stopping the others.
+
+### Custom parameters
+- **Strategy**: `STRATEGY_TYPE` (sma/ema), fast/slow periods, `TREND_PERIOD` (EMA trend filter), `RSI_BUY_MAX`, `RSI_EXIT`, `EXIT_ON_CROSS`, `COOLDOWN_CANDLES`.
+- **Risk**: risk per trade, stop-loss, take-profit, `TRAILING_STOP_PCT`, max open positions, daily loss / drawdown limits, fees, slippage.
+- **Per asset**: copy `bot.config.example.json` to `bot.config.json` (or use `ASSET_OVERRIDES` JSON) to give each asset its own timeframe, strategy and risk values.
+- **While running**: `POST /api/settings {"risk": {"stopLossPct": 0.03, "trailingStopPct": 0.02}}` (validated ranges; `null` resets a value). Runtime values override file/env values for new positions.
+- Priority: defaults/env < `bot.config.json` < per-asset overrides < runtime settings.
+
+> Live trading is intentionally not implemented yet. The Alpaca integration has not been tested against the live Alpaca API yet; try it with paper keys first.
 
 ## Scripts
 - `npm start` / `npm run dev` → Start web dashboard + bot API

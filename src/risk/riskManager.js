@@ -49,10 +49,10 @@ export class RiskManager {
     logger.warn('[RISK] Trading resumed');
   }
 
-  canOpen(openPositions) {
+  canOpen(openPositions, maxOpenPositions = this.cfg.maxOpenPositions) {
     if (this.halted) return { ok: false, reason: `halted (${this.haltReason})` };
-    if (openPositions >= this.cfg.maxOpenPositions) {
-      return { ok: false, reason: `max open positions (${this.cfg.maxOpenPositions})` };
+    if (openPositions >= maxOpenPositions) {
+      return { ok: false, reason: `max open positions (${maxOpenPositions})` };
     }
     return { ok: true };
   }
@@ -62,8 +62,8 @@ export class RiskManager {
    * stop loses ~riskPerTradePct of equity, capped by maxPositionPct of equity
    * as margin (notional = margin * leverage).
    */
-  sizeFor({ equity, cash, price, leverage = 1 }) {
-    const { riskPerTradePct, stopLossPct, maxPositionPct } = this.cfg;
+  sizeFor({ equity, cash, price, leverage = 1, ...overrides }) {
+    const { riskPerTradePct, stopLossPct, maxPositionPct } = { ...this.cfg, ...overrides };
     const riskAmount = equity * riskPerTradePct;
     const qtyByRisk = riskAmount / (price * stopLossPct);
     const maxNotional = Math.min(equity * maxPositionPct, cash) * leverage;

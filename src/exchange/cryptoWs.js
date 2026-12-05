@@ -123,7 +123,7 @@ export class CryptoWebSocket {
             closed: true,
           };
           this.klineCallbacks.forEach(cb => {
-            try { cb(candle, this.symbolName); } catch (err) {
+            try { cb(candle, {}); } catch (err) {
               logger.error(`[WS ${this.symbolName}] kline callback error: ${err.message}`);
             }
           });

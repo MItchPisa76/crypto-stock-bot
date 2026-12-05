@@ -76,3 +76,28 @@ test('settings: leverage clamps to ceiling, behavior validated', () => {
   assert.throws(() => updateSettings({ behavior: 'yolo' }));
   updateSettings({ leverage: 1, behavior: 'approve' });
 });
+
+test('trailing stop follows the highest price', () => {
+  const e = ex();
+  e.open('X', 100, { qty: 10, trailingStopPct: 0.05 });
+  assert.equal(e.markToMarket('X', candle(100, 120, 100, 118)), null); // high 120 recorded
+  const t = e.markToMarket('X', candle(118, 118, 113, 114)); // trail = 120*0.95 = 114 -> low 113 hits it
+  assert.equal(t.reason, 'trailing-stop');
+  assert.ok(Math.abs(t.price - 114) < 1e-9);
+});
+
+test('gap below the stop fills at the open, not at the stop price', () => {
+  const e = ex();
+  e.open('X', 100, { qty: 10, stopLossPct: 0.02 }); // stop 98
+  const t = e.markToMarket('X', candle(90, 91, 89, 90));
+  assert.equal(t.reason, 'stop-loss');
+  assert.ok(Math.abs(t.price - 90) < 1e-9);
+});
+
+test('per-position fee (stocks are commission free)', () => {
+  const e = new PaperExecutor(10000, { feePct: 0.001, slippagePct: 0 });
+  e.open('AAPL', 100, { qty: 10, feePct: 0 });
+  const t = e.close('AAPL', 100, 'signal');
+  assert.equal(t.fee, 0);
+  assert.ok(Math.abs(e.cash - 10000) < 1e-9);
+});

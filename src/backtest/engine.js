@@ -35,7 +35,7 @@ export class BacktestEngine {
       closes.push(candle.close);
       if (closes.length > 150) closes.shift();
 
-      const signal = smaCrossSignal(closes);
+      const signal = smaCrossSignal(closes, undefined, { inPosition: !!this.position });
       this.#processSignal(signal, candle);
 
       this.currentEquity = this.#calculateEquity(candle.close);

@@ -1,0 +1,128 @@
+import logger from '../logger.js';
+import { timeframeToMs } from '../utils/time.js';
+import { fetchClosedCandles } from '../exchange/data.js';
+import stocksExchange from '../exchange/stocks.js';
+
+/**
+ * Candle feed for venues without a WebSocket client here (all ccxt exchanges except Binance,
+ * and Alpaca stocks). It polls closed candles and emits each new one once.
+ * Same interface as CryptoWebSocket so the Trader treats them alike.
+ */
+export class PollingFeed {
+  constructor(asset, timeframe, { intervalMs } = {}) {
+    this.asset = asset;
+    this.symbolName = asset.id;
+    this.timeframe = timeframe;
+    this.tfMs = timeframeToMs(timeframe);
+    this.intervalMs = intervalMs || Math.min(Math.max(this.tfMs / 10, 15_000), 60_000);
+
+    this.klineCallbacks = [];
+    this.reconnectCallbacks = [];
+    this.timer = null;
+    this.busy = false;
+    this.shouldRun = false;
+
+    this.lastTs = 0;
+    this.lastMessageAt = null;
+    this.lastCandleAt = null;
+    this.connectedAt = null;
+    this.isAlive = false;
+    this.errors = 0;
+    this.lastOpenSeenAt = 0; // stocks: when the market was last seen open
+  }
+
+  onKline(cb) { this.klineCallbacks.push(cb); }
+  onReconnect(cb) { this.reconnectCallbacks.push(cb); }
+  clearCallbacks() { this.klineCallbacks = []; this.reconnectCallbacks = []; }
+
+  /** Tell the feed which candle the caller already has (set after bootstrap). */
+  setLastTs(ts) { this.lastTs = Math.max(this.lastTs, ts || 0); }
+
+  getHealth() {
+    return {
+      symbol: this.symbolName,
+      connected: this.isAlive,
+      lastMessageAt: this.lastMessageAt,
+      lastCandleAt: this.lastCandleAt,
+      uptimeSeconds: this.connectedAt ? Math.floor((Date.now() - this.connectedAt) / 1000) : 0,
+      reconnectAttempts: this.errors,
+    };
+  }
+
+  start() {
+    if (this.shouldRun) return;
+    this.shouldRun = true;
+    this.connectedAt = Date.now();
+    logger.info(`[FEED ${this.symbolName}] polling every ${Math.round(this.intervalMs / 1000)}s (${this.timeframe})`);
+    this.timer = setInterval(() => this.#tick(), this.intervalMs);
+    this.#tick();
+  }
+
+  stop() {
+    this.shouldRun = false;
+    clearInterval(this.timer);
+    this.timer = null;
+    this.isAlive = false;
+  }
+
+  forceReconnect(reason = 'manual') {
+    logger.warn(`[FEED ${this.symbolName}] forcing refresh (${reason})`);
+    this.#tick();
+  }
+
+  ping() { /* nothing to ping */ }
+
+  /** Stocks only poll while the market is open (plus 15 min after the close to catch the last bar). */
+  async #isActive() {
+    if (this.asset.type !== 'stock') return true;
+    const clock = await stocksExchange.getClock();
+    if (clock.isOpen) this.lastOpenSeenAt = Date.now();
+    return clock.isOpen || Date.now() - this.lastOpenSeenAt < 15 * 60_000;
+  }
+
+  async #tick() {
+    if (!this.shouldRun || this.busy) return;
+    this.busy = true;
+    try {
+      const active = await this.#isActive();
+      const wasDown = !this.isAlive && this.lastMessageAt !== null;
+      if (!active) {
+        this.isAlive = true; // market closed: nothing to do, but the feed is healthy
+        this.lastMessageAt = Date.now();
+        return;
+      }
+
+      const candles = await fetchClosedCandles(this.asset, this.timeframe, {
+        limit: 10,
+        since: this.lastTs ? this.lastTs + 1 : undefined,
+      });
+      this.isAlive = true;
+      this.errors = 0;
+      this.lastMessageAt = Date.now();
+      if (wasDown) this.reconnectCallbacks.forEach(cb => { try { cb(); } catch { /* ignore */ } });
+
+      const fresh = candles.filter(c => c.timestamp > this.lastTs).sort((a, b) => a.timestamp - b.timestamp);
+      fresh.forEach((candle, i) => {
+        this.lastTs = candle.timestamp;
+        this.lastCandleAt = Date.now();
+        // only the newest candle is allowed to trigger trades; older ones just update data
+        const meta = { quiet: i < fresh.length - 1 };
+        for (const cb of this.klineCallbacks) {
+          try { cb({ ...candle, closed: true }, meta); } catch (err) {
+            logger.error(`[FEED ${this.symbolName}] callback error: ${err.message}`);
+          }
+        }
+      });
+    } catch (err) {
+      this.errors++;
+      this.isAlive = false;
+      if (this.errors === 1 || this.errors % 10 === 0) {
+        logger.error(`[FEED ${this.symbolName}] poll failed (${this.errors}x): ${err.message}`);
+      }
+    } finally {
+      this.busy = false;
+    }
+  }
+}
+
+export default PollingFeed;

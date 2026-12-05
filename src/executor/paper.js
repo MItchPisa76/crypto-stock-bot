@@ -29,7 +29,7 @@ class PaperExecutor {
   }
 
   /** Open a long. Returns the position or null if it could not be opened. */
-  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, time = Date.now() }) {
+  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, trailingStopPct = 0, feePct = this.feePct, time = Date.now() }) {
     if (this.positions[symbol]) return null;
     if (!(qty > 0) || !(price > 0)) return null;
 
@@ -37,13 +37,13 @@ class PaperExecutor {
     const fill = price * (1 + this.slippagePct);
 
     // shrink the order if margin + fee would exceed available cash
-    const maxQty = this.cash / (fill * (1 / lev + this.feePct));
+    const maxQty = this.cash / (fill * (1 / lev + feePct));
     qty = Math.min(qty, maxQty);
     if (!(qty > 0)) return null;
 
     const notional = qty * fill;
     const margin = notional / lev;
-    const fee = notional * this.feePct;
+    const fee = notional * feePct;
     this.cash -= margin + fee;
 
     const pos = {
@@ -53,6 +53,9 @@ class PaperExecutor {
       margin,
       leverage: lev,
       entryFee: fee,
+      feePct,
+      trailingStopPct,
+      highest: fill,
       stop: stopLossPct > 0 ? fill * (1 - stopLossPct) : null,
       takeProfit: takeProfitPct > 0 ? fill * (1 + takeProfitPct) : null,
       // isolated-margin liquidation (small buffer for maintenance margin)
@@ -77,7 +80,7 @@ class PaperExecutor {
 
     const fill = exact ? price : price * (1 - this.slippagePct);
     const notional = pos.qty * fill;
-    const fee = notional * this.feePct;
+    const fee = notional * (pos.feePct ?? this.feePct);
 
     let pnl;
     if (reason === 'liquidation') {
@@ -112,12 +115,27 @@ class PaperExecutor {
     if (pos.liquidation && candle.low <= pos.liquidation) {
       return this.close(symbol, pos.liquidation, 'liquidation', { exact: true, time: candle.timestamp });
     }
-    if (pos.stop && candle.low <= pos.stop) {
-      return this.close(symbol, pos.stop, 'stop-loss', { time: candle.timestamp });
+
+    // effective stop = the higher of the fixed stop and the trailing stop
+    // (the trailing stop only reacts to highs from PREVIOUS candles, so a candle's own
+    //  high never stops it out on the same bar - conservative about unknown intra-candle order)
+    let stop = pos.stop;
+    let reason = 'stop-loss';
+    if (pos.trailingStopPct > 0) {
+      const trail = pos.highest * (1 - pos.trailingStopPct);
+      if (stop === null || trail > stop) { stop = trail; reason = 'trailing-stop'; }
+    }
+
+    if (stop && candle.low <= stop) {
+      // a gap below the stop fills at the open, not at the stop price
+      const fill = Math.min(stop, candle.open ?? stop);
+      return this.close(symbol, fill, reason, { time: candle.timestamp });
     }
     if (pos.takeProfit && candle.high >= pos.takeProfit) {
-      return this.close(symbol, pos.takeProfit, 'take-profit', { time: candle.timestamp });
+      const fill = Math.max(pos.takeProfit, candle.open ?? pos.takeProfit);
+      return this.close(symbol, fill, 'take-profit', { time: candle.timestamp });
     }
+    pos.highest = Math.max(pos.highest, candle.high);
     return null;
   }
 
