@@ -25,3 +25,4 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), Alpaca stocks an
 - Never commit `.env`, API keys or tokens. Never add live-order code without an explicit request.
 - Dashboard copy is plain language, sentence case. UI changes: rebuild and check in a browser (Playwright is available).
 - Commits end with the `Co-Authored-By` line; open PRs against `main`.
+- When a change is finished and tests pass: push, open a PR against main and merge it.
