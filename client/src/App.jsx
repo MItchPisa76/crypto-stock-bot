@@ -12,6 +12,7 @@ import SettingsPanel, { STRATEGY_CHOICES } from './components/SettingsPanel.jsx'
 import BacktestPanel from './components/BacktestPanel.jsx'
 import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
 import AddAssetDialog from './components/AddAssetDialog.jsx'
+import Connections from './components/Connections.jsx'
 
 // Injected by Vite from the root package.json at build time.
 const UI_VERSION = __APP_VERSION__
@@ -20,6 +21,7 @@ const TABS = [
   { id: 'positions', label: 'Positions' },
   { id: 'trades', label: 'Trades' },
   { id: 'settings', label: 'Settings' },
+  { id: 'connections', label: 'Connections' },
   { id: 'backtest', label: 'Backtest results' },
 ]
 
@@ -40,6 +42,7 @@ export default function App() {
   const [confirmAuto, setConfirmAuto] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [removing, setRemoving] = useState(false)
+  const [checking, setChecking] = useState(false)
 
   useEffect(() => {
     const open = () => setTokenOpen(true)
@@ -119,6 +122,7 @@ export default function App() {
         onLeverage={(l) => act(`Leverage set to ${l}x`, () => api.post('/api/settings', { leverage: l }))}
         onRefresh={(s) => act(`Refreshing every ${s} seconds`, () => api.post('/api/settings', { refreshSeconds: s }))}
         onToken={() => setTokenOpen(true)}
+        onConnections={() => setTab('connections')}
       />
 
       <div className="body">
@@ -190,7 +194,7 @@ export default function App() {
             <div className="tabs" role="tablist" aria-label="Details">
               {TABS.map((t) => (
                 <button key={t.id} className="tab" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`panel-${t.id}`} onClick={() => setTab(t.id)}>
-                  {t.label}{t.id === 'positions' && status.openPositions ? ` (${status.openPositions})` : ''}
+                  {t.label}{t.id === 'positions' && status.openPositions ? ` (${status.openPositions})` : ''}{t.id === 'connections' && status.connections?.problems ? ` (${status.connections.problems})` : ''}
                 </button>
               ))}
             </div>
@@ -219,6 +223,19 @@ export default function App() {
                   onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
                   onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
+                />
+              )}
+              {tab === 'connections' && (
+                <Connections
+                  connections={status.connections} now={now} busy={checking}
+                  onCheck={async () => {
+                    setChecking(true)
+                    try {
+                      const r = await api.post('/api/connections/check')
+                      const bad = r.services.filter((s) => s.check && !s.check.ok).length
+                      setToast(bad ? { text: `${bad} ${bad === 1 ? 'server' : 'servers'} did not answer`, error: true } : { text: 'Every server answered' })
+                    } catch (e) { setToast({ text: e.message, error: true }) } finally { setChecking(false) }
+                  }}
                 />
               )}
               {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={(name) => { setStrategy(name); setTab('settings') }} />}

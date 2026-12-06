@@ -6,7 +6,7 @@ const BEHAVIORS = [
   { value: 'signals', label: 'Alerts only', title: 'The bot never trades, it only shows signals' },
 ]
 
-export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onRefresh, onToken, busy }) {
+export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onRefresh, onToken, onConnections, busy }) {
   const ceiling = status?.leverageCeiling || 1
   const levels = [1, 2, 3, 5, 10].filter((l) => l <= ceiling)
   if (!levels.includes(ceiling) && ceiling > 1 && ceiling < 10) levels.push(ceiling)
@@ -30,6 +30,15 @@ export default function TopBar({ version, serverVersion, status, online, config,
         <span className={`dot ${online ? (status?.running ? 'dot--on' : 'dot--warn') : 'dot--off'}`} />
         {!online ? 'Reconnecting to the bot' : status?.running ? 'Bot running' : 'Bot stopped'}
       </span>
+      {online && status?.connections && status.running && (
+        <button
+          type="button" className="pill pill--btn" onClick={onConnections}
+          title="See the connection to each exchange, broker and alert service"
+        >
+          <span className={`dot ${status.connections.problems ? (status.connections.overall === 'down' ? 'dot--off' : 'dot--warn') : 'dot--on'}`} />
+          {status.connections.problems ? `${status.connections.problems} connection ${status.connections.problems === 1 ? 'problem' : 'problems'}` : 'All connected'}
+        </button>
+      )}
 
       <span className="topbar__spacer" />
 

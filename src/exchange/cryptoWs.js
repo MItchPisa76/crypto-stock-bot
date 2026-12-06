@@ -31,6 +31,7 @@ export class CryptoWebSocket {
     this.lastCandleTs = 0;
     this.connectedAt = null;
     this.isAlive = false;
+    this.lastError = null; // { message, time }
   }
 
   onKline(callback) {
@@ -65,6 +66,9 @@ export class CryptoWebSocket {
       lastCandleAt: this.lastCandleAt,
       uptimeSeconds: this.connectedAt ? Math.floor((Date.now() - this.connectedAt) / 1000) : 0,
       reconnectAttempts: this.reconnectAttempts,
+      kind: 'stream',
+      lastError: this.lastError,
+      marketClosed: false,
     };
   }
 
@@ -106,6 +110,7 @@ export class CryptoWebSocket {
 
     ws.on('open', () => {
       this.isAlive = true;
+      this.lastError = null;
       this.connectedAt = Date.now();
       this.lastMessageAt = Date.now();
       this.reconnectAttempts = 0;
@@ -164,6 +169,7 @@ export class CryptoWebSocket {
 
     ws.on('error', (err) => {
       this.isAlive = false;
+      this.lastError = { message: err.message, time: Date.now() };
       logger.error(`[WS ${this.symbolName}] error: ${err.message}`);
       // 'close' follows an error and handles the reconnect
     });

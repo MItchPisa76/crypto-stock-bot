@@ -111,6 +111,9 @@ export class DemoFeed {
       lastCandleAt: this.lastMessageAt,
       uptimeSeconds: this.connectedAt ? Math.floor((Date.now() - this.connectedAt) / 1000) : 0,
       reconnectAttempts: 0,
+      kind: 'demo',
+      lastError: null,
+      marketClosed: false,
     };
   }
 
