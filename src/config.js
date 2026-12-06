@@ -209,6 +209,8 @@ const config = {
   news: {
     enabled: bool(process.env.NEWS_ENABLED, false),     // fetch, score and show headlines
     filter: bool(process.env.NEWS_FILTER, false),       // block buys on bad news (switchable in the dashboard)
+    // who scores headlines: auto = Claude when ANTHROPIC_API_KEY is set, otherwise built-in keyword rules (free)
+    scorer: ['auto', 'claude', 'keywords'].includes(process.env.NEWS_SCORER) ? process.env.NEWS_SCORER : 'auto',
     model: process.env.NEWS_MODEL || 'claude-opus-5-5', // Claude model that scores the headlines (ANTHROPIC_API_KEY)
     effort: ['low', 'medium', 'high', 'xhigh', 'max'].includes(process.env.NEWS_EFFORT) ? process.env.NEWS_EFFORT : 'low',
     alpacaNewsApi: process.env.ALPACA_NEWS_API || 'https://data.alpaca.markets/v1beta1/news', // uses ALPACA_API_KEY / ALPACA_SECRET_KEY

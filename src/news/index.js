@@ -4,7 +4,7 @@ import logger from '../logger.js';
 import { newsKey, fetchAlpacaNews } from './sources.js';
 import { mergeItems, storyId } from './dedupe.js';
 import { assessNews } from './assess.js';
-import { ClaudeScorer } from './scorer.js';
+import { makeScorers, pickScorer } from './scorer.js';
 import { demoNews } from './demo.js';
 
 export { newsKey } from './sources.js';
@@ -16,7 +16,7 @@ const MAX_BLOCKED = 50;
 
 /**
  * News desk: fetches headlines for the bot's assets, de-duplicates them, scores each new
- * (story, asset) pair once with Claude, caches everything in `file`, and answers
+ * (story, asset) pair once (Claude or the keyword rules), caches everything in `file`, and answers
  * "may this asset be bought now?" with a decaying per-asset score.
  *
  * Off unless `opts.enabled`. Source: Alpaca news for stocks and crypto (ALPACA keys). Forex has no news. Demo mode uses made-up, pre-scored headlines.
@@ -24,7 +24,8 @@ const MAX_BLOCKED = 50;
 export class NewsDesk {
   /**
    * @param opts      config.news plus { alpacaKey, alpacaSecret }
-   * @param limits    () => { filter, minScore, highRiskHours } (runtime settings)
+   * @param limits    () => { filter, minScore, highRiskHours, scorer } (runtime settings)
+   * @param scorer    a fixed scorer (tests); otherwise Claude or the keyword rules, as chosen
    */
   constructor({ opts, limits = () => ({}), file = null, demo = false, scorer = null, fetchFn = fetch, now = () => Date.now() }) {
     this.opts = opts;
@@ -33,7 +34,8 @@ export class NewsDesk {
     this.demo = demo;
     this.fetchFn = fetchFn;
     this.now = now;
-    this.scorer = scorer || new ClaudeScorer({ model: opts.model, effort: opts.effort });
+    this.fixedScorer = scorer;
+    this.scorers = makeScorers(opts);
     this.items = new Map(); // story id -> story
     this.sorted = null; // cache of stories sorted by publishedAt
     this.blocked = []; // buys blocked by news, newest first
@@ -47,6 +49,12 @@ export class NewsDesk {
   }
 
   get enabled() { return !!this.opts.enabled; }
+
+  /** "auto", "claude" or "keywords" (dashboard setting over NEWS_SCORER). */
+  get scorerChoice() { return this.limits()?.scorer ?? this.opts.scorer ?? 'auto'; }
+
+  /** The scorer in use now. */
+  get scorer() { return this.fixedScorer || pickScorer(this.scorerChoice, this.scorers); }
 
   /** Runtime thresholds merged over the configured ones. */
   thresholds() {
@@ -173,14 +181,19 @@ export class NewsDesk {
     return { added, scored };
   }
 
-  /** (story, asset) pairs not scored yet, newest first, within the lookback window. */
+  /**
+   * (story, asset) pairs to score, newest first, within the lookback window: not scored yet, or scored
+   * by the other scorer (after you switch, recent headlines are scored again by the one you chose).
+   */
   pending(typeOf = {}) {
     const from = this.now() - this.opts.lookbackHours * HOUR;
+    const by = this.scorer.name;
     const out = [];
     for (const it of [...this.list()].reverse()) {
       if (it.publishedAt < from) break;
       for (const k of it.keys) {
-        if (!it.scores[k]) out.push({ ref: `${it.id}|${k}`, id: it.id, key: k, assetType: typeOf[k] || 'stock', headline: it.headline, summary: it.summary, publishedAt: it.publishedAt });
+        const s = it.scores[k];
+        if (!s || (by && s.by && s.by !== by)) out.push({ ref: `${it.id}|${k}`, id: it.id, key: k, assetType: typeOf[k] || 'stock', headline: it.headline, summary: it.summary, publishedAt: it.publishedAt, keyCount: it.keys.length });
       }
     }
     return out;
@@ -189,22 +202,23 @@ export class NewsDesk {
   /** Score pending pairs in batches, within the hourly cost guard. Returns how many were scored. */
   async scorePending(typeOf) {
     const now = this.now();
+    const scorer = this.scorer;
     this.scoredTimes = this.scoredTimes.filter(t => t > now - HOUR);
-    const room = Math.max(0, this.opts.maxScoredPerHour - this.scoredTimes.length);
+    const room = scorer.paid === false ? Infinity : Math.max(0, this.opts.maxScoredPerHour - this.scoredTimes.length); // the cost guard is for Claude
     const todo = this.pending(typeOf).slice(0, room);
     if (!todo.length) return 0;
-    if (!this.scorer.configured) {
-      this.errors.claude = { message: 'Set ANTHROPIC_API_KEY to score headlines', at: now };
+    if (!scorer.configured) {
+      this.errors.claude = { message: 'Set ANTHROPIC_API_KEY to score headlines with Claude, or choose the built-in keyword rules', at: now };
       return 0;
     }
     let scored = 0;
     for (let i = 0; i < todo.length; i += this.opts.batchSize) {
       const batch = todo.slice(i, i + this.opts.batchSize);
       try {
-        const res = await this.scorer.score(batch);
+        const res = await scorer.score(batch);
         for (const p of batch) {
           const s = res.get(p.ref);
-          if (s) { this.items.get(p.id).scores[p.key] = s; scored++; this.scoredTimes.push(now); }
+          if (s) { this.items.get(p.id).scores[p.key] = s; scored++; if (scorer.paid !== false) this.scoredTimes.push(now); }
         }
         delete this.errors.claude;
       } catch (err) {
@@ -264,7 +278,7 @@ export class NewsDesk {
         alpaca: { configured: !!(this.opts.alpacaKey && this.opts.alpacaSecret), error: this.errors.alpaca || null },
         alpacaCrypto: { configured: !!(this.opts.alpacaKey && this.opts.alpacaSecret), error: this.errors.alpacaCrypto || null },
       },
-      scorer: { ...this.scorer.status(), error: this.errors.claude || null, pending: this.enabled ? this.pending().length : 0 },
+      scorer: { ...this.scorer.status(), choice: this.scorerChoice, claudeConfigured: this.scorers.claude.configured, error: this.scorer.name === 'claude' ? this.errors.claude || null : null, pending: this.enabled ? this.pending().length : 0 },
       lastRefreshAt: this.lastRefreshAt,
       assets: assets.map(a => {
         const r = this.assess(a);

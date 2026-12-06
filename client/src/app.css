@@ -307,6 +307,7 @@ table.pick tr.muted td { color: var(--ink-2); }
 
 /* news */
 .news__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 8px; }
+.news__select { width: auto; font: inherit; padding: 1px 4px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); color: var(--ink); max-width: 100%; }
 .news__num { width: 4.5em; font: inherit; padding: 1px 4px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); color: var(--ink); }
 .news__scores { margin: 6px 0 14px; }
 .news__scores tr.is-selected td { background: var(--panel-2); }

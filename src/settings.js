@@ -48,7 +48,7 @@ const settings = {
   email: { on: config.email.on, events: EMAIL_EVENTS.filter(e => config.email.events.includes(e)), daily: config.daily.on },
   telegram: { on: config.telegram.on, events: EMAIL_EVENTS.filter(e => config.telegram.events.includes(e)), chatId: null, daily: config.daily.on },
   daily: { time: config.daily.time }, // end-of-day summary time (HH:MM in DAILY_SUMMARY_TZ)
-  news: { filter: config.news.filter, minScore: config.news.minScore, highRiskHours: config.news.highRiskHours },
+  news: { filter: config.news.filter, minScore: config.news.minScore, highRiskHours: config.news.highRiskHours, scorer: config.news.scorer },
 };
 
 // news filter values that can be changed in the dashboard
@@ -157,6 +157,11 @@ export function updateSettings(patch = {}) {
     const n = patch.news;
     if (n === null || typeof n !== 'object') throw new Error('news must be an object');
     if (n.filter !== undefined) settings.news.filter = !!n.filter;
+    if (n.scorer !== undefined) {
+      const v = n.scorer === null ? config.news.scorer : n.scorer;
+      if (!['auto', 'claude', 'keywords'].includes(v)) throw new Error('news.scorer must be auto, claude or keywords');
+      settings.news.scorer = v;
+    }
     for (const key of Object.keys(NEWS_LIMITS)) {
       if (n[key] === undefined) continue;
       const v = n[key] === null ? config.news[key] : Number(n[key]);
@@ -200,7 +205,7 @@ export function restoreSettings(s = {}) {
     if (ch === 'telegram' && e.chatId) tryApply({ telegram: { chatId: e.chatId } });
   }
   if (s.daily?.time) tryApply({ daily: { time: s.daily.time } });
-  if (s.news) tryApply({ news: { filter: s.news.filter, minScore: s.news.minScore, highRiskHours: s.news.highRiskHours } });
+  if (s.news) tryApply({ news: { filter: s.news.filter, minScore: s.news.minScore, highRiskHours: s.news.highRiskHours, ...(s.news.scorer ? { scorer: s.news.scorer } : {}) } });
 }
 
 export { settings };

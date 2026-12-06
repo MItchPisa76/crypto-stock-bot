@@ -137,18 +137,23 @@ At the end of each day (default 23:55) the bot sends one summary by email and/or
 - It runs while the dashboard server or terminal bot runs, even with trading stopped. It does not count toward the hourly message limits.
 
 ### News filter (optional, off by default)
-The bot can read headlines for each asset, score them with Claude, and block **buys** (never sells) when the news is bad.
+The bot can read headlines for each asset, score them (with built-in keyword rules, or optionally with Claude), and block **buys** (never sells) when the news is bad. No Anthropic key is needed.
 
 - **Sources:**
   - Stocks and crypto: Alpaca news (crypto as `BTCUSD`), with the same `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` used for stock prices. A free Alpaca account is enough, even if you only trade crypto.
   - Forex: no news.
-- **Scoring:** Claude (`ANTHROPIC_API_KEY`; model `NEWS_MODEL`, default `claude-opus-5-5` at `NEWS_EFFORT=low`) scores each headline once per asset:
+- **Scoring:** each headline gets, once per asset:
   - sentiment from −1 to +1 for that asset;
   - relevance from 0 to 1;
   - the event type (earnings, rate decision, hack, delisting, regulation...);
   - the date of a scheduled event, if the headline names one.
 
-  Headlines are sent in batches of `NEWS_BATCH_SIZE` (20), at most `NEWS_MAX_SCORED_PER_HOUR` (200) per hour. If Claude declines a batch, it is retried on Anthropic's recommended fallback model.
+  Choose who scores with `NEWS_SCORER`, or in the News tab (saved):
+  - `auto` (default): Claude when `ANTHROPIC_API_KEY` is set, otherwise the keyword rules.
+  - `keywords`: built-in rules, free and instant, no key. They look for words ("beats estimates", "plunges", "hacked", "downgrade"), for the ticker or coin name in the headline, and for dates such as "on Jan 30" or "Thursday". They read words, not meaning, so the scores are rougher than Claude's.
+  - `claude`: the Claude API (`ANTHROPIC_API_KEY`; model `NEWS_MODEL`, default `claude-opus-5-5` at `NEWS_EFFORT=low`). Headlines are sent in batches of `NEWS_BATCH_SIZE` (20), at most `NEWS_MAX_SCORED_PER_HOUR` (200) per hour. If Claude declines a batch, it is retried on Anthropic's recommended fallback model.
+
+  After you switch, headlines from the last `NEWS_LOOKBACK_HOURS` are scored again by the new choice.
 - **Caching:** the same story from several sources, or fetched twice, is kept once (matched by its normalized headline, keeping the earliest time). Scores are cached in `data/state.news.json`, so nothing is scored twice. Headlines refresh every `NEWS_REFRESH_MINUTES` (10).
 - **Score per asset:** the average sentiment, weighted by relevance and by age. A headline counts half after `NEWS_HALF_LIFE_HOURS` (12) and not at all after `NEWS_LOOKBACK_HOURS` (72); headlines below `NEWS_MIN_RELEVANCE` (0.3) are ignored.
 - **A buy is blocked when:**
@@ -160,9 +165,9 @@ The bot can read headlines for each asset, score them with Claude, and block **b
   - In demo mode, `NEWS_ENABLED=true npm run demo` shows made-up, pre-scored headlines, with no keys and no Claude calls.
 - **Backtests** (no look-ahead: a buy decided at a candle's close only sees headlines published by that close):
   - `--news <file>` replays your own timestamped, scored headlines: JSON, JSON lines with `publishedAt, headline, symbol, sentiment[, relevance, event, eventAt]`, or the bot's own `data/state.news.json`.
-  - `--news-download` downloads Alpaca's news history for the asset (stocks, and crypto as `BTCUSD`) and scores it with Claude. It is cached in `data/news/`, and stops if more than `NEWS_MAX_BACKTEST_SCORE` (2000) headlines would need scoring.
+  - `--news-download` downloads Alpaca's news history for the asset (stocks, and crypto as `BTCUSD`) and scores it (`--news-scorer auto|claude|keywords`, default `NEWS_SCORER`). It is cached in `data/news/`. With Claude, it stops if more than `NEWS_MAX_BACKTEST_SCORE` (2000) headlines would need scoring.
   - A single backtest prints the result with and without the filter. `--walkforward` runs each unseen test window with and without it, using the same parameters, and prints both side by side. Thresholds: `--news-min-score`, `--news-high-risk-hours`.
-  - Caveat: a model scoring old headlines may know what happened next. The prompt tells it to judge only from the text, but treat backtested news results with extra care.
+  - Caveat: a model scoring old headlines may know what happened next (the keyword rules cannot). The prompt tells it to judge only from the text, but treat backtested news results with extra care.
 
 ### Real money (per asset)
 

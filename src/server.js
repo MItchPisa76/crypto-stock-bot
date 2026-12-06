@@ -303,6 +303,8 @@ app.post('/api/settings', requireToken, (req, res) => {
     const s = updateSettings(req.body || {});
     logger.info(`Settings changed: behavior=${s.behavior} leverage=${s.leverage}x refresh=${s.refreshSeconds}s`);
     trader.applySettings();
+    // a new scorer re-scores recent headlines now rather than at the next refresh
+    if (req.body?.news?.scorer !== undefined && trader.news.enabled) trader.refreshNews().catch(() => {});
     broadcastStatus();
     res.json({ success: true, settings: s });
   } catch (err) {
