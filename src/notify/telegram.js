@@ -92,7 +92,8 @@ export class TelegramNotifier extends BatchNotifier {
   async sendTest() {
     if (!this.configured) throw new Error(this.hasToken ? 'Press Connect first.' : 'Telegram is not set up: add TELEGRAM_BOT_TOKEN to your .env file and restart.');
     try {
-      await this.#send(`${this.demo ? '[Bot demo] ' : ''}Test message: Telegram alerts from crypto-stock-bot work.`);
+      const foot = this.footerLine();
+      await this.#send(`${this.demo ? '[Bot demo] ' : ''}Test message: Telegram alerts from crypto-stock-bot work.${foot ? `\n\n${foot}` : ''}`);
       this.sent();
     } catch (err) {
       this.failed(err);

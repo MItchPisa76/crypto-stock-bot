@@ -103,6 +103,8 @@ The same alerts (buys and sells, orders waiting for approval, alerts-only signal
 3. Open your new bot in Telegram and send it any message (for example `/start`).
 4. In the dashboard (Settings → Telegram alerts) press **Connect**: the bot finds your chat, saves it and sends a confirmation. Then pick the events and send a test message.
 
+Every Telegram message ends with the latest account value (worked out when the message is sent), for example: *Account value $10,445.85 (+$445.85, +4.46% since the start), cash $8,200.00, 2 open positions.* With assets on real money it also shows today's real-money result.
+
 To send to a group or channel, add the bot there, post a message and press Connect, or set `TELEGRAM_CHAT_ID` (it wins over Connect). Alerts a few seconds apart arrive in one message (`TELEGRAM_BATCH_SECONDS`, default 3), at most `TELEGRAM_MAX_PER_HOUR` (default 60) per hour. `TELEGRAM_ALERTS=false` starts with them off; `TELEGRAM_EVENTS=trade,approval,signal` sets the default events. Keep the token secret: anyone with it can send messages as your bot.
 
 ### Real money (per asset)

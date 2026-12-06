@@ -25,9 +25,15 @@ export class BatchNotifier {
     this.dropped = 0;
     this.lastSentAt = null;
     this.lastError = null;
+    this.footer = null; // optional () => string, added to every message when it is sent (e.g. the account value)
   }
 
   get configured() { return false; }
+
+  /** The footer line, worked out now (so it is the latest value), or null. Never throws. */
+  footerLine() {
+    try { return this.footer?.() || null; } catch { return null; }
+  }
 
   prefs() {
     return getSettings()[this.channel];
@@ -73,6 +79,8 @@ export class BatchNotifier {
       : `${tag} ${items.length} alerts: ${items.slice(0, 3).map(i => i.short).join(', ')}${items.length > 3 ? '…' : ''}`;
     const lines = items.map(i => `${new Date(i.time).toISOString().slice(11, 16)} UTC  ${i.line}`);
     if (this.dropped) lines.push('', `${this.dropped} earlier alert(s) were not sent because of the limit of ${this.opts.maxPerHour} messages per hour.`);
+    const foot = this.footerLine();
+    if (foot) lines.push('', foot);
     if (this.demo) lines.push('', 'Demo mode: these prices are made up.');
     if (this.opts.dashboardUrl) lines.push('', `Dashboard: ${this.opts.dashboardUrl}`);
     return { title, lines };
