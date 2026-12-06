@@ -213,6 +213,9 @@ export default function App() {
                   onStrategy={setStrategy}
                   onEmail={(patch) => act(patch.on === false ? 'Email alerts off' : patch.on ? 'Email alerts on' : null, () => api.post('/api/settings', { email: patch }))}
                   onTestEmail={() => act(`Test email sent to ${status.email?.to}`, () => api.post('/api/email/test'))}
+                  onTelegram={(patch) => act(patch.chatId === null ? 'Telegram chat disconnected' : patch.on === false ? 'Telegram alerts off' : patch.on ? 'Telegram alerts on' : null, () => api.post('/api/settings', { telegram: patch }))}
+                  onTelegramConnect={() => act(null, async () => { const r = await api.post('/api/telegram/connect'); setToast({ text: `Connected to ${r.name} in Telegram` }) })}
+                  onTelegramTest={() => act('Test message sent to Telegram', () => api.post('/api/telegram/test'))}
                   onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
                   onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}

@@ -68,7 +68,7 @@ test('notifier: batches close events into one email and caps emails per hour', a
   now += 3_600_001;
   n.notify('signal', { short: 'later', line: 'four' }); n.stop();
   assert.equal(await n.flush(), '[Bot] later');
-  assert.match(tr.sent[2].text, /1 earlier alert\(s\) were not emailed/);
+  assert.match(tr.sent[2].text, /1 earlier alert\(s\) were not sent/);
   assert.equal(n.status().sentLastHour, 1);
 });
 

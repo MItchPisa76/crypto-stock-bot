@@ -181,6 +181,74 @@ const EMAIL_CHOICES = [
   { value: 'signal', name: 'Signals', desc: 'In "Alerts only" mode, when the strategy would buy or sell.' },
 ]
 
+function AlertEvents({ name, prefs, busy, onChange }) {
+  const toggle = (ev) => onChange({ events: prefs.events.includes(ev) ? prefs.events.filter((e) => e !== ev) : [...prefs.events, ev] })
+  return (
+    <div className={`choice ${prefs.on ? '' : 'choice--off'}`} role="group" aria-label={`${name}: send me`}>
+      {EMAIL_CHOICES.map((c) => (
+        <label key={c.value}>
+          <input type="checkbox" disabled={busy || !prefs.on} checked={prefs.events.includes(c.value)} onChange={() => toggle(c.value)} />
+          <span className="choice__name">{c.name}</span>
+          <span className="choice__desc">{c.desc}</span>
+        </label>
+      ))}
+    </div>
+  )
+}
+
+function AlertFooter({ prefs, what, grouping }) {
+  return (
+    <>
+      <p className="group__hint">
+        {grouping} at most {prefs.maxPerHour} {what} an hour.
+        {prefs.lastSentAt ? ` Last one sent ${dateTime(prefs.lastSentAt)}.` : ''}
+      </p>
+      {prefs.lastError && <p className="loss" role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>The last one failed: {prefs.lastError.message}</p>}
+    </>
+  )
+}
+
+function TelegramAlerts({ telegram, busy, onTelegram, onTelegramConnect, onTelegramTest }) {
+  if (!telegram) return null
+  if (!telegram.hasToken) {
+    return (
+      <>
+        <h3 className="group__title">Telegram alerts</h3>
+        <p className="group__hint">
+          Get the same alerts as messages in Telegram. In Telegram, open @BotFather, send /newbot and follow the steps.
+          Add the token it gives you to your .env file and restart, then come back here to connect.
+        </p>
+        <pre className="snippet">{'TELEGRAM_BOT_TOKEN=123456789:AAH...'}</pre>
+      </>
+    )
+  }
+  if (!telegram.configured) {
+    return (
+      <>
+        <h3 className="group__title">Telegram alerts</h3>
+        <p className="group__hint">Almost done. Open your bot in Telegram and send it any message (for example /start). Then press Connect.</p>
+        <button className="btn btn--small btn--solid" disabled={busy} onClick={onTelegramConnect}>Connect</button>
+        {telegram.lastError && <p className="loss" role="alert" style={{ fontSize: 13, margin: '8px 0 0' }}>{telegram.lastError.message}</p>}
+      </>
+    )
+  }
+  return (
+    <>
+      <h3 className="group__title">Telegram alerts</h3>
+      <label className="check">
+        <input type="checkbox" checked={telegram.on} disabled={busy} onChange={(e) => onTelegram({ on: e.target.checked })} />
+        <span>Message me in Telegram <span style={{ color: 'var(--ink-2)' }}>(chat {telegram.chatId})</span></span>
+      </label>
+      <AlertEvents name="Telegram" prefs={telegram} busy={busy} onChange={onTelegram} />
+      <AlertFooter prefs={telegram} what="messages" grouping="Alerts a few seconds apart arrive in one message," />
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button className="btn btn--small" disabled={busy} onClick={onTelegramTest}>Send a test message</button>
+        {!telegram.chatFromEnv && <button className="btn btn--small btn--quiet" disabled={busy} onClick={() => onTelegram({ chatId: null })}>Disconnect this chat</button>}
+      </div>
+    </>
+  )
+}
+
 function EmailAlerts({ email, busy, onEmail, onTestEmail }) {
   if (!email) return null
   if (!email.configured) {
@@ -195,7 +263,6 @@ function EmailAlerts({ email, busy, onEmail, onTestEmail }) {
       </>
     )
   }
-  const toggle = (ev) => onEmail({ events: email.events.includes(ev) ? email.events.filter((e) => e !== ev) : [...email.events, ev] })
   return (
     <>
       <h3 className="group__title">Email alerts</h3>
@@ -203,26 +270,14 @@ function EmailAlerts({ email, busy, onEmail, onTestEmail }) {
         <input type="checkbox" checked={email.on} disabled={busy} onChange={(e) => onEmail({ on: e.target.checked })} />
         <span>Email me at <strong>{email.to}</strong></span>
       </label>
-      <div className={`choice ${email.on ? '' : 'choice--off'}`} role="group" aria-label="Email me about">
-        {EMAIL_CHOICES.map((c) => (
-          <label key={c.value}>
-            <input type="checkbox" disabled={busy || !email.on} checked={email.events.includes(c.value)} onChange={() => toggle(c.value)} />
-            <span className="choice__name">{c.name}</span>
-            <span className="choice__desc">{c.desc}</span>
-          </label>
-        ))}
-      </div>
-      <p className="group__hint">
-        Alerts a few seconds apart arrive in one email, at most {email.maxPerHour} emails an hour.
-        {email.lastSentAt ? ` Last email sent ${dateTime(email.lastSentAt)}.` : ''}
-      </p>
-      {email.lastError && <p className="loss" role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>The last email failed: {email.lastError.message}</p>}
+      <AlertEvents name="Email" prefs={email} busy={busy} onChange={onEmail} />
+      <AlertFooter prefs={email} what="emails" grouping="Alerts a few seconds apart arrive in one email," />
       <button className="btn btn--small" disabled={busy} onClick={onTestEmail}>Send a test email</button>
     </>
   )
 }
 
-export default function SettingsPanel({ status, config, asset, busy, onBehavior, onLeverage, onRisk, onLive, onStrategy, onEmail, onTestEmail }) {
+export default function SettingsPanel({ status, config, asset, busy, onBehavior, onLeverage, onRisk, onLive, onStrategy, onEmail, onTestEmail, onTelegram, onTelegramConnect, onTelegramTest }) {
   const overrides = status.riskOverrides || {}
   const defaults = config?.riskDefaults || {}
   const limits = status.riskLimits || {}
@@ -308,6 +363,7 @@ export default function SettingsPanel({ status, config, asset, busy, onBehavior,
           )
         })}
         {onEmail && <EmailAlerts email={status.email} busy={busy} onEmail={onEmail} onTestEmail={onTestEmail} />}
+        {onTelegram && <TelegramAlerts telegram={status.telegram} busy={busy} onTelegram={onTelegram} onTelegramConnect={onTelegramConnect} onTelegramTest={onTelegramTest} />}
       </div>
     </div>
   )

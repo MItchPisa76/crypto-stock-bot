@@ -44,6 +44,7 @@ const settings = {
   timeframes: {}, // asset id -> candle size chosen in the dashboard
   strategies: {}, // asset id -> strategy name chosen in the dashboard
   email: { on: config.email.on, events: EMAIL_EVENTS.filter(e => config.email.events.includes(e)) },
+  telegram: { on: config.telegram.on, events: EMAIL_EVENTS.filter(e => config.telegram.events.includes(e)), chatId: null },
 };
 
 export function getSettings() {
@@ -58,6 +59,7 @@ export function getSettings() {
     strategies: { ...settings.strategies },
     strategyNames: STRATEGY_NAMES,
     email: { on: settings.email.on, events: [...settings.email.events] },
+    telegram: { on: settings.telegram.on, events: [...settings.telegram.events], chatId: settings.telegram.chatId },
     emailEvents: EMAIL_EVENTS,
     leverageCeiling: config.risk.leverageCeiling,
     behaviors: BEHAVIORS,
@@ -118,13 +120,18 @@ export function updateSettings(patch = {}) {
       settings.refreshSeconds = n;
     }
   }
-  if (patch.email !== undefined) {
-    const e = patch.email;
-    if (e === null || typeof e !== 'object') throw new Error('email must be an object');
-    if (e.on !== undefined) settings.email.on = !!e.on;
+  for (const ch of ['email', 'telegram']) {
+    const e = patch[ch];
+    if (e === undefined) continue;
+    if (e === null || typeof e !== 'object') throw new Error(`${ch} must be an object`);
+    if (e.on !== undefined) settings[ch].on = !!e.on;
     if (e.events !== undefined) {
-      if (!Array.isArray(e.events) || e.events.some(x => !EMAIL_EVENTS.includes(x))) throw new Error(`email.events must be a list of: ${EMAIL_EVENTS.join(', ')}`);
-      settings.email.events = EMAIL_EVENTS.filter(x => e.events.includes(x));
+      if (!Array.isArray(e.events) || e.events.some(x => !EMAIL_EVENTS.includes(x))) throw new Error(`${ch}.events must be a list of: ${EMAIL_EVENTS.join(', ')}`);
+      settings[ch].events = EMAIL_EVENTS.filter(x => e.events.includes(x));
+    }
+    if (ch === 'telegram' && e.chatId !== undefined) {
+      if (e.chatId !== null && !/^(-?\d{1,20}|@\w{4,64})$/.test(String(e.chatId))) throw new Error('telegram.chatId must be a chat number or @channel');
+      settings.telegram.chatId = e.chatId === null ? null : String(e.chatId);
     }
   }
   if (patch.risk !== undefined) {
@@ -143,7 +150,7 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] } };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events] } };
 }
 
 /** Re-apply saved settings; anything no longer valid (e.g. a lower leverage ceiling) is clamped or dropped. */
@@ -155,7 +162,12 @@ export function restoreSettings(s = {}) {
   for (const [k, v] of Object.entries(s.riskOverrides || {})) tryApply({ risk: { [k]: v } });
   for (const [id, tf] of Object.entries(s.timeframes || {})) if (typeof tf === 'string') settings.timeframes[id] = tf;
   for (const [id, n] of Object.entries(s.strategies || {})) if (STRATEGY_NAMES.includes(n)) settings.strategies[id] = n;
-  if (s.email) tryApply({ email: { on: s.email.on, events: Array.isArray(s.email.events) ? s.email.events.filter(x => EMAIL_EVENTS.includes(x)) : undefined } });
+  for (const ch of ['email', 'telegram']) {
+    const e = s[ch];
+    if (!e) continue;
+    tryApply({ [ch]: { on: e.on, events: Array.isArray(e.events) ? e.events.filter(x => EMAIL_EVENTS.includes(x)) : undefined } });
+    if (ch === 'telegram' && e.chatId) tryApply({ telegram: { chatId: e.chatId } });
+  }
 }
 
 export { settings };

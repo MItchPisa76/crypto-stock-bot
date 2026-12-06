@@ -172,6 +172,18 @@ const config = {
     dashboardUrl: process.env.DASHBOARD_URL || '',
   },
 
+  // Telegram alerts: a bot from @BotFather; the chat comes from TELEGRAM_CHAT_ID or the dashboard's Connect button
+  telegram: {
+    token: process.env.TELEGRAM_BOT_TOKEN || '',
+    chatId: process.env.TELEGRAM_CHAT_ID || '',
+    on: bool(process.env.TELEGRAM_ALERTS, true),
+    events: (process.env.TELEGRAM_EVENTS || 'signal,approval,trade').split(',').map(s => s.trim()).filter(Boolean),
+    maxPerHour: num(process.env.TELEGRAM_MAX_PER_HOUR, 60),
+    batchMs: num(process.env.TELEGRAM_BATCH_SECONDS, 3) * 1000,
+    apiBase: process.env.TELEGRAM_API || 'https://api.telegram.org',
+    dashboardUrl: process.env.DASHBOARD_URL || '',
+  },
+
   server: {
     port: num(process.env.PORT, 3000),
     host: process.env.HOST || '127.0.0.1',
