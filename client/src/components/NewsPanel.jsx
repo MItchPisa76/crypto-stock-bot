@@ -21,12 +21,36 @@ function Setup({ news }) {
     <div className="news__setup">
       <p>News is off. To turn it on, add these to your .env file and restart:</p>
       <pre className="snippet">{`NEWS_ENABLED=true
-ANTHROPIC_API_KEY=...        # scores each headline with Claude
 ALPACA_API_KEY=...           # stock and crypto news (the same keys as for stock prices)
 ALPACA_SECRET_KEY=...
-NEWS_FILTER=true             # optional: block buys on bad news`}</pre>
+NEWS_FILTER=true             # optional: block buys on bad news
+ANTHROPIC_API_KEY=...        # optional: score headlines with Claude instead of the built-in keyword rules`}</pre>
       {news?.demo === false && <p className="group__hint">In demo mode, NEWS_ENABLED=true shows made-up headlines without any keys.</p>}
     </div>
+  )
+}
+
+const SCORERS = [
+  ['auto', 'Automatic'],
+  ['claude', 'Claude'],
+  ['keywords', 'Keyword rules (free)'],
+]
+
+/** Who scores the headlines: Claude is an option, the keyword rules need nothing. */
+function ScorerChoice({ scorer, demo, busy, onChange }) {
+  const using = scorer.name === 'claude' ? `Claude (${scorer.model})` : 'the built-in keyword rules'
+  return (
+    <p className="group__hint">
+      <label>Score headlines with{' '}
+        <select className="news__select" value={scorer.choice || 'auto'} disabled={busy} onChange={(e) => onChange(e.target.value)}>
+          {SCORERS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+        </select>
+      </label>
+      {' '}Automatic uses Claude when ANTHROPIC_API_KEY is set, otherwise the built-in keyword rules, which need no key.
+      {demo
+        ? ' Demo: these headlines are made up and come with their scores.'
+        : ` Now using ${using}.${scorer.name === 'keywords' ? ' The rules read words, not meaning, so scores are rougher than Claude\'s; they cost nothing.' : ''}${scorer.name === 'keywords' && !scorer.claudeConfigured ? ' Add ANTHROPIC_API_KEY to your .env file to use Claude.' : ''} After a change, recent headlines are scored again.`}
+    </p>
   )
 }
 
@@ -57,7 +81,7 @@ export default function NewsPanel({ symbols, busy, now, onFilter, onLimits }) {
   ].filter(Boolean)
   const missing = [
     !news.demo && rows.some((a) => typeOf[a.id] === 'stock' || typeOf[a.id] === 'crypto') && !news.sources.alpaca.configured && 'ALPACA_API_KEY and ALPACA_SECRET_KEY for stock and crypto news',
-    !news.demo && !news.scorer.configured && 'ANTHROPIC_API_KEY to score headlines',
+    !news.demo && news.scorer.name === 'claude' && !news.scorer.configured && 'ANTHROPIC_API_KEY to score headlines with Claude (or choose the keyword rules)',
   ].filter(Boolean)
 
   return (
@@ -80,8 +104,8 @@ export default function NewsPanel({ symbols, busy, now, onFilter, onLimits }) {
         <input className="news__num" type="number" step="1" min="0" max="168" defaultValue={t.highRiskHours} key={`h${t.highRiskHours}`} aria-label="Hours around a high-risk event"
           onBlur={(e) => Number(e.target.value) !== t.highRiskHours && onLimits({ highRiskHours: Number(e.target.value) }).then(load)} />
         {' '}hours. The score averages each headline's sentiment for that asset (from −1 to +1), weighted by relevance; a headline counts half after {t.halfLifeHours} hours and not at all after {t.lookbackHours}. Sells are never blocked.
-        {news.demo ? ' Demo: these headlines are made up and were not scored by Claude.' : ` Scored by ${news.scorer.model}.`}
       </p>
+      <ScorerChoice scorer={news.scorer} demo={news.demo} busy={busy} onChange={(scorer) => onLimits({ scorer }).then(load)} />
       {missing.length > 0 && <p className="loss" role="note" style={{ fontSize: 13 }}>Missing in your .env file: {missing.join('; ')}.</p>}
       {problems.map((p) => <p key={p} className="loss" role="alert" style={{ fontSize: 13, margin: '0 0 6px' }}>{p}</p>)}
 

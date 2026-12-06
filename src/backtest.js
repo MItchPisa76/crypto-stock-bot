@@ -13,7 +13,7 @@ import {
 import { printCompare, printMetrics, printNewsComparison, printRanking, printWalkForward } from './backtest/report.js';
 import { loadNewsFile, downloadNewsHistory } from './news/history.js';
 import { newsKey } from './news/sources.js';
-import { ClaudeScorer } from './news/scorer.js';
+import { makeScorers, pickScorer, SCORER_CHOICES } from './news/scorer.js';
 
 const HELP = `
 Usage: npm run backtest -- [options]
@@ -46,7 +46,8 @@ Overrides (also set per asset in bot.config.json)
 
 News filter (runs with and without it, side by side; with --walkforward per test window):
   --news <file>            timestamped, scored headlines (JSON, JSON lines, or the bot's data/state.news.json)
-  --news-download          download Alpaca news history for the asset and score it with Claude (cached in data/news/)
+  --news-download          download Alpaca news history for the asset and score it (cached in data/news/)
+  --news-scorer <s>        auto (Claude if ANTHROPIC_API_KEY is set), claude or keywords (built-in rules, free); default NEWS_SCORER
   --news-min-score <x>     block buys below this score (default NEWS_MIN_SCORE)
   --news-high-risk-hours <n>  block buys this close to a high-risk event (default NEWS_HIGH_RISK_HOURS)
 `;
@@ -161,10 +162,13 @@ async function main() {
     let items;
     if (args['news-download']) {
       const opts = { ...config.news, alpacaKey: config.stocks.apiKey, alpacaSecret: config.stocks.secret };
-      console.log(`Downloading Alpaca news for ${key}...`);
+      const choice = args['news-scorer'] || opts.scorer;
+      if (!SCORER_CHOICES.includes(choice)) throw new Error('--news-scorer must be auto, claude or keywords');
+      const scorer = pickScorer(choice, makeScorers(opts));
+      console.log(`Downloading Alpaca news for ${key} (scored with ${scorer.model})...`);
       items = await downloadNewsHistory({
         asset, from: candles[0].timestamp - Math.max(opts.lookbackHours * 3_600_000, 14 * DAY), to: candles[candles.length - 1].timestamp, opts,
-        scorer: new ClaudeScorer({ model: opts.model, effort: opts.effort }),
+        scorer,
       });
     } else {
       items = loadNewsFile(args.news).filter(it => it.scores?.[key]);

@@ -238,7 +238,7 @@ export default function App() {
                 <NewsPanel
                   symbols={status.symbols} busy={busy} now={now}
                   onFilter={(on) => act(on ? 'Buys are now blocked on bad news' : 'News filter off: news is shown only', () => api.post('/api/settings', { news: { filter: on } }))}
-                  onLimits={(patch) => act('News filter updated', () => api.post('/api/settings', { news: patch }))}
+                  onLimits={(patch) => act(patch.scorer ? 'Scoring changed: recent headlines are scored again' : 'News filter updated', () => api.post('/api/settings', { news: patch }))}
                 />
               )}
               {tab === 'connections' && (

@@ -1,4 +1,5 @@
 import { EVENT_TYPES } from './assess.js';
+import { KeywordScorer } from './keywords.js';
 
 /**
  * Scores headlines with the Claude API: sentiment (-1..1) for the asset, relevance (0..1),
@@ -51,6 +52,7 @@ export class ClaudeScorer {
    * @param client an Anthropic client (default: new Anthropic(), which reads ANTHROPIC_API_KEY or an `ant auth login` profile)
    */
   constructor({ model, effort = 'low', client = null }) {
+    this.name = 'claude';
     this.model = model;
     this.effort = effort;
     this.client = client;
@@ -61,6 +63,8 @@ export class ClaudeScorer {
   get configured() {
     return !!this.client || !!process.env.ANTHROPIC_API_KEY || !!process.env.ANTHROPIC_AUTH_TOKEN;
   }
+
+  get paid() { return true; }
 
   async #client() {
     if (!this.client) {
@@ -138,6 +142,7 @@ export class ClaudeScorer {
         relevance: clamp(s.relevance, 0, 1),
         event: EVENT_TYPES.includes(s.event) ? s.event : 'other',
         eventAt: Number.isFinite(eventAt) ? eventAt : null,
+        by: this.name,
       });
     }
     this.usage.scored += out.size;
@@ -147,7 +152,7 @@ export class ClaudeScorer {
   }
 
   status() {
-    return { configured: this.configured, model: this.model, effort: this.effort, usage: { ...this.usage }, lastError: this.lastError };
+    return { name: this.name, configured: this.configured, model: this.model, effort: this.effort, usage: { ...this.usage }, lastError: this.lastError };
   }
 }
 
@@ -162,4 +167,21 @@ function describeError(err) {
   if (status === 400) return `Claude API refused the request: ${err.message}`;
   if (/api key|apiKey|authentication/i.test(err?.message || '')) return 'No Claude API key: set ANTHROPIC_API_KEY';
   return `Claude API error: ${err?.message || err}`;
+}
+
+export const SCORER_CHOICES = ['auto', 'claude', 'keywords'];
+
+/**
+ * Which scorer a choice means: "claude" (needs ANTHROPIC_API_KEY), "keywords" (built-in rules, free),
+ * or "auto": Claude when a key is set, otherwise the keyword rules.
+ */
+export function pickScorer(choice, scorers) {
+  if (choice === 'claude') return scorers.claude;
+  if (choice === 'keywords') return scorers.keywords;
+  return scorers.claude.configured ? scorers.claude : scorers.keywords;
+}
+
+/** Both scorers, for code that lets the choice change at runtime. */
+export function makeScorers(opts) {
+  return { claude: new ClaudeScorer({ model: opts.model, effort: opts.effort }), keywords: new KeywordScorer() };
 }

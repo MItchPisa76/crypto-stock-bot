@@ -101,16 +101,17 @@ export async function downloadNewsHistory({ asset, from, to, opts, scorer, cache
     save();
   }
 
-  const todo = [...items.values()].filter(it => !it.scores?.[key] && it.publishedAt >= from && it.publishedAt <= to);
-  if (todo.length > opts.maxBacktestScore) {
+  const stale = (s) => !s || (s.by && scorer.name && s.by !== scorer.name); // not scored, or by the other scorer
+  const todo = [...items.values()].filter(it => stale(it.scores?.[key]) && it.publishedAt >= from && it.publishedAt <= to);
+  if (scorer.paid !== false && todo.length > opts.maxBacktestScore) {
     throw new Error(`${todo.length} headlines need scoring, more than NEWS_MAX_BACKTEST_SCORE (${opts.maxBacktestScore}). Use fewer --days or raise the limit (each headline is one short Claude scoring entry).`);
   }
   if (todo.length) {
-    if (!scorer.configured) throw new Error('Scoring headlines needs ANTHROPIC_API_KEY');
+    if (!scorer.configured) throw new Error('Scoring headlines with Claude needs ANTHROPIC_API_KEY (or use --news-scorer keywords)');
     log(`Scoring ${todo.length} headlines with ${scorer.model}...`);
     for (let i = 0; i < todo.length; i += opts.batchSize) {
       const batch = todo.slice(i, i + opts.batchSize);
-      const res = await scorer.score(batch.map(it => ({ ref: it.id, key, assetType: asset.type, headline: it.headline, summary: it.summary, publishedAt: it.publishedAt })));
+      const res = await scorer.score(batch.map(it => ({ ref: it.id, key, assetType: asset.type, headline: it.headline, summary: it.summary, publishedAt: it.publishedAt, keyCount: it.keys?.length || 1 })));
       for (const it of batch) {
         const s = res.get(it.id);
         if (s) { it.scores = { ...(it.scores || {}), [key]: s }; }

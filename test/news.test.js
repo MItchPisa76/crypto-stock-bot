@@ -134,8 +134,8 @@ test('scorer: one structured-output request per batch, clamps values, handles a 
   assert.equal(req.fallbacks, 'default');
   assert.deepEqual(req.betas, ['server-side-fallback-2026-07-01']);
   assert.ok(!('thinking' in req) && !('temperature' in req));
-  assert.deepEqual(res.get('a|AAPL'), { sentiment: 1, relevance: 0.8, event: 'earnings', eventAt: Date.parse('2026-03-05T21:00:00Z') });
-  assert.deepEqual(res.get('b|AAPL'), { sentiment: -0.4, relevance: 0.8, event: 'other', eventAt: null });
+  assert.deepEqual(res.get('a|AAPL'), { sentiment: 1, relevance: 0.8, event: 'earnings', eventAt: Date.parse('2026-03-05T21:00:00Z'), by: 'claude' });
+  assert.deepEqual(res.get('b|AAPL'), { sentiment: -0.4, relevance: 0.8, event: 'other', eventAt: null, by: 'claude' });
 
   const refusing = new ClaudeScorer({ model: 'm', client: fakeClaude(undefined, 'refusal') });
   assert.equal((await refusing.score([{ ref: 'x', key: 'BTC', headline: 'h', publishedAt: T0 }])).size, 0);
@@ -211,14 +211,15 @@ test('trader: a buy signal is blocked by the news filter (once per reason), sell
 
 test('settings: news filter switch and limits are validated and saved', () => {
   try {
-    updateSettings({ news: { filter: true, minScore: -0.5, highRiskHours: 12 } });
-    assert.deepEqual(getSettings().news, { filter: true, minScore: -0.5, highRiskHours: 12 });
+    updateSettings({ news: { filter: true, minScore: -0.5, highRiskHours: 12, scorer: 'keywords' } });
+    assert.deepEqual(getSettings().news, { filter: true, minScore: -0.5, highRiskHours: 12, scorer: 'keywords' });
+    assert.throws(() => updateSettings({ news: { scorer: 'gpt' } }), /auto, claude or keywords/);
     assert.throws(() => updateSettings({ news: { minScore: 2 } }), /between -1 and 1/);
     assert.throws(() => updateSettings({ news: { highRiskHours: 500 } }), /between 0 and 168/);
   } finally {
-    updateSettings({ news: { filter: config.news.filter, minScore: null, highRiskHours: null } });
+    updateSettings({ news: { filter: config.news.filter, minScore: null, highRiskHours: null, scorer: null } });
   }
-  assert.deepEqual(getSettings().news, { filter: config.news.filter, minScore: config.news.minScore, highRiskHours: config.news.highRiskHours });
+  assert.deepEqual(getSettings().news, { filter: config.news.filter, minScore: config.news.minScore, highRiskHours: config.news.highRiskHours, scorer: config.news.scorer });
 });
 
 test('backtest: the filter only sees news published by the decision candle close; walk-forward reports both', () => {
@@ -269,4 +270,70 @@ test('history: news files in simple or cache format; download scores once and re
   assert.equal(fetches, 1, 'the covered period is not downloaded again');
   assert.equal(client.calls.length, 1, 'nothing is scored twice');
   await assert.rejects(downloadNewsHistory({ ...args, to: T0 + 40 * 86_400_000, opts: { ...args.opts, maxBacktestScore: 0 } }), /NEWS_MAX_BACKTEST_SCORE/);
+});
+
+test('keyword scorer: sentiment, event, relevance and event dates without any API', async () => {
+  const { keywordScore, eventDate, KeywordScorer } = await import('../src/news/keywords.js');
+  const jan20 = Date.parse('2026-01-20T14:00:00Z');
+  const beat = keywordScore({ key: 'AAPL', headline: 'AAPL Q1 earnings beat estimates, shares jump', publishedAt: jan20 });
+  assert.ok(beat.sentiment > 0.5, JSON.stringify(beat));
+  assert.equal(beat.event, 'earnings');
+  assert.equal(beat.relevance, 0.9, 'the headline names the ticker');
+  const hack = keywordScore({ key: 'BTC', assetType: 'crypto', headline: 'Exchange hacked, bitcoin withdrawals paused', publishedAt: jan20 });
+  assert.ok(hack.sentiment < -0.5);
+  assert.equal(hack.event, 'security_breach');
+  assert.equal(hack.relevance, 0.9, 'the coin name counts');
+  assert.equal(hack.eventAt, null, 'not a scheduled event');
+  const preview = keywordScore({ key: 'AAPL', headline: 'Apple to report earnings on Jan 30', publishedAt: jan20, keyCount: 1 });
+  assert.equal(preview.event, 'earnings');
+  assert.equal(preview.eventAt, Date.parse('2026-01-30T12:00:00Z'));
+  assert.equal(preview.relevance, 0.5, 'tagged for this stock but the ticker is not named');
+  assert.equal(keywordScore({ key: 'AAPL', headline: 'Ten stocks to watch', publishedAt: jan20, keyCount: 8 }).relevance, 0.2);
+  assert.equal(keywordScore({ key: 'AAPL', headline: 'Shares of a rival slip lower', publishedAt: jan20 }).relevance, 0.5);
+  assert.equal(keywordScore({ key: 'AAPL', headline: 'Ten stocks to watch', publishedAt: jan20 }).sentiment, 0);
+  assert.equal(keywordScore({ key: 'X', headline: 'Fed rate decision on Thursday', publishedAt: jan20 }).event, 'central_bank');
+  assert.equal(eventDate('fed rate decision on thursday', jan20), Date.parse('2026-01-22T12:00:00Z'), 'Jan 20, 2026 is a Tuesday');
+  assert.equal(eventDate('earnings tomorrow', jan20), Date.parse('2026-01-21T12:00:00Z'));
+  assert.equal(eventDate('earnings on jan 5', Date.parse('2026-12-20T00:00:00Z')), Date.parse('2027-01-05T12:00:00Z'), 'a January date written in December is next year');
+  const ks = new KeywordScorer();
+  assert.equal(ks.configured, true);
+  const out = await ks.score([{ ref: 'r', key: 'AAPL', headline: 'Apple sued over patents', publishedAt: jan20 }]);
+  assert.equal(out.get('r').by, 'keywords');
+  assert.equal(out.get('r').event, 'lawsuit');
+});
+
+test('desk: without a Claude key it scores with the keyword rules; Claude is an option and re-scores', async () => {
+  const saved = process.env.ANTHROPIC_API_KEY;
+  delete process.env.ANTHROPIC_API_KEY;
+  try {
+    const now = T0;
+    const fetchFn = async () => json({ news: [{ id: 1, headline: 'AAPL plunges after guidance cut', created_at: new Date(now - H).toISOString(), symbols: ['AAPL'] }] });
+    let choice = 'auto';
+    const desk = new NewsDesk({ opts: { ...OPTS, maxScoredPerHour: 100 }, fetchFn, now: () => now, limits: () => ({ scorer: choice }) });
+    const assets = parseAssets(['alpaca:AAPL']);
+    assert.equal(desk.scorer.name, 'keywords', 'auto without a key');
+    assert.deepEqual(await desk.refresh(assets), { added: 1, scored: 1 });
+    const story = [...desk.items.values()][0];
+    assert.equal(story.scores.AAPL.by, 'keywords');
+    assert.ok(story.scores.AAPL.sentiment < 0);
+    assert.match(desk.blockReason(assets[0]), /news score/);
+    assert.equal(desk.status(assets).scorer.name, 'keywords');
+    assert.equal(desk.status(assets).scorer.claudeConfigured, false);
+
+    choice = 'claude';
+    assert.equal(desk.pending().length, 1, 'switching scorer re-scores recent headlines');
+    await desk.refresh(assets);
+    assert.match(desk.status(assets).scorer.error.message, /ANTHROPIC_API_KEY/);
+    assert.equal(story.scores.AAPL.by, 'keywords', 'kept until Claude can score it');
+
+    desk.scorers.claude.client = fakeClaude(() => ({ sentiment: -0.7, relevance: 1, event: 'guidance', eventAt: '' }));
+    const r = await desk.refresh(assets);
+    assert.equal(r.scored, 1);
+    assert.deepEqual([story.scores.AAPL.by, story.scores.AAPL.sentiment], ['claude', -0.7]);
+    assert.equal(desk.status(assets).scorer.error, null);
+    choice = 'auto';
+    assert.equal(desk.scorer.name, 'claude', 'auto picks Claude once it is set up');
+  } finally {
+    if (saved !== undefined) process.env.ANTHROPIC_API_KEY = saved;
+  }
 });
