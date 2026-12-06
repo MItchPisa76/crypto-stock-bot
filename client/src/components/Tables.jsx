@@ -5,7 +5,7 @@ export function PositionsTable({ positions, symbols, onClose }) {
     return (
       <div className="empty">
         <strong>No open positions</strong>
-        When the bot buys something, you will see its size, stop-loss and target here.
+        When the bot buys something, or you open a position yourself, you will see its size, stop-loss and target here.
       </div>
     )
   }
@@ -25,7 +25,7 @@ export function PositionsTable({ positions, symbols, onClose }) {
             const pnl = now ? (now - p.entry) * p.qty : null
             return (
               <tr key={p.symbol}>
-                <td><strong>{splitId(p.symbol).symbol}</strong>{p.live && <> <span className="chip chip--real">Real</span></>}</td>
+                <td><strong>{splitId(p.symbol).symbol}</strong>{p.live && <> <span className="chip chip--real">Real</span></>}{p.manual && <> <span className="chip">By you</span></>}</td>
                 <td className="num">{p.qty.toFixed(p.qty < 1 ? 5 : 3)}</td>
                 <td className="num">{price(p.entry)}</td>
                 <td className="num">{price(now)}</td>

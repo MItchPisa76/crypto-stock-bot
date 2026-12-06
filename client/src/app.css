@@ -241,6 +241,8 @@ dialog input[type='password'], dialog input[type='text'] { width: 100%; padding:
 .form-error { color: var(--loss, #b3261e); font-size: 13px; margin: 0; }
 .addasset + .dialog__actions, .addasset ~ .dialog__actions { margin-top: 18px; }
 dialog .addasset { margin-bottom: 18px; }
+.openpos__row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.positions__bar { display: flex; justify-content: flex-end; margin-bottom: 10px; }
 
 /* strategy comparison */
 .compare { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px 16px; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); }

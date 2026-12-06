@@ -12,6 +12,7 @@ import SettingsPanel, { STRATEGY_CHOICES } from './components/SettingsPanel.jsx'
 import BacktestPanel from './components/BacktestPanel.jsx'
 import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
 import AddAssetDialog from './components/AddAssetDialog.jsx'
+import OpenPositionDialog from './components/OpenPositionDialog.jsx'
 import Connections from './components/Connections.jsx'
 import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
@@ -45,6 +46,7 @@ export default function App() {
   const [tokenOpen, setTokenOpen] = useState(false)
   const [confirmAuto, setConfirmAuto] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
+  const [buyOpen, setBuyOpen] = useState(false)
   const [removing, setRemoving] = useState(false)
   const [checking, setChecking] = useState(false)
 
@@ -204,6 +206,11 @@ export default function App() {
             </div>
             <div className="tabpanel" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
               {tab === 'positions' && (
+                <div className="positions__bar">
+                  <button className="btn btn--small" onClick={() => setBuyOpen(true)}>Open a position</button>
+                </div>
+              )}
+              {tab === 'positions' && (
                 <PositionsTable
                   positions={status.positions || []}
                   symbols={status.symbols}
@@ -278,6 +285,14 @@ export default function App() {
       >
         <p>The bot will place paper orders as soon as a signal appears, without waiting for you. Stops, targets and your daily loss limit stay active.</p>
       </Dialog>
+
+      <OpenPositionDialog
+        open={buyOpen}
+        onClose={() => setBuyOpen(false)}
+        symbols={status.symbols}
+        initial={status.symbol}
+        onOpened={(text) => { setBuyOpen(false); setToast({ text }) }}
+      />
 
       <AddAssetDialog
         open={addOpen}
