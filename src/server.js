@@ -339,6 +339,25 @@ app.post('/api/close', requireToken, async (req, res) => {
   }
 });
 
+// Open a paper position by hand: defaults for the form, then the order
+app.get('/api/open', (req, res) => {
+  try {
+    res.json(trader.manualPreview(String(req.query.symbol || '')));
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+app.post('/api/open', requireToken, (req, res) => {
+  try {
+    const { symbol, value, stopLossPct, takeProfitPct, trailingStopPct } = req.body || {};
+    const pos = trader.openPosition(String(symbol || ''), { value, stopLossPct, takeProfitPct, trailingStopPct });
+    broadcastStatus();
+    res.json({ success: true, position: pos });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
 // Kill switch: close all positions and halt new entries
 app.post('/api/panic', requireToken, (req, res) => {
   trader.panic();

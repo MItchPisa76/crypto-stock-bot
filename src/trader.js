@@ -37,7 +37,7 @@ function tradeAlert(t, asset) {
   const pair = asset?.symbol || t.symbol.split(':').slice(1).join(':');
   const where = `${asset?.venue || t.symbol.split(':')[0]}, ${t.live ? 'REAL MONEY' : 'paper'}`;
   const qty = Number(t.qty.toPrecision(6));
-  if (t.side === 'buy') return { short: `Bought ${pair}`, line: `Bought ${qty} ${pair} at ${fmtPrice(t.price)} (${where}).` };
+  if (t.side === 'buy') return { short: `Bought ${pair}${t.manual ? ' (by you)' : ''}`, line: `Bought ${qty} ${pair} at ${fmtPrice(t.price)} (${where}${t.manual ? ', opened by you' : ''}).` };
   const pnl = `${t.pnl >= 0 ? '+' : '-'}${Math.abs(t.pnl).toFixed(2)}`;
   return { short: `Sold ${pair} ${pnl}`, line: `Sold ${qty} ${pair} at ${fmtPrice(t.price)}: ${REASON_TEXT[t.reason] || t.reason}, profit ${pnl} (${where}).` };
 }
@@ -884,6 +884,94 @@ export class Trader {
     const trade = this.executor.close(id, st.lastPrice, 'manual', { time: st.lastCandleTime ?? Date.now() });
     this.#emit();
     return trade;
+  }
+
+  /**
+   * What a manual buy of `id` would start from (the form's defaults): the price, the size the bot would
+   * pick, the cash, and the asset's stop-loss, take-profit and trailing stop. Paper only.
+   */
+  manualPreview(id) {
+    const st = this.state[id];
+    if (!st) throw new Error('Unknown asset');
+    const params = getAssetParams(st.asset);
+    const price = st.lastPrice;
+    const leverage = st.asset.type === 'stock' ? 1 : getSettings().leverage;
+    const check = this.#manualCheck(id, params);
+    const suggested = price > 0 && check.ok ? this.sizing(id, price, params) : null;
+    const feePct = params.risk.feePct;
+    return {
+      symbol: id,
+      price: price > 0 ? price : null,
+      leverage,
+      feePct,
+      cash: this.executor.cash,
+      equity: this.executor.getEquity(),
+      maxValue: Math.max(0, this.executor.cash / (1 / leverage + feePct) / (1 + this.executor.slippagePct)),
+      suggestedValue: suggested && suggested.qty > 0 ? suggested.notional : null,
+      stopLossPct: suggested ? suggested.stop.pct : params.risk.stopLossPct,
+      takeProfitPct: params.risk.takeProfitPct,
+      trailingStopPct: params.risk.trailingStopPct,
+      ok: check.ok,
+      reason: check.ok ? null : check.reason,
+    };
+  }
+
+  /** Why a manual buy is not possible right now, if it is not. */
+  #manualCheck(id, params) {
+    const st = this.state[id];
+    if (this.live.isLive(id)) return { ok: false, reason: 'This asset trades real money. The form opens paper positions only: switch it back to paper first.' };
+    if (this.executor.getPosition(id)) return { ok: false, reason: 'There is already an open position for this asset.' };
+    if (!(st.lastPrice > 0)) return { ok: false, reason: 'No price yet: wait for the first candles to load.' };
+    if (this.risk.halted) return { ok: false, reason: 'Trading is halted. Press Resume first.' };
+    if (this.executor.openCount() >= params.risk.maxOpenPositions) return { ok: false, reason: `You already have the most open positions allowed (${params.risk.maxOpenPositions}). Close one or raise the limit in Settings.` };
+    return { ok: true };
+  }
+
+  /**
+   * Open a paper position by hand (dashboard form) at the latest price.
+   * @param value  position value in dollars (before leverage margin and fees)
+   * Stops, target and the strategy's sell signal then manage it like any other position.
+   */
+  openPosition(id, { value, stopLossPct, takeProfitPct = 0, trailingStopPct = 0 } = {}) {
+    const st = this.state[id];
+    if (!st) throw new Error('Unknown asset');
+    const params = getAssetParams(st.asset);
+    const check = this.#manualCheck(id, params);
+    if (!check.ok) throw new Error(check.reason);
+    const num = (v, name, max) => {
+      const n = Number(v);
+      if (!Number.isFinite(n) || n < 0 || n > max) throw new Error(`${name} must be between 0 and ${max * 100}%`);
+      return n;
+    };
+    const stop = num(stopLossPct ?? params.risk.stopLossPct, 'Stop-loss', 0.5);
+    const tp = num(takeProfitPct, 'Take-profit', 5);
+    const trail = num(trailingStopPct, 'Trailing stop', 0.5);
+    const v = Number(value);
+    if (!(v > 0)) throw new Error('Enter an amount above $0');
+    const preview = this.manualPreview(id);
+    if (v > preview.maxValue * 1.0001) throw new Error(`Not enough cash: at most $${preview.maxValue.toFixed(2)} at ${preview.leverage}x`);
+    const price = st.lastPrice;
+    const qty = v / (price * (1 + this.executor.slippagePct));
+    const pos = this.executor.open(id, price, {
+      qty,
+      leverage: preview.leverage,
+      stopLossPct: stop,
+      takeProfitPct: tp,
+      trailingStopPct: trail,
+      feePct: params.risk.feePct,
+      sellFees: params.risk.sellFees,
+      time: st.lastCandleTime ?? Date.now(),
+    });
+    if (!pos) throw new Error('The position could not be opened');
+    pos.manual = true;
+    const trade = this.executor.trades[this.executor.trades.length - 1];
+    if (trade?.symbol === id && trade.side === 'buy') trade.manual = true;
+    for (const [pid, p] of this.pending) if (p.symbol === id && p.side === 'buy') this.pending.delete(pid); // decided now
+    logger.warn(`[MANUAL] opened ${id}: ${qty.toFixed(6)} @ ${price} (value ${v.toFixed(2)}, stop ${(stop * 100).toFixed(2)}%)`);
+    this.#alertNewTrades();
+    this.saveSoon();
+    this.#emit();
+    return pos;
   }
 
   /** Manual kill switch: close everything and halt new entries. */
