@@ -17,7 +17,7 @@ function Meter({ label, used, limit, hint }) {
   )
 }
 
-export default function Summary({ status }) {
+export default function Summary({ status, onHistory }) {
   const start = status.startingEquity || 0
   const change = start ? ((status.equity - start) / start) * 100 : 0
   const risk = status.risk || {}
@@ -41,7 +41,12 @@ export default function Summary({ status }) {
         </div>
       </div>
       <div className="meters">
-        <Sparkline values={(status.equityHistory || []).map((p) => p.equity)} label="Account value over time" />
+        {onHistory ? (
+          <button type="button" className="spark--btn" onClick={onHistory} title="Open the full account value history">
+            <Sparkline values={(status.equityHistory || []).map((p) => p.equity)} label="Account value over time" />
+            <div className="spark__more">See full history</div>
+          </button>
+        ) : <Sparkline values={(status.equityHistory || []).map((p) => p.equity)} label="Account value over time" />}
         <Meter label="Today's loss" used={dayLoss} limit={status.limits?.maxDailyLossPct} hint="Share of the daily loss limit already used" />
         <Meter label="Drop from the peak" used={dd} limit={status.limits?.maxDrawdownPct} hint="Share of the drawdown limit already used" />
       </div>

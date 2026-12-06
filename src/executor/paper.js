@@ -67,7 +67,7 @@ class PaperExecutor {
     this.positions[symbol] = pos;
     this.lastPrices[symbol] = price;
 
-    this.trades.push({ side: 'buy', symbol, price: fill, qty, leverage: lev, fee, time });
+    this.trades.push({ side: 'buy', symbol, price: fill, qty, leverage: lev, fee, time, at: Date.now() }); // time = candle, at = clock
     logger.info(
       `[PAPER] BUY ${qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} x${lev} | ` +
       `stop ${pos.stop?.toFixed(4) ?? '-'} tp ${pos.takeProfit?.toFixed(4) ?? '-'} | cash ${this.cash.toFixed(2)}`
@@ -96,7 +96,7 @@ class PaperExecutor {
     delete this.positions[symbol];
     this.lastPrices[symbol] = price;
 
-    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, time };
+    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, time, at: Date.now() };
     this.trades.push(trade);
     logger.info(
       `[PAPER] SELL (${reason}) ${pos.qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} | ` +
