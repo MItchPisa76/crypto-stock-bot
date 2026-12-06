@@ -27,13 +27,17 @@ export default function Summary({ status, onHistory }) {
   return (
     <section className="summary" aria-label="Account summary">
       <div>
-        <div className="equity__label">Account value</div>
+        <div className="equity__label">
+          Account value
+          <span className="equity__cash" title="Money not in any position: what a new buy can use">
+            Cash ${money(status.cash)}{status.equity > 0 ? ` (${pct((status.cash / status.equity) * 100, 0)} of the account)` : ''}
+          </span>
+        </div>
         <div className="equity__value">${money(status.equity)}</div>
         <div className={`equity__change ${tone(change)}`}>
           {status.equity - start >= 0 ? '+' : '−'}${money(Math.abs(status.equity - start))} ({pct(change, 2, true)}) since the bot started
         </div>
         <div className="stats">
-          <div><div className="stat__label">Cash</div><div className="stat__value">${money(status.cash)}</div></div>
           <div><div className="stat__label">Realized profit</div><div className={`stat__value ${tone(status.realizedPnl)}`}>{signedMoney(status.realizedPnl)}</div></div>
           <div><div className="stat__label">Fees paid</div><div className="stat__value" title="Commissions paid to the exchange on every buy and sell">${money(status.feesPaid || 0)}</div></div>
           <div><div className="stat__label">Win rate</div><div className="stat__value">{status.totalTrades ? pct(status.winRatePct, 0) : '–'}</div></div>

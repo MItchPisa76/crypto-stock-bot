@@ -106,7 +106,7 @@ const PRESETS = {
   forex: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'USD/CAD', 'EUR/GBP'],
 };
 const USD_EXCHANGES = ['coinbase', 'kraken']; // list most coins against USD rather than USDT
-app.get('/api/markets', (req, res) => res.json({ exchanges: EXCHANGES, usdExchanges: USD_EXCHANGES, presets: PRESETS, max: 30 }));
+app.get('/api/markets', (req, res) => res.json({ exchanges: EXCHANGES, usdExchanges: USD_EXCHANGES, presets: PRESETS, max: 30, forex: trader.forexOn, parkedForex: trader.parked.map(a => a.id) }));
 app.post('/api/assets', requireToken, async (req, res) => {
   try {
     const asset = await trader.addAsset(String(req.body?.spec || '').trim());

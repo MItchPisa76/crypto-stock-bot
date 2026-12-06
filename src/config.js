@@ -81,7 +81,9 @@ const config = {
   },
 
   // Forex market data from OANDA (v20 REST). A free practice account token is enough for paper trading.
+  // Optional: off unless OANDA_API_TOKEN is set (or FOREX_ENABLED=true); FOREX_ENABLED=false hides it even with a token.
   forex: {
+    enabled: bool(process.env.FOREX_ENABLED, !!process.env.OANDA_API_TOKEN),
     token: process.env.OANDA_API_TOKEN || '',
     env: (process.env.OANDA_ENV || 'practice').toLowerCase(), // practice | live (only changes the data host)
     timeframe: process.env.FOREX_TIMEFRAME || process.env.TIMEFRAME || '5m',
