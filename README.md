@@ -93,6 +93,16 @@ Get an email when the bot buys or sells (including stop-loss, take-profit and tr
 
 Alerts a few seconds apart arrive in one email (`EMAIL_BATCH_SECONDS`, default 10) and at most `EMAIL_MAX_PER_HOUR` (default 20) emails go out an hour; skipped alerts are counted in the next email. Other providers: set `SMTP_HOST` and `SMTP_PORT` (465 = SSL, 587 = STARTTLS). `EMAIL_ALERTS=false` starts with emails off, `EMAIL_EVENTS=trade,approval,signal` sets the default events, `DASHBOARD_URL` adds a link. A failed email never affects trading; the error is logged and shown in Settings.
 
+### Telegram alerts
+The same alerts (buys and sells, orders waiting for approval, alerts-only signals) as Telegram messages, usually within a few seconds.
+
+1. In Telegram, open **@BotFather**, send `/newbot` and follow the steps. It gives you a token like `123456789:AAH...`.
+2. Add `TELEGRAM_BOT_TOKEN=<that token>` to `.env` and restart.
+3. Open your new bot in Telegram and send it any message (for example `/start`).
+4. In the dashboard (Settings → Telegram alerts) press **Connect**: the bot finds your chat, saves it and sends a confirmation. Then pick the events and send a test message.
+
+To send to a group or channel, add the bot there, post a message and press Connect, or set `TELEGRAM_CHAT_ID` (it wins over Connect). Alerts a few seconds apart arrive in one message (`TELEGRAM_BATCH_SECONDS`, default 3), at most `TELEGRAM_MAX_PER_HOUR` (default 60) per hour. `TELEGRAM_ALERTS=false` starts with them off; `TELEGRAM_EVENTS=trade,approval,signal` sets the default events. Keep the token secret: anyone with it can send messages as your bot.
+
 ### Real money (per asset)
 
 Real orders are off by default and need three things: `LIVE_TRADING=true` in `.env`, live API keys for that venue, and switching the asset on in the dashboard (Settings tab, **Switch to real money**, then type the asset name). Supported: spot crypto on any exchange (Binance, Bybit, Kraken, Coinbase, OKX...) and Alpaca stocks. Not forex.

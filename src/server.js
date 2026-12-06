@@ -206,6 +206,29 @@ app.post('/api/email/test', requireToken, async (req, res) => {
   }
 });
 
+// Telegram alerts: find the chat of the latest message sent to the bot, and send a test message
+app.post('/api/telegram/connect', requireToken, async (req, res) => {
+  try {
+    const chat = await trader.telegram.connect();
+    trader.saveSoon();
+    broadcastStatus();
+    res.json({ success: true, ...chat });
+  } catch (err) {
+    broadcastStatus();
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+app.post('/api/telegram/test', requireToken, async (req, res) => {
+  try {
+    await trader.telegram.sendTest();
+    broadcastStatus();
+    res.json({ success: true });
+  } catch (err) {
+    broadcastStatus();
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
 app.get('/api/trades', (req, res) => res.json(trader.getTrades()));
 
 // Real money, per asset: {"id": "binance:BTC/USDT", "on": true, "confirm": "binance:BTC/USDT"}

@@ -12,6 +12,7 @@ import PaperExecutor from './executor/paper.js';
 import { RiskManager } from './risk/riskManager.js';
 import { LiveDesk } from './live/liveDesk.js';
 import { EmailNotifier } from './notify/email.js';
+import { TelegramNotifier } from './notify/telegram.js';
 import { timeframeToMs } from './utils/time.js';
 
 const MAX_HISTORY = 200;
@@ -44,6 +45,7 @@ export class Trader {
     live = new LiveDesk(),
     demo = config.demo,
     notifier = new EmailNotifier({ demo }),
+    telegram = new TelegramNotifier({ demo }),
     persist = !demo, // save and restore the account in data/state.json (never for demo data)
     stateFile = STATE_FILE,
   } = {}) {
@@ -58,7 +60,8 @@ export class Trader {
     this.live = live; // real-money positions (assets switched on in the dashboard)
     this.live.onChange = () => { this.saveSoon(); this.#emitSoon(true); };
     this.notifier = notifier; // email alerts (off unless SMTP is set up)
-    this.seenTrades = new WeakSet(); // trades already emailed (or from before this start)
+    this.telegram = telegram; // Telegram alerts (off unless a bot token and chat are set up)
+    this.seenTrades = new WeakSet(); // trades already alerted (or from before this start)
     this.liveTimer = null;
 
     this.running = false;
@@ -195,7 +198,7 @@ export class Trader {
 
   #emit() {
     this.lastEmitAt = Date.now();
-    this.#emailNewTrades();
+    this.#alertNewTrades();
     this.saveSoon();
     for (const cb of this.listeners) {
       try { cb(); } catch (err) { logger.error(`listener error: ${err.message}`); }
@@ -295,6 +298,7 @@ export class Trader {
     }
     clearTimeout(this.emitTimer);
     this.notifier.stop?.();
+    this.telegram.stop?.();
     clearInterval(this.liveTimer);
     this.liveTimer = null;
     this.emitTimer = null;
@@ -422,13 +426,20 @@ export class Trader {
     this.#emit();
   }
 
-  /** Email every buy and sell (paper or real, signal or stop) that happened since the last check. */
-  #emailNewTrades() {
+  /** Send an alert to every channel that wants this event (email, Telegram). */
+  #alert(event, msg) {
+    this.notifier.notify(event, msg);
+    this.telegram.notify(event, msg);
+  }
+
+  /** Alert every buy and sell (paper or real, signal or stop) that happened since the last check. */
+  #alertNewTrades() {
     for (const list of [this.executor.trades, this.live.trades]) {
-      for (let i = list.length - 1; i >= 0 && !this.seenTrades.has(list[i]); i--) {
-        const t = list[i];
+      let i = list.length;
+      while (i > 0 && !this.seenTrades.has(list[i - 1])) i--;
+      for (const t of list.slice(i)) { // oldest first
         this.seenTrades.add(t);
-        this.notifier.notify('trade', tradeAlert(t, this.state[t.symbol]?.asset));
+        this.#alert('trade', tradeAlert(t, this.state[t.symbol]?.asset));
       }
     }
   }
@@ -456,7 +467,7 @@ export class Trader {
     if (behavior === 'signals') {
       logger.info(`[SIGNAL ONLY] ${side.toUpperCase()} ${id} @ ${price.toFixed(4)}`);
       const pair = st.asset.symbol;
-      this.notifier.notify('signal', { short: `${side.toUpperCase()} signal ${pair}`, line: `${side === 'buy' ? 'Buy' : 'Sell'} signal for ${pair} (${st.asset.venue}) at ${fmtPrice(price)}, ${describeStrategy(params.strategy).label.toLowerCase()}. Alerts only: the bot did not trade.` });
+      this.#alert('signal', { short: `${side.toUpperCase()} signal ${pair}`, line: `${side === 'buy' ? 'Buy' : 'Sell'} signal for ${pair} (${st.asset.venue}) at ${fmtPrice(price)}, ${describeStrategy(params.strategy).label.toLowerCase()}. Alerts only: the bot did not trade.` });
       return;
     }
     if (behavior === 'auto') {
@@ -473,7 +484,7 @@ export class Trader {
       createdAt: Date.now(),
       expiresAt: Date.now() + config.risk.pendingTtlMs,
     });
-    this.notifier.notify('approval', { short: `Approve ${side.toUpperCase()} ${st.asset.symbol}?`, line: `${side === 'buy' ? 'Buy' : 'Sell'} ${st.asset.symbol} (${st.asset.venue}) at ${fmtPrice(price)} is waiting for your approval${this.live.isLive(id) ? ' (real money)' : ''}. It expires in ${Math.round(config.risk.pendingTtlMs / 60000)} minutes.` });
+    this.#alert('approval', { short: `Approve ${side.toUpperCase()} ${st.asset.symbol}?`, line: `${side === 'buy' ? 'Buy' : 'Sell'} ${st.asset.symbol} (${st.asset.venue}) at ${fmtPrice(price)} is waiting for your approval${this.live.isLive(id) ? ' (real money)' : ''}. It expires in ${Math.round(config.risk.pendingTtlMs / 60000)} minutes.` });
     logger.info(`[APPROVAL NEEDED] #${pid} ${side.toUpperCase()} ${id} @ ${price.toFixed(4)} (expires in ${Math.round(config.risk.pendingTtlMs / 60000)} min)`);
   }
 
@@ -780,6 +791,7 @@ export class Trader {
       equityHistory: this.equityHistory.slice(-150),
       demo: this.demo,
       email: this.notifier.status(),
+      telegram: this.telegram.status(),
       refreshSeconds: settings.refreshSeconds,
       refreshOptions: settings.refreshOptions,
       timeframeOptions: settings.timeframeOptions[st.asset.type] || settings.timeframeOptions.crypto,

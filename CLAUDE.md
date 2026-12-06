@@ -15,7 +15,7 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), Alpaca stocks an
 - `src/assets.js`, `src/fees.js`, `src/assetStore.js` – asset parsing, per-asset params, fee resolution, saved asset list (`data/assets.json`)
 - `src/stateStore.js` – saves/restores the paper account, risk state, settings and running flag (`data/state.json`, not in demo)
 - `src/live/brokers.js`, `src/live/liveDesk.js` – real orders (ccxt spot, Alpaca): caps, exchange stop after every buy, reconcile loop; tests use fake brokers only
-- `src/notify/email.js` – email alerts over SMTP (nodemailer, Gmail default): trades, approvals, alerts-only signals; batched and rate-limited; tests use a fake transport
+- `src/notify/*` – alerts for trades, approvals and alerts-only signals: `base.js` (batching, hourly cap, status), `email.js` (SMTP via nodemailer, Gmail default), `telegram.js` (Bot API via fetch, chat found by the dashboard's Connect); tests use fake transports
 - `src/settings.js` – runtime settings (behavior, leverage clamped to ceiling, risk overrides, refresh rate)
 - `src/strategy/index.js` – strategy registry (crossover, breakout, dip): signal, warm-up, chart lines; chosen per asset (`STRATEGY`, config, dashboard via `settings.strategies`)
 - `src/executor/paper.js`, `src/risk/riskManager.js`, `src/strategy/crossover.js`
