@@ -35,10 +35,10 @@ Modes (default = single backtest with the configured parameters)
 
 Overrides (also set per asset in bot.config.json)
   --strategy <name>        crossover | breakout | dip
-  --fast --slow --strategy-type --trend --rsi-buy-max --rsi-exit --cooldown       (crossover)
+  --fast --slow --strategy-type --entry-window --min-gap --trend --rsi-buy-max --rsi-exit --cooldown (crossover)
   --breakout-entry --breakout-exit --breakout-trend                               (breakout)
   --dip-trend --dip-buy-below --dip-sell-above --dip-exit                         (dip)
-  --stop --take-profit --trailing --risk-per-trade --leverage --fee --slippage --equity
+  --stop --stop-atr --take-profit --trailing --risk-per-trade --max-position --leverage --fee --slippage --equity
   --json <file>            save full results (metrics, trades, equity curve)
 `;
 
@@ -117,12 +117,14 @@ async function main() {
   if (args['rsi-exit']) strategy.rsiExit = numArg(args['rsi-exit']);
   if (args.cooldown !== undefined) strategy.cooldownCandles = numArg(args.cooldown);
   if (args.strategy) strategy.name = args.strategy;
-  for (const [flag, key] of [['breakout-entry', 'breakoutEntry'], ['breakout-exit', 'breakoutExit'], ['breakout-trend', 'breakoutTrend'],
+  for (const [flag, key] of [['entry-window', 'entryWindow'], ['min-gap', 'minGap'], ['breakout-entry', 'breakoutEntry'], ['breakout-exit', 'breakoutExit'], ['breakout-trend', 'breakoutTrend'],
     ['dip-trend', 'dipTrend'], ['dip-buy-below', 'dipBuyBelow'], ['dip-sell-above', 'dipSellAbove'], ['dip-exit', 'dipExitPeriod']]) {
     if (args[flag] !== undefined) strategy[key] = numArg(args[flag]);
   }
   const risk = { ...params.risk };
   if (args.stop) risk.stopLossPct = numArg(args.stop);
+  if (args['stop-atr'] !== undefined) risk.stopAtrMult = numArg(args['stop-atr']);
+  if (args['max-position'] !== undefined) risk.maxPositionPct = numArg(args['max-position']);
   if (args['take-profit'] !== undefined) risk.takeProfitPct = numArg(args['take-profit']);
   if (args.trailing !== undefined) risk.trailingStopPct = numArg(args.trailing);
   if (args['risk-per-trade']) risk.riskPerTradePct = numArg(args['risk-per-trade']);
@@ -161,7 +163,7 @@ async function main() {
     saved = { mode: 'optimize', ranked: ranked.slice(0, 50) };
   } else {
     const res = runBacktest(candles, baseOpts);
-    console.log(`Parameters: ${JSON.stringify(res.params.strategy)}\n            stop ${res.params.risk.stopLossPct} tp ${res.params.risk.takeProfitPct} trail ${res.params.risk.trailingStopPct} risk/trade ${res.params.risk.riskPerTradePct}`);
+    console.log(`Parameters: ${JSON.stringify(res.params.strategy)}\n            stop ${res.params.risk.stopAtrMult > 0 ? `${res.params.risk.stopAtrMult} x ATR(${res.params.risk.atrPeriod})` : res.params.risk.stopLossPct} tp ${res.params.risk.takeProfitPct} trail ${res.params.risk.trailingStopPct} risk/trade ${res.params.risk.riskPerTradePct}`);
     printMetrics(res.metrics, 'BACKTEST');
     if (res.halted) console.log(`! trading was halted by the risk manager (${res.halted})`);
     saved = { mode: 'single', ...res };
