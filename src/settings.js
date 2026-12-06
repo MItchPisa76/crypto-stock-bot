@@ -23,6 +23,8 @@ const RISK_LIMITS = {
   maxOpenPositions: [1, 50],
   maxDailyLossPct: [0, 0.5],
   maxDrawdownPct: [0, 0.9],
+  maxGroupExposurePct: [0.05, 1],
+  stopAtrMult: [0, 10],
 };
 
 function clampLeverage(v) {

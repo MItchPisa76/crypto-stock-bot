@@ -2,9 +2,9 @@ import { runBacktest } from './engine.js';
 import { computeMetrics } from './metrics.js';
 import { warmupFor } from '../strategy/index.js';
 
-const STRATEGY_KEYS = new Set(['type', 'fastPeriod', 'slowPeriod', 'trendPeriod', 'rsiPeriod', 'rsiBuyMax', 'rsiExit', 'exitOnCross', 'cooldownCandles',
+const STRATEGY_KEYS = new Set(['type', 'fastPeriod', 'slowPeriod', 'trendPeriod', 'rsiPeriod', 'rsiBuyMax', 'rsiExit', 'exitOnCross', 'entryWindow', 'minGap', 'gapPeriod', 'cooldownCandles',
   'breakoutEntry', 'breakoutExit', 'breakoutTrend', 'dipTrend', 'dipRsiPeriod', 'dipBuyBelow', 'dipSellAbove', 'dipExitPeriod']);
-const RISK_KEYS = new Set(['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions']);
+const RISK_KEYS = new Set(['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'stopAtrMult', 'atrPeriod']);
 
 export const DEFAULT_GRID = {
   type: ['sma', 'ema'],

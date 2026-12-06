@@ -1,6 +1,7 @@
 import fs from 'fs';
 import dotenv from 'dotenv';
 import { loadStoredAssets } from './assetStore.js';
+import { validTimeZone } from './utils/tz.js';
 dotenv.config();
 
 const DEMO_MODE = ['true', '1', 'yes', 'on'].includes(String(process.env.DEMO).toLowerCase()) || process.argv.includes('--demo');
@@ -45,6 +46,10 @@ const rawAssets = storedAssets
 const assetSpecs = rawAssets.map(s => String(s).trim()).filter(Boolean);
 
 const LEVERAGE_CEILING = num(process.env.MAX_LEVERAGE_CEILING, 5);
+
+// Your time zone: the daily loss limit and the daily summary start a new day at midnight here
+const firstZone = (...zones) => zones.find(z => z && validTimeZone(z)) || 'UTC';
+const TIMEZONE = firstZone(process.env.TIMEZONE, process.env.DAILY_SUMMARY_TZ, process.env.TZ, Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 const config = {
   mode: process.env.MODE || 'paper',
@@ -104,6 +109,9 @@ const config = {
     rsiBuyMax: num(process.env.RSI_BUY_MAX, 100),     // skip buys when RSI is above this (100 = off)
     rsiExit: num(process.env.RSI_EXIT, 0),            // sell when RSI reaches this (0 = off)
     exitOnCross: bool(process.env.EXIT_ON_CROSS, true), // false: leave only via stop / take-profit / trailing
+    entryWindow: num(process.env.ENTRY_WINDOW, 5),    // still buy up to N candles after the cross while the filters pass (1 = cross candle only)
+    minGap: num(process.env.MIN_GAP, 0.25),           // fast must be this many average candle moves above slow to buy (0 = off)
+    gapPeriod: num(process.env.GAP_PERIOD, 14),       // candles used for the average move
     cooldownCandles: num(process.env.COOLDOWN_CANDLES, 0), // wait N candles after closing before re-entering (all strategies)
     // breakout: buy above the highest close of N candles, sell below the lowest close of M candles
     breakoutEntry: num(process.env.BREAKOUT_ENTRY, 20),
@@ -117,6 +125,8 @@ const config = {
     dipExitPeriod: num(process.env.DIP_EXIT_PERIOD, 5), // ...or the close is above SMA(n)
     ...(file.strategy || {}),
   },
+
+  timezone: TIMEZONE,
 
   // How the bot acts on a signal:
   //   auto     -> executes by itself
@@ -134,6 +144,9 @@ const config = {
     maxDailyLossPct: num(process.env.MAX_DAILY_LOSS_PCT, 0.03),
     maxDrawdownPct: num(process.env.MAX_DRAWDOWN_PCT, 0.1),
     maxOpenPositions: num(process.env.MAX_OPEN_POSITIONS, 3),
+    maxGroupExposurePct: num(process.env.MAX_GROUP_EXPOSURE_PCT, 0.5), // all open crypto (or stocks, or forex) together, share of the account; 1 = no limit
+    stopAtrMult: num(process.env.STOP_ATR_MULT, 0),    // >0: stop distance = this many ATRs (replaces STOP_LOSS_PCT), 0 = fixed %
+    atrPeriod: num(process.env.ATR_PERIOD, 14),
     feePct: num(process.env.FEE_PCT, 0.001), // used when FEE_PCT / file sets it; otherwise the per-exchange fee applies
     feePctSet: process.env.FEE_PCT !== undefined || (file.risk && file.risk.feePct !== undefined),
     stockFeePct: num(process.env.STOCK_FEE_PCT, 0), // Alpaca is commission-free
@@ -187,7 +200,7 @@ const config = {
   // End-of-day summary by email / Telegram (time can also be changed in the dashboard)
   daily: {
     time: /^([01]\d|2[0-3]):[0-5]\d$/.test(process.env.DAILY_SUMMARY_TIME || '') ? process.env.DAILY_SUMMARY_TIME : '23:55',
-    tz: process.env.DAILY_SUMMARY_TZ || process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    tz: firstZone(process.env.DAILY_SUMMARY_TZ, TIMEZONE),
     on: bool(process.env.DAILY_SUMMARY, true),
   },
 

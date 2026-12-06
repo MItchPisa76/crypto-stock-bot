@@ -1,13 +1,18 @@
 import config from '../config.js';
 import logger from '../logger.js';
+import { dayKey } from '../utils/tz.js';
+
+// limits that apply to the whole account (not per asset)
+export const PORTFOLIO_KEYS = ['maxDailyLossPct', 'maxDrawdownPct', 'maxOpenPositions', 'maxGroupExposurePct'];
 
 /**
- * Portfolio-level risk rules: position sizing, daily loss limit,
- * max drawdown kill switch, max concurrent positions.
+ * Portfolio-level risk rules: position sizing, daily loss limit (in your time zone),
+ * max drawdown kill switch, max concurrent positions, max exposure per asset group.
  */
 export class RiskManager {
   constructor(opts = {}) {
     this.cfg = { ...config.risk, ...opts };
+    this.tz = opts.timezone || config.timezone || 'UTC';
     this.peakEquity = this.cfg.startingEquity;
     this.dayKey = null;
     this.dayStartEquity = this.cfg.startingEquity;
@@ -17,14 +22,14 @@ export class RiskManager {
 
   /** Apply new limits (e.g. runtime settings) without resetting the risk state. */
   configure(patch = {}) {
-    for (const k of ['maxDailyLossPct', 'maxDrawdownPct', 'maxOpenPositions']) {
+    for (const k of PORTFOLIO_KEYS) {
       if (patch[k] !== undefined) this.cfg[k] = patch[k];
     }
   }
 
   /** Call on every equity update. Tracks day start, peak and kill switch. */
   update(equity, now = Date.now()) {
-    const key = new Date(now).toISOString().slice(0, 10); // UTC day
+    const key = dayKey(now, this.tz); // your local day, so the limit resets at your midnight
     if (key !== this.dayKey) {
       this.dayKey = key;
       this.dayStartEquity = equity;
@@ -50,10 +55,19 @@ export class RiskManager {
     logger.error(`[RISK] TRADING HALTED (${reason}): ${msg}`);
   }
 
-  resume() {
+  /**
+   * Clear a halt. With `equity` (a resume by you), the peak and the day's starting value restart
+   * from it: otherwise the very next price update would find the same drawdown or daily loss and
+   * halt again. Without it (the automatic new-day reset) the peak is kept.
+   */
+  resume({ equity } = {}) {
     this.halted = false;
     this.haltReason = null;
-    logger.warn('[RISK] Trading resumed');
+    if (Number.isFinite(equity) && equity > 0) {
+      this.peakEquity = equity;
+      this.dayStartEquity = equity;
+    }
+    logger.warn(`[RISK] Trading resumed${Number.isFinite(equity) ? ` (limits now measured from ${equity.toFixed(2)})` : ''}`);
   }
 
   canOpen(openPositions, maxOpenPositions = this.cfg.maxOpenPositions) {
@@ -65,18 +79,38 @@ export class RiskManager {
   }
 
   /**
-   * Position size (base-asset quantity, fractional) such that hitting the
-   * stop loses ~riskPerTradePct of equity, capped by maxPositionPct of equity
-   * as margin (notional = margin * leverage).
+   * Position size (base-asset quantity, fractional) such that hitting the stop loses about
+   * riskPerTradePct of equity INCLUDING slippage on both fills and the fee on both sides.
+   * Then capped by: maxPositionPct of equity as margin (notional = margin x leverage), the cash
+   * available, and `groupRoom` (value still allowed for this asset group, notional).
+   *
+   * Returns { qty, limitedBy: 'risk'|'cap'|'cash'|'group', riskPct, intendedRiskPct, notional, stopLossPct }.
+   * riskPct is what a stop-out would really cost, as a share of equity (lower than intended when a cap binds).
    */
-  sizeFor({ equity, cash, price, leverage = 1, ...overrides }) {
+  sizeDetail({ equity, cash, price, leverage = 1, feePct = 0, slippagePct = 0, groupRoom = Infinity, ...overrides }) {
     const { riskPerTradePct, stopLossPct, maxPositionPct } = { ...this.cfg, ...overrides };
-    const riskAmount = equity * riskPerTradePct;
-    const qtyByRisk = riskAmount / (price * stopLossPct);
-    const maxNotional = Math.min(equity * maxPositionPct, cash) * leverage;
-    const qtyByCap = maxNotional / price;
-    const qty = Math.min(qtyByRisk, qtyByCap);
-    return qty > 0 ? qty : 0;
+    const lev = Math.max(1, leverage);
+    const fill = price * (1 + slippagePct);
+    const exit = fill * (1 - stopLossPct) * (1 - slippagePct);
+    const lossPerUnit = fill - exit + feePct * (fill + exit);
+    const none = { qty: 0, limitedBy: 'cash', riskPct: 0, intendedRiskPct: riskPerTradePct, notional: 0, stopLossPct };
+    if (!(price > 0) || !(equity > 0) || !(lossPerUnit > 0)) return none;
+
+    const options = [
+      ['risk', (equity * riskPerTradePct) / lossPerUnit],
+      ['cap', (equity * maxPositionPct * lev) / fill],
+      ['cash', Math.max(0, cash) / (fill * (1 / lev + feePct))], // the executor needs margin + fee in cash
+      ['group', Math.max(0, groupRoom) / fill],
+    ];
+    let [limitedBy, qty] = options[0];
+    for (const [k, q] of options.slice(1)) if (q < qty - 1e-12) { limitedBy = k; qty = q; }
+    if (!(qty > 0)) return { ...none, limitedBy };
+    return { qty, limitedBy, riskPct: (qty * lossPerUnit) / equity, intendedRiskPct: riskPerTradePct, notional: qty * fill, stopLossPct };
+  }
+
+  /** Quantity only (see sizeDetail). */
+  sizeFor(args) {
+    return this.sizeDetail(args).qty;
   }
 
   snapshot() {
@@ -97,6 +131,7 @@ export class RiskManager {
       haltReason: this.haltReason,
       peakEquity: this.peakEquity,
       dayStartEquity: this.dayStartEquity,
+      timezone: this.tz,
     };
   }
 }

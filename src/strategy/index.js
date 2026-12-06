@@ -5,7 +5,8 @@ import { crossoverSignal, warmupCandles as crossoverWarmup, STRATEGY_DEFAULTS as
  * Strategy registry, shared by the live bot and the backtester. Every strategy reads closing prices only
  * and returns 'buy' | 'sell' | 'hold'. Settings are flat keys of the strategy object (`name` picks one):
  *
- *  crossover  type, fastPeriod, slowPeriod, trendPeriod, rsiPeriod, rsiBuyMax, rsiExit, exitOnCross
+ *  crossover  type, fastPeriod, slowPeriod, entryWindow, minGap, gapPeriod, trendPeriod, rsiPeriod, rsiBuyMax,
+ *             rsiExit, exitOnCross
  *  breakout   breakoutEntry (buy above the highest close of N candles), breakoutExit (sell below the
  *             lowest close of M candles), breakoutTrend (>0: only buy above EMA(n))
  *  dip        dipTrend (only buy above EMA(n)), dipRsiPeriod, dipBuyBelow (buy when RSI is this low),

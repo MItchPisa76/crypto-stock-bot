@@ -30,12 +30,14 @@ function feeText(asset) {
 const RISK_ROWS = [
   { key: 'riskPerTradePct', name: 'Risk per trade', hint: 'Share of your account you can lose if the stop-loss is hit. It sets the position size.', step: 0.0005, fmt: (v) => pct(v * 100, 2) },
   { key: 'stopLossPct', name: 'Stop-loss distance', hint: 'Sell automatically when price falls this far below your entry.', step: 0.001, fmt: (v) => pct(v * 100, 1) },
+  { key: 'stopAtrMult', name: 'Stop-loss from price swings', hint: 'Sets the stop-loss distance from how much the price usually moves per candle (the average true range over 14 candles): wider when prices swing more, closer when calm. Zero uses the fixed distance above. Real-money positions always use the fixed distance.', step: 0.5, fmt: (v) => (v ? `${v}x the usual move` : 'Off') },
   { key: 'takeProfitPct', name: 'Take-profit distance', hint: 'Sell automatically when price rises this far above your entry. Zero turns it off.', step: 0.001, fmt: (v) => (v ? pct(v * 100, 1) : 'Off') },
   { key: 'trailingStopPct', name: 'Trailing stop', hint: 'Follows the highest price and sells if price drops this far from it. Zero turns it off.', step: 0.001, fmt: (v) => (v ? pct(v * 100, 1) : 'Off') },
   { key: 'maxPositionPct', name: 'Largest position', hint: 'Most of your account one position may use.', step: 0.01, fmt: (v) => pct(v * 100, 0) },
+  { key: 'maxGroupExposurePct', name: 'Most in one market', hint: 'All open crypto positions together may use at most this share of your account, and the same for stocks and for forex. Coins tend to rise and fall together, so this limits how much one market move can cost. 100% turns it off.', step: 0.05, fmt: (v) => (v >= 1 ? 'Off' : pct(v * 100, 0)) },
   { key: 'maxOpenPositions', name: 'Open positions at once', hint: 'The bot will not open more than this many.', step: 1, fmt: (v) => String(v) },
-  { key: 'maxDailyLossPct', name: 'Daily loss limit', hint: 'Blocks new buys for the rest of the day once your account is down this much.', step: 0.005, fmt: (v) => (v ? pct(v * 100, 1) : 'Off') },
-  { key: 'maxDrawdownPct', name: 'Drawdown limit', hint: 'Blocks trading until you resume, once your account is this far below its peak.', step: 0.01, fmt: (v) => (v ? pct(v * 100, 0) : 'Off') },
+  { key: 'maxDailyLossPct', name: 'Daily loss limit', hint: 'Blocks new buys for the rest of the day once your account is down this much. The day starts at midnight in your time zone.', step: 0.005, fmt: (v) => (v ? pct(v * 100, 1) : 'Off') },
+  { key: 'maxDrawdownPct', name: 'Drawdown limit', hint: 'Blocks trading until you resume, once your account is this far below its peak. Resuming measures again from the account value at that moment.', step: 0.01, fmt: (v) => (v ? pct(v * 100, 0) : 'Off') },
 ]
 
 function Slider({ row, value, defaultValue, limits, overridden, onCommit, onReset }) {
@@ -145,6 +147,40 @@ export const STRATEGY_CHOICES = [
   { value: 'dip', name: 'Buy dips', desc: 'In an uptrend, buys after a sharp short drop and sells on the bounce. Wins often with small gains, but a crash can hurt.' },
 ]
 
+const LIMITED_BY = {
+  risk: null,
+  cap: 'the largest position setting is reached first',
+  cash: 'there is not enough cash for more',
+  group: 'the most-in-one-market limit is reached first',
+}
+
+const MARKET = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex' }
+
+/** What the next paper buy of the shown asset would be, and why. */
+function NextBuy({ sizing }) {
+  if (!sizing) return null
+  const sym = splitId(sizing.symbol).symbol
+  const g = sizing.group
+  const market = g && g.limit < 1
+    ? ` ${MARKET[sizing.type] || sizing.type} positions use ${pct(g.used * 100, 0)} of the account now (limit ${pct(g.limit * 100, 0)}).`
+    : ''
+  if (!(sizing.qty > 0)) {
+    const skip = { group: 'the most-in-one-market limit is already reached', cash: 'there is no cash left' }[sizing.limitedBy] || 'nothing is left to buy with'
+    return <p className="sizing" role="note">A buy of {sym} now would be skipped: {skip}.{market}</p>
+  }
+  const why = LIMITED_BY[sizing.limitedBy]
+  const stop = `${pct(sizing.stopPct * 100, 1)} below the buy price${sizing.stopSource === 'atr' ? ', set from the recent price swings' : ''}`
+  return (
+    <p className="sizing" role="note">
+      A buy of {sym} now would be about ${money(sizing.value, 0)} ({pct(sizing.valuePct * 100, 0)} of the account{sizing.leverage > 1 ? `, at ${sizing.leverage}x` : ''}), with the stop {stop}.{' '}
+      {why
+        ? <>If the stop is hit you lose about <strong>{pct(sizing.riskPct * 100, 2)}</strong> of the account including fees, less than the {pct(sizing.intendedRiskPct * 100, 2)} risk per trade, because {why}.</>
+        : <>If the stop is hit you lose about <strong>{pct(sizing.riskPct * 100, 2)}</strong> of the account, fees and slippage included.</>}
+      {market}
+    </p>
+  )
+}
+
 function StrategyRows({ name, s }) {
   if (name === 'breakout') {
     return (
@@ -167,10 +203,12 @@ function StrategyRows({ name, s }) {
   return (
     <>
       <dt>Averages</dt><dd>{(s.type || 'sma').toUpperCase()}, fast {s.fastPeriod} and slow {s.slowPeriod}</dd>
+      <dt>Buy</dt><dd>{(s.entryWindow ?? 5) > 1 ? `While the fast average is above the slow one, up to ${s.entryWindow ?? 5} candles after it crossed` : 'Only on the candle where the fast average crosses above the slow one'}</dd>
+      <dt>Skip weak crosses</dt><dd>{s.minGap > 0 ? `The averages must be at least ${s.minGap}x the usual candle move apart` : 'Off'}</dd>
       <dt>Trend filter</dt><dd>{s.trendPeriod ? `Only buy above the ${s.trendPeriod}-candle trend` : 'Off'}</dd>
       <dt>Skip buys when RSI is above</dt><dd>{s.rsiBuyMax < 100 ? s.rsiBuyMax : 'Off'}</dd>
       <dt>Sell when RSI reaches</dt><dd>{s.rsiExit > 0 ? s.rsiExit : 'Off'}</dd>
-      <dt>Sell on the bearish cross</dt><dd>{s.exitOnCross ? 'Yes' : 'No, only stops and targets'}</dd>
+      <dt>Sell when the fast average is below the slow one</dt><dd>{s.exitOnCross ? 'Yes' : 'No, only stops and targets'}</dd>
     </>
   )
 }
@@ -389,6 +427,8 @@ export default function SettingsPanel({ status, config, asset, busy, onBehavior,
         {asset && onLive && <RealMoney status={status} symbol={symbol} onLive={onLive} />}
         <h3 className="group__title">Risk limits</h3>
         <p className="group__hint">Changes apply to new positions and take effect right away. They override your config file until you reset them.</p>
+        <NextBuy sizing={status.sizing} />
+        {status.risk?.timezone && <p className="group__hint">Your time zone: {status.risk.timezone}. Set TIMEZONE in your .env file to change it.</p>}
         {RISK_ROWS.map((row) => {
           const def = defaults[row.key]
           if (def === undefined) return null

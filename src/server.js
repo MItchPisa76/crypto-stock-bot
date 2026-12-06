@@ -93,7 +93,7 @@ app.get('/api/config', (req, res) => {
       const p = getAssetParams(a);
       return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'sellFees', 'slippagePct']) };
     }),
-    riskDefaults: pick(config.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'maxDailyLossPct', 'maxDrawdownPct']),
+    riskDefaults: pick(config.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'maxDailyLossPct', 'maxDrawdownPct', 'maxGroupExposurePct', 'stopAtrMult']),
   });
 });
 
@@ -329,7 +329,7 @@ app.post('/api/panic', requireToken, (req, res) => {
   res.json({ success: true, message: 'All positions closed, trading halted' });
 });
 app.post('/api/resume', requireToken, (req, res) => {
-  trader.risk.resume();
+  trader.resumeTrading();
   trader.save();
   broadcastStatus();
   res.json({ success: true });

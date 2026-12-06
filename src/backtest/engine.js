@@ -2,6 +2,7 @@ import config from '../config.js';
 import logger from '../logger.js';
 import PaperExecutor from '../executor/paper.js';
 import { RiskManager } from '../risk/riskManager.js';
+import { stopDistance } from '../risk/stops.js';
 import { strategySignal, warmupFor } from '../strategy/index.js';
 import { computeMetrics, toRoundTrips } from './metrics.js';
 
@@ -13,7 +14,7 @@ import { computeMetrics, toRoundTrips } from './metrics.js';
  *  - a signal is computed from candle i's CLOSE and filled at candle i+1's OPEN (no look-ahead)
  *  - fees + slippage on every fill, stop-loss / take-profit / trailing / liquidation inside candles
  *    (stop first when both are touched), gap-aware stop fills
- *  - same sizing, daily-loss and drawdown halts as live
+ *  - same sizing (fees and slippage included, fixed or ATR stop), daily-loss and drawdown halts as live
  *  - an open position at the end is closed at the last close
  *
  * @param candles   [{timestamp, open, high, low, close, volume}] oldest first
@@ -40,9 +41,13 @@ function run(candles, opts = {}) {
 
   const win = Math.min(1500, Math.max(120, warmupFor(s) * 3));
   const closes = [];
+  const highs = [];
+  const lows = [];
   const equityCurve = [];
   let pending = null;
   let cooldownUntil = 0;
+  let reentryBlocked = false; // after an exit, the buy signal must go away once before buying again
+  let seenTrades = 0;
   let exposureCandles = 0;
   const n = candles.length;
 
@@ -53,13 +58,17 @@ function run(candles, opts = {}) {
     if (trading) {
       // 1) fill the order decided on the previous close, at this candle's open
       if (pending === 'buy' && !executor.getPosition(symbol) && riskMgr.canOpen(executor.openCount(), r.maxOpenPositions).ok) {
+        const equity = executor.getEquity();
+        const stop = stopDistance(r, { highs, lows, closes }, c.open); // candles up to the previous close
         const qty = riskMgr.sizeFor({
-          equity: executor.getEquity(), cash: executor.cash, price: c.open, leverage: lev,
-          riskPerTradePct: r.riskPerTradePct, stopLossPct: r.stopLossPct, maxPositionPct: r.maxPositionPct,
+          equity, cash: executor.cash, price: c.open, leverage: lev,
+          feePct: r.feePct, slippagePct: r.slippagePct,
+          groupRoom: r.maxGroupExposurePct >= 1 ? Infinity : r.maxGroupExposurePct * equity, // one asset: its group is only itself
+          riskPerTradePct: r.riskPerTradePct, stopLossPct: stop.pct, maxPositionPct: r.maxPositionPct,
         });
         if (qty > 0) {
           executor.open(symbol, c.open, {
-            qty, leverage: lev, stopLossPct: r.stopLossPct, takeProfitPct: r.takeProfitPct,
+            qty, leverage: lev, stopLossPct: stop.pct, takeProfitPct: r.takeProfitPct,
             trailingStopPct: r.trailingStopPct, feePct: r.feePct, sellFees: assetType === 'stock' ? r.sellFees : null, time: c.timestamp,
           });
         }
@@ -75,13 +84,17 @@ function run(candles, opts = {}) {
     }
 
     closes.push(c.close);
-    if (closes.length > win) closes.shift();
+    highs.push(c.high ?? c.close);
+    lows.push(c.low ?? c.close);
+    if (closes.length > win) { closes.shift(); highs.shift(); lows.shift(); }
 
     // 3) decide on this candle's close; the order is filled on the next candle
     if (trading && i < n - 1) {
       const inPos = !!executor.getPosition(symbol);
+      for (; seenTrades < executor.trades.length; seenTrades++) if (executor.trades[seenTrades].side === 'sell') reentryBlocked = true;
       const sig = strategySignal(closes, s, { inPosition: inPos });
-      if (sig === 'buy' && !inPos && i >= cooldownUntil && riskMgr.canOpen(executor.openCount(), r.maxOpenPositions).ok) pending = 'buy';
+      if (sig !== 'buy') reentryBlocked = false;
+      if (sig === 'buy' && !inPos && !reentryBlocked && i >= cooldownUntil && riskMgr.canOpen(executor.openCount(), r.maxOpenPositions).ok) pending = 'buy';
       else if (sig === 'sell' && inPos) pending = 'sell';
     }
 

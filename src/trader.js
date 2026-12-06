@@ -1,6 +1,6 @@
 import config from './config.js';
 import logger from './logger.js';
-import { getSettings, getRefreshOverride, snapshotSettings, restoreSettings, getTimeframeOverride, setTimeframeOverride, getStrategyOverride, setStrategyOverride } from './settings.js';
+import { getSettings, getRiskOverrides, getRefreshOverride, snapshotSettings, restoreSettings, getTimeframeOverride, setTimeframeOverride, getStrategyOverride, setStrategyOverride } from './settings.js';
 import { parseAsset, parseAssets, getAssetParams } from './assets.js';
 import { saveStoredAssets } from './assetStore.js';
 import { loadState, saveState, backupState, STATE_FILE } from './stateStore.js';
@@ -10,6 +10,7 @@ import { DemoFeed, DemoMarket } from './feeds/demoFeed.js';
 import { strategySignal, warmupFor, indicatorLines, describeStrategy } from './strategy/index.js';
 import PaperExecutor from './executor/paper.js';
 import { RiskManager } from './risk/riskManager.js';
+import { stopDistance } from './risk/stops.js';
 import { LiveDesk } from './live/liveDesk.js';
 import { EmailNotifier } from './notify/email.js';
 import { TelegramNotifier } from './notify/telegram.js';
@@ -19,6 +20,7 @@ import { EquityHistory } from './equityHistory.js';
 import { DailySummary } from './notify/daily.js';
 
 const MAX_HISTORY = 200;
+const GROUP_NAME = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex' };
 
 /** data/state.json -> data/state.history.json */
 export const historyFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.history.json');
@@ -202,7 +204,12 @@ export class Trader {
       market: this.demo ? new DemoMarket(asset) : null,
       error: null,
       closes: [],
+      highs: [],
+      lows: [],
       lastSignal: 'hold',
+      notified: null, // signal already alerted / sent for approval (not repeated while it lasts)
+      reentryBlocked: false, // after an exit, the buy signal must go away once before buying again
+      seenTrades: null, // how far the paper and real trade lists were checked for exits of this asset
       lastPrice: 0,
       lastCandleTime: null,
       lastTickAt: null,
@@ -295,6 +302,7 @@ export class Trader {
     const stopped = this.executor.markToMarket(id, { timestamp: now, open: price, high: price, low: price, close: price });
     if (stopped) st.cooldownUntil = st.candleCount + getAssetParams(st.asset).strategy.cooldownCandles;
     this.#livePrice(id, price, price);
+    this.risk.configure(this.portfolioLimits());
     this.risk.update(this.executor.getEquity(), now);
     this.history.record(this.executor.getEquity(), now);
     this.#emitSoon(!!stopped);
@@ -359,6 +367,8 @@ export class Trader {
     if (!candles.length) throw new Error('no candles returned (wrong symbol, or market closed with no recent data?)');
 
     st.closes = candles.map(c => c.close);
+    st.highs = candles.map(c => c.high ?? c.close);
+    st.lows = candles.map(c => c.low ?? c.close);
     st.lastTs = candles[candles.length - 1].timestamp;
     st.priceHistory = [];
     const histStart = Math.max(0, candles.length - MAX_HISTORY);
@@ -416,7 +426,9 @@ export class Trader {
     st.lastTs = candle.timestamp;
     st.candleCount++;
     st.closes.push(candle.close);
-    if (st.closes.length > maxCloses) st.closes.shift();
+    st.highs.push(candle.high ?? candle.close);
+    st.lows.push(candle.low ?? candle.close);
+    for (const a of [st.closes, st.highs, st.lows]) if (a.length > maxCloses) a.shift();
     st.lastPrice = candle.close;
     st.lastCandleTime = candle.timestamp;
 
@@ -425,7 +437,7 @@ export class Trader {
     if (stopped) st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles;
     this.#livePrice(id, candle.close, candle.high);
 
-    this.risk.configure(params.risk);
+    this.risk.configure(this.portfolioLimits());
     this.risk.update(this.executor.getEquity(), candle.timestamp);
 
     const ind = indicatorLines(st.closes, params.strategy);
@@ -437,6 +449,9 @@ export class Trader {
     st.lastSignal = quiet
       ? 'hold'
       : strategySignal(st.closes, params.strategy, { inPosition: !!this.#position(id) });
+    if (st.notified && st.lastSignal !== st.notified.side) st.notified = null;
+    if (this.#exitedSinceLastCandle(st, id)) st.reentryBlocked = true;
+    if (st.lastSignal !== 'buy') st.reentryBlocked = false;
     if (st.lastSignal !== 'hold') this.#onSignal(id, st.lastSignal, candle.close, params);
 
     const eq = this.executor.getEquity();
@@ -483,13 +498,21 @@ export class Trader {
         logger.warn(`[RISK] BUY ${id} skipped: ${check.reason}`);
         return;
       }
+      if (st.reentryBlocked) {
+        logger.info(`[RE-ENTRY] BUY ${id} skipped: just exited, waiting for a new buy signal`);
+        return;
+      }
       if (st.candleCount < st.cooldownUntil) {
         logger.info(`[COOLDOWN] BUY ${id} skipped (${st.cooldownUntil - st.candleCount} candle(s) left)`);
         return;
       }
     }
 
+    // a signal can last several candles (the trend entry window, the sell while below): alert once
+    if (behavior !== 'auto' && st.notified?.side === side && st.notified.behavior === behavior) return;
+
     if (behavior === 'signals') {
+      st.notified = { side, behavior };
       logger.info(`[SIGNAL ONLY] ${side.toUpperCase()} ${id} @ ${price.toFixed(4)}`);
       const pair = st.asset.symbol;
       this.#alert('signal', { short: `${side.toUpperCase()} signal ${pair}`, line: `${side === 'buy' ? 'Buy' : 'Sell'} signal for ${pair} (${st.asset.venue}) at ${fmtPrice(price)}, ${describeStrategy(params.strategy).label.toLowerCase()}. Alerts only: the bot did not trade.` });
@@ -503,6 +526,7 @@ export class Trader {
     for (const p of this.pending.values()) {
       if (p.symbol === id && p.side === side) return; // already waiting
     }
+    st.notified = { side, behavior };
     const pid = String(++this.pendingSeq);
     this.pending.set(pid, {
       id: pid, symbol: id, side, price, live: this.live.isLive(id),
@@ -511,6 +535,19 @@ export class Trader {
     });
     this.#alert('approval', { short: `Approve ${side.toUpperCase()} ${st.asset.symbol}?`, line: `${side === 'buy' ? 'Buy' : 'Sell'} ${st.asset.symbol} (${st.asset.venue}) at ${fmtPrice(price)} is waiting for your approval${this.live.isLive(id) ? ' (real money)' : ''}. It expires in ${Math.round(config.risk.pendingTtlMs / 60000)} minutes.` });
     logger.info(`[APPROVAL NEEDED] #${pid} ${side.toUpperCase()} ${id} @ ${price.toFixed(4)} (expires in ${Math.round(config.risk.pendingTtlMs / 60000)} min)`);
+  }
+
+  /** True when this asset was sold (signal, stop, by you...) since the last check. */
+  #exitedSinceLastCandle(st, id) {
+    let exited = false;
+    const lists = { paper: this.executor.trades, live: this.live.trades };
+    const seen = st.seenTrades || {};
+    for (const [k, list] of Object.entries(lists)) {
+      for (let i = seen[k] ?? list.length; i < list.length; i++) if (list[i].symbol === id && list[i].side === 'sell') exited = true;
+      seen[k] = list.length;
+    }
+    st.seenTrades = seen;
+    return exited;
   }
 
   #expirePending() {
@@ -530,7 +567,15 @@ export class Trader {
 
   /** Buy checks: a halt (panic, drawdown, daily loss) blocks real buys too. */
   #canBuy(id, params) {
-    if (!this.live.isLive(id)) return this.risk.canOpen(this.executor.openCount(), params.risk.maxOpenPositions);
+    if (!this.live.isLive(id)) {
+      const check = this.risk.canOpen(this.executor.openCount(), params.risk.maxOpenPositions);
+      if (!check.ok) return check;
+      const g = this.groupExposure(this.state[id].asset.type, params.risk);
+      if (g.room < this.executor.getEquity() * 0.01) {
+        return { ok: false, reason: `${GROUP_NAME[g.type] || g.type} positions already use ${(g.pct * 100).toFixed(0)}% of the account (limit ${(g.limit * 100).toFixed(0)}%)` };
+      }
+      return check;
+    }
     if (this.risk.halted) return { ok: false, reason: `halted (${this.risk.haltReason})` };
     return this.live.canBuy(id);
   }
@@ -568,29 +613,70 @@ export class Trader {
       return trade;
     }
 
-    // leverage is a crypto/futures-style setting; stocks always trade 1x
-    const leverage = st.asset.type === 'stock' ? 1 : getSettings().leverage;
-    const equity = this.executor.getEquity();
-    const qty = this.risk.sizeFor({
-      equity, cash: this.executor.cash, price, leverage,
-      riskPerTradePct: params.risk.riskPerTradePct,
-      stopLossPct: params.risk.stopLossPct,
-      maxPositionPct: params.risk.maxPositionPct,
-    });
+    const { qty, leverage, stop, limitedBy } = this.sizing(id, price, params);
     if (qty <= 0) {
-      logger.warn(`[RISK] BUY ${id}: computed size is 0`);
+      logger.warn(`[RISK] BUY ${id}: computed size is 0 (${limitedBy})`);
       return null;
     }
     return this.executor.open(id, price, {
       qty,
       leverage,
-      stopLossPct: params.risk.stopLossPct,
+      stopLossPct: stop.pct,
       takeProfitPct: params.risk.takeProfitPct,
       trailingStopPct: params.risk.trailingStopPct,
       feePct: params.risk.feePct,
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
     });
+  }
+
+  /** Account-wide limits: config < dashboard settings (per-asset overrides do not change them). */
+  portfolioLimits() {
+    return { ...config.risk, ...getRiskOverrides() };
+  }
+
+  /** Value of open paper positions of one asset type (crypto, stock, forex) and the room left under its limit. */
+  groupExposure(type, risk = this.portfolioLimits()) {
+    const equity = this.executor.getEquity();
+    let value = 0;
+    for (const [sym, pos] of Object.entries(this.executor.positions)) {
+      const t = this.state[sym]?.asset.type ?? (() => { try { return parseAsset(sym).type; } catch { return 'crypto'; } })();
+      if (t === type) value += pos.qty * (this.executor.lastPrices[sym] ?? pos.entry);
+    }
+    const limit = risk.maxGroupExposurePct ?? 1;
+    const room = limit >= 1 ? Infinity : Math.max(0, limit * equity - value);
+    return { type, value, pct: equity > 0 ? value / equity : 0, limit, room };
+  }
+
+  /**
+   * Size of a paper buy of `id` at `price`: stop distance (fixed or ATR), then the quantity that loses
+   * about the risk per trade at the stop after fees and slippage, within the position, cash and group limits.
+   */
+  sizing(id, price, params = getAssetParams(this.state[id].asset)) {
+    const st = this.state[id];
+    // leverage is a crypto/futures-style setting; stocks always trade 1x
+    const leverage = st.asset.type === 'stock' ? 1 : getSettings().leverage;
+    const stop = stopDistance(params.risk, st, price);
+    const detail = this.risk.sizeDetail({
+      equity: this.executor.getEquity(),
+      cash: this.executor.cash,
+      price,
+      leverage,
+      feePct: params.risk.feePct,
+      slippagePct: this.executor.slippagePct,
+      groupRoom: this.groupExposure(st.asset.type, params.risk).room,
+      riskPerTradePct: params.risk.riskPerTradePct,
+      stopLossPct: stop.pct,
+      maxPositionPct: params.risk.maxPositionPct,
+    });
+    return { ...detail, leverage, stop };
+  }
+
+  /** Resume after a halt; the drawdown and daily loss are measured again from the current account value. */
+  resumeTrading() {
+    this.risk.resume({ equity: this.executor.getEquity() });
+    this.saveSoon();
+    this.#emit();
   }
 
   approve(pid) {
@@ -662,7 +748,7 @@ export class Trader {
     const next = getAssetParams(st.asset).timeframe;
     if (next === st.timeframe) { this.saveSoon(); this.#emit(); return next; }
 
-    const old = { timeframe: st.timeframe, tfMs: st.tfMs, closes: st.closes, priceHistory: st.priceHistory, lastTs: st.lastTs, candleCount: st.candleCount, cooldownUntil: st.cooldownUntil, lastSignal: st.lastSignal };
+    const old = { timeframe: st.timeframe, tfMs: st.tfMs, closes: st.closes, highs: st.highs, lows: st.lows, priceHistory: st.priceHistory, lastTs: st.lastTs, candleCount: st.candleCount, cooldownUntil: st.cooldownUntil, lastSignal: st.lastSignal };
     const wasFeeding = !!st.feed;
     if (st.feed) { st.feed.clearCallbacks(); st.feed.stop(); st.feed = null; }
     st.timeframe = next;
@@ -673,7 +759,7 @@ export class Trader {
     for (const [pid, p] of this.pending) if (p.symbol === id) this.pending.delete(pid); // signals from the old candles
     try {
       if (this.running) await this.#bootstrap(id);
-      else { st.closes = []; st.priceHistory = []; st.lastTs = 0; }
+      else { st.closes = []; st.highs = []; st.lows = []; st.priceHistory = []; st.lastTs = 0; }
       st.error = null;
     } catch (err) {
       Object.assign(st, old);
@@ -700,6 +786,7 @@ export class Trader {
     setStrategyOverride(id, name); // validates
     for (const [pid, p] of this.pending) if (p.symbol === id) this.pending.delete(pid); // decided by the old strategy
     st.lastSignal = 'hold';
+    st.notified = null;
     st.cooldownUntil = 0;
     const wasFeeding = !!st.feed;
     if (this.running) {
@@ -863,6 +950,36 @@ export class Trader {
 
   // ---------- status ----------
 
+  /** What the next paper buy of `id` would look like (for the Settings explanation). */
+  #sizingPreview(id) {
+    const st = this.state[id];
+    const price = st?.lastPrice;
+    if (!(price > 0) || this.live.isLive(id)) return null;
+    try {
+      const params = getAssetParams(st.asset);
+      const d = this.sizing(id, price, params);
+      const g = this.groupExposure(st.asset.type, params.risk);
+      const equity = this.executor.getEquity();
+      return {
+        symbol: id,
+        type: st.asset.type,
+        price,
+        qty: d.qty,
+        value: d.notional,
+        valuePct: equity > 0 ? d.notional / equity : 0,
+        limitedBy: d.limitedBy,
+        riskPct: d.riskPct,
+        intendedRiskPct: d.intendedRiskPct,
+        stopPct: d.stop.pct,
+        stopSource: d.stop.source,
+        leverage: d.leverage,
+        group: { used: g.pct, limit: g.limit },
+      };
+    } catch {
+      return null;
+    }
+  }
+
   getStatus(primary) {
     primary = this.state[primary] ? primary : this.symbols[0];
     const stats = this.executor.getStats();
@@ -906,11 +1023,8 @@ export class Trader {
       updatedAt: st.lastTickAt || st.lastCandleTime,
       startingEquity: this.executor.startingEquity,
       restored: this.restored,
-      limits: {
-        maxDailyLossPct: this.risk.cfg.maxDailyLossPct,
-        maxDrawdownPct: this.risk.cfg.maxDrawdownPct,
-        maxOpenPositions: this.risk.cfg.maxOpenPositions,
-      },
+      limits: (({ maxDailyLossPct, maxDrawdownPct, maxOpenPositions, maxGroupExposurePct }) => ({ maxDailyLossPct, maxDrawdownPct, maxOpenPositions, maxGroupExposurePct }))(this.portfolioLimits()),
+      sizing: this.#sizingPreview(primary),
       // extra fields (ignored by the old dashboard, usable by a new one)
       behavior: settings.behavior,
       leverage: settings.leverage,

@@ -49,7 +49,13 @@ Then open **http://localhost:3000**. One command does everything; `npm start` al
 
 ## Behavior, risk and leverage (new)
 - **Behavior** (`BEHAVIOR` or `POST /api/settings`): `auto` trades alone, `approve` waits for you (`/api/pending/:id/approve`), `signals` only logs.
-- **Risk**: per-trade risk sizing, stop-loss / take-profit on every position, daily loss limit, max-drawdown kill switch, `/api/panic` to close everything.
+- **Risk**: per-trade risk sizing, stop-loss / take-profit on every position, daily loss limit, max-drawdown kill switch, a limit per market, `/api/panic` to close everything.
+  - **Position size**: a stop-out loses `RISK_PER_TRADE_PCT` of the account *including* the fee on both sides and slippage on both fills. The size is then capped by `MAX_POSITION_PCT`, the cash, and the market limit; Settings shows the next buy's size, which limit decided it, and what a stop-out would really cost (with the defaults the 25% position cap decides, so a stop-out costs about 0.56%, not 1%).
+  - **Stop distance**: fixed `STOP_LOSS_PCT`, or `STOP_ATR_MULT` x the average true range of `ATR_PERIOD` (14) candles, kept between 0.2% and 50% (wider when prices swing more). Used for paper trades and backtests; real-money positions keep the fixed stop.
+  - **Most in one market**: `MAX_GROUP_EXPOSURE_PCT` (default 0.5, 1 = off) caps all open crypto positions together, and the same for stocks and for forex, as a share of the account (full position value with leverage). Coins tend to move together.
+  - **Daily loss limit**: the day starts at midnight in `TIMEZONE` (default: `DAILY_SUMMARY_TZ`, `TZ`, else the computer's time zone), the same day as the daily summary. The real-money desk keeps its own daily cap on the UTC day.
+  - **Resume**: after a drawdown or daily-loss halt, Resume measures both limits again from the account value at that moment (before, the old peak halted it again on the next price).
+  - **Re-entry**: after a position closes (signal, stop, target, by you), the bot waits for the buy signal to go away once before buying the same asset again. Every strategy.
 - **Leverage**: chosen at runtime (`POST /api/settings {"leverage": 2}`), default 1x, always clamped to `MAX_LEVERAGE_CEILING`. Paper/testnet only; isolated-margin model with liquidation.
 - **Several coins**: `SYMBOLS=BTC/USDT,ETH/USDT,SOL/USDT`.
 - Server binds to `127.0.0.1`; set `DASHBOARD_TOKEN` to require `X-Auth-Token` on control endpoints.
@@ -66,15 +72,15 @@ All three read closed candles only, are long only, and use the same stop-loss, t
 
 | Name | Buys | Sells | Good at | Weak at |
 |---|---|---|---|---|
-| `crossover` (follow the trend) | the fast average crosses above the slow one | the cross back (or RSI exit) | long trends | sideways markets: many small losses |
+| `crossover` (follow the trend) | the fast average is above the slow one, within `ENTRY_WINDOW` (5) candles of the cross, with a gap of at least `MIN_GAP` (0.25) x the average candle move | the fast average is below the slow one (or RSI exit) | long trends | sideways markets: many small losses |
 | `breakout` | the close is above the highest close of the last `BREAKOUT_ENTRY` (20) candles, optionally only above EMA(`BREAKOUT_TREND`) | the close is below the lowest close of the last `BREAKOUT_EXIT` (10) | big moves | false breakouts; wins rarely |
 | `dip` (buy dips) | in an uptrend (above EMA(`DIP_TREND`), 200), RSI(`DIP_RSI_PERIOD`, 2) at or below `DIP_BUY_BELOW` (10) | RSI reaches `DIP_SELL_ABOVE` (70) or the close is above SMA(`DIP_EXIT_PERIOD`, 5) | rising markets with pullbacks | crashes; small frequent gains, rare large losses |
 
 None of them is guaranteed to make money. Compare them on your own history (dashboard or `npm run compare`) and check a walk-forward test before trusting one.
 
 ### Custom parameters
-- **Strategy**: `STRATEGY` (crossover/breakout/dip). Crossover: `STRATEGY_TYPE` (sma/ema), fast/slow periods, `TREND_PERIOD` (EMA trend filter), `RSI_BUY_MAX`, `RSI_EXIT`, `EXIT_ON_CROSS`. Breakout: `BREAKOUT_ENTRY`, `BREAKOUT_EXIT`, `BREAKOUT_TREND`. Dip: `DIP_TREND`, `DIP_RSI_PERIOD`, `DIP_BUY_BELOW`, `DIP_SELL_ABOVE`, `DIP_EXIT_PERIOD`. All: `COOLDOWN_CANDLES`.
-- **Risk**: risk per trade, stop-loss, take-profit, `TRAILING_STOP_PCT`, max open positions, daily loss / drawdown limits, fees, slippage.
+- **Strategy**: `STRATEGY` (crossover/breakout/dip). Crossover: `STRATEGY_TYPE` (sma/ema), fast/slow periods, `ENTRY_WINDOW` (buy up to N candles after the cross while the filters pass; 1 = the cross candle only), `MIN_GAP` / `GAP_PERIOD` (skip weak crosses; 0 = off), `TREND_PERIOD` (EMA trend filter), `RSI_BUY_MAX`, `RSI_EXIT`, `EXIT_ON_CROSS`. Breakout: `BREAKOUT_ENTRY`, `BREAKOUT_EXIT`, `BREAKOUT_TREND`. Dip: `DIP_TREND`, `DIP_RSI_PERIOD`, `DIP_BUY_BELOW`, `DIP_SELL_ABOVE`, `DIP_EXIT_PERIOD`. All: `COOLDOWN_CANDLES`.
+- **Risk**: risk per trade, stop-loss (`STOP_LOSS_PCT` or `STOP_ATR_MULT`), take-profit, `TRAILING_STOP_PCT`, max open positions, `MAX_GROUP_EXPOSURE_PCT`, daily loss / drawdown limits, fees, slippage, `TIMEZONE`.
 - **Per asset**: copy `bot.config.example.json` to `bot.config.json` (or use `ASSET_OVERRIDES` JSON) to give each asset its own timeframe, strategy and risk values.
 - **While running**: `POST /api/settings {"risk": {"stopLossPct": 0.03, "trailingStopPct": 0.02}}` (validated ranges; `null` resets a value). Runtime values override file/env values for new positions.
 - Priority: defaults/env < `bot.config.json` < per-asset overrides < runtime settings.
@@ -110,7 +116,7 @@ To send to a group or channel, add the bot there, post a message and press Conne
 ### Daily summary
 At the end of each day (default 23:55) the bot sends one summary by email and/or Telegram: the account value and the day's change (from the last value before midnight), the day's low and high, today's trades with fees, wins and losses, the best and worst trade, open positions with their profit so far, the real-money result, and whether the bot is running or halted. Switch it on per channel and change the time in the dashboard (Settings, Daily summary), where **Preview today** shows the text and **Send now** sends it right away.
 
-- The day and the time follow `DAILY_SUMMARY_TZ` (default: `TZ`, else the computer's time zone), e.g. `DAILY_SUMMARY_TZ=Europe/Rome`. `DAILY_SUMMARY_TIME=23:55` sets the default time, `DAILY_SUMMARY=false` starts with it off.
+- The day and the time follow `DAILY_SUMMARY_TZ` (default: `TIMEZONE`, then `TZ`, else the computer's time zone), e.g. `DAILY_SUMMARY_TZ=Europe/Rome`. `DAILY_SUMMARY_TIME=23:55` sets the default time, `DAILY_SUMMARY=false` starts with it off.
 - It is sent once per day: the day is saved with the state, so a restart does not send it again. If the bot (or computer) was off at that time, it is sent when it starts later the same day; a missed day is not sent the next morning.
 - It runs while the dashboard server or terminal bot runs, even with trading stopped. It does not count toward the hourly message limits.
 
