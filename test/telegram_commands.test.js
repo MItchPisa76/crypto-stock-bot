@@ -49,10 +49,14 @@ test('/list and /info show positions; a position can be named by coin, pair or i
   assert.match(list, /BTC\/USDT \(binance\): \+\$19\.90 \(\+9\.95%\), bought at 100\.05, now 110\.00/);
   assert.match(list, /ETH\/USDT .*-\$20\.10/);
   assert.match(list, /Account value/);
+  assert.match(list, /\/info_btc/);
+  assert.match(list, /Also watching \(1\):\n- AAPL \(alpaca\): no price yet, signal hold  \/info_aapl/);
+  assert.match(list, /mode: ask\./);
   for (const q of ['BTC', 'btc/usdt', BTC]) assert.match(await handleCommand(`/info ${q}`, t), /BTC\/USDT on binance \(paper\)[\s\S]*Stop-loss 95/);
-  assert.match(await handleCommand('/info', t), /Which position/);
-  assert.match(await handleCommand('/info DOGE', t), /No open position matches "DOGE"/);
+  assert.match(await handleCommand('/info', t), /Which asset\?[\s\S]*\/info_aapl AAPL/);
+  assert.match(await handleCommand('/info DOGE', t), /"DOGE" is not one of the bot's assets/);
   assert.match(await handleCommand('/info USDT', t), /matches 2 positions/);
+  assert.match(await handleCommand('/info_btc', t), /BTC\/USDT on binance \(paper\)/);
   assert.match(await handleCommand('/list@MyBot', t), /Open positions/);
 });
 
@@ -95,7 +99,7 @@ test('/mode shows and changes the mode; automatic needs /confirm', async () => {
   assert.match(await handleCommand('/mode fast', t, ctx), /Unknown mode/);
   assert.match(await handleCommand('/settings', t, ctx), /Mode: ask[\s\S]*Risk per trade[\s\S]*Assets \(3\):[\s\S]*binance:BTC\/USDT/);
   assert.match(await handleCommand('/nope', t, ctx), /Unknown command/);
-  assert.match(await handleCommand('/help', t, ctx), /\/stop-all/);
+  assert.match(await handleCommand('/help', t, ctx), /\/stop_all/);
 });
 
 test('poller: answers only the connected chat, skips old messages, registers the menu and notes chats for Connect', async () => {
@@ -136,4 +140,39 @@ test('poller: does nothing until Telegram is connected, and reports errors', asy
   assert.equal(new TelegramCommands({ notifier: telegram, trader: {}, enabled: false }).status().enabled, false);
   telegram.fetch = async () => ({ ok: false, status: 409, json: async () => ({ ok: false, description: 'Conflict: terminated by other getUpdates request' }) });
   await assert.rejects(() => cmds.poll(0), /Another program is reading/);
+});
+
+test('/list shows every asset even with no positions; /info works without a position; /stop all and /stop without a name', async () => {
+  updateSettings({ behavior: 'approve', telegram: { chatId: '222' } });
+  const telegram = new TelegramNotifier({ opts: OPTS, fetchImpl: fakeTelegram().fetchImpl, demo: false });
+  const t = new Trader({ assets: parseAssets([BTC, 'coinbase:BTC/USD', 'alpaca:AAPL']), demo: true, telegram });
+  t.state['alpaca:AAPL'].lastPrice = 231.5;
+  t.state['alpaca:AAPL'].lastSignal = 'buy';
+  const list = await handleCommand('/list', t);
+  assert.match(list, /^No open positions\.\n\nWatching \(3\):/);
+  assert.match(list, /- BTC\/USDT \(binance\): no price yet, signal hold  \/info_binance_btc_usdt/);
+  assert.match(list, /- BTC\/USD \(coinbase\): .*\/info_coinbase_btc_usd/);
+  assert.match(list, /- AAPL \(alpaca\): 231\.50, signal buy  \/info_aapl/);
+  assert.match(await handleCommand('/info_coinbase_btc_usd', t), /^BTC\/USD on coinbase \(paper\): no open position/);
+  assert.match(await handleCommand('/info BTC', t), /matches 2 assets; tap one:\n- \/info_binance_btc_usdt binance:BTC\/USDT/);
+  assert.match(await handleCommand('/info aapl', t), /AAPL on alpaca \(paper\): no open position\nPrice 231\.50, last signal buy/);
+  assert.match(await handleCommand('/stop', t), /No open positions to close/);
+
+  t.executor.open(BTC, 100, { qty: 1, stopLossPct: 0.05 });
+  t.state[BTC].lastPrice = 100;
+  assert.match(await handleCommand('/stop', t), /Which position\? Send one of these:\n- \/stop BTC\n/);
+  assert.match(await handleCommand('/info', t), /^BTC\/USDT on binance \(paper\)\nBought/, 'one position: /info shows it');
+  const ctx = {};
+  assert.match(await handleCommand('/stop all', t, ctx), /closes your open position[\s\S]*Send \/confirm/);
+  assert.match(await handleCommand('/confirm', t, ctx), /Closed 1 position\./);
+  assert.equal(t.executor.openCount(), 0);
+});
+
+test('poller: plain text in the private chat gets a hint; group chatter is ignored', async () => {
+  updateSettings({ telegram: { chatId: '222' } });
+  const fake = fakeTelegram([msg(1, 'hello'), { update_id: 2, message: { message_id: 2, date: Math.floor(Date.now() / 1000), text: 'hi all', chat: { id: 555, type: 'group' } } }]);
+  const telegram = new TelegramNotifier({ opts: OPTS, fetchImpl: fake.fetchImpl, demo: false });
+  const cmds = new TelegramCommands({ notifier: telegram, trader: {} });
+  await cmds.poll(0);
+  assert.deepEqual(fake.sent(), ['I only understand commands. Send /list to see every asset, or /help for all commands.']);
 });

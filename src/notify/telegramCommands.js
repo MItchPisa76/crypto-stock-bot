@@ -6,8 +6,8 @@ import { describeStrategy } from '../strategy/index.js';
 /**
  * Telegram commands: control the bot from the chat it sends alerts to.
  *
- *   /list               open positions
- *   /info <position>    one position in detail (BTC, BTC/USDT or binance:BTC/USDT)
+ *   /list               every asset the bot watches: open positions first, then the others with price and signal
+ *   /info <asset>       one asset or position in detail (BTC, BTC/USDT or binance:BTC/USDT; also /info_btc, a tappable link)
  *   /stop <position>    close one position at the latest price
  *   /stop-all           close every position and halt new buys (asks for /confirm)
  *   /mode [automatic|ask|notify]   show or change how the bot acts on signals (automatic asks for /confirm)
@@ -25,14 +25,14 @@ const REASON = { 'daily-loss': 'daily loss limit', 'max-drawdown': 'drawdown lim
 const usd = (v) => `${v < 0 ? '-' : ''}$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const signedUsd = (v) => `${v >= 0 ? '+' : ''}${usd(v)}`;
 const pct = (v, d = 2) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(d)}%`;
-const num = (p) => (p >= 1000 ? p.toLocaleString('en-US', { maximumFractionDigits: 2 }) : p >= 1 ? p.toFixed(p >= 100 ? 2 : 4) : p.toPrecision(4));
+const num = (p) => (p >= 1000 ? p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : p >= 1 ? p.toFixed(p >= 100 ? 2 : 4) : p.toPrecision(4));
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const pair = (id) => id.split(':').slice(1).join(':');
 const when = (t) => (t ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '?');
 
 const MENU = [
-  { command: 'list', description: 'Open positions' },
-  { command: 'info', description: 'One position in detail: /info BTC' },
+  { command: 'list', description: 'Every asset: open positions, prices, signals' },
+  { command: 'info', description: 'One asset in detail: /info BTC' },
   { command: 'stop', description: 'Close one position: /stop BTC' },
   { command: 'stop_all', description: 'Close everything and halt new buys' },
   { command: 'mode', description: 'Show or change the mode: automatic, ask, notify' },
@@ -42,14 +42,37 @@ const MENU = [
 
 export const HELP = [
   'Commands:',
-  '/list - open positions',
-  '/info BTC - one position in detail',
+  '/list - every asset: open positions, prices and signals',
+  '/info BTC - one asset or position in detail (tap the /info_... links in /list)',
   '/stop BTC - close that position now',
-  '/stop-all - close everything and halt new buys',
+  '/stop_all - close everything and halt new buys (asks for /confirm)',
   '/mode - show the mode; /mode automatic, /mode ask or /mode notify to change it',
   '/settings - mode, risk limits, assets and strategies',
-  'A position can be named BTC, BTC/USDT or binance:BTC/USDT.',
+  '/help - this list',
+  'An asset can be named BTC, BTC/USDT or binance:BTC/USDT.',
 ].join('\n');
+
+const base = (id) => pair(id).split('/')[0];
+
+/** Ids matching what the user typed: the full id, the pair, else the coin / stock symbol or part of the id. */
+function matchIds(ids, query) {
+  const q = query.trim().toUpperCase();
+  const exact = ids.filter(id => id.toUpperCase() === q || pair(id).toUpperCase() === q);
+  if (exact.length) return exact;
+  return ids.filter(id => base(id).toUpperCase() === q || id.toUpperCase().includes(q));
+}
+
+/** A tappable command for one asset: /info_btc, or /info_kraken_sol_usd when the coin alone is ambiguous. */
+function infoLink(trader, id) {
+  const ids = trader.assets.map(a => a.id);
+  const unique = ids.filter(x => base(x).toUpperCase() === base(id).toUpperCase()).length === 1;
+  const token = (unique ? base(id) : id).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  return `/info_${token}`.slice(0, 33);
+}
+
+function fromLink(trader, token) {
+  return trader.assets.map(a => a.id).find(id => infoLink(trader, id) === `/info_${token}`) || token.replace(/_/g, ' ');
+}
 
 /** Open positions (paper and real) with their latest price. */
 function positions(trader) {
@@ -61,11 +84,17 @@ function positions(trader) {
 
 /** Positions matching what the user typed: the full id, the pair, or the base coin / stock symbol. */
 function find(trader, query) {
-  const q = query.trim().toUpperCase();
   const all = positions(trader);
-  const exact = all.filter(p => p.symbol.toUpperCase() === q || pair(p.symbol).toUpperCase() === q);
-  if (exact.length) return exact;
-  return all.filter(p => pair(p.symbol).toUpperCase().split('/')[0] === q || p.symbol.toUpperCase().includes(q));
+  const ids = new Set(matchIds(all.map(p => p.symbol), query));
+  return all.filter(p => ids.has(p.symbol));
+}
+
+/** One watched asset without a position, for /list. */
+function assetLine(trader, a) {
+  const st = trader.state[a.id];
+  const price = st?.lastPrice > 0 ? num(st.lastPrice) : 'no price yet';
+  const waiting = [...(trader.pending?.values?.() || [])].find(p => p.symbol === a.id);
+  return `${pair(a.id)} (${a.venue}${trader.live.isLive(a.id) ? ', real money' : ''}): ${price}, signal ${st?.lastSignal || 'none yet'}${waiting ? `, ${waiting.side} waiting for your approval` : ''}  ${infoLink(trader, a.id)}`;
 }
 
 function line(p) {
@@ -79,8 +108,11 @@ function line(p) {
  */
 export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
   const [rawCmd, ...rest] = text.trim().split(/\s+/);
-  const cmd = rawCmd.toLowerCase().replace(/@\w+$/, '').replace(/_/g, '-'); // "/list@MyBot", "/stop_all"
-  const arg = rest.join(' ');
+  let cmd = rawCmd.toLowerCase().replace(/@\w+$/, '').replace(/_/g, '-'); // "/list@MyBot", "/stop_all"
+  let arg = rest.join(' ');
+  const link = rawCmd.toLowerCase().replace(/@\w+$/, '').match(/^\/info_([a-z0-9_]+)$/); // tappable /info_btc
+  if (link) { cmd = '/info'; arg = fromLink(trader, link[1]); }
+  if (cmd === '/stop' && /^all$/i.test(arg)) cmd = '/stop-all'; // "/stop all"
 
   if (cmd === '/confirm') {
     const p = ctx.pending;
@@ -97,15 +129,42 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
 
     case '/list': {
       const all = positions(trader);
-      if (!all.length) return `No open positions.\n${trader.accountLine()}`;
-      return [`Open positions (${all.length}):`, ...all.map(p => `- ${line(p)}`), '', trader.accountLine()].join('\n');
+      const held = new Set(all.map(p => p.symbol));
+      const others = trader.assets.filter(a => !held.has(a.id));
+      const risk = trader.risk.getState();
+      const out = [all.length ? `Open positions (${all.length}):` : 'No open positions.', ...all.map(p => `- ${line(p)}  ${infoLink(trader, p.symbol)}`)];
+      if (others.length) out.push('', `${all.length ? 'Also watching' : 'Watching'} (${others.length}):`, ...others.map(a => `- ${assetLine(trader, a)}`));
+      out.push('', trader.accountLine());
+      out.push(`Bot ${trader.running ? 'running' : 'stopped'}${risk.halted ? `, new buys halted (${REASON[risk.haltReason] || risk.haltReason})` : ''}, mode: ${MODE_TEXT[getSettings().behavior].split(':')[0]}.`);
+      out.push('Tap /info_... for details. /stop BTC closes a position, /stop_all closes everything, /help lists every command.');
+      return out.join('\n');
     }
 
     case '/info': {
-      if (!arg) return 'Which position? For example: /info BTC';
+      if (!arg) {
+        const all = positions(trader);
+        if (all.length !== 1) return `Which asset? For example: /info BTC, or tap one:\n${trader.assets.map(a => `- ${infoLink(trader, a.id)} ${pair(a.id)} (${a.venue})`).join('\n')}`;
+        arg = all[0].symbol; // only one position: show it
+      }
       const found = find(trader, arg);
-      if (!found.length) return `No open position matches "${arg}". /list shows them.`;
-      if (found.length > 1) return `"${arg}" matches ${found.length} positions; name one:\n${found.map(p => `- /info ${p.symbol}`).join('\n')}`;
+      if (!found.length) {
+        const ids = matchIds(trader.assets.map(a => a.id), arg);
+        if (!ids.length) return `"${arg}" is not one of the bot's assets. /list shows them.`;
+        if (ids.length > 1) return `"${arg}" matches ${ids.length} assets; tap one:\n${ids.map(id => `- ${infoLink(trader, id)} ${id}`).join('\n')}`;
+        const st = trader.state[ids[0]];
+        const lines = [
+          `${pair(ids[0])} on ${st.asset.venue}${trader.live.isLive(ids[0]) ? ' (real money)' : ' (paper)'}: no open position`,
+          `Price ${st.lastPrice > 0 ? num(st.lastPrice) : 'not known yet'}, last signal ${st.lastSignal}, ${st.timeframe} candles`,
+          `Strategy: ${describeStrategy(getAssetParams(st.asset).strategy).label}`,
+        ];
+        const waiting = [...(trader.pending?.values?.() || [])].find(p => p.symbol === ids[0]);
+        if (waiting) lines.push(`A ${waiting.side} at ${num(waiting.price)} is waiting for your approval in the dashboard.`);
+        if (st.error) lines.push(`Problem: ${st.error}`);
+        const news = trader.news?.enabled ? trader.news.assess(st.asset) : null;
+        if (news?.key && news.score !== null) lines.push(`News score ${news.score >= 0 ? '+' : ''}${news.score.toFixed(2)}${news.block ? ` (buys blocked: ${news.block})` : ''}`);
+        return lines.join('\n');
+      }
+      if (found.length > 1) return `"${arg}" matches ${found.length} positions; tap one:\n${found.map(p => `- ${infoLink(trader, p.symbol)} ${p.symbol}`).join('\n')}`;
       const p = found[0];
       const pnl = (p.last - p.entry) * p.qty;
       const st = trader.state[p.symbol];
@@ -123,7 +182,11 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
     }
 
     case '/stop': {
-      if (!arg) return 'Which position? For example: /stop BTC. To close everything: /stop-all';
+      if (!arg) {
+        const all = positions(trader);
+        if (!all.length) return 'No open positions to close.';
+        return `Which position? Send one of these:\n${all.map(p => `- /stop ${matchIds(all.map(x => x.symbol), base(p.symbol)).length === 1 ? base(p.symbol) : p.symbol}`).join('\n')}\nTo close everything: /stop_all`;
+      }
       const found = find(trader, arg);
       if (!found.length) return `No open position matches "${arg}". /list shows them.`;
       if (found.length > 1) return `"${arg}" matches ${found.length} positions; name one:\n${found.map(p => `- /stop ${p.symbol}`).join('\n')}`;
@@ -147,10 +210,10 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
         action: () => {
           trader.panic();
           logger.warn('[TELEGRAM] /stop-all confirmed');
-          return `Closed ${plural(all.length, 'position')}${real ? ` (${real} with real money: sells sent)` : ''}. Trading is halted: new buys are blocked until you press Resume in the dashboard.\n${trader.accountLine()}`;
+          return `${all.length ? `Closed ${plural(all.length, 'position')}` : 'No positions were open'}${real ? ` (${real} with real money: sells sent)` : ''}. Trading is halted: new buys are blocked until you press Resume in the dashboard.\n${trader.accountLine()}`;
         },
       };
-      return `This closes ${all.length === 1 ? 'your open position' : all.length ? `all ${all.length} open positions` : 'every position (none open now)'}${real ? ` (${real} with real money)` : ''} and halts new buys until you resume in the dashboard. Send /confirm within 60 seconds to do it.`;
+      return `This closes ${all.length === 1 ? 'your open position' : all.length ? `all ${all.length} open positions` : 'every position (none open now)'}${real ? ` (${real} with real money)` : ''} and halts new buys until you resume in the dashboard. Send /confirm within 60 seconds to do it, or any other command to cancel.`;
     }
 
     case '/mode': {
@@ -265,8 +328,10 @@ export class TelegramCommands {
       this.offset = u.update_id + 1;
       const msg = u.message || u.channel_post;
       if (msg?.chat) this.notifier.noteChat?.(msg.chat); // lets the dashboard's Connect find a new chat
-      if (!msg?.text?.startsWith('/')) continue;
+      if (!msg?.text) continue;
       const chatId = String(msg.chat.id);
+      const command = msg.text.startsWith('/');
+      if (!command && !(chatId === String(this.notifier.chatId) && msg.chat.type === 'private')) continue; // group chatter is not for the bot
       if (chatId !== String(this.notifier.chatId)) {
         if (!this.ignored.has(chatId)) { this.ignored.add(chatId); logger.warn(`[TELEGRAM] ignored a command from chat ${chatId}: only the connected chat may send commands`); }
         continue;
@@ -274,12 +339,12 @@ export class TelegramCommands {
       if (msg.date && this.startedAt && msg.date < this.startedAt - 5) continue; // sent while the bot was off: not replayed
       let reply;
       try {
-        reply = await handleCommand(msg.text, this.trader, this.ctx, this.now());
+        reply = command ? await handleCommand(msg.text, this.trader, this.ctx, this.now()) : 'I only understand commands. Send /list to see every asset, or /help for all commands.';
       } catch (err) {
         reply = `Something went wrong: ${err.message}`;
       }
       this.lastCommandAt = this.now();
-      logger.info(`[TELEGRAM] command ${msg.text.split(/\s+/)[0]}`);
+      logger.info(`[TELEGRAM] ${command ? `command ${msg.text.split(/\s+/)[0]}` : 'text message (not a command)'}`);
       await this.notifier.reply(reply);
     }
   }

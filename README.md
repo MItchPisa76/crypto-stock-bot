@@ -119,15 +119,15 @@ Once connected, you can also control the bot from the same chat (the commands ap
 
 | Command | What it does |
 |---|---|
-| `/list` | Open positions (paper and real money) with profit so far, and the account value |
-| `/info BTC` | One position: size, entry, current price, profit, stop-loss, take-profit, trailing stop, strategy, news score |
-| `/stop BTC` | Closes that position now at the latest price (a real-money position is sold on the exchange) |
-| `/stop-all` | Closes every position and halts new buys, like the dashboard's panic button. Asks you to send `/confirm` within 60 seconds. Resume in the dashboard. |
+| `/list` | Every asset the bot watches: open positions first (profit so far), then the others with their price, last signal and any order waiting for approval. Also the account value, whether the bot is running and the mode |
+| `/info BTC` | One asset: for a position, size, entry, price now, profit, stop-loss, take-profit, trailing stop; otherwise its price and signal. Plus the strategy and news score. `/list` has a tappable `/info_btc` link per asset; `/info` alone lists them |
+| `/stop BTC` | Closes that position now at the latest price (a real-money position is sold on the exchange). `/stop` alone lists the open positions |
+| `/stop_all` (or `/stop-all`, `/stop all`) | Closes every position and halts new buys, like the dashboard's panic button. Asks you to send `/confirm` within 60 seconds. Resume in the dashboard. |
 | `/mode` | Shows the mode. `/mode automatic`, `/mode ask` or `/mode notify` changes it; automatic asks for `/confirm` |
 | `/settings` | Mode, leverage, risk limits, news filter, assets and their strategies |
 | `/help` | The list of commands |
 
-A position can be named by its coin or stock (`BTC`), its pair (`BTC/USDT`) or its full id (`binance:BTC/USDT`); if a name fits several, the bot lists them. Only the connected chat is obeyed (commands from any other chat are ignored and logged), and commands sent while the bot was off are not replayed. In a group, anyone in the group can send commands. `TELEGRAM_COMMANDS=false` turns them off. Commands read messages with long polling, so no other program (or webhook) may use the same bot token.
+A position can be named by its coin or stock (`BTC`), its pair (`BTC/USDT`) or its full id (`binance:BTC/USDT`); if a name fits several, the bot lists them. Plain text in your private chat with the bot gets a pointer to `/help`. Only the connected chat is obeyed (commands from any other chat are ignored and logged), and commands sent while the bot was off are not replayed. In a group, anyone in the group can send commands. `TELEGRAM_COMMANDS=false` turns them off. Commands read messages with long polling, so no other program (or webhook) may use the same bot token.
 
 ### Daily summary
 At the end of each day (default 23:55) the bot sends one summary by email and/or Telegram: the account value and the day's change (from the last value before midnight), the day's low and high, today's trades with fees, wins and losses, the best and worst trade, open positions with their profit so far, the real-money result, and whether the bot is running or halted. Switch it on per channel and change the time in the dashboard (Settings, Daily summary), where **Preview today** shows the text and **Send now** sends it right away.
