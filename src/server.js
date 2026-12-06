@@ -13,6 +13,7 @@ import { compareInWorker } from './backtest/compare.js';
 import { cachePath, loadCandles, saveCandles, downloadHistory, cleanCandles } from './backtest/data.js';
 import { DemoMarket } from './feeds/demoFeed.js';
 import { timeframeToMs } from './utils/time.js';
+import { buildDailySummary } from './notify/daily.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -247,6 +248,22 @@ app.get('/api/equity', (req, res) => {
   res.json({ ...trader.history.bounds(), points: trader.history.range(from, to, num(req.query.points, 1000)) });
 });
 
+// End-of-day summary: GET = preview of today's text, POST /send = send it now to the channels switched on
+app.get('/api/daily-summary', (req, res) => {
+  const { title, lines } = buildDailySummary(trader, { tz: trader.daily.tz });
+  res.json({ title, text: lines.join('\n'), ...trader.daily.status() });
+});
+app.post('/api/daily-summary/send', requireToken, async (req, res) => {
+  try {
+    const sent = await trader.daily.send();
+    broadcastStatus();
+    res.json({ success: true, sent });
+  } catch (err) {
+    broadcastStatus();
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
 app.get('/api/trades', (req, res) => res.json(trader.getTrades()));
 
 // Real money, per asset: {"id": "binance:BTC/USDT", "on": true, "confirm": "binance:BTC/USDT"}
@@ -324,6 +341,7 @@ app.get('*', (req, res) => {
 });
 
 app.listen(PORT, HOST, () => {
+  trader.startDailySummary();
   logger.info(`Bot desk v${VERSION} running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}${config.demo ? ' (DEMO data)' : ''}`);
   if (config.demo) trader.start().catch(err => logger.error(`Demo start failed: ${err.message}`));
   else if (trader.restored?.wasRunning) {

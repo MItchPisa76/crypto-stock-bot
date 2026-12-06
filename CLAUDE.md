@@ -15,7 +15,7 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), Alpaca stocks an
 - `src/assets.js`, `src/fees.js`, `src/assetStore.js` – asset parsing, per-asset params, fee resolution, saved asset list (`data/assets.json`)
 - `src/stateStore.js` – saves/restores the paper account, risk state, settings and running flag (`data/state.json`, not in demo)
 - `src/live/brokers.js`, `src/live/liveDesk.js` – real orders (ccxt spot, Alpaca): caps, exchange stop after every buy, reconcile loop; tests use fake brokers only
-- `src/notify/*` – alerts for trades, approvals and alerts-only signals: `base.js` (batching, hourly cap, status), `email.js` (SMTP via nodemailer, Gmail default), `telegram.js` (Bot API via fetch, chat found by the dashboard's Connect); tests use fake transports
+- `src/notify/*` – alerts for trades, approvals and alerts-only signals: `base.js` (batching, hourly cap, status), `email.js` (SMTP via nodemailer, Gmail default), `telegram.js` (Bot API via fetch, chat found by the dashboard's Connect), `daily.js` (end-of-day summary: text, time-zone-aware schedule, last day saved in the state); tests use fake transports
 - `src/equityHistory.js` – long account-value history (1-min points for 7 days, hourly for 2 years, low/high kept), own file `data/state.history.json`, range + thinning for `/api/equity`
 - `src/connections.js` – connection status per server (market data per venue, real-money orders, alerts) from feed health; plain-language errors; trader adds "Check now" pings
 - `src/settings.js` – runtime settings (behavior, leverage clamped to ceiling, risk overrides, refresh rate)

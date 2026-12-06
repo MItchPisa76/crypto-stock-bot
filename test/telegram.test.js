@@ -31,14 +31,14 @@ const reset = () => updateSettings({ telegram: { on: true, events: ['signal', 'a
 
 test('settings: telegram on/off, events and chat are validated, saved and restored', () => {
   reset();
-  updateSettings({ telegram: { on: false, events: ['trade'], chatId: '-100123' } });
-  assert.deepEqual(getSettings().telegram, { on: false, events: ['trade'], chatId: '-100123' });
+  updateSettings({ telegram: { on: false, events: ['trade'], chatId: '-100123', daily: true } });
+  assert.deepEqual(getSettings().telegram, { on: false, events: ['trade'], chatId: '-100123', daily: true });
   assert.throws(() => updateSettings({ telegram: { chatId: 'https://evil' } }), /chat number/);
   assert.throws(() => updateSettings({ telegram: { events: ['x'] } }), /telegram.events/);
   const snap = snapshotSettings();
   reset();
   restoreSettings(snap);
-  assert.deepEqual(getSettings().telegram, { on: false, events: ['trade'], chatId: '-100123' });
+  assert.deepEqual(getSettings().telegram, { on: false, events: ['trade'], chatId: '-100123', daily: true });
   reset();
 });
 

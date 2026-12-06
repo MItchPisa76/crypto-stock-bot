@@ -109,6 +109,18 @@ export class BatchNotifier {
     }
   }
 
+  /** Send one message now, outside the batching and the hourly cap (the daily summary). Throws on failure. */
+  async sendNow(title, lines) {
+    if (!this.configured) throw new Error('not set up');
+    try {
+      await this.deliver(title, lines);
+      this.sent();
+    } catch (err) {
+      this.failed(err);
+      throw err;
+    }
+  }
+
   status() {
     const p = this.prefs();
     this.underLimit();
@@ -116,6 +128,7 @@ export class BatchNotifier {
       configured: this.configured,
       on: p.on,
       events: p.events,
+      daily: p.daily,
       maxPerHour: this.opts.maxPerHour,
       sentLastHour: this.sentAt.length,
       lastSentAt: this.lastSentAt,

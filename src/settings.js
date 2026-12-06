@@ -43,8 +43,9 @@ const settings = {
   refreshSeconds: null, // null = use REFRESH_SECONDS / per-asset value
   timeframes: {}, // asset id -> candle size chosen in the dashboard
   strategies: {}, // asset id -> strategy name chosen in the dashboard
-  email: { on: config.email.on, events: EMAIL_EVENTS.filter(e => config.email.events.includes(e)) },
-  telegram: { on: config.telegram.on, events: EMAIL_EVENTS.filter(e => config.telegram.events.includes(e)), chatId: null },
+  email: { on: config.email.on, events: EMAIL_EVENTS.filter(e => config.email.events.includes(e)), daily: config.daily.on },
+  telegram: { on: config.telegram.on, events: EMAIL_EVENTS.filter(e => config.telegram.events.includes(e)), chatId: null, daily: config.daily.on },
+  daily: { time: config.daily.time }, // end-of-day summary time (HH:MM in DAILY_SUMMARY_TZ)
 };
 
 export function getSettings() {
@@ -58,8 +59,9 @@ export function getSettings() {
     timeframes: { ...settings.timeframes },
     strategies: { ...settings.strategies },
     strategyNames: STRATEGY_NAMES,
-    email: { on: settings.email.on, events: [...settings.email.events] },
-    telegram: { on: settings.telegram.on, events: [...settings.telegram.events], chatId: settings.telegram.chatId },
+    email: { on: settings.email.on, events: [...settings.email.events], daily: settings.email.daily },
+    telegram: { on: settings.telegram.on, events: [...settings.telegram.events], chatId: settings.telegram.chatId, daily: settings.telegram.daily },
+    daily: { ...settings.daily },
     emailEvents: EMAIL_EVENTS,
     leverageCeiling: config.risk.leverageCeiling,
     behaviors: BEHAVIORS,
@@ -125,6 +127,7 @@ export function updateSettings(patch = {}) {
     if (e === undefined) continue;
     if (e === null || typeof e !== 'object') throw new Error(`${ch} must be an object`);
     if (e.on !== undefined) settings[ch].on = !!e.on;
+    if (e.daily !== undefined) settings[ch].daily = !!e.daily;
     if (e.events !== undefined) {
       if (!Array.isArray(e.events) || e.events.some(x => !EMAIL_EVENTS.includes(x))) throw new Error(`${ch}.events must be a list of: ${EMAIL_EVENTS.join(', ')}`);
       settings[ch].events = EMAIL_EVENTS.filter(x => e.events.includes(x));
@@ -132,6 +135,14 @@ export function updateSettings(patch = {}) {
     if (ch === 'telegram' && e.chatId !== undefined) {
       if (e.chatId !== null && !/^(-?\d{1,20}|@\w{4,64})$/.test(String(e.chatId))) throw new Error('telegram.chatId must be a chat number or @channel');
       settings.telegram.chatId = e.chatId === null ? null : String(e.chatId);
+    }
+  }
+  if (patch.daily !== undefined) {
+    const d = patch.daily;
+    if (d === null || typeof d !== 'object') throw new Error('daily must be an object');
+    if (d.time !== undefined) {
+      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(d.time))) throw new Error('daily.time must be HH:MM (00:00 to 23:59)');
+      settings.daily.time = String(d.time);
     }
   }
   if (patch.risk !== undefined) {
@@ -150,7 +161,7 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events] } };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events] }, daily: { ...settings.daily } };
 }
 
 /** Re-apply saved settings; anything no longer valid (e.g. a lower leverage ceiling) is clamped or dropped. */
@@ -165,9 +176,10 @@ export function restoreSettings(s = {}) {
   for (const ch of ['email', 'telegram']) {
     const e = s[ch];
     if (!e) continue;
-    tryApply({ [ch]: { on: e.on, events: Array.isArray(e.events) ? e.events.filter(x => EMAIL_EVENTS.includes(x)) : undefined } });
+    tryApply({ [ch]: { on: e.on, daily: e.daily, events: Array.isArray(e.events) ? e.events.filter(x => EMAIL_EVENTS.includes(x)) : undefined } });
     if (ch === 'telegram' && e.chatId) tryApply({ telegram: { chatId: e.chatId } });
   }
+  if (s.daily?.time) tryApply({ daily: { time: s.daily.time } });
 }
 
 export { settings };
