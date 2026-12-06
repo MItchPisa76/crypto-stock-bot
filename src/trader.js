@@ -14,6 +14,7 @@ import { stopDistance } from './risk/stops.js';
 import { LiveDesk } from './live/liveDesk.js';
 import { EmailNotifier } from './notify/email.js';
 import { TelegramNotifier } from './notify/telegram.js';
+import { TelegramCommands } from './notify/telegramCommands.js';
 import { timeframeToMs } from './utils/time.js';
 import { summarizeConnections } from './connections.js';
 import { EquityHistory } from './equityHistory.js';
@@ -77,6 +78,8 @@ export class Trader {
     // every email and Telegram message ends with the latest account value
     this.notifier.footer = () => this.accountLine();
     this.telegram.footer = () => this.accountLine();
+    // commands from the connected Telegram chat (/list, /stop, /mode...); polled while the process runs
+    this.telegramCommands = new TelegramCommands({ notifier: this.telegram, trader: this, enabled: config.telegram.commands && !!this.telegram.opts.token });
     // end-of-day summary; the server / terminal bot start its clock with startDailySummary()
     this.daily = new DailySummary({ trader: this, channels: [this.notifier, this.telegram], tz: config.daily.tz });
     this.news = news || new NewsDesk({
@@ -198,6 +201,7 @@ export class Trader {
   /** Process exit: save with the current running flag so the next start resumes trading, then stop. */
   shutdown() {
     this.daily.stop();
+    this.telegramCommands.stop();
     this.news.stop();
     this.save();
     if (this.persist) this.history.save();
@@ -912,6 +916,7 @@ export class Trader {
   /** Start the end-of-day summary clock (runs while the process runs, even with the bot stopped). */
   startDailySummary() {
     this.daily.start();
+    this.telegramCommands.start();
     this.news.start(() => this.assets); // headlines refresh while the process runs (only when NEWS_ENABLED)
   }
 
@@ -948,7 +953,7 @@ export class Trader {
       demo: this.demo,
       checks: this.connChecks,
       live,
-      alerts: { email: this.notifier.status(), telegram: this.telegram.status() },
+      alerts: { email: this.notifier.status(), telegram: { ...this.telegram.status(), commands: this.telegramCommands.status() } },
       binanceTestnet: !!config.crypto.testnet,
     });
   }
@@ -1050,7 +1055,7 @@ export class Trader {
       historyBounds: this.history.bounds(),
       demo: this.demo,
       email: this.notifier.status(),
-      telegram: this.telegram.status(),
+      telegram: { ...this.telegram.status(), commands: this.telegramCommands.status() },
       connections: this.getConnections(),
       daily: this.daily.status(),
       news: this.news.summary(this.assets),

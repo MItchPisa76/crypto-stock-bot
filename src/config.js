@@ -194,6 +194,7 @@ const config = {
     maxPerHour: num(process.env.TELEGRAM_MAX_PER_HOUR, 60),
     batchMs: num(process.env.TELEGRAM_BATCH_SECONDS, 3) * 1000,
     apiBase: process.env.TELEGRAM_API || 'https://api.telegram.org',
+    commands: bool(process.env.TELEGRAM_COMMANDS, true), // /list, /stop, /mode... from the connected chat
     dashboardUrl: process.env.DASHBOARD_URL || '',
   },
 
