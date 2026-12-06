@@ -43,7 +43,7 @@ const SCHEMA = {
 };
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Number(v) || 0));
-const MAX_SUMMARY = 1000; // Alpaca / CryptoPanic summaries are a few sentences; longer ones are cut here
+const MAX_SUMMARY = 1000; // Alpaca summaries are a few sentences; longer ones are cut here
 
 export class ClaudeScorer {
   /**

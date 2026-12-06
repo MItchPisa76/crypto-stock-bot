@@ -211,8 +211,6 @@ const config = {
     filter: bool(process.env.NEWS_FILTER, false),       // block buys on bad news (switchable in the dashboard)
     model: process.env.NEWS_MODEL || 'claude-opus-5-5', // Claude model that scores the headlines (ANTHROPIC_API_KEY)
     effort: ['low', 'medium', 'high', 'xhigh', 'max'].includes(process.env.NEWS_EFFORT) ? process.env.NEWS_EFFORT : 'low',
-    cryptopanicToken: process.env.CRYPTOPANIC_TOKEN || '',
-    cryptopanicApi: process.env.CRYPTOPANIC_API || 'https://cryptopanic.com/api/developer/v2/posts/',
     alpacaNewsApi: process.env.ALPACA_NEWS_API || 'https://data.alpaca.markets/v1beta1/news', // uses ALPACA_API_KEY / ALPACA_SECRET_KEY
     refreshMinutes: num(process.env.NEWS_REFRESH_MINUTES, 10),
     lookbackHours: num(process.env.NEWS_LOOKBACK_HOURS, 72),    // headlines older than this do not count

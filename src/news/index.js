@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import logger from '../logger.js';
-import { newsKey, fetchAlpacaNews, fetchCryptoPanicNews } from './sources.js';
+import { newsKey, fetchAlpacaNews } from './sources.js';
 import { mergeItems, storyId } from './dedupe.js';
 import { assessNews } from './assess.js';
 import { ClaudeScorer } from './scorer.js';
@@ -19,8 +19,7 @@ const MAX_BLOCKED = 50;
  * (story, asset) pair once with Claude, caches everything in `file`, and answers
  * "may this asset be bought now?" with a decaying per-asset score.
  *
- * Off unless `opts.enabled`. Sources: Alpaca news for stocks (ALPACA keys), CryptoPanic for crypto
- * (CRYPTOPANIC_TOKEN). Forex has no news. Demo mode uses made-up, pre-scored headlines.
+ * Off unless `opts.enabled`. Source: Alpaca news for stocks and crypto (ALPACA keys). Forex has no news. Demo mode uses made-up, pre-scored headlines.
  */
 export class NewsDesk {
   /**
@@ -151,7 +150,7 @@ export class NewsDesk {
       }
       if (byType.crypto.size) {
         const keys = [...byType.crypto];
-        jobs.push(['cryptopanic', keys, () => fetchCryptoPanicNews({ keys, opts: this.opts, fetchFn: this.fetchFn })]);
+        jobs.push(['alpacaCrypto', keys, () => fetchAlpacaNews({ keys, type: 'crypto', start: since(keys), end: now, opts: this.opts, fetchFn: this.fetchFn })]);
       }
       for (const [source, keys, job] of jobs) {
         try {
@@ -263,7 +262,7 @@ export class NewsDesk {
       thresholds: t,
       sources: {
         alpaca: { configured: !!(this.opts.alpacaKey && this.opts.alpacaSecret), error: this.errors.alpaca || null },
-        cryptopanic: { configured: !!this.opts.cryptopanicToken, error: this.errors.cryptopanic || null },
+        alpacaCrypto: { configured: !!(this.opts.alpacaKey && this.opts.alpacaSecret), error: this.errors.alpacaCrypto || null },
       },
       scorer: { ...this.scorer.status(), error: this.errors.claude || null, pending: this.enabled ? this.pending().length : 0 },
       lastRefreshAt: this.lastRefreshAt,

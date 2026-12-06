@@ -7,7 +7,7 @@ import path from 'node:path';
 import config from '../src/config.js';
 import { NewsDesk, newsKey, assessNews } from '../src/news/index.js';
 import { normalizeHeadline, storyId, mergeItems } from '../src/news/dedupe.js';
-import { fetchAlpacaNews, fetchCryptoPanicNews } from '../src/news/sources.js';
+import { fetchAlpacaNews } from '../src/news/sources.js';
 import { ClaudeScorer } from '../src/news/scorer.js';
 import { loadNewsFile, downloadNewsHistory } from '../src/news/history.js';
 import { runBacktest } from '../src/backtest/engine.js';
@@ -20,7 +20,7 @@ import { updateSettings, setStrategyOverride, getSettings } from '../src/setting
 const H = 3_600_000;
 const T0 = Date.parse('2026-03-02T15:00:00Z');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'news-'));
-const OPTS = { ...config.news, enabled: true, filter: true, alpacaKey: 'k', alpacaSecret: 's', cryptopanicToken: 'tok', alpacaNewsApi: 'http://alpaca.test/news', cryptopanicApi: 'http://cp.test/posts/', minScore: -0.3, highRiskHours: 24 };
+const OPTS = { ...config.news, enabled: true, filter: true, alpacaKey: 'k', alpacaSecret: 's', alpacaNewsApi: 'http://alpaca.test/news', minScore: -0.3, highRiskHours: 24 };
 const TH = { lookbackHours: 72, halfLifeHours: 12, minRelevance: 0.3, minWeight: 0.5, minScore: -0.3, highRiskHours: 24, highRiskEvents: ['earnings', 'security_breach'] };
 
 const json = (body, status = 200) => ({ ok: status < 300, status, json: async () => body });
@@ -97,7 +97,7 @@ test('high-risk events block within N hours: dated events before and after, unda
   assert.equal(at(mk(T0 - 2 * H, 'product'), T0), null, 'not a high-risk type');
 });
 
-test('sources: Alpaca and CryptoPanic answers become items for the asked keys only', async () => {
+test('sources: Alpaca answers (stocks and crypto) become items for the asked keys only', async () => {
   const seen = [];
   const fetchFn = async (url, init) => {
     seen.push({ url, init });
@@ -106,17 +106,18 @@ test('sources: Alpaca and CryptoPanic answers become items for the asked keys on
         ? json({ news: [{ id: 2, headline: 'Second page', created_at: '2026-03-02T11:00:00Z', symbols: ['AAPL'] }], next_page_token: null })
         : json({ news: [{ id: 1, headline: 'Apple and Tesla news', summary: 'S', created_at: '2026-03-02T10:00:00Z', symbols: ['AAPL', 'TSLA'], source: 'benzinga', url: 'u' }, { id: 9, headline: 'Not ours', created_at: '2026-03-02T10:00:00Z', symbols: ['IBM'] }], next_page_token: 'p2' });
     }
-    return json({ results: [{ id: 7, title: 'Bitcoin rallies', published_at: '2026-03-02T09:00:00Z', instruments: [{ code: 'BTC' }, { code: 'DOGE' }], source: { title: 'CoinDesk' } }] });
+    return json({});
   };
   const a = await fetchAlpacaNews({ keys: ['AAPL'], start: T0 - 10 * H, end: T0, opts: OPTS, fetchFn });
   assert.deepEqual(a.map(x => [x.headline, x.keys]), [['Apple and Tesla news', ['AAPL']], ['Second page', ['AAPL']]]);
   assert.equal(seen[0].init.headers['APCA-API-KEY-ID'], 'k');
   assert.match(seen[0].url, /symbols=AAPL/);
-  const c = await fetchCryptoPanicNews({ keys: ['BTC', 'ETH'], opts: OPTS, fetchFn });
-  assert.deepEqual(c.map(x => [x.headline, x.keys, x.publisher]), [['Bitcoin rallies', ['BTC'], 'CoinDesk']]);
-  assert.match(seen[2].url, /auth_token=tok&currencies=BTC%2CETH/);
+  const crypto = async (url, init) => { seen.push({ url, init }); return json({ news: [{ id: 7, headline: 'Bitcoin rallies', created_at: '2026-03-02T09:00:00Z', symbols: ['BTCUSD', 'DOGEUSD'], source: 'coindesk' }], next_page_token: null }); };
+  const c = await fetchAlpacaNews({ keys: ['BTC', 'ETH'], type: 'crypto', opts: OPTS, fetchFn: crypto });
+  assert.deepEqual(c.map(x => [x.headline, x.keys, x.publisher]), [['Bitcoin rallies', ['BTC'], 'coindesk']]);
+  assert.match(seen[2].url, /symbols=BTCUSD%2CETHUSD/);
   await assert.rejects(fetchAlpacaNews({ keys: ['AAPL'], opts: { ...OPTS, alpacaKey: '' }, fetchFn }), /ALPACA_API_KEY/);
-  await assert.rejects(fetchCryptoPanicNews({ keys: ['BTC'], opts: OPTS, fetchFn: async () => json({}, 401) }), /CRYPTOPANIC_TOKEN/);
+  await assert.rejects(fetchAlpacaNews({ keys: ['BTC'], type: 'crypto', opts: OPTS, fetchFn: async () => json({}, 401) }), /check ALPACA_API_KEY/);
 });
 
 test('scorer: one structured-output request per batch, clamps values, handles a refusal', async () => {
@@ -148,9 +149,9 @@ test('desk: fetches, de-duplicates, scores each pair once, caches to disk, respe
   const dir = tmp();
   const file = path.join(dir, 'news.json');
   let now = T0;
-  const fetchFn = async (url) => (url.startsWith('http://alpaca.test')
+  const fetchFn = async (url) => (url.includes('symbols=AAPL')
     ? json({ news: [{ id: 1, headline: 'Apple warns on sales', created_at: new Date(now - H).toISOString(), symbols: ['AAPL'] }] })
-    : json({ results: [{ id: 5, title: 'Exchange hacked, bitcoin withdrawals paused', published_at: new Date(now - 2 * H).toISOString(), currencies: [{ code: 'BTC' }] }] }));
+    : json({ news: [{ id: 5, headline: 'Exchange hacked, bitcoin withdrawals paused', created_at: new Date(now - 2 * H).toISOString(), symbols: ['BTCUSD'] }] }));
   const client = fakeClaude((i) => (i.headline.includes('hacked') ? { sentiment: -0.9, relevance: 0.9, event: 'security_breach', eventAt: '' } : { sentiment: -0.6, relevance: 1, event: 'guidance', eventAt: '' }));
   const assets = parseAssets(['alpaca:AAPL', 'binance:BTC/USDT', 'oanda:EUR/USD']);
   const desk = new NewsDesk({ opts: { ...OPTS, maxScoredPerHour: 1 }, file, fetchFn, scorer: new ClaudeScorer({ model: 'm', client }), now: () => now, limits: () => ({}) });
