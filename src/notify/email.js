@@ -36,7 +36,7 @@ export class EmailNotifier extends BatchNotifier {
       await this.#transport().sendMail({
         from: this.opts.from, to: this.opts.to,
         subject: `${this.demo ? '[Bot demo]' : '[Bot]'} Test email`,
-        text: 'Email alerts from crypto-stock-bot work.\n\nYou will get an email for the events you picked in Settings, Email alerts.',
+        text: `Email alerts from crypto-stock-bot work.\n\nYou will get an email for the events you picked in Settings, Email alerts.${this.footerLine() ? `\n\n${this.footerLine()}` : ''}`,
       });
       this.sent();
     } catch (err) {

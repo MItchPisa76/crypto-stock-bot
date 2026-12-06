@@ -93,7 +93,7 @@ Get an email when the bot buys or sells (including stop-loss, take-profit and tr
    ```
 3. In the dashboard (Settings → Email alerts) switch the emails on or off, pick the events and send a test email. The choice is saved across restarts.
 
-Alerts a few seconds apart arrive in one email (`EMAIL_BATCH_SECONDS`, default 10) and at most `EMAIL_MAX_PER_HOUR` (default 20) emails go out an hour; skipped alerts are counted in the next email. Other providers: set `SMTP_HOST` and `SMTP_PORT` (465 = SSL, 587 = STARTTLS). `EMAIL_ALERTS=false` starts with emails off, `EMAIL_EVENTS=trade,approval,signal` sets the default events, `DASHBOARD_URL` adds a link. A failed email never affects trading; the error is logged and shown in Settings.
+Each email ends with the latest account value, like Telegram messages. Alerts a few seconds apart arrive in one email (`EMAIL_BATCH_SECONDS`, default 10) and at most `EMAIL_MAX_PER_HOUR` (default 20) emails go out an hour; skipped alerts are counted in the next email. Other providers: set `SMTP_HOST` and `SMTP_PORT` (465 = SSL, 587 = STARTTLS). `EMAIL_ALERTS=false` starts with emails off, `EMAIL_EVENTS=trade,approval,signal` sets the default events, `DASHBOARD_URL` adds a link. A failed email never affects trading; the error is logged and shown in Settings.
 
 ### Telegram alerts
 The same alerts (buys and sells, orders waiting for approval, alerts-only signals) as Telegram messages, usually within a few seconds.
@@ -103,7 +103,7 @@ The same alerts (buys and sells, orders waiting for approval, alerts-only signal
 3. Open your new bot in Telegram and send it any message (for example `/start`).
 4. In the dashboard (Settings → Telegram alerts) press **Connect**: the bot finds your chat, saves it and sends a confirmation. Then pick the events and send a test message.
 
-Every Telegram message ends with the latest account value (worked out when the message is sent), for example: *Account value $10,445.85 (+$445.85, +4.46% since the start), cash $8,200.00, 2 open positions.* With assets on real money it also shows today's real-money result.
+Every Telegram message (and every email) ends with the latest account value (worked out when the message is sent), for example: *Account value $10,445.85 (+$445.85, +4.46% since the start), cash $8,200.00, 2 open positions.* With assets on real money it also shows today's real-money result.
 
 To send to a group or channel, add the bot there, post a message and press Connect, or set `TELEGRAM_CHAT_ID` (it wins over Connect). Alerts a few seconds apart arrive in one message (`TELEGRAM_BATCH_SECONDS`, default 3), at most `TELEGRAM_MAX_PER_HOUR` (default 60) per hour. `TELEGRAM_ALERTS=false` starts with them off; `TELEGRAM_EVENTS=trade,approval,signal` sets the default events. Keep the token secret: anyone with it can send messages as your bot.
 
