@@ -123,3 +123,23 @@ test('trader: emails approval requests, alerts-only signals and every trade, not
   setStrategyOverride(id, null);
   notifier.stop();
 });
+
+test('every email ends with the latest account value, the test email too', async () => {
+  const tr = fakeTransport();
+  const notifier = new EmailNotifier({ opts: { ...OPTS, maxPerHour: 100, batchMs: 60_000 }, transport: tr, demo: false });
+  const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, notifier });
+  const id = 'binance:BTC/USDT';
+  t.executor.open(id, 100, { qty: 10, stopLossPct: 0.5 });
+  t.executor.close(id, 90, 'stop-loss');
+  t.handleCandle(id, { timestamp: Date.now() - 300_000, open: 90, high: 90, low: 90, close: 90 }, { quiet: true });
+  notifier.stop();
+  await notifier.flush();
+  const usd = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const body = tr.sent[0].text;
+  const footer = body.split('\n\n').find((l) => l.startsWith('Account value'));
+  assert.ok(footer, body);
+  assert.ok(footer.startsWith(`Account value $${usd(t.executor.getEquity())} (-$`), footer); // lost money: minus sign
+  assert.ok(body.indexOf('Account value') < body.indexOf('Sent by crypto-stock-bot'), 'before the sign-off');
+  await notifier.sendTest();
+  assert.ok(tr.sent[1].text.includes('Settings, Email alerts.\n\nAccount value $'), tr.sent[1].text);
+});

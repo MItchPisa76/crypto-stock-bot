@@ -67,7 +67,9 @@ export class Trader {
     this.live.onChange = () => { this.saveSoon(); this.#emitSoon(true); };
     this.notifier = notifier; // email alerts (off unless SMTP is set up)
     this.telegram = telegram; // Telegram alerts (off unless a bot token and chat are set up)
-    this.telegram.footer = () => this.accountLine(); // every Telegram message ends with the latest account value
+    // every email and Telegram message ends with the latest account value
+    this.notifier.footer = () => this.accountLine();
+    this.telegram.footer = () => this.accountLine();
     this.seenTrades = new WeakSet(); // trades already alerted (or from before this start)
     this.liveTimer = null;
 
