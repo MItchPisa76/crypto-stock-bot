@@ -9,6 +9,13 @@ export const STATE_TEXT = {
   demo: 'Demo data',
   off: 'Off',
 }
+/** Exact time of the last answer: 14:32:05 today, or Dec 5, 14:32:05 on another day. */
+const exactTime = (ts) => {
+  const d = new Date(ts)
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`
+}
+
 export const STATE_DOT = { ok: 'dot--on', closed: 'dot--idle', demo: 'dot--on', slow: 'dot--warn', down: 'dot--off', stopped: 'dot--idle', off: 'dot--idle' }
 
 const GROUPS = [
@@ -72,7 +79,9 @@ export default function Connections({ connections, now, busy, onCheck }) {
                   </div>
                   <div className="conn__side">
                     <span className="conn__state">{s.stateText || STATE_TEXT[s.state] || s.state}</span>
-                    {s.lastAt && <span className="conn__check">{g.id === 'alerts' ? 'Last sent' : 'Last answer'} {ago(now, s.lastAt)}</span>}
+                    {s.lastAt && (g.id === 'market'
+                      ? <span className="conn__check" title={`Last answer ${ago(now, s.lastAt)}`}>Last update {exactTime(s.lastAt)}</span>
+                      : <span className="conn__check">{g.id === 'alerts' ? 'Last sent' : 'Last answer'} {ago(now, s.lastAt)}</span>)}
                     <Check c={s.check} />
                   </div>
                 </li>
