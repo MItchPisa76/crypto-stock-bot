@@ -66,6 +66,13 @@ export class Trader {
     this.demo = demo;
     this.persist = persist;
     this.stateFile = stateFile;
+    // forex is optional: without it, saved currency pairs are kept in the list file but not loaded
+    this.forexOn = demo || config.forex.enabled;
+    this.parked = this.forexOn ? [] : assets.filter(a => a.type === 'forex');
+    if (this.parked.length) {
+      logger.warn(`Forex is off (no OANDA_API_TOKEN), so ${this.parked.map(a => a.id).join(', ')} ${this.parked.length === 1 ? 'is' : 'are'} not loaded. Set OANDA_API_TOKEN to use ${this.parked.length === 1 ? 'it' : 'them'}.`);
+      assets = assets.filter(a => a.type !== 'forex');
+    }
     this.assets = assets;
     this.symbols = assets.map(a => a.id); // asset ids, e.g. "binance:BTC/USDT"
     this.timeframe = config.crypto.timeframe; // default label; each asset has its own in state[id].timeframe
@@ -736,12 +743,13 @@ export class Trader {
 
   #persistAssets() {
     if (this.demo) return;
-    try { saveStoredAssets(this.assets.map(a => a.id)); } catch (err) { logger.error(`Could not save the asset list: ${err.message}`); }
+    try { saveStoredAssets([...this.assets, ...this.parked].map(a => a.id)); } catch (err) { logger.error(`Could not save the asset list: ${err.message}`); }
   }
 
   /** Add an asset ("bybit:ETH/USDT", "alpaca:AAPL", ...). Loads its history first when the bot is running. */
   async addAsset(spec) {
     const asset = parseAsset(spec); // throws a readable error for unknown exchanges / bad symbols
+    if (asset.type === 'forex' && !this.forexOn) throw new Error('Forex is off: add OANDA_API_TOKEN to your .env file and restart to trade currency pairs');
     if (this.state[asset.id]) throw new Error(`${asset.id} is already in the list`);
     if (this.assets.length >= MAX_ASSETS) throw new Error(`At most ${MAX_ASSETS} assets are supported`);
 

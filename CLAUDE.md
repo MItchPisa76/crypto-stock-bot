@@ -23,7 +23,7 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), Alpaca stocks an
 - `src/strategy/index.js` – strategy registry (crossover, breakout, dip): signal, warm-up, chart lines; chosen per asset (`STRATEGY`, config, dashboard via `settings.strategies`)
 - `src/executor/paper.js`, `src/risk/riskManager.js` (fee-aware `sizeDetail`, local-day loss limit, `resume({equity})` resets the peak), `src/risk/stops.js` (fixed or ATR stop), `src/strategy/crossover.js` (entry window + gap filter); trader adds the per-market cap (`groupExposure`), the re-entry block, once-per-signal alerts and manual paper buys (`manualPreview` / `openPosition`, `/api/open`, dashboard form `OpenPositionDialog.jsx`)
 - `src/utils/tz.js` – time-zone helpers (`config.timezone` from `TIMEZONE`) for the daily loss limit and the daily summary
-- `src/feeds/*`, `src/exchange/*` – Binance WebSocket, polling feed for other venues/Alpaca/OANDA (`exchange/forex.js`, weekend-aware), demo feed
+- `src/feeds/*`, `src/exchange/*` – Binance WebSocket, polling feed for other venues/Alpaca/OANDA (`exchange/forex.js`, weekend-aware; forex optional: `config.forex.enabled` from `OANDA_API_TOKEN`/`FOREX_ENABLED`, off -> trader parks saved pairs), demo feed
 - `src/backtest/*` – backtester reusing the same strategy/risk/executor (signals at close, fills at next open); `compare.js` runs all strategies (server runs it in a worker)
 - `src/server.js` – Express + SSE API; `client/src/*` – React 18 + Vite dashboard (custom SVG charts)
 
