@@ -279,6 +279,13 @@ function TelegramAlerts({ telegram, busy, onTelegram, onTelegramConnect, onTeleg
       </label>
       <AlertEvents name="Telegram" prefs={telegram} busy={busy} onChange={onTelegram} />
       <AlertFooter prefs={telegram} what="messages" grouping="Alerts a few seconds apart arrive in one message," />
+      {telegram.commands?.enabled && (
+        <p className="group__hint">
+          You can also control the bot from this chat: /list, /info BTC, /stop BTC, /stop-all, /mode, /settings. Send /help for the list.
+          Messages from other chats are ignored.
+        </p>
+      )}
+      {telegram.commands?.lastError && <p className="loss" role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>Commands are not working right now: {telegram.commands.lastError.message}</p>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         <button className="btn btn--small" disabled={busy} onClick={onTelegramTest}>Send a test message</button>
         {!telegram.chatFromEnv && <button className="btn btn--small btn--quiet" disabled={busy} onClick={() => onTelegram({ chatId: null })}>Disconnect this chat</button>}
