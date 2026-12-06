@@ -297,3 +297,7 @@ table.pick tr.muted td { color: var(--ink-2); }
 .spark--btn:hover .spark, .spark--btn:focus-visible .spark { opacity: .85; }
 .spark--btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 .spark__more { font-size: 12px; color: var(--ink-2); text-align: right; margin-top: 2px; }
+
+/* daily summary */
+.daily__time { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; font-size: 14px; }
+.daily__time input { font: inherit; padding: 4px 8px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); color: var(--ink); }

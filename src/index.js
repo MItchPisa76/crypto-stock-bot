@@ -17,6 +17,7 @@ async function main() {
   }
 
   await trader.start();
+  trader.startDailySummary();
 
   const hb = setInterval(() => {
     const st = trader.getStatus();

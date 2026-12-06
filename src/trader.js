@@ -16,6 +16,7 @@ import { TelegramNotifier } from './notify/telegram.js';
 import { timeframeToMs } from './utils/time.js';
 import { summarizeConnections } from './connections.js';
 import { EquityHistory } from './equityHistory.js';
+import { DailySummary } from './notify/daily.js';
 
 const MAX_HISTORY = 200;
 
@@ -70,6 +71,8 @@ export class Trader {
     // every email and Telegram message ends with the latest account value
     this.notifier.footer = () => this.accountLine();
     this.telegram.footer = () => this.accountLine();
+    // end-of-day summary; the server / terminal bot start its clock with startDailySummary()
+    this.daily = new DailySummary({ trader: this, channels: [this.notifier, this.telegram], tz: config.daily.tz });
     this.seenTrades = new WeakSet(); // trades already alerted (or from before this start)
     this.liveTimer = null;
 
@@ -130,6 +133,7 @@ export class Trader {
       restoreSettings(s.settings);
       if (Array.isArray(s.equityHistory)) this.equityHistory = s.equityHistory.slice(-MAX_HISTORY);
       this.resumeFrom = s.lastTs || {};
+      if (s.dailySummaryDay) this.daily.lastDay = s.dailySummaryDay;
       // an open position keeps its asset in the list, even if the list changed meanwhile
       for (const id of Object.keys(this.executor.positions)) {
         if (assets.some(a => a.id === id)) continue;
@@ -164,6 +168,7 @@ export class Trader {
         settings: snapshotSettings(),
         equityHistory: this.equityHistory,
         lastTs: Object.fromEntries(Object.entries(this.state).filter(([, st]) => st.lastTs).map(([id, st]) => [id, st.lastTs])),
+        dailySummaryDay: this.daily.lastDay,
       }, this.stateFile);
       this.history.saveIfDue();
     } catch (err) {
@@ -180,6 +185,7 @@ export class Trader {
 
   /** Process exit: save with the current running flag so the next start resumes trading, then stop. */
   shutdown() {
+    this.daily.stop();
     this.save();
     if (this.persist) this.history.save();
     this.persist = false; // stop() must not overwrite running=true
@@ -792,6 +798,11 @@ export class Trader {
     return `${line}.`;
   }
 
+  /** Start the end-of-day summary clock (runs while the process runs, even with the bot stopped). */
+  startDailySummary() {
+    this.daily.start();
+  }
+
   // ---------- connections ----------
 
   /** Connection status per server: market data per venue, real-money orders, alert channels. */
@@ -887,6 +898,7 @@ export class Trader {
       email: this.notifier.status(),
       telegram: this.telegram.status(),
       connections: this.getConnections(),
+      daily: this.daily.status(),
       refreshSeconds: settings.refreshSeconds,
       refreshOptions: settings.refreshOptions,
       timeframeOptions: settings.timeframeOptions[st.asset.type] || settings.timeframeOptions.crypto,

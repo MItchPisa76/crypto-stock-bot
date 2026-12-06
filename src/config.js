@@ -184,6 +184,13 @@ const config = {
     dashboardUrl: process.env.DASHBOARD_URL || '',
   },
 
+  // End-of-day summary by email / Telegram (time can also be changed in the dashboard)
+  daily: {
+    time: /^([01]\d|2[0-3]):[0-5]\d$/.test(process.env.DAILY_SUMMARY_TIME || '') ? process.env.DAILY_SUMMARY_TIME : '23:55',
+    tz: process.env.DAILY_SUMMARY_TZ || process.env.TZ || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    on: bool(process.env.DAILY_SUMMARY, true),
+  },
+
   server: {
     port: num(process.env.PORT, 3000),
     host: process.env.HOST || '127.0.0.1',

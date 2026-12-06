@@ -249,6 +249,50 @@ function TelegramAlerts({ telegram, busy, onTelegram, onTelegramConnect, onTeleg
   )
 }
 
+function DailySummary({ daily, busy, onDaily, onDailyChannel, onDailyPreview, onDailySend }) {
+  const [time, setTime] = useState(daily?.time || '23:55')
+  const [preview, setPreview] = useState(null)
+  useEffect(() => { if (daily?.time) setTime(daily.time) }, [daily?.time])
+  if (!daily) return null
+  const ch = daily.channels || {}
+  const any = Object.values(ch).some((c) => c.configured)
+  const row = (key, name) => {
+    const c = ch[key] || {}
+    return (
+      <label className="check" key={key}>
+        <input type="checkbox" disabled={busy || !c.configured || !c.on} checked={!!c.daily && c.configured && c.on} onChange={(e) => onDailyChannel(key, e.target.checked)} />
+        <span>{name}{!c.configured ? <span style={{ color: 'var(--ink-2)' }}> (set it up above first)</span> : !c.on ? <span style={{ color: 'var(--ink-2)' }}> (switched off above)</span> : ''}</span>
+      </label>
+    )
+  }
+  return (
+    <>
+      <h3 className="group__title">Daily summary</h3>
+      <p className="group__hint">
+        One message at the end of each day: the account value and the day's change, today's trades with the best and worst, and the open positions.
+        {any ? '' : ' Set up email or Telegram above to receive it.'}
+      </p>
+      {row('email', 'By email')}
+      {row('telegram', 'In Telegram')}
+      <div className="daily__time">
+        <label htmlFor="daily-time">Send at</label>
+        <input
+          id="daily-time" type="time" value={time} disabled={busy}
+          onChange={(e) => setTime(e.target.value)}
+          onBlur={() => time && time !== daily.time && onDaily({ time })}
+        />
+        <span className="group__hint" style={{ margin: 0 }}>{daily.tz} time{daily.lastDay ? `. Last sent for ${daily.lastDay}` : ''}</span>
+      </div>
+      {daily.lastError && <p className="loss" role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>The last summary failed: {daily.lastError.message}</p>}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        <button className="btn btn--small" disabled={busy} onClick={async () => setPreview(preview ? null : await onDailyPreview())}>{preview ? 'Hide preview' : 'Preview today'}</button>
+        <button className="btn btn--small" disabled={busy || !any} onClick={onDailySend}>Send now</button>
+      </div>
+      {preview && <pre className="snippet" style={{ marginTop: 10 }}>{preview}</pre>}
+    </>
+  )
+}
+
 function EmailAlerts({ email, busy, onEmail, onTestEmail }) {
   if (!email) return null
   if (!email.configured) {
@@ -277,7 +321,7 @@ function EmailAlerts({ email, busy, onEmail, onTestEmail }) {
   )
 }
 
-export default function SettingsPanel({ status, config, asset, busy, onBehavior, onLeverage, onRisk, onLive, onStrategy, onEmail, onTestEmail, onTelegram, onTelegramConnect, onTelegramTest }) {
+export default function SettingsPanel({ status, config, asset, busy, onBehavior, onLeverage, onRisk, onLive, onStrategy, onEmail, onTestEmail, onTelegram, onTelegramConnect, onTelegramTest, onDaily, onDailyChannel, onDailyPreview, onDailySend }) {
   const overrides = status.riskOverrides || {}
   const defaults = config?.riskDefaults || {}
   const limits = status.riskLimits || {}
@@ -364,6 +408,7 @@ export default function SettingsPanel({ status, config, asset, busy, onBehavior,
         })}
         {onEmail && <EmailAlerts email={status.email} busy={busy} onEmail={onEmail} onTestEmail={onTestEmail} />}
         {onTelegram && <TelegramAlerts telegram={status.telegram} busy={busy} onTelegram={onTelegram} onTelegramConnect={onTelegramConnect} onTelegramTest={onTelegramTest} />}
+        {onDaily && <DailySummary daily={status.daily} busy={busy} onDaily={onDaily} onDailyChannel={onDailyChannel} onDailyPreview={onDailyPreview} onDailySend={onDailySend} />}
       </div>
     </div>
   )

@@ -222,6 +222,10 @@ export default function App() {
                   onTelegram={(patch) => act(patch.chatId === null ? 'Telegram chat disconnected' : patch.on === false ? 'Telegram alerts off' : patch.on ? 'Telegram alerts on' : null, () => api.post('/api/settings', { telegram: patch }))}
                   onTelegramConnect={() => act(null, async () => { const r = await api.post('/api/telegram/connect'); setToast({ text: `Connected to ${r.name} in Telegram` }) })}
                   onTelegramTest={() => act('Test message sent to Telegram', () => api.post('/api/telegram/test'))}
+                  onDaily={(patch) => act(`Daily summary at ${patch.time}`, () => api.post('/api/settings', { daily: patch }))}
+                  onDailyChannel={(ch, on) => act(`Daily summary ${on ? 'on' : 'off'} ${ch === 'email' ? 'by email' : 'in Telegram'}`, () => api.post('/api/settings', { [ch]: { daily: on } }))}
+                  onDailyPreview={async () => { try { return (await api.get('/api/daily-summary')).text } catch (e) { setToast({ text: e.message, error: true }); return null } }}
+                  onDailySend={() => act(null, async () => { const r = await api.post('/api/daily-summary/send'); setToast({ text: `Daily summary sent ${r.sent.map((c) => (c === 'email' ? 'by email' : 'to Telegram')).join(' and ')}` }) })}
                   onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
                   onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}

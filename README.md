@@ -107,6 +107,13 @@ Every Telegram message (and every email) ends with the latest account value (wor
 
 To send to a group or channel, add the bot there, post a message and press Connect, or set `TELEGRAM_CHAT_ID` (it wins over Connect). Alerts a few seconds apart arrive in one message (`TELEGRAM_BATCH_SECONDS`, default 3), at most `TELEGRAM_MAX_PER_HOUR` (default 60) per hour. `TELEGRAM_ALERTS=false` starts with them off; `TELEGRAM_EVENTS=trade,approval,signal` sets the default events. Keep the token secret: anyone with it can send messages as your bot.
 
+### Daily summary
+At the end of each day (default 23:55) the bot sends one summary by email and/or Telegram: the account value and the day's change (from the last value before midnight), the day's low and high, today's trades with fees, wins and losses, the best and worst trade, open positions with their profit so far, the real-money result, and whether the bot is running or halted. Switch it on per channel and change the time in the dashboard (Settings, Daily summary), where **Preview today** shows the text and **Send now** sends it right away.
+
+- The day and the time follow `DAILY_SUMMARY_TZ` (default: `TZ`, else the computer's time zone), e.g. `DAILY_SUMMARY_TZ=Europe/Rome`. `DAILY_SUMMARY_TIME=23:55` sets the default time, `DAILY_SUMMARY=false` starts with it off.
+- It is sent once per day: the day is saved with the state, so a restart does not send it again. If the bot (or computer) was off at that time, it is sent when it starts later the same day; a missed day is not sent the next morning.
+- It runs while the dashboard server or terminal bot runs, even with trading stopped. It does not count toward the hourly message limits.
+
 ### Real money (per asset)
 
 Real orders are off by default and need three things: `LIVE_TRADING=true` in `.env`, live API keys for that venue, and switching the asset on in the dashboard (Settings tab, **Switch to real money**, then type the asset name). Supported: spot crypto on any exchange (Binance, Bybit, Kraken, Coinbase, OKX...) and Alpaca stocks. Not forex.

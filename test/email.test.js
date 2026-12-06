@@ -21,12 +21,12 @@ function fakeTransport({ fail } = {}) {
 test('settings: email on/off and events are validated, saved and restored', () => {
   const before = snapshotSettings();
   updateSettings({ email: { on: false, events: ['trade', 'signal'] } });
-  assert.deepEqual(getSettings().email, { on: false, events: ['signal', 'trade'] });
+  assert.deepEqual(getSettings().email, { on: false, events: ['signal', 'trade'], daily: true });
   assert.throws(() => updateSettings({ email: { events: ['spam'] } }), /email.events/);
   const snap = snapshotSettings();
   updateSettings({ email: { on: true, events: ['approval'] } });
   restoreSettings(snap);
-  assert.deepEqual(getSettings().email, { on: false, events: ['signal', 'trade'] });
+  assert.deepEqual(getSettings().email, { on: false, events: ['signal', 'trade'], daily: true });
   restoreSettings(before);
   updateSettings({ email: { on: true, events: ['signal', 'approval', 'trade'] } });
 });
