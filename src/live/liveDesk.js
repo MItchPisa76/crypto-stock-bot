@@ -154,10 +154,15 @@ export class LiveDesk {
   async #sellNow(id, price, reason) {
     const pos = this.positions[id];
     const broker = this.brokerFor(pos.venue);
+    // stocks: a sell cannot fill while the market is closed, so keep the stop-loss rather than cancel it first
+    if (broker.marketOpen && !(await broker.marketOpen())) {
+      throw new Error('the stock market is closed: nothing was sold and the stop-loss stays on the exchange');
+    }
     if (pos.stopOrderId) {
       await broker.cancel(pos.market, pos.stopOrderId);
       const st = await broker.order(pos.market, pos.stopOrderId).catch(() => null);
       if (st?.status === 'filled') return this.#closed(id, st.price, st.fee, this.#stopReason(pos)); // the stop beat us
+      if (st?.status === 'open') throw new Error('the stop-loss order could not be cancelled, so nothing was sold; try again');
       pos.stopOrderId = null;
     }
     const held = await broker.held(pos.market);
@@ -214,6 +219,7 @@ export class LiveDesk {
         await broker.cancel(pos.market, pos.stopOrderId);
         const st = await broker.order(pos.market, pos.stopOrderId).catch(() => null);
         if (st?.status === 'filled') { this.#closed(id, st.price, st.fee, this.#stopReason(pos)); return; }
+        if (st?.status === 'open') throw new Error('could not raise the trailing stop: the old stop order could not be cancelled (it stays in place)');
       }
       try {
         const s = await broker.placeStop(pos.market, pos.qty, stop);

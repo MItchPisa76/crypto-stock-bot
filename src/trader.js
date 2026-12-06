@@ -627,7 +627,7 @@ export class Trader {
       ? this.live.sell(id, price, 'signal').then((t) => { st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles; return t; })
       : this.live.buy(st.asset, price, {
         wantCost: this.live.opts.maxOrder,
-        stopLossPct: params.risk.stopLossPct,
+        stopLossPct: stopDistance(params.risk, st, price).pct, // fixed or ATR stop, as for paper buys
         takeProfitPct: params.risk.takeProfitPct,
         trailingStopPct: params.risk.trailingStopPct,
       });

@@ -244,10 +244,16 @@ export class AlpacaBroker {
     return { orderId: o.id, expires: !whole };
   }
 
+  /** Alpaca cancels asynchronously: wait until the order is really done, so its shares are free again. */
   async cancel(symbol, orderId) {
     await this.check();
     try { await this.client.cancelOrder(orderId); } catch (err) {
       if (!/404|422|not found|already/i.test(String(err.message || err))) throw err;
+    }
+    for (let i = 0; i < 10; i++) {
+      const o = await this.client.getOrder(orderId).catch(() => null);
+      if (!o || o.status === 'filled' || ALPACA_DONE.includes(o.status)) return;
+      await sleep(500);
     }
   }
 

@@ -243,3 +243,65 @@ test('crypto broker: fee taken in the coin shrinks the amount, stop-limit sits 1
   assert.equal(s.orderId, 'st');
   assert.equal(await b.minCost('BTC/USDT', 100000), 5);
 });
+
+test('a real stock sell while the market is closed keeps the stop-loss on the exchange', async () => {
+  const { d, broker } = desk();
+  await d.buy(BTC, 100, BUY);
+  const stopId = d.getPosition(BTC.id).stopOrderId;
+  broker.marketOpen = async () => false;
+  await assert.rejects(d.sell(BTC.id, 100, 'manual'), /market is closed: nothing was sold and the stop-loss stays/);
+  assert.equal(broker.orders[stopId].status, 'open', 'the stop was not cancelled');
+  assert.ok(!broker.calls.some(c => c[0] === 'cancel'));
+  assert.ok(d.getPosition(BTC.id));
+  broker.marketOpen = async () => true;
+  await d.sell(BTC.id, 100, 'manual');
+  assert.equal(d.getPosition(BTC.id), null);
+});
+
+test('if the stop cannot be cancelled, nothing is sold and the stop stays', async () => {
+  const { d, broker, tick } = desk();
+  await d.buy(BTC, 100, { ...BUY, takeProfitPct: 0, trailingStopPct: 0.05 });
+  const stopId = d.getPosition(BTC.id).stopOrderId;
+  broker.cancel = async (s, id) => { broker.calls.push(['cancel', id]); }; // the exchange ignores the cancel
+  await assert.rejects(d.sell(BTC.id, 100, 'manual'), /could not be cancelled, so nothing was sold/);
+  assert.ok(!broker.calls.some(c => c[0] === 'sell'));
+  assert.equal(d.getPosition(BTC.id).stopOrderId, stopId);
+  tick(60_000);
+  await d.onPrice(BTC.id, 120, 120);
+  assert.equal(d.getPosition(BTC.id).stopOrderId, stopId, 'the trailing stop keeps the old order');
+  assert.ok(!broker.calls.some(c => c[0] === 'sell'), 'and does not sell');
+});
+
+test('trader: a real buy uses the ATR stop when it is chosen', async () => {
+  const { updateSettings } = await import('../src/settings.js');
+  const broker = new FakeBroker();
+  const live = new LiveDesk({ opts: OPTS, brokerFor: () => broker });
+  const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, live });
+  await t.start();
+  const id = 'binance:BTC/USDT';
+  t.setLive(id, true, id);
+  const seen = [];
+  live.buy = async (asset, price, opts) => { seen.push(opts); };
+  updateSettings({ risk: { stopAtrMult: 2 } });
+  try {
+    t.pending.set('9', { id: '9', symbol: id, side: 'buy', price: t.state[id].lastPrice });
+    t.approve('9');
+    const want = t.sizing(id, t.state[id].lastPrice).stop;
+    assert.equal(want.source, 'atr');
+    assert.equal(seen[0].stopLossPct, want.pct);
+    assert.notEqual(seen[0].stopLossPct, 0.02);
+  } finally {
+    updateSettings({ risk: { stopAtrMult: null } });
+    t.stop();
+  }
+});
+
+test('alpaca broker: a cancel waits until the order is really cancelled', async () => {
+  const { AlpacaBroker } = await import('../src/live/brokers.js');
+  const b = new AlpacaBroker({ sandbox: true });
+  const states = ['pending_cancel', 'pending_cancel', 'canceled'];
+  let gets = 0;
+  b.client = { cancelOrder: async () => {}, getOrder: async () => ({ status: states[Math.min(gets++, states.length - 1)] }) };
+  await b.cancel('AAPL', 'o1');
+  assert.equal(gets, 3);
+});
