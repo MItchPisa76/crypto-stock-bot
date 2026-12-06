@@ -168,7 +168,11 @@ export default function AccountHistory({ status, trades = [] }) {
     return { line: d, band: up.length ? `M${up.join(' L')} L${down.join(' L')} Z` : '', links: lk }
   }, [points, from, span, lo, hi, plotW]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const sells = useMemo(() => trades.filter((t) => t.side === 'sell' && !t.live && t.time >= from && t.time <= end), [trades, from, end])
+  // paper trades carry the clock time they happened (`at`); their `time` is the candle's, which can be up to a candle earlier
+  const sells = useMemo(() => trades
+    .filter((t) => t.side === 'sell' && !t.live)
+    .map((t) => ({ ...t, time: t.at ?? t.time }))
+    .filter((t) => t.time >= from && t.time <= end), [trades, from, end])
   const valueAt = (t) => { const i = indexAt(points, t); return i < 0 ? null : points[i].v }
 
   const startV = valueAt(from) ?? vis[0]?.v
