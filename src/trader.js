@@ -15,8 +15,12 @@ import { EmailNotifier } from './notify/email.js';
 import { TelegramNotifier } from './notify/telegram.js';
 import { timeframeToMs } from './utils/time.js';
 import { summarizeConnections } from './connections.js';
+import { EquityHistory } from './equityHistory.js';
 
 const MAX_HISTORY = 200;
+
+/** data/state.json -> data/state.history.json */
+export const historyFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.history.json');
 
 const fmtPrice = (p) => (p >= 1000 ? p.toLocaleString('en-US', { maximumFractionDigits: 2 }) : p >= 1 ? p.toFixed(p >= 100 ? 2 : 4) : p.toPrecision(4));
 const REASON_TEXT = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit': 'take-profit', 'trailing-stop': 'trailing stop', liquidation: 'liquidation', manual: 'closed by you', panic: 'close everything', external: 'sold outside the bot' };
@@ -49,6 +53,7 @@ export class Trader {
     telegram = new TelegramNotifier({ demo }),
     persist = !demo, // save and restore the account in data/state.json (never for demo data)
     stateFile = STATE_FILE,
+    history = null, // long account-value history (data/state.history.json next to the state file)
   } = {}) {
     this.demo = demo;
     this.persist = persist;
@@ -71,6 +76,7 @@ export class Trader {
     this.pendingSeq = 0;
     this.listeners = [];
     this.equityHistory = [];
+    this.history = history || new EquityHistory({ file: persist ? historyFileFor(stateFile) : null });
     this.connChecks = {}; // venue -> { ok, ms, error, at } from "Check now"
     this.checking = null;
 
@@ -81,6 +87,8 @@ export class Trader {
     this.resumeFrom = {}; // asset id -> last candle handled before the restart
 
     if (persist) this.#restore(assets);
+    if (this.restored?.newAccount) { this.history.backup(); this.history.reset(); } // fresh paper account: fresh chart
+    else this.history.importPoints(this.equityHistory);
     for (const t of this.getTrades()) this.seenTrades.add(t);
     for (const asset of this.assets) this.#initState(asset);
   }
@@ -154,6 +162,7 @@ export class Trader {
         equityHistory: this.equityHistory,
         lastTs: Object.fromEntries(Object.entries(this.state).filter(([, st]) => st.lastTs).map(([id, st]) => [id, st.lastTs])),
       }, this.stateFile);
+      this.history.saveIfDue();
     } catch (err) {
       logger.error(`Could not save the bot state: ${err.message}`);
     }
@@ -169,6 +178,7 @@ export class Trader {
   /** Process exit: save with the current running flag so the next start resumes trading, then stop. */
   shutdown() {
     this.save();
+    if (this.persist) this.history.save();
     this.persist = false; // stop() must not overwrite running=true
     this.stop();
   }
@@ -234,6 +244,7 @@ export class Trader {
     this.liveTimer = setInterval(() => this.live.reconcile().catch(() => {}), 30_000);
     this.liveTimer.unref?.();
     this.equityHistory.push({ time: Date.now(), equity: this.executor.getEquity() });
+    this.history.record(this.executor.getEquity());
     const s = getSettings();
     logger.info(`Trader started | ${ok.map(a => a.id).join(', ')} | behavior=${s.behavior} leverage=${s.leverage}x`);
     this.#emit();
@@ -276,6 +287,7 @@ export class Trader {
     if (stopped) st.cooldownUntil = st.candleCount + getAssetParams(st.asset).strategy.cooldownCandles;
     this.#livePrice(id, price, price);
     this.risk.update(this.executor.getEquity(), now);
+    this.history.record(this.executor.getEquity(), now);
     this.#emitSoon(!!stopped);
   }
 
@@ -420,6 +432,7 @@ export class Trader {
 
     const eq = this.executor.getEquity();
     this.equityHistory.push({ time: Date.now(), equity: eq });
+    this.history.record(eq);
     if (this.equityHistory.length > MAX_HISTORY) this.equityHistory.shift();
 
     logger.info(
@@ -850,6 +863,7 @@ export class Trader {
       rsi: last.rsi,
       priceHistory: st.priceHistory.slice(-150),
       equityHistory: this.equityHistory.slice(-150),
+      historyBounds: this.history.bounds(),
       demo: this.demo,
       email: this.notifier.status(),
       telegram: this.telegram.status(),

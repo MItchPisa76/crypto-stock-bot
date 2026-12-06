@@ -13,12 +13,14 @@ import BacktestPanel from './components/BacktestPanel.jsx'
 import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
 import AddAssetDialog from './components/AddAssetDialog.jsx'
 import Connections from './components/Connections.jsx'
+import AccountHistory from './components/AccountHistory.jsx'
 
 // Injected by Vite from the root package.json at build time.
 const UI_VERSION = __APP_VERSION__
 
 const TABS = [
   { id: 'positions', label: 'Positions' },
+  { id: 'account', label: 'Account value' },
   { id: 'trades', label: 'Trades' },
   { id: 'settings', label: 'Settings' },
   { id: 'connections', label: 'Connections' },
@@ -152,7 +154,7 @@ export default function App() {
             </div>
           )}
 
-          <Summary status={status} />
+          <Summary status={status} onHistory={() => setTab('account')} />
 
           <Tickets
             pending={status.pending || []}
@@ -225,6 +227,7 @@ export default function App() {
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
                 />
               )}
+              {tab === 'account' && <AccountHistory status={status} trades={rawTrades} />}
               {tab === 'connections' && (
                 <Connections
                   connections={status.connections} now={now} busy={checking}

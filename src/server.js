@@ -239,6 +239,14 @@ app.post('/api/connections/check', requireToken, async (req, res) => {
   }
 });
 
+// Account value history for the scrollable chart: ?from=<ms>&to=<ms>&points=<n>
+app.get('/api/equity', (req, res) => {
+  const num = (v, d) => (v === undefined || v === '' || !Number.isFinite(Number(v)) ? d : Number(v));
+  const from = num(req.query.from, -Infinity);
+  const to = num(req.query.to, Infinity);
+  res.json({ ...trader.history.bounds(), points: trader.history.range(from, to, num(req.query.points, 1000)) });
+});
+
 app.get('/api/trades', (req, res) => res.json(trader.getTrades()));
 
 // Real money, per asset: {"id": "binance:BTC/USDT", "on": true, "confirm": "binance:BTC/USDT"}

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { price as fmtPrice, clock, dateTime, money, day } from '../format.js'
 
-function niceTicks(min, max, count = 5) {
+export function niceTicks(min, max, count = 5) {
   const span = max - min || 1
   const raw = span / count
   const mag = Math.pow(10, Math.floor(Math.log10(raw)))
@@ -17,7 +17,7 @@ const axisFmt = (ticks) => {
   return (v) => Number(v).toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec })
 }
 
-function useWidth() {
+export function useWidth() {
   const ref = useRef(null)
   const [w, setW] = useState(760)
   useEffect(() => {
