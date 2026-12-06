@@ -67,6 +67,7 @@ export class Trader {
     this.live.onChange = () => { this.saveSoon(); this.#emitSoon(true); };
     this.notifier = notifier; // email alerts (off unless SMTP is set up)
     this.telegram = telegram; // Telegram alerts (off unless a bot token and chat are set up)
+    this.telegram.footer = () => this.accountLine(); // every Telegram message ends with the latest account value
     this.seenTrades = new WeakSet(); // trades already alerted (or from before this start)
     this.liveTimer = null;
 
@@ -771,6 +772,22 @@ export class Trader {
     this.risk.halt('manual', 'Panic button');
     this.pending.clear();
     this.#emit();
+  }
+
+  /** One line with the latest account value, for alerts: "Account value $10,445.85 (+$445.85, +4.46% since the start) ..." */
+  accountLine() {
+    const usd = (v) => `$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    const s = this.executor.getStats();
+    const start = this.executor.startingEquity;
+    const diff = s.equity - start;
+    const pctTxt = start ? `, ${diff >= 0 ? '+' : '-'}${Math.abs((diff / start) * 100).toFixed(2)}%` : '';
+    let line = `Account value ${usd(s.equity)} (${diff >= 0 ? '+' : '-'}${usd(diff)}${pctTxt} since the start), cash ${usd(s.cash)}, ${s.openPositions} open ${s.openPositions === 1 ? 'position' : 'positions'}`;
+    const live = this.live.status();
+    if (live.assets.length) {
+      const today = live.todayRealized || 0;
+      line += `. Real money today: ${today >= 0 ? '+' : '-'}${usd(today)}, ${this.live.openCount()} open`;
+    }
+    return `${line}.`;
   }
 
   // ---------- connections ----------

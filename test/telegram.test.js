@@ -115,3 +115,36 @@ test('trader: the same alerts go to Telegram and email', () => {
   telegram.stop();
   reset();
 });
+
+test('every Telegram message ends with the latest account value', async () => {
+  reset();
+  updateSettings({ telegram: { chatId: '222' } });
+  const tg = fakeTelegram();
+  const telegram = new TelegramNotifier({ opts: { ...OPTS, batchMs: 60_000 }, fetchImpl: tg.fetchImpl, demo: false });
+  const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, telegram });
+  const id = 'binance:BTC/USDT';
+  t.executor.open(id, 100, { qty: 10, stopLossPct: 0.5 });
+  t.executor.close(id, 120, 'take-profit');
+  t.handleCandle(id, { timestamp: Date.now() - 300_000, open: 120, high: 120, low: 120, close: 120 }, { quiet: true });
+  telegram.stop();
+  const equity = t.executor.getEquity();
+  assert.ok(equity > t.executor.startingEquity);
+  await telegram.flush();
+  const text = tg.calls[0].body.text;
+  const usd = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const footer = text.split('\n\n').find((l) => l.startsWith('Account value'));
+  assert.ok(footer, text);
+  assert.ok(footer.startsWith(`Account value $${usd(equity)} (+$`), footer);
+  assert.ok(footer.includes('% since the start), cash $'), footer);
+  assert.ok(footer.endsWith(', 0 open positions.'), footer);
+
+  await telegram.sendTest();
+  assert.ok(tg.calls[1].body.text.includes('work.\n\nAccount value $'), tg.calls[1].body.text);
+
+  telegram.footer = () => { throw new Error('boom'); }; // a broken footer never blocks the alert
+  telegram.notify('trade', { short: 'x', line: 'x' });
+  telegram.stop();
+  assert.ok(await telegram.flush());
+  assert.ok(!tg.calls[2].body.text.includes('Account value'));
+  reset();
+});
