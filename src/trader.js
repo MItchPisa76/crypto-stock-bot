@@ -18,12 +18,15 @@ import { timeframeToMs } from './utils/time.js';
 import { summarizeConnections } from './connections.js';
 import { EquityHistory } from './equityHistory.js';
 import { DailySummary } from './notify/daily.js';
+import { NewsDesk } from './news/index.js';
 
 const MAX_HISTORY = 200;
 const GROUP_NAME = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex' };
 
 /** data/state.json -> data/state.history.json */
 export const historyFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.history.json');
+/** data/state.json -> data/state.news.json */
+export const newsFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.news.json');
 
 const fmtPrice = (p) => (p >= 1000 ? p.toLocaleString('en-US', { maximumFractionDigits: 2 }) : p >= 1 ? p.toFixed(p >= 100 ? 2 : 4) : p.toPrecision(4));
 const REASON_TEXT = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit': 'take-profit', 'trailing-stop': 'trailing stop', liquidation: 'liquidation', manual: 'closed by you', panic: 'close everything', external: 'sold outside the bot' };
@@ -57,6 +60,7 @@ export class Trader {
     persist = !demo, // save and restore the account in data/state.json (never for demo data)
     stateFile = STATE_FILE,
     history = null, // long account-value history (data/state.history.json next to the state file)
+    news = null, // headlines and the news filter (data/state.news.json; off unless NEWS_ENABLED)
   } = {}) {
     this.demo = demo;
     this.persist = persist;
@@ -75,6 +79,12 @@ export class Trader {
     this.telegram.footer = () => this.accountLine();
     // end-of-day summary; the server / terminal bot start its clock with startDailySummary()
     this.daily = new DailySummary({ trader: this, channels: [this.notifier, this.telegram], tz: config.daily.tz });
+    this.news = news || new NewsDesk({
+      opts: { ...config.news, alpacaKey: config.stocks.apiKey, alpacaSecret: config.stocks.secret },
+      limits: () => getSettings().news,
+      file: persist ? newsFileFor(stateFile) : null,
+      demo,
+    });
     this.seenTrades = new WeakSet(); // trades already alerted (or from before this start)
     this.liveTimer = null;
 
@@ -188,6 +198,7 @@ export class Trader {
   /** Process exit: save with the current running flag so the next start resumes trading, then stop. */
   shutdown() {
     this.daily.stop();
+    this.news.stop();
     this.save();
     if (this.persist) this.history.save();
     this.persist = false; // stop() must not overwrite running=true
@@ -498,6 +509,17 @@ export class Trader {
         logger.warn(`[RISK] BUY ${id} skipped: ${check.reason}`);
         return;
       }
+      const newsBlock = this.news.blockReason(st.asset);
+      if (newsBlock) {
+        if (st.newsBlocked !== newsBlock) { // log and list once per reason while the signal lasts
+          st.newsBlocked = newsBlock;
+          logger.warn(`[NEWS] BUY ${id} blocked: ${newsBlock}`);
+          this.news.recordBlocked({ symbol: id, price, reason: newsBlock, live: this.live.isLive(id) });
+          this.news.save();
+        }
+        return;
+      }
+      st.newsBlocked = null;
       if (st.reentryBlocked) {
         logger.info(`[RE-ENTRY] BUY ${id} skipped: just exited, waiting for a new buy signal`);
         return;
@@ -691,6 +713,8 @@ export class Trader {
       if (pos) throw new Error('Position already open');
       const check = this.#canBuy(p.symbol, getAssetParams(st.asset));
       if (!check.ok) throw new Error(`Risk check failed: ${check.reason}`);
+      const newsBlock = this.news.blockReason(st.asset);
+      if (newsBlock) throw new Error(`Blocked by the news filter: ${newsBlock}`);
     } else if (!pos) {
       throw new Error('No open position to sell');
     }
@@ -888,6 +912,19 @@ export class Trader {
   /** Start the end-of-day summary clock (runs while the process runs, even with the bot stopped). */
   startDailySummary() {
     this.daily.start();
+    this.news.start(() => this.assets); // headlines refresh while the process runs (only when NEWS_ENABLED)
+  }
+
+  /** Fetch and score headlines now (dashboard "Refresh"). */
+  async refreshNews() {
+    if (!this.news.enabled) throw new Error('News is off: set NEWS_ENABLED=true in your .env file and restart');
+    const r = await this.news.refresh(this.assets);
+    this.#emit();
+    return r;
+  }
+
+  newsStatus() {
+    return this.news.status(this.assets);
   }
 
   // ---------- connections ----------
@@ -1016,6 +1053,7 @@ export class Trader {
       telegram: this.telegram.status(),
       connections: this.getConnections(),
       daily: this.daily.status(),
+      news: this.news.summary(this.assets),
       refreshSeconds: settings.refreshSeconds,
       refreshOptions: settings.refreshOptions,
       timeframeOptions: settings.timeframeOptions[st.asset.type] || settings.timeframeOptions.crypto,

@@ -48,7 +48,11 @@ const settings = {
   email: { on: config.email.on, events: EMAIL_EVENTS.filter(e => config.email.events.includes(e)), daily: config.daily.on },
   telegram: { on: config.telegram.on, events: EMAIL_EVENTS.filter(e => config.telegram.events.includes(e)), chatId: null, daily: config.daily.on },
   daily: { time: config.daily.time }, // end-of-day summary time (HH:MM in DAILY_SUMMARY_TZ)
+  news: { filter: config.news.filter, minScore: config.news.minScore, highRiskHours: config.news.highRiskHours },
 };
+
+// news filter values that can be changed in the dashboard
+const NEWS_LIMITS = { minScore: [-1, 1], highRiskHours: [0, 168] };
 
 export function getSettings() {
   return {
@@ -64,6 +68,8 @@ export function getSettings() {
     email: { on: settings.email.on, events: [...settings.email.events], daily: settings.email.daily },
     telegram: { on: settings.telegram.on, events: [...settings.telegram.events], chatId: settings.telegram.chatId, daily: settings.telegram.daily },
     daily: { ...settings.daily },
+    news: { ...settings.news },
+    newsLimits: NEWS_LIMITS,
     emailEvents: EMAIL_EVENTS,
     leverageCeiling: config.risk.leverageCeiling,
     behaviors: BEHAVIORS,
@@ -147,6 +153,18 @@ export function updateSettings(patch = {}) {
       settings.daily.time = String(d.time);
     }
   }
+  if (patch.news !== undefined) {
+    const n = patch.news;
+    if (n === null || typeof n !== 'object') throw new Error('news must be an object');
+    if (n.filter !== undefined) settings.news.filter = !!n.filter;
+    for (const key of Object.keys(NEWS_LIMITS)) {
+      if (n[key] === undefined) continue;
+      const v = n[key] === null ? config.news[key] : Number(n[key]);
+      const [min, max] = NEWS_LIMITS[key];
+      if (!Number.isFinite(v) || v < min || v > max) throw new Error(`news.${key} must be between ${min} and ${max}`);
+      settings.news[key] = v;
+    }
+  }
   if (patch.risk !== undefined) {
     if (patch.risk === null || typeof patch.risk !== 'object') throw new Error('risk must be an object');
     for (const [key, value] of Object.entries(patch.risk)) {
@@ -163,7 +181,7 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events] }, daily: { ...settings.daily } };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events] }, daily: { ...settings.daily }, news: { ...settings.news } };
 }
 
 /** Re-apply saved settings; anything no longer valid (e.g. a lower leverage ceiling) is clamped or dropped. */
@@ -182,6 +200,7 @@ export function restoreSettings(s = {}) {
     if (ch === 'telegram' && e.chatId) tryApply({ telegram: { chatId: e.chatId } });
   }
   if (s.daily?.time) tryApply({ daily: { time: s.daily.time } });
+  if (s.news) tryApply({ news: { filter: s.news.filter, minScore: s.news.minScore, highRiskHours: s.news.highRiskHours } });
 }
 
 export { settings };

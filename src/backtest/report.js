@@ -47,6 +47,25 @@ export function printWalkForward({ folds, summary }) {
   summary.warnings.filter(w => !summary.metrics.warnings.includes(w)).forEach(w => console.log(`! ${w}`));
 }
 
+/** Walk-forward out-of-sample results with and without the news filter, side by side. */
+export function printNewsComparison({ folds, summary, summaryNews }) {
+  if (!summaryNews) return;
+  console.log('\nNews filter on the same unseen test windows (same parameters; news never used to pick them):');
+  console.log('#  test window              without: ret%  DD%  trades   with news: ret%  DD%  trades  buys blocked');
+  for (const f of folds) {
+    const a = f.outOfSample;
+    const b = f.outOfSampleNews;
+    console.log(`${String(f.index + 1).padEnd(2)} ${date(f.testFrom)}..${date(f.testTo)}  ${f2(a.totalReturnPct).padStart(13)} ${f2(a.maxDrawdownPct).padStart(5)} ${String(a.trades).padStart(6)}   ${f2(b.totalReturnPct).padStart(15)} ${f2(b.maxDrawdownPct).padStart(5)} ${String(b.trades).padStart(6)} ${String(f.newsBlocks).padStart(12)}`);
+  }
+  const row = (label, m) => console.log(`${label.padEnd(18)} ${f2(m.totalReturnPct).padStart(8)} ${f2(m.maxDrawdownPct).padStart(8)} ${f2(m.sharpe).padStart(7)} ${String(m.trades).padStart(6)} ${f2(m.winRatePct, 0).padStart(5)}`);
+  console.log('\nAll folds chained    return%   maxDD%  sharpe  trades  win%');
+  row('without news', summary.metrics);
+  row('with news filter', summaryNews.metrics);
+  const d = summaryNews.metrics.totalReturnPct - summary.metrics.totalReturnPct;
+  console.log(`News filter: ${d >= 0 ? '+' : ''}${f2(d)} points of return, ${folds.reduce((s, f) => s + (f.newsBlocks || 0), 0)} buy decisions blocked.`);
+  if (summary.metrics.trades < 30) console.log('! few trades: the difference may be luck');
+}
+
 export function printCompare(c) {
   console.log(`\nStrategies on the same data (${date(c.from)} -> ${date(c.to)}, ${c.candles} candles; recent = since ${date(c.recentFrom)}):`);
   console.log('strategy           return%   recent%   maxDD%  trades  win%   sharpe');

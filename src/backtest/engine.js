@@ -5,6 +5,8 @@ import { RiskManager } from '../risk/riskManager.js';
 import { stopDistance } from '../risk/stops.js';
 import { strategySignal, warmupFor } from '../strategy/index.js';
 import { computeMetrics, toRoundTrips } from './metrics.js';
+import { assessNews } from '../news/assess.js';
+import { timeframeToMs } from '../utils/time.js';
 
 /**
  * Event-driven backtest that reuses the LIVE code path (strategy, risk manager, paper executor),
@@ -16,6 +18,8 @@ import { computeMetrics, toRoundTrips } from './metrics.js';
  *    (stop first when both are touched), gap-aware stop fills
  *  - same sizing (fees and slippage included, fixed or ATR stop), daily-loss and drawdown halts as live
  *  - an open position at the end is closed at the last close
+ *  - optional news filter (`news`): a buy decided at a candle's close only sees headlines published
+ *    by that close (candle open time + candle length), scored per asset as the live bot does
  *
  * @param candles   [{timestamp, open, high, low, close, volume}] oldest first
  * @param tradeFrom index of the first candle that may trade/be measured (earlier ones are warm-up only)
@@ -30,7 +34,10 @@ function run(candles, opts = {}) {
     tradeFrom = 0,
     symbol = 'ASSET',
     assetType = 'crypto',
+    news = null, // { items (sorted by publishedAt), key, ...thresholds } - see src/news/assess.js
   } = opts;
+  const tfMs = timeframeToMs(timeframe);
+  const newsBlocks = [];
 
   const s = { ...config.strategy, ...strategy };
   const r = { ...config.risk, ...risk };
@@ -94,7 +101,12 @@ function run(candles, opts = {}) {
       for (; seenTrades < executor.trades.length; seenTrades++) if (executor.trades[seenTrades].side === 'sell') reentryBlocked = true;
       const sig = strategySignal(closes, s, { inPosition: inPos });
       if (sig !== 'buy') reentryBlocked = false;
-      if (sig === 'buy' && !inPos && !reentryBlocked && i >= cooldownUntil && riskMgr.canOpen(executor.openCount(), r.maxOpenPositions).ok) pending = 'buy';
+      if (sig === 'buy' && !inPos && !reentryBlocked && i >= cooldownUntil && riskMgr.canOpen(executor.openCount(), r.maxOpenPositions).ok) {
+        const closeTime = c.timestamp + tfMs; // the decision is made when this candle closes
+        const block = news ? assessNews(news.items, news.key, closeTime, news).block : null;
+        if (block) newsBlocks.push({ t: closeTime, reason: block });
+        else pending = 'buy';
+      }
       else if (sig === 'sell' && inPos) pending = 'sell';
     }
 
@@ -116,7 +128,7 @@ function run(candles, opts = {}) {
     startingEquity, exposureCandles, feePct: r.feePct,
   });
 
-  return { metrics, trades: roundTrips, equityCurve, halted: riskMgr.halted ? riskMgr.haltReason : null, params: { strategy: s, risk: r, leverage: lev, timeframe } };
+  return { metrics, trades: roundTrips, equityCurve, newsBlocks, halted: riskMgr.halted ? riskMgr.haltReason : null, params: { strategy: s, risk: r, leverage: lev, timeframe } };
 }
 
 /** Runs quietly: the executor logs every fill, which would flood the console in optimisation runs. */

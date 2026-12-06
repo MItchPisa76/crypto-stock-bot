@@ -14,6 +14,7 @@ import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
 import AddAssetDialog from './components/AddAssetDialog.jsx'
 import Connections from './components/Connections.jsx'
 import AccountHistory from './components/AccountHistory.jsx'
+import NewsPanel from './components/NewsPanel.jsx'
 
 // Injected by Vite from the root package.json at build time.
 const UI_VERSION = __APP_VERSION__
@@ -23,6 +24,7 @@ const TABS = [
   { id: 'account', label: 'Account value' },
   { id: 'trades', label: 'Trades' },
   { id: 'settings', label: 'Settings' },
+  { id: 'news', label: 'News' },
   { id: 'connections', label: 'Connections' },
   { id: 'backtest', label: 'Backtest results' },
 ]
@@ -196,7 +198,7 @@ export default function App() {
             <div className="tabs" role="tablist" aria-label="Details">
               {TABS.map((t) => (
                 <button key={t.id} className="tab" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`panel-${t.id}`} onClick={() => setTab(t.id)}>
-                  {t.label}{t.id === 'positions' && status.openPositions ? ` (${status.openPositions})` : ''}{t.id === 'connections' && status.connections?.problems ? ` (${status.connections.problems})` : ''}
+                  {t.label}{t.id === 'positions' && status.openPositions ? ` (${status.openPositions})` : ''}{t.id === 'connections' && status.connections?.problems ? ` (${status.connections.problems})` : ''}{t.id === 'news' && status.news?.enabled && Object.values(status.news.scores || {}).some((x) => x?.block) ? ' (!)' : ''}
                 </button>
               ))}
             </div>
@@ -232,6 +234,13 @@ export default function App() {
                 />
               )}
               {tab === 'account' && <AccountHistory status={status} trades={rawTrades} />}
+              {tab === 'news' && (
+                <NewsPanel
+                  symbols={status.symbols} busy={busy} now={now}
+                  onFilter={(on) => act(on ? 'Buys are now blocked on bad news' : 'News filter off: news is shown only', () => api.post('/api/settings', { news: { filter: on } }))}
+                  onLimits={(patch) => act('News filter updated', () => api.post('/api/settings', { news: patch }))}
+                />
+              )}
               {tab === 'connections' && (
                 <Connections
                   connections={status.connections} now={now} busy={checking}

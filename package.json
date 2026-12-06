@@ -28,6 +28,7 @@
   "license": "MIT",
   "dependencies": {
     "@alpacahq/alpaca-trade-api": "^3.0.0",
+    "@anthropic-ai/sdk": "^1.17.0",
     "ccxt": "^4.4.0",
     "cors": "^2.8.5",
     "dayjs": "^1.11.13",
