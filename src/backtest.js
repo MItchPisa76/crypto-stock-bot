@@ -10,7 +10,10 @@ import { resolveStrategy } from './strategy/index.js';
 import {
   DAY, cachePath, countGaps, downloadHistory, generateSynthetic, loadCandles, loadCsv, saveCandles,
 } from './backtest/data.js';
-import { printCompare, printMetrics, printRanking, printWalkForward } from './backtest/report.js';
+import { printCompare, printMetrics, printNewsComparison, printRanking, printWalkForward } from './backtest/report.js';
+import { loadNewsFile, downloadNewsHistory } from './news/history.js';
+import { newsKey } from './news/sources.js';
+import { ClaudeScorer } from './news/scorer.js';
 
 const HELP = `
 Usage: npm run backtest -- [options]
@@ -40,6 +43,12 @@ Overrides (also set per asset in bot.config.json)
   --dip-trend --dip-buy-below --dip-sell-above --dip-exit                         (dip)
   --stop --stop-atr --take-profit --trailing --risk-per-trade --max-position --leverage --fee --slippage --equity
   --json <file>            save full results (metrics, trades, equity curve)
+
+News filter (runs with and without it, side by side; with --walkforward per test window):
+  --news <file>            timestamped, scored headlines (JSON, JSON lines, or the bot's data/state.news.json)
+  --news-download          download Alpaca news history for the asset and score it with Claude (cached in data/news/)
+  --news-min-score <x>     block buys below this score (default NEWS_MIN_SCORE)
+  --news-high-risk-hours <n>  block buys this close to a high-risk event (default NEWS_HIGH_RISK_HOURS)
 `;
 
 function parseArgs(argv) {
@@ -144,7 +153,41 @@ async function main() {
   const minTrades = numArg(args['min-trades']) || 10;
   let saved;
 
+  // historical news for the filter (only headlines published by each decision's candle close are used)
+  let news = null;
+  if (args.news || args['news-download']) {
+    const key = newsKey(asset);
+    if (!key) throw new Error(`No news for ${asset.type} assets`);
+    let items;
+    if (args['news-download']) {
+      const opts = { ...config.news, alpacaKey: config.stocks.apiKey, alpacaSecret: config.stocks.secret };
+      console.log(`Downloading Alpaca news for ${key}...`);
+      items = await downloadNewsHistory({
+        asset, from: candles[0].timestamp - Math.max(opts.lookbackHours * 3_600_000, 14 * DAY), to: candles[candles.length - 1].timestamp, opts,
+        scorer: new ClaudeScorer({ model: opts.model, effort: opts.effort }),
+      });
+    } else {
+      items = loadNewsFile(args.news).filter(it => it.scores?.[key]);
+    }
+    if (!items.length) throw new Error(`No scored headlines for ${key}`);
+    news = {
+      items, key,
+      lookbackHours: config.news.lookbackHours, halfLifeHours: config.news.halfLifeHours,
+      minRelevance: config.news.minRelevance, minWeight: config.news.minWeight,
+      minScore: numArg(args['news-min-score']) ?? config.news.minScore,
+      highRiskHours: numArg(args['news-high-risk-hours']) ?? config.news.highRiskHours,
+      highRiskEvents: config.news.highRiskEvents,
+    };
+    const first = items[0].publishedAt;
+    const last = items[items.length - 1].publishedAt;
+    console.log(`News: ${items.length} scored headlines for ${key}, ${new Date(first).toISOString().slice(0, 10)} -> ${new Date(last).toISOString().slice(0, 10)}; block below ${news.minScore}, ${news.highRiskHours}h around high-risk events`);
+    if (first > candles[0].timestamp + 7 * DAY || last < candles[candles.length - 1].timestamp - 7 * DAY) {
+      console.log('! the news does not cover the whole test period: where it has no headlines, the filter blocks nothing');
+    }
+  }
+
   if (args.compare) {
+    if (news) console.log('! --compare ignores the news filter: use a single backtest or --walkforward for it');
     const cmp = compareStrategies(candles, baseOpts);
     printCompare(cmp);
     saved = cmp;
@@ -154,9 +197,10 @@ async function main() {
     const testBars = Math.round(((numArg(args.test) || 60) * DAY) / tfMs);
     if (candles.length < trainBars + testBars) throw new Error('Not enough data for one train+test window: use more --days or smaller --train/--test.');
     console.log(`Walk-forward: train ${args.train || 180}d / test ${args.test || 60}d, objective=${objective}, min trades ${minTrades}...`);
-    const wf = walkForward(candles, { grid, trainBars, testBars, objective, minTrades, baseOpts });
+    const wf = walkForward(candles, { grid, trainBars, testBars, objective, minTrades, baseOpts, news });
     printWalkForward(wf);
-    saved = { mode: 'walkforward', summary: wf.summary, folds: wf.folds.map(({ oosEquity, ...f }) => f) };
+    printNewsComparison(wf);
+    saved = { mode: 'walkforward', summary: wf.summary, summaryNews: wf.summaryNews, folds: wf.folds.map(({ oosEquity, oosEquityNews, ...f }) => f) };
   } else if (args.optimize) {
     const ranked = optimize(candles, grid, baseOpts, { objective, minTrades });
     printRanking(ranked);
@@ -167,6 +211,12 @@ async function main() {
     printMetrics(res.metrics, 'BACKTEST');
     if (res.halted) console.log(`! trading was halted by the risk manager (${res.halted})`);
     saved = { mode: 'single', ...res };
+    if (news) {
+      const withNews = runBacktest(candles, { ...baseOpts, news });
+      printMetrics(withNews.metrics, 'WITH NEWS FILTER');
+      console.log(`News filter blocked ${withNews.newsBlocks.length} buy decision(s); return ${withNews.metrics.totalReturnPct.toFixed(2)}% vs ${res.metrics.totalReturnPct.toFixed(2)}% without.`);
+      saved.withNews = { metrics: withNews.metrics, trades: withNews.trades, newsBlocks: withNews.newsBlocks };
+    }
   }
 
   if (args.json) {

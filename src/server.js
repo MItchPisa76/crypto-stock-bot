@@ -249,6 +249,20 @@ app.get('/api/equity', (req, res) => {
 });
 
 // End-of-day summary: GET = preview of today's text, POST /send = send it now to the channels switched on
+// News: headlines, scores and buys blocked by the news filter
+app.get('/api/news', (req, res) => {
+  res.json(trader.newsStatus());
+});
+app.post('/api/news/refresh', requireToken, async (req, res) => {
+  try {
+    const r = await trader.refreshNews();
+    broadcastStatus();
+    res.json({ success: true, ...r, news: trader.newsStatus() });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
 app.get('/api/daily-summary', (req, res) => {
   const { title, lines } = buildDailySummary(trader, { tz: trader.daily.tz });
   res.json({ title, text: lines.join('\n'), ...trader.daily.status() });

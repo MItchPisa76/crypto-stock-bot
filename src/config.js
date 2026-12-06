@@ -204,6 +204,29 @@ const config = {
     on: bool(process.env.DAILY_SUMMARY, true),
   },
 
+  // News: headlines per asset scored by Claude, optionally blocking buys (off by default)
+  news: {
+    enabled: bool(process.env.NEWS_ENABLED, false),     // fetch, score and show headlines
+    filter: bool(process.env.NEWS_FILTER, false),       // block buys on bad news (switchable in the dashboard)
+    model: process.env.NEWS_MODEL || 'claude-opus-5-5', // Claude model that scores the headlines (ANTHROPIC_API_KEY)
+    effort: ['low', 'medium', 'high', 'xhigh', 'max'].includes(process.env.NEWS_EFFORT) ? process.env.NEWS_EFFORT : 'low',
+    cryptopanicToken: process.env.CRYPTOPANIC_TOKEN || '',
+    cryptopanicApi: process.env.CRYPTOPANIC_API || 'https://cryptopanic.com/api/developer/v2/posts/',
+    alpacaNewsApi: process.env.ALPACA_NEWS_API || 'https://data.alpaca.markets/v1beta1/news', // uses ALPACA_API_KEY / ALPACA_SECRET_KEY
+    refreshMinutes: num(process.env.NEWS_REFRESH_MINUTES, 10),
+    lookbackHours: num(process.env.NEWS_LOOKBACK_HOURS, 72),    // headlines older than this do not count
+    halfLifeHours: num(process.env.NEWS_HALF_LIFE_HOURS, 12),   // a headline's weight halves every N hours
+    minRelevance: num(process.env.NEWS_MIN_RELEVANCE, 0.3),     // ignore headlines less relevant than this (0..1)
+    minWeight: num(process.env.NEWS_MIN_WEIGHT, 0.5),           // the score only blocks with at least this much recent, relevant news
+    minScore: num(process.env.NEWS_MIN_SCORE, -0.3),            // block buys when the score is below this (-1..1)
+    highRiskHours: num(process.env.NEWS_HIGH_RISK_HOURS, 24),   // block buys this close to a high-risk event (0 = off)
+    highRiskEvents: (process.env.NEWS_HIGH_RISK_EVENTS || 'earnings,central_bank,regulation,security_breach,delisting,bankruptcy,fraud,token_unlock')
+      .split(',').map(x => x.trim()).filter(Boolean),
+    batchSize: num(process.env.NEWS_BATCH_SIZE, 20),            // headlines per Claude request
+    maxScoredPerHour: num(process.env.NEWS_MAX_SCORED_PER_HOUR, 200), // cost guard
+    maxBacktestScore: num(process.env.NEWS_MAX_BACKTEST_SCORE, 2000), // cost guard for --news-download
+  },
+
   server: {
     port: num(process.env.PORT, 3000),
     host: process.env.HOST || '127.0.0.1',

@@ -84,7 +84,7 @@ export function optimize(candles, grid, baseOpts, { objective = 'sharpe', minTra
  * Walk-forward validation: pick the best parameters on a training window, then measure them on
  * the NEXT unseen window; slide forward and repeat. Only out-of-sample numbers are trustworthy.
  */
-export function walkForward(candles, { grid = DEFAULT_GRID, trainBars, testBars, objective = 'sharpe', minTrades = 10, baseOpts = {} }) {
+export function walkForward(candles, { grid = DEFAULT_GRID, trainBars, testBars, objective = 'sharpe', minTrades = 10, baseOpts = {}, news = null }) {
   if (!(trainBars > 0 && testBars > 0)) throw new Error('trainBars and testBars must be > 0');
   const folds = [];
 
@@ -103,6 +103,8 @@ export function walkForward(candles, { grid = DEFAULT_GRID, trainBars, testBars,
     const ctx = Math.min(trainEnd - start, Math.min(1500, Math.max(120, warmupFor({ ...baseOpts.strategy, ...chosen.strategy }) * 3)));
     const slice = candles.slice(trainEnd - ctx, testEnd);
     const oos = runBacktest(slice, { ...chosen, tradeFrom: ctx });
+    // the same parameters on the same test window, with the news filter (parameters are never tuned on news)
+    const oosNews = news ? runBacktest(slice, { ...chosen, tradeFrom: ctx, news }) : null;
 
     folds.push({
       index: folds.length,
@@ -116,10 +118,15 @@ export function walkForward(candles, { grid = DEFAULT_GRID, trainBars, testBars,
       outOfSample: oos.metrics,
       oosEquity: oos.equityCurve,
       oosTrades: oos.trades,
+      ...(oosNews ? { outOfSampleNews: oosNews.metrics, oosEquityNews: oosNews.equityCurve, oosTradesNews: oosNews.trades, newsBlocks: oosNews.newsBlocks.length } : {}),
     });
   }
 
-  return { folds, summary: summarizeWalkForward(folds, baseOpts) };
+  const summary = summarizeWalkForward(folds, baseOpts);
+  const summaryNews = news && folds.length
+    ? summarizeWalkForward(folds.map(f => ({ ...f, outOfSample: f.outOfSampleNews, oosEquity: f.oosEquityNews, oosTrades: f.oosTradesNews })), baseOpts)
+    : null;
+  return { folds, summary, summaryNews };
 }
 
 function summarizeWalkForward(folds, baseOpts) {

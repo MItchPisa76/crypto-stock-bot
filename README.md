@@ -11,6 +11,7 @@ Starts in pure paper/simulation mode. Designed so you can later switch to live w
 - Three strategies, chosen per asset: follow the trend (moving-average crossover), breakout, buy dips
 - **Web Dashboard** (React + dark mode) with Start/Stop and live status
 - Custom JavaScript backtester
+- Optional news filter: headlines per asset scored by Claude, blocks buys on bad news (off by default)
 
 ## Quick Start
 
@@ -119,6 +120,35 @@ At the end of each day (default 23:55) the bot sends one summary by email and/or
 - The day and the time follow `DAILY_SUMMARY_TZ` (default: `TIMEZONE`, then `TZ`, else the computer's time zone), e.g. `DAILY_SUMMARY_TZ=Europe/Rome`. `DAILY_SUMMARY_TIME=23:55` sets the default time, `DAILY_SUMMARY=false` starts with it off.
 - It is sent once per day: the day is saved with the state, so a restart does not send it again. If the bot (or computer) was off at that time, it is sent when it starts later the same day; a missed day is not sent the next morning.
 - It runs while the dashboard server or terminal bot runs, even with trading stopped. It does not count toward the hourly message limits.
+
+### News filter (optional, off by default)
+The bot can read headlines for each asset, score them with Claude, and block **buys** (never sells) when the news is bad.
+
+- **Sources:**
+  - Stocks: Alpaca news, with the same `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` used for prices.
+  - Crypto: CryptoPanic (`CRYPTOPANIC_TOKEN`, from a free developer account).
+  - Forex: no news.
+- **Scoring:** Claude (`ANTHROPIC_API_KEY`; model `NEWS_MODEL`, default `claude-opus-5-5` at `NEWS_EFFORT=low`) scores each headline once per asset:
+  - sentiment from −1 to +1 for that asset;
+  - relevance from 0 to 1;
+  - the event type (earnings, rate decision, hack, delisting, regulation...);
+  - the date of a scheduled event, if the headline names one.
+
+  Headlines are sent in batches of `NEWS_BATCH_SIZE` (20), at most `NEWS_MAX_SCORED_PER_HOUR` (200) per hour. If Claude declines a batch, it is retried on Anthropic's recommended fallback model.
+- **Caching:** the same story from several sources, or fetched twice, is kept once (matched by its normalized headline, keeping the earliest time). Scores are cached in `data/state.news.json`, so nothing is scored twice. Headlines refresh every `NEWS_REFRESH_MINUTES` (10).
+- **Score per asset:** the average sentiment, weighted by relevance and by age. A headline counts half after `NEWS_HALF_LIFE_HOURS` (12) and not at all after `NEWS_LOOKBACK_HOURS` (72); headlines below `NEWS_MIN_RELEVANCE` (0.3) are ignored.
+- **A buy is blocked when:**
+  - the score is below `NEWS_MIN_SCORE` (−0.3), with at least `NEWS_MIN_WEIGHT` of recent, relevant news; or
+  - a high-risk event (`NEWS_HIGH_RISK_EVENTS`) is within `NEWS_HIGH_RISK_HOURS` (24). A dated event (earnings on the 5th) counts that many hours before and after it; an undated one (a hack) counts from its publication.
+
+  The block applies to paper and real-money buys, and an approval waiting for you is checked again when you approve it.
+- **Turn it on:** `NEWS_ENABLED=true` fetches, scores and shows the news; `NEWS_FILTER=true` also blocks buys. The **News** tab shows each asset's score, the headlines with their scores, and the blocked buys. It also has the filter switch, the two thresholds and **Refresh now**.
+  - In demo mode, `NEWS_ENABLED=true npm run demo` shows made-up, pre-scored headlines, with no keys and no Claude calls.
+- **Backtests** (no look-ahead: a buy decided at a candle's close only sees headlines published by that close):
+  - `--news <file>` replays your own timestamped, scored headlines: JSON, JSON lines with `publishedAt, headline, symbol, sentiment[, relevance, event, eventAt]`, or the bot's own `data/state.news.json`.
+  - `--news-download` downloads Alpaca's news history for the asset (stocks, and crypto as `BTCUSD`) and scores it with Claude. It is cached in `data/news/`, and stops if more than `NEWS_MAX_BACKTEST_SCORE` (2000) headlines would need scoring.
+  - A single backtest prints the result with and without the filter. `--walkforward` runs each unseen test window with and without it, using the same parameters, and prints both side by side. Thresholds: `--news-min-score`, `--news-high-risk-hours`.
+  - Caveat: a model scoring old headlines may know what happened next. The prompt tells it to judge only from the text, but treat backtested news results with extra care.
 
 ### Real money (per asset)
 
