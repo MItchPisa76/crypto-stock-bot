@@ -22,9 +22,8 @@ function Setup({ news }) {
       <p>News is off. To turn it on, add these to your .env file and restart:</p>
       <pre className="snippet">{`NEWS_ENABLED=true
 ANTHROPIC_API_KEY=...        # scores each headline with Claude
-ALPACA_API_KEY=...           # stock news (the same keys as for stock prices)
+ALPACA_API_KEY=...           # stock and crypto news (the same keys as for stock prices)
 ALPACA_SECRET_KEY=...
-CRYPTOPANIC_TOKEN=...        # crypto news
 NEWS_FILTER=true             # optional: block buys on bad news`}</pre>
       {news?.demo === false && <p className="group__hint">In demo mode, NEWS_ENABLED=true shows made-up headlines without any keys.</p>}
     </div>
@@ -53,12 +52,11 @@ export default function NewsPanel({ symbols, busy, now, onFilter, onLimits }) {
   const headlines = only ? news.headlines.filter((h) => h.scores[only] !== undefined) : news.headlines
   const problems = [
     news.sources.alpaca.error && `Stock news: ${news.sources.alpaca.error.message}`,
-    news.sources.cryptopanic.error && `Crypto news: ${news.sources.cryptopanic.error.message}`,
+    news.sources.alpacaCrypto?.error && `Crypto news: ${news.sources.alpacaCrypto.error.message}`,
     news.scorer.error && `Scoring: ${news.scorer.error.message}`,
   ].filter(Boolean)
   const missing = [
-    !news.demo && rows.some((a) => typeOf[a.id] === 'stock') && !news.sources.alpaca.configured && 'ALPACA_API_KEY and ALPACA_SECRET_KEY for stock news',
-    !news.demo && rows.some((a) => typeOf[a.id] === 'crypto') && !news.sources.cryptopanic.configured && 'CRYPTOPANIC_TOKEN for crypto news',
+    !news.demo && rows.some((a) => typeOf[a.id] === 'stock' || typeOf[a.id] === 'crypto') && !news.sources.alpaca.configured && 'ALPACA_API_KEY and ALPACA_SECRET_KEY for stock and crypto news',
     !news.demo && !news.scorer.configured && 'ANTHROPIC_API_KEY to score headlines',
   ].filter(Boolean)
 

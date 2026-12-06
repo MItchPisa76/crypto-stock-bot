@@ -140,8 +140,7 @@ At the end of each day (default 23:55) the bot sends one summary by email and/or
 The bot can read headlines for each asset, score them with Claude, and block **buys** (never sells) when the news is bad.
 
 - **Sources:**
-  - Stocks: Alpaca news, with the same `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` used for prices.
-  - Crypto: CryptoPanic (`CRYPTOPANIC_TOKEN`, from a free developer account).
+  - Stocks and crypto: Alpaca news (crypto as `BTCUSD`), with the same `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` used for stock prices. A free Alpaca account is enough, even if you only trade crypto.
   - Forex: no news.
 - **Scoring:** Claude (`ANTHROPIC_API_KEY`; model `NEWS_MODEL`, default `claude-opus-5-5` at `NEWS_EFFORT=low`) scores each headline once per asset:
   - sentiment from −1 to +1 for that asset;

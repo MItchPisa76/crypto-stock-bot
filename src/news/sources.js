@@ -1,10 +1,9 @@
 /**
  * Headline sources. Each returns raw items:
  *   { source, sourceId, keys: ['AAPL'] | ['BTC'], headline, summary, url, publisher, publishedAt (ms) }
- * `keys` are news keys: the stock symbol, or the base coin of a crypto pair. Forex has no news source.
+ * `keys` are news keys: the stock symbol, or the base coin of a crypto pair. Alpaca's news API covers both
+ * (crypto as BTCUSD), with the same keys as Alpaca prices. Forex has no news source.
  */
-
-const CRYPTO_QUOTES = /(USDT|USDC|USD|EUR|BUSD)$/;
 
 /** News key of an asset: AAPL for alpaca:AAPL, BTC for binance:BTC/USDT, null for forex. */
 export function newsKey(asset) {
@@ -49,38 +48,6 @@ export async function fetchAlpacaNews({ keys, type = 'stock', start, end, limit 
     }
     token = body.next_page_token;
     if (!token) break;
-  }
-  return out;
-}
-
-/**
- * CryptoPanic posts for coins (BTC, ETH...). The free developer API returns recent posts only.
- * Parsed defensively: v2 developer API fields, with v1 names as fallbacks.
- */
-export async function fetchCryptoPanicNews({ keys, opts, fetchFn = fetch }) {
-  if (!opts.cryptopanicToken) throw new Error('CryptoPanic needs CRYPTOPANIC_TOKEN');
-  const wanted = new Set(keys);
-  const q = new URLSearchParams({ auth_token: opts.cryptopanicToken, currencies: keys.join(','), kind: 'news', public: 'true' });
-  const res = await fetchFn(`${opts.cryptopanicApi}?${q}`, { headers: { accept: 'application/json' } });
-  if (!res.ok) throw new Error(`CryptoPanic answered ${res.status}${res.status === 401 || res.status === 403 ? ' (check CRYPTOPANIC_TOKEN)' : ''}`);
-  const body = await res.json();
-  const out = [];
-  for (const p of body.results || []) {
-    const coins = (p.instruments || p.currencies || []).map(c => String(c.code || c.symbol || '').toUpperCase().replace(CRYPTO_QUOTES, ''));
-    const itemKeys = coins.filter(c => wanted.has(c));
-    const publishedAt = toMs(p.published_at ?? p.created_at);
-    const headline = p.title || p.headline;
-    if (!itemKeys.length || publishedAt === null || !headline) continue;
-    out.push({
-      source: 'cryptopanic',
-      sourceId: String(p.id ?? p.slug ?? headline),
-      keys: [...new Set(itemKeys)],
-      headline: String(headline),
-      summary: String(p.description || ''),
-      url: p.original_url || p.url || '',
-      publisher: p.source?.title || p.source?.domain || '',
-      publishedAt,
-    });
   }
   return out;
 }
