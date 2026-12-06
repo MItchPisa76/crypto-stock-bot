@@ -229,6 +229,16 @@ app.post('/api/telegram/test', requireToken, async (req, res) => {
   }
 });
 
+// Connection status per server (exchanges, brokers, alerts); POST /check pings each venue now
+app.get('/api/connections', (req, res) => res.json(trader.getConnections()));
+app.post('/api/connections/check', requireToken, async (req, res) => {
+  try {
+    res.json({ success: true, ...(await trader.checkConnections()) });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
 app.get('/api/trades', (req, res) => res.json(trader.getTrades()));
 
 // Real money, per asset: {"id": "binance:BTC/USDT", "on": true, "confirm": "binance:BTC/USDT"}

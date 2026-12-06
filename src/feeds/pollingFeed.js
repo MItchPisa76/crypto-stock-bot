@@ -31,6 +31,8 @@ export class PollingFeed {
     this.isAlive = false;
     this.errors = 0;
     this.lastOpenSeenAt = 0; // stocks: when the market was last seen open
+    this.lastError = null; // { message, time }
+    this.marketClosed = false;
   }
 
   onKline(cb) { this.klineCallbacks.push(cb); }
@@ -58,6 +60,10 @@ export class PollingFeed {
       lastCandleAt: this.lastCandleAt,
       uptimeSeconds: this.connectedAt ? Math.floor((Date.now() - this.connectedAt) / 1000) : 0,
       reconnectAttempts: this.errors,
+      kind: 'polling',
+      intervalMs: this.intervalMs,
+      lastError: this.lastError,
+      marketClosed: this.marketClosed,
     };
   }
 
@@ -98,6 +104,7 @@ export class PollingFeed {
     try {
       const active = await this.#isActive();
       const wasDown = !this.isAlive && this.lastMessageAt !== null;
+      this.marketClosed = !active;
       if (!active) {
         this.isAlive = true; // market closed: nothing to do, but the feed is healthy
         this.lastMessageAt = Date.now();
@@ -113,6 +120,7 @@ export class PollingFeed {
       const forming = all.find(c => c.timestamp + this.tfMs > Date.now());
       this.isAlive = true;
       this.errors = 0;
+      this.lastError = null;
       this.lastMessageAt = Date.now();
       if (wasDown) this.reconnectCallbacks.forEach(cb => { try { cb(); } catch { /* ignore */ } });
 
@@ -134,6 +142,7 @@ export class PollingFeed {
     } catch (err) {
       this.errors++;
       this.isAlive = false;
+      this.lastError = { message: err.message, time: Date.now() };
       if (this.errors === 1 || this.errors % 10 === 0) {
         logger.error(`[FEED ${this.symbolName}] poll failed (${this.errors}x): ${err.message}`);
       }

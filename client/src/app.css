@@ -257,3 +257,29 @@ table.pick tr.muted td { color: var(--ink-2); }
 .choice--off { opacity: .55; }
 .choice + .group__hint { margin-top: 10px; }
 .snippet { margin: 0; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel-2); font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
+
+/* connections */
+.dot--idle { background: var(--ink-3); }
+.conns { display: grid; gap: 18px; }
+.conns__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.conns__group .group__title { margin: 0 0 8px; }
+.conns__group .group__hint { margin: 8px 0 0; }
+.conn__list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; background: var(--panel); }
+.conn { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: start; padding: 12px 14px; }
+.conn + .conn { border-top: 1px solid var(--rule); }
+.conn > .dot { margin-top: 6px; width: 10px; height: 10px; }
+.conn__title { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.conn__title span { color: var(--ink-2); font-size: 13px; }
+.conn__how { color: var(--ink-2); font-size: 13px; margin-top: 2px; }
+.conn__assets { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.conn__assets .chip { display: inline-flex; align-items: center; gap: 6px; }
+.conn__error { font-size: 13px; margin-top: 6px; overflow-wrap: anywhere; }
+.conn__side { display: grid; justify-items: end; gap: 2px; text-align: right; }
+.conn__state { font-weight: 600; font-size: 14px; }
+.conn--down .conn__state { color: var(--loss); }
+.conn--slow .conn__state { color: var(--slow); }
+.conn--off .conn__state, .conn--stopped .conn__state, .conn--closed .conn__state { color: var(--ink-2); }
+.conn__check { color: var(--ink-2); font-size: 12.5px; }
+.pill--btn { cursor: pointer; font: inherit; }
+.pill--btn:hover { border-color: var(--ink-2); }
+@media (max-width: 640px) { .conn { grid-template-columns: auto 1fr; } .conn__side { grid-column: 2; justify-items: start; text-align: left; } }

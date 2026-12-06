@@ -14,6 +14,7 @@ import { LiveDesk } from './live/liveDesk.js';
 import { EmailNotifier } from './notify/email.js';
 import { TelegramNotifier } from './notify/telegram.js';
 import { timeframeToMs } from './utils/time.js';
+import { summarizeConnections } from './connections.js';
 
 const MAX_HISTORY = 200;
 
@@ -70,6 +71,8 @@ export class Trader {
     this.pendingSeq = 0;
     this.listeners = [];
     this.equityHistory = [];
+    this.connChecks = {}; // venue -> { ok, ms, error, at } from "Check now"
+    this.checking = null;
 
     this.lastEmitAt = 0;
     this.emitTimer = null;
@@ -757,6 +760,64 @@ export class Trader {
     this.#emit();
   }
 
+  // ---------- connections ----------
+
+  /** Connection status per server: market data per venue, real-money orders, alert channels. */
+  getConnections() {
+    const live = {};
+    const ls = this.live.status();
+    for (const id of ls.assets) {
+      const venue = id.split(':')[0];
+      if (!live[venue]) live[venue] = { assets: [], errors: {}, sandbox: ls.sandbox, error: null };
+      live[venue].assets.push(id);
+      if (ls.errors[id]) { live[venue].errors[id] = ls.errors[id]; live[venue].error = ls.errors[id].message; }
+    }
+    return summarizeConnections({
+      feeds: this.symbols.map(id => {
+        const s = this.state[id];
+        return { id, venue: s.asset.venue, type: s.asset.type, stream: s.asset.type === 'crypto' && s.asset.venue === 'binance', health: s.feed ? s.feed.getHealth() : null, error: s.error };
+      }),
+      running: this.running,
+      demo: this.demo,
+      checks: this.connChecks,
+      live,
+      alerts: { email: this.notifier.status(), telegram: this.telegram.status() },
+      binanceTestnet: !!config.crypto.testnet,
+    });
+  }
+
+  /**
+   * "Check now": ask each venue once for its latest candles (the same request the bot uses) and time it.
+   * Works while the bot is stopped. One check at a time; each venue gives up after `timeoutMs`.
+   */
+  checkConnections({ timeoutMs = 10_000 } = {}) {
+    if (this.checking) return this.checking;
+    const venues = new Map();
+    for (const id of this.symbols) {
+      const s = this.state[id];
+      if (!venues.has(s.asset.venue)) venues.set(s.asset.venue, s);
+    }
+    const one = async (venue, s) => {
+      const t0 = Date.now();
+      try {
+        if (!this.demo) { // demo prices are made up here: nothing to reach
+          let timer;
+          await Promise.race([
+            fetchClosedCandles(s.asset, s.timeframe, { limit: 2, includeForming: true }),
+            new Promise((_, rej) => { timer = setTimeout(() => rej(new Error(`no answer within ${timeoutMs / 1000} seconds`)), timeoutMs); }),
+          ]).finally(() => clearTimeout(timer));
+        }
+        this.connChecks[venue] = { ok: true, ms: this.demo ? null : Date.now() - t0, error: null, at: Date.now() };
+      } catch (err) {
+        this.connChecks[venue] = { ok: false, ms: Date.now() - t0, error: err.message, at: Date.now() };
+      }
+    };
+    this.checking = Promise.all([...venues].map(([v, s]) => one(v, s)))
+      .then(() => { this.#emit(); return this.getConnections(); })
+      .finally(() => { this.checking = null; });
+    return this.checking;
+  }
+
   // ---------- status ----------
 
   getStatus(primary) {
@@ -792,6 +853,7 @@ export class Trader {
       demo: this.demo,
       email: this.notifier.status(),
       telegram: this.telegram.status(),
+      connections: this.getConnections(),
       refreshSeconds: settings.refreshSeconds,
       refreshOptions: settings.refreshOptions,
       timeframeOptions: settings.timeframeOptions[st.asset.type] || settings.timeframeOptions.crypto,
