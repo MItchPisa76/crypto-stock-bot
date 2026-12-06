@@ -281,7 +281,7 @@ function TelegramAlerts({ telegram, busy, onTelegram, onTelegramConnect, onTeleg
       <AlertFooter prefs={telegram} what="messages" grouping="Alerts a few seconds apart arrive in one message," />
       {telegram.commands?.enabled && (
         <p className="group__hint">
-          You can also control the bot from this chat: /list, /info BTC, /stop BTC, /stop-all, /mode, /settings. Send /help for the list.
+          You can also control the bot from this chat: /list shows every asset, then /info BTC, /stop BTC, /stop_all, /mode and /settings. Send /help for the list.
           Messages from other chats are ignored.
         </p>
       )}
