@@ -111,6 +111,7 @@ export function validateValue(f, value) {
   if (!VALUE_RX.test(v)) throw new Error('The value contains line breaks or control characters');
   if (f.kind === 'choice' && !f.choices.includes(v)) throw new Error(`Choose one of: ${f.choices.join(', ')}`);
   if (f.kind === 'number' && !(Number.isInteger(Number(v)) && Number(v) > 0 && Number(v) < 65536)) throw new Error('Enter a whole number');
+  if (f.kind === 'decimal' && !(/^\d{1,6}(\.\d{1,8})?$/.test(v) && Number(v) >= 0)) throw new Error('Enter a number such as 0.0025');
   return v;
 }
 
@@ -141,6 +142,7 @@ export function servicesView() {
   return allServices().map(s => ({
     id: s.id, group: s.group || null, name: s.name, about: s.about, test: !!s.test, platform: s.platform || null,
     warning: s.warning || null,
+    oauth: typeof s.oauth === 'function' ? s.oauth() : null, // login status only, never a token
     fields: s.fields.map(fieldView),
   }));
 }

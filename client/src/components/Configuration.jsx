@@ -26,7 +26,7 @@ function Field({ f, locked, onSave, onRemove }) {
         {shown && <code className="cfg__value">{shown}</code>}
       </div>
       <div className="cfg__hint">
-        {f.hint} <a href={f.link} target="_blank" rel="noreferrer noopener">Where do I get this?</a>
+        {f.hint}{f.link && <> <a href={f.link} target="_blank" rel="noreferrer noopener">Where do I get this?</a></>}
         {f.apply === 'restart' && <span> Takes effect after a restart.</span>}
       </div>
       {editing || !f.set ? (
@@ -39,7 +39,7 @@ function Field({ f, locked, onSave, onRemove }) {
           ) : (
             <input
               id={id}
-              type={f.secret ? 'password' : f.kind === 'number' ? 'number' : 'text'}
+              type={f.secret ? 'password' : f.kind === 'number' || f.kind === 'decimal' ? 'number' : 'text'}
               value={value}
               onChange={(e) => setValue(e.target.value)}
               autoComplete="off"
@@ -98,7 +98,26 @@ function PlatformSwitch({ name, p, onSwitch }) {
   )
 }
 
-function ServiceCard({ s, locked, picker, onSave, onRemove, onTest, onSwitch, test }) {
+/** Broker logins in the browser (Saxo): the redirect address to register, and Log in / Log out per environment. */
+function Logins({ s, locked, demo, onLogin, onLogout }) {
+  const { redirectUri, logins } = s.oauth
+  return (
+    <div className="cfg__logins">
+      <div className="cfg__hint">Redirect address to enter in the app on the developer portal: <code>{redirectUri}</code></div>
+      {Object.entries(logins).map(([env, l]) => (
+        <div className="cfg__login" key={env}>
+          <span>{s.name} {l.label}</span>
+          <span className={`chip ${l.loggedIn ? 'chip--gain' : 'chip--warn'}`}>{l.loggedIn ? 'Logged in' : 'Not logged in'}</span>
+          {l.loggedIn
+            ? <button className="btn btn--small" onClick={() => onLogout(s.id, env)}>Log out</button>
+            : <button className="btn btn--small" disabled={locked || demo || !l.appKeys} title={!l.appKeys ? 'Save the app key and secret first' : undefined} onClick={() => onLogin(s.id, env)}>Log in to {l.label}</button>}
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function ServiceCard({ s, locked, demo, picker, onSave, onRemove, onTest, onSwitch, onLogin, onLogout, test }) {
   return (
     <section className="cfg__card" aria-labelledby={`svc-${s.id}`}>
       <div className="cfg__head">
@@ -109,6 +128,7 @@ function ServiceCard({ s, locked, picker, onSave, onRemove, onTest, onSwitch, te
       {s.warning && <p className="cfg__warning" role="note">{s.warning}</p>}
       {s.platform && <PlatformSwitch name={s.name.replace(/ \(.*\)$/, '')} p={s.platform} onSwitch={(on, confirm) => onSwitch(s.platform.venue, on, confirm)} />}
       {s.fields.map((f) => <Field key={f.env} f={f} locked={locked} onSave={onSave} onRemove={onRemove} />)}
+      {s.oauth && <Logins s={s} locked={locked} demo={demo} onLogin={onLogin} onLogout={onLogout} />}
       {s.test && (
         <div className="cfg__test">
           <button className="btn btn--small" disabled={test?.busy} onClick={() => onTest(s.id)}>{test?.busy ? 'Testing…' : 'Test connection'}</button>
@@ -197,6 +217,16 @@ export default function Configuration({ onToast }) {
       await load()
     } catch (e) { toast(e.message, true) }
   }
+  const login = async (id, env) => {
+    try {
+      const r = await api.post(`/api/oauth/${id}/login`, { env })
+      if (!/^https:\/\//.test(r.url)) throw new Error('Unexpected login address')
+      window.location.assign(r.url) // the broker's login page; it sends the browser back to the redirect address
+    } catch (e) { toast(e.message, true) }
+  }
+  const logout = async (id, env) => {
+    try { await api.post(`/api/oauth/${id}/logout`, { env }); toast('Logged out'); await load() } catch (e) { toast(e.message, true) }
+  }
   const doExport = async () => {
     try {
       const r = await api.post('/api/secrets/export', { confirm: typed })
@@ -209,7 +239,7 @@ export default function Configuration({ onToast }) {
   const others = data.services.filter((s) => s.group !== 'crypto')
   const chosen = crypto.find((s) => s.id === exchange) || crypto[0]
   const card = (s, picker) => (
-    <ServiceCard key={s.id} s={s} locked={locked} picker={picker} test={tests[s.id]} onSave={save} onRemove={remove} onTest={test} onSwitch={switchPlatform} />
+    <ServiceCard key={s.id} s={s} locked={locked} demo={data.demo} picker={picker} test={tests[s.id]} onSave={save} onRemove={remove} onTest={test} onSwitch={switchPlatform} onLogin={login} onLogout={logout} />
   )
 
   return (

@@ -342,6 +342,9 @@ table.pick tr.muted td { color: var(--ink-2); }
 .cfg__edit { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
 .cfg__edit input, .cfg__edit select { flex: 1 1 180px; min-width: 0; }
 .cfg__test { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.cfg__logins { display: grid; gap: 8px; border-top: 1px solid var(--rule); padding-top: 10px; font-size: 13px; }
+.cfg__logins code { overflow-wrap: anywhere; }
+.cfg__login { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .cfg__warning { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-size: 13.5px; }
 .cfg__platform { display: grid; gap: 6px; padding: 10px; border-radius: 10px; background: var(--panel-2); }
 .cfg__platform--real { outline: 2px solid var(--loss); }

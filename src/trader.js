@@ -394,7 +394,7 @@ export class Trader {
     const broker = getVenue(asset.venue);
     if (!broker) return;
     if (!asset.currency) {
-      const info = this.demo ? { currency: broker.demo?.currency || 'USD' } : await broker.instrument(asset);
+      const info = this.demo ? { currency: broker.demo?.search?.find(r => r.spec.toLowerCase() === asset.id.toLowerCase())?.currency || broker.demo?.currency || 'USD' } : await broker.instrument(asset);
       if (/^[A-Z]{3}$/.test(String(info?.currency))) {
         asset.currency = info.currency;
         registerCurrency(asset.id, asset.currency);

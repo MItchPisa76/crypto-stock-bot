@@ -3,5 +3,6 @@
  * Configuration tab). Imported by assets.js, so every venue is known before an asset id is parsed.
  */
 import './ibkr/index.js';
+import './saxo/index.js';
 
 export { getVenue, brokerVenues } from './registry.js';

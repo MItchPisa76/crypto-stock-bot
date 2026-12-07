@@ -7,6 +7,7 @@ import {
 } from './index.js';
 import { testService } from './testers.js';
 import { MIN_PASSWORD } from './store.js';
+import { getVenue } from '../brokers/index.js';
 
 const LOOPBACK = ['127.0.0.1', 'localhost', '::1'];
 export const isLoopback = (host) => LOOPBACK.includes(String(host || '').toLowerCase());
@@ -184,6 +185,49 @@ export function secretsRouter({ trader, testers, host = config.server.host, allo
       trader.setVenueLive(venue, on, req.body?.confirm);
       res.json({ success: true, platform: platformView(venue) });
     } catch (err) { fail(res, err); }
+  });
+
+  // Broker logins in the browser (OAuth code grant, Saxo). Tokens go straight into the encrypted file.
+  const oauthOf = (id) => getVenue(id)?.oauth || null;
+  const oauthGuard = [originCheck(allowedOrigins), requireToken, writeLimit, notRemote];
+  r.post('/oauth/:id/login', ...oauthGuard, (req, res) => {
+    try {
+      const o = oauthOf(req.params.id);
+      const e = String(req.body?.env || '');
+      if (!o || !o.envs.includes(e)) throw new Error('Unknown login');
+      if (demo) throw new Error('Demo mode: there is no real login');
+      res.json({ success: true, url: o.login(e) });
+    } catch (err) { fail(res, err); }
+  });
+  r.post('/oauth/:id/logout', ...oauthGuard, (req, res) => {
+    try {
+      const o = oauthOf(req.params.id);
+      const e = String(req.body?.env || '');
+      if (!o || !o.envs.includes(e)) throw new Error('Unknown login');
+      o.logout(e);
+      logger.info(`Configuration: ${req.params.id} ${e} login removed`);
+      res.json({ success: true });
+    } catch (err) { fail(res, err); }
+  });
+  // The broker sends the browser here; no token or origin to check on a redirect, so the one-time random `state` is the check.
+  const callbackLimit = rateLimit({ max: 10, now });
+  const page = (ok, text) => `<!doctype html><meta charset="utf-8"><title>Login</title><body style="font-family:sans-serif;max-width:32rem;margin:3rem auto">`
+    + `<h1 style="font-size:1.3rem">${ok ? 'Logged in' : 'Login failed'}</h1><p>${text}</p><p><a href="/">Back to the dashboard</a></p></body>`;
+  const esc = (t) => String(t).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  r.get('/oauth/:id/callback', callbackLimit, async (req, res) => {
+    res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer').type('html');
+    const o = oauthOf(req.params.id);
+    if (!o) return res.status(404).send(page(false, 'Unknown login.'));
+    if (req.query.error) return res.status(400).send(page(false, 'The login was cancelled or refused. Start it again on the Configuration tab.'));
+    try {
+      const e = await o.callback({ code: req.query.code, state: req.query.state });
+      logger.info(`Configuration: ${req.params.id} ${e} login saved`);
+      onApplied([]);
+      res.send(page(true, `The ${esc(o.label?.(e) || e)} login is saved (encrypted). You can close this tab.`));
+    } catch (err) {
+      logger.warn(`Configuration: ${req.params.id} login failed: ${err.message}`);
+      res.status(400).send(page(false, esc(err.message)));
+    }
   });
 
   return {

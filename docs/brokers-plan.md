@@ -148,6 +148,13 @@ Verified (https://www.developer.saxo/openapi/learn/...):
 - Amount is in shares for stocks (`AmountType` CurrencyAmount is "only supported on MutualFunds"),
   so Saxo buys whole shares. Fractional trading (`FractionalOrderEnabled`) is cut from scope.
 - Streaming is not used at first: prices are polled within the limits above.
+- Paper fees: Saxo's commission and currency conversion prices depend on the account tier and market and
+  were not verified from a Saxo price page, so they are settings (`SAXO_COMMISSION_PCT` 0.0008,
+  `SAXO_COMMISSION_MIN` 2, `SAXO_FX_FEE_PCT` 0.0025), shown as estimates. Real orders record the
+  `Cost.Commission` of the precheck. **UNVERIFIED defaults.**
+- Login routes: `POST /api/oauth/saxo/login` (token, Origin, rate limit) returns the authorize address;
+  `GET /api/oauth/saxo/callback` checks the one-time `state` (10 minutes), stores the tokens encrypted
+  and shows a plain page without them; `POST /api/oauth/saxo/logout`.
 - Tokens are kept only in the encrypted secrets file, refreshed 60 s before expiry with one
   refresh at a time; a failed refresh asks for a new login in the Configuration tab.
 
