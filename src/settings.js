@@ -1,5 +1,6 @@
 import config from './config.js';
 import { STRATEGY_NAMES } from './strategy/index.js';
+import { normalizeRules, rulesFor, RULE_NAMES } from './calendar/rules.js';
 
 const BEHAVIORS = ['auto', 'approve', 'signals'];
 const EMAIL_EVENTS = ['signal', 'approval', 'trade'];
@@ -49,6 +50,7 @@ const settings = {
   telegram: { on: config.telegram.on, events: EMAIL_EVENTS.filter(e => config.telegram.events.includes(e)), chatId: null, daily: config.daily.on },
   daily: { time: config.daily.time }, // end-of-day summary time (HH:MM in DAILY_SUMMARY_TZ)
   news: { filter: config.news.filter, minScore: config.news.minScore, highRiskHours: config.news.highRiskHours, scorer: config.news.scorer },
+  calendar: { global: normalizeRules({}), assets: {} }, // calendar and event rules (all off by default)
 };
 
 // news filter values that can be changed in the dashboard
@@ -70,6 +72,7 @@ export function getSettings() {
     daily: { ...settings.daily },
     news: { ...settings.news },
     newsLimits: NEWS_LIMITS,
+    calendar: copyCalendar(),
     emailEvents: EMAIL_EVENTS,
     leverageCeiling: config.risk.leverageCeiling,
     behaviors: BEHAVIORS,
@@ -170,6 +173,28 @@ export function updateSettings(patch = {}) {
       settings.news[key] = v;
     }
   }
+  if (patch.calendar !== undefined) {
+    const c = patch.calendar;
+    if (c === null || typeof c !== 'object') throw new Error('calendar must be an object');
+    // check everything first, then apply: a bad rule changes nothing
+    const global = c.global !== undefined ? normalizeRules(c.global || {}) : null;
+    const assets = {};
+    if (c.assets !== undefined) {
+      if (c.assets === null || typeof c.assets !== 'object') throw new Error('calendar.assets must be an object');
+      for (const [id, r] of Object.entries(c.assets)) {
+        if (!/^[\w.-]+:[\w./@:-]+$/.test(id)) throw new Error(`calendar.assets: "${String(id).slice(0, 40)}" is not an asset id`);
+        if (r === null) { assets[id] = null; continue; }
+        if (typeof r !== 'object') throw new Error('calendar.assets values must be objects');
+        const full = normalizeRules(r); // keep only the rules this asset sets; the rest follow the global ones
+        assets[id] = Object.fromEntries(RULE_NAMES.filter(n => r[n] !== undefined).map(n => [n, full[n]]));
+      }
+    }
+    if (global) settings.calendar.global = global;
+    for (const [id, r] of Object.entries(assets)) {
+      if (r === null) delete settings.calendar.assets[id];
+      else settings.calendar.assets[id] = r;
+    }
+  }
   if (patch.risk !== undefined) {
     if (patch.risk === null || typeof patch.risk !== 'object') throw new Error('risk must be an object');
     for (const [key, value] of Object.entries(patch.risk)) {
@@ -186,7 +211,7 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events] }, daily: { ...settings.daily }, news: { ...settings.news } };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events] }, daily: { ...settings.daily }, news: { ...settings.news }, calendar: copyCalendar() };
 }
 
 /** Re-apply saved settings; anything no longer valid (e.g. a lower leverage ceiling) is clamped or dropped. */
@@ -205,7 +230,18 @@ export function restoreSettings(s = {}) {
     if (ch === 'telegram' && e.chatId) tryApply({ telegram: { chatId: e.chatId } });
   }
   if (s.daily?.time) tryApply({ daily: { time: s.daily.time } });
+  if (s.calendar?.global) tryApply({ calendar: { global: s.calendar.global } });
+  for (const [id, r] of Object.entries(s.calendar?.assets || {})) tryApply({ calendar: { assets: { [id]: r } } });
   if (s.news) tryApply({ news: { filter: s.news.filter, minScore: s.news.minScore, highRiskHours: s.news.highRiskHours, ...(s.news.scorer ? { scorer: s.news.scorer } : {}) } });
+}
+
+function copyCalendar() {
+  return JSON.parse(JSON.stringify(settings.calendar));
+}
+
+/** Calendar rules for one asset: the global rules, with this asset's own rules replacing them where set. */
+export function getCalendarRules(id) {
+  return rulesFor(settings.calendar, id);
 }
 
 export { settings };

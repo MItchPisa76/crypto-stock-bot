@@ -14,6 +14,11 @@ import { printCompare, printMetrics, printNewsComparison, printRanking, printWal
 import { loadNewsFile, downloadNewsHistory } from './news/history.js';
 import { newsKey } from './news/sources.js';
 import { makeScorers, pickScorer, SCORER_CHOICES } from './news/scorer.js';
+import { filterPresets, filterStudy, filterWalkForward, poolStudies, seasonality, walkWindows } from './calendar/study.js';
+import { printFilterStudy, printFilterWalkForward, printPooled, printSeasonality } from './calendar/report.js';
+import { loadEventFile, loadEventFolder } from './events/index.js';
+import { STRATEGY_NAMES } from './strategy/index.js';
+import path from 'path';
 
 const HELP = `
 Usage: npm run backtest -- [options]
@@ -50,6 +55,19 @@ News filter (runs with and without it, side by side; with --walkforward per test
   --news-scorer <s>        auto (Claude if ANTHROPIC_API_KEY is set), claude or keywords (built-in rules, free); default NEWS_SCORER
   --news-min-score <x>     block buys below this score (default NEWS_MIN_SCORE)
   --news-high-risk-hours <n>  block buys this close to a high-risk event (default NEWS_HIGH_RISK_HOURS)
+
+Calendar and event filters (each strategy with and without each filter, fees and slippage included):
+  --filters                side by side per asset, a significance check (helps / no clear effect / hurts),
+                           the overall verdict over all assets, and walk-forward out-of-sample numbers
+  --filter-walkforward     only the walk-forward part (filter chosen on a training window, measured on the next)
+  --calendar-report        average return and volatility by weekday, hour, month end, holidays and events
+  --assets <a,b,c>         several assets (default: --asset); history is at least 1h candles, --days 730 or more
+  --strategies <a,b|all>   strategies to test (default: each asset's own)
+  --only <id,id>           only these filters (ids: no-weekend, no-monday, no-friday, no-night, tom-only, no-tom,
+                           first-2h, no-pre-holiday, no-half-day, no-macro, no-earnings)
+  --events <file|folder>   past economic and earnings events (CSV / ICS); default data/events when it exists.
+                           Periods the files do not cover are reported as missing, never skipped silently.
+  --tz <zone>              your time zone for the weekday / hour rules (default TIMEZONE)
 `;
 
 function parseArgs(argv) {
@@ -103,6 +121,7 @@ async function main() {
   if (args.help) return console.log(HELP);
   logger.silent = true; // we print our own output
   config.crypto.testnet = false; // history must come from the real market, not the Binance testnet
+  if (args.filters || args['filter-walkforward'] || args['calendar-report']) return calendarModes(args);
 
   const asset = parseAsset(args.asset || config.assets[0]);
   const params = getAssetParams(asset);
@@ -227,6 +246,52 @@ async function main() {
     fs.writeFileSync(args.json, JSON.stringify(saved, null, 2));
     console.log(`Saved ${args.json}`);
   }
+}
+
+/** --filters / --filter-walkforward / --calendar-report over one or more assets. */
+async function calendarModes(args) {
+  const ids = String(args.assets || args.asset || config.assets[0]).split(',').map(x => x.trim()).filter(Boolean);
+  const days = numArg(args.days) || 730;
+  const tz = args.tz || config.timezone;
+  const evPath = typeof args.events === 'string' ? args.events : (fs.existsSync(path.resolve('data/events')) ? path.resolve('data/events') : null);
+  const events = evPath ? (fs.statSync(evPath).isDirectory() ? loadEventFolder(evPath) : loadEventFile(evPath)) : null;
+  if (events) {
+    const s = events.summary();
+    console.log(`Events: ${s.macro} economic events (${s.macroCovers.map(c => `${c.from} -> ${c.to}`).join(', ') || 'no period covered'}); earnings for ${Object.keys(s.earnings).join(', ') || 'no stock'}`);
+    s.problems.forEach(p => console.log(`! ${p}`));
+  } else console.log('Events: none loaded (--events <file>): the economic and earnings filters are left out');
+  console.log(`Your time zone: ${tz}`);
+  const studies = [];
+  for (const id of ids) {
+    const asset = parseAsset(id);
+    const params = getAssetParams(asset);
+    let timeframe = args.tf || params.timeframe;
+    if (!args.tf && timeframeToMs(timeframe) < timeframeToMs('1h')) timeframe = '1h'; // years of history fit in the cache
+    let candles = await loadData(args, asset, timeframe, days);
+    if (!args.csv && !args.synthetic) candles = candles.filter(c => c.timestamp >= Date.now() - days * DAY);
+    if (candles.length < 200) { console.log(`\n! ${asset.id}: only ${candles.length} candles, skipped`); continue; }
+    const years = (candles[candles.length - 1].timestamp - candles[0].timestamp) / (365.25 * DAY);
+    console.log(`\n${asset.id} ${timeframe} | ${candles.length} candles | ${years.toFixed(1)} years${years < 1.9 ? ' | ! less than 2 years: calendar effects are hard to judge' : ''}`);
+    if (args['calendar-report']) { printSeasonality(seasonality(candles, { asset, tz, events, timeframeMs: timeframeToMs(timeframe) })); continue; }
+    const risk = { ...params.risk };
+    if (args.fee !== undefined) risk.feePct = numArg(args.fee);
+    if (args.slippage !== undefined) risk.slippagePct = numArg(args.slippage);
+    console.log(`Fees ${(risk.feePct * 100).toFixed(3)}% + slippage ${(risk.slippagePct * 100).toFixed(3)}% per fill`);
+    const baseOpts = { strategy: params.strategy, risk, timeframe, symbol: asset.symbol, assetType: asset.type, leverage: 1, startingEquity: numArg(args.equity) || 10_000 };
+    const strategies = !args.strategies ? [params.strategy.name] : args.strategies === 'all' ? STRATEGY_NAMES : String(args.strategies).split(',').map(x => x.trim());
+    for (const n of strategies) if (!STRATEGY_NAMES.includes(n)) throw new Error(`Unknown strategy ${n}: use ${STRATEGY_NAMES.join(', ')} or all`);
+    let filters = filterPresets(asset.type, { events });
+    if (args.only) { const want = String(args.only).split(','); filters = filters.filter(f => want.includes(f.id)); }
+    if (!filters.length) throw new Error('No filter left to test (check --only)');
+    const study = filterStudy({ candles, asset, baseOpts, strategies, filters, events, tz });
+    if (!args['filter-walkforward']) printFilterStudy(study);
+    const { trainBars, testBars } = walkWindows(candles.length);
+    for (const name of strategies) {
+      printFilterWalkForward(filterWalkForward({ candles, asset, baseOpts: { ...baseOpts, strategy: { ...params.strategy, name } }, filters, events, tz, trainBars, testBars, runs: study.runs[name] }));
+    }
+    studies.push(study);
+  }
+  if (studies.length && !args['filter-walkforward']) printPooled(poolStudies(studies));
 }
 
 main().catch((err) => {
