@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LIGHTNING_DEFAULTS, RINGS, flashLevel, normalizeLightning, point, radiusFor, trendOf, zoneOf } from '../orbit.js'
+import { LIGHTNING_DEFAULTS, RINGS, flashLevel, normalizeLightning, point, radiusFor, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces } from '../orbit.js'
 import { useLocalState } from '../hooks.js'
 import { pct, priceIn, splitId } from '../format.js'
 
@@ -74,6 +74,33 @@ function Lightning({ x, y, flash, still, size = 1, prefs = LIGHTNING_DEFAULTS })
   )
 }
 
+/** The trails: the real path of each position over the last `lengthMs`, recorded as the view draws. */
+function useTrails(points, t, lengthMs) {
+  const trails = useRef({})
+  const out = {}
+  for (const [id, q] of Object.entries(points)) {
+    const list = trails.current[id] || []
+    out[id] = lengthMs > 0 ? addTrailPoint(list, { t, x: q.x, y: q.y }, lengthMs) : []
+  }
+  trails.current = out // closed positions drop their trail
+  return out
+}
+
+function TrailPanel({ prefs, onChange }) {
+  return (
+    <details className="orbit__custom">
+      <summary>Trail: {prefs.length ? `${prefs.length}°` : 'off'}</summary>
+      <div className="orbit__customgrid">
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>Length
+          <input type="range" min="0" max={TRAIL_MAX} step="15" value={prefs.length} onChange={(e) => onChange({ length: Number(e.target.value) })} aria-label="Trail length in degrees of the orbit" />
+          <span>{prefs.length ? `${prefs.length}° of the orbit (${Math.round(trailMs(prefs.length, TURN_MS) / 1000)} s)` : 'Off'}</span>
+        </label>
+        <div><button type="button" className="btn btn--small btn--quiet" onClick={() => onChange({ length: 90 })}>Back to default</button></div>
+      </div>
+    </details>
+  )
+}
+
 /** "Lightning" panel: your own colors, shape, size and duration, saved in this browser. */
 function LightningPanel({ prefs, onChange }) {
   const set = (patch) => onChange({ ...prefs, ...patch })
@@ -127,16 +154,23 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const idle = symbols.filter((s) => !openIds.has(s.symbol))
   const shownIdle = idle.slice(0, 12)
   const spin = t / TURN_MS
+  const [savedTrail, saveTrail] = useLocalState('bot-orbit-trail', '')
+  const trailPrefs = normalizeTrail(savedTrail)
+  const places = Object.fromEntries(open.map((p, i) => [p.symbol, point(radii[p.symbol] ?? RINGS.buy, i / open.length + spin)]))
+  const trails = useTrails(places, t, trailMs(trailPrefs.length, TURN_MS))
 
   return (
     <div className="orbit">
       <div className="orbit__bar">
         <p className="group__hint" style={{ margin: 0 }}>
-          Open positions circle the center. The closer to the outer green ring, the closer to the take-profit; the closer to the inner red ring, the closer to the stop-loss. The middle ring is the buy price. Every position uses the same rings, whatever its prices. At each refresh a lightning flashes: by default green if the price went up since the last refresh, red if it went down, like the Telegram alerts. Change it under Lightning.
+          Open positions circle the center. The closer to the outer green ring, the closer to the take-profit; the closer to the inner red ring, the closer to the stop-loss. The middle ring is the buy price. Every position uses the same rings, whatever its prices. At each refresh a lightning flashes: by default green if the price went up since the last refresh, red if it went down, like the Telegram alerts. Change it under Lightning. Each position leaves a trail of its path; set its length under Trail.
         </p>
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
-      <LightningPanel prefs={lightning} onChange={setLightning} />
+      <div className="orbit__panels">
+        <LightningPanel prefs={lightning} onChange={setLightning} />
+        <TrailPanel prefs={trailPrefs} onChange={(v) => saveTrail(JSON.stringify(normalizeTrail(v)))} />
+      </div>
       <svg viewBox="0 0 600 600" className="orbit__svg" role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
         <circle cx="300" cy="300" r={RINGS.target} className="orbit__ring orbit__ring--target" />
         <circle cx="300" cy="300" r={RINGS.buy} className="orbit__ring orbit__ring--buy" />
@@ -162,11 +196,18 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         })}
         {idle.length > shownIdle.length && <text x="300" y={300 + RINGS.core + 30} className="orbit__corelabel orbit__corelabel--small">+{idle.length - shownIdle.length} more</text>}
 
-        {open.map((p, i) => {
+        {open.map((p) => {
           const now = last[p.symbol]
-          const r = radii[p.symbol] ?? RINGS.buy
-          const turn = i / open.length + spin
-          const q = point(r, turn)
+          const up = now ? now >= p.entry : null
+          return (
+            <g key={`trail-${p.symbol}`} className={`orbit__trail ${up === null ? '' : up ? 'orbit__trail--gain' : 'orbit__trail--loss'}`} pointerEvents="none">
+              {trailPieces(trails[p.symbol] || []).map((piece, k) => <path key={k} d={piece.d} style={{ opacity: piece.opacity }} />)}
+            </g>
+          )
+        })}
+        {open.map((p) => {
+          const now = last[p.symbol]
+          const q = places[p.symbol]
           const change = now ? ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) : null
           const name = splitId(p.symbol).symbol
           const tone = change === null ? '' : change >= 0 ? 'orbit__planet--gain' : 'orbit__planet--loss'
