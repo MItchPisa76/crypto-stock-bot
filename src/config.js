@@ -2,6 +2,7 @@ import fs from 'fs';
 import dotenv from 'dotenv';
 import { loadStoredAssets } from './assetStore.js';
 import { validTimeZone } from './utils/tz.js';
+import { setAccountCurrency } from './utils/money.js';
 dotenv.config();
 
 const DEMO_MODE = ['true', '1', 'yes', 'on'].includes(String(process.env.DEMO).toLowerCase()) || process.argv.includes('--demo');
@@ -130,6 +131,12 @@ const config = {
 
   timezone: TIMEZONE,
 
+  // The paper account's currency. Broker stocks priced in another currency (IBKR, Saxo) are converted
+  // at the broker's rate; crypto pairs, Alpaca and OANDA amounts count as account money as before.
+  account: {
+    currency: ['USD', 'EUR'].includes(String(process.env.ACCOUNT_CURRENCY).toUpperCase()) ? String(process.env.ACCOUNT_CURRENCY).toUpperCase() : 'USD',
+  },
+
   // How the bot acts on a signal:
   //   auto     -> executes by itself
   //   approve  -> creates a pending order that you must approve (dashboard/API)
@@ -236,5 +243,7 @@ const config = {
     token: process.env.DASHBOARD_TOKEN || '', // optional; if set, API calls need X-Auth-Token
   },
 };
+
+setAccountCurrency(config.account.currency);
 
 export default config;

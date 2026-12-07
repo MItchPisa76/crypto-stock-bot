@@ -66,8 +66,8 @@ export function TradesTable({ trades, onlyThis, symbolKey }) {
               <td><strong>{splitId(t.symbol).symbol}</strong>{t.live && <> <span className="chip chip--real">Real</span></>}</td>
               <td className="num">{priceIn(t.entry, t.symbol)}</td>
               <td className="num">{priceIn(t.exit, t.symbol)}</td>
-              <td className={`num ${tone(t.pnl)}`}>{signedIn(t.pnl, t.symbol)} ({pct(t.pnlPct * (t.leverage || 1), 1, true)})</td>
-              <td className="num" title="Trading fees paid on the buy and the sell">{moneyIn(t.fees ?? 0, t.symbol)}</td>
+              <td className={`num ${tone(t.pnl)}`}>{signedIn(t.pnl, t.symbol, t.ccy)} ({pct(t.pnlPct * (t.leverage || 1), 1, true)})</td>
+              <td className="num" title="Trading fees paid on the buy and the sell">{moneyIn(t.fees ?? 0, t.symbol, 2, t.ccy)}</td>
               <td><span className={`chip ${t.reason === 'stop-loss' || t.reason === 'liquidation' ? 'chip--loss' : t.reason === 'take-profit' ? 'chip--gain' : ''}`}>{REASONS[t.reason] || t.reason}</span></td>
             </tr>
           ))}

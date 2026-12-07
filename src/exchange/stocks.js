@@ -68,6 +68,12 @@ class StocksExchange {
   }
 
   /** { isOpen, nextOpen, nextClose } - cached for 60 s. */
+  /** Forget the client so new keys (Configuration tab) are used on the next call. */
+  reset() {
+    this.client = null;
+    this.clockCache = null;
+  }
+
   async getClock() {
     const now = Date.now();
     if (this.clockCache && now - this.clockCache.at < 60_000) return this.clockCache.value;

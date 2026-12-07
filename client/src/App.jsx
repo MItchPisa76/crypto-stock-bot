@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, setToken } from './api.js'
 import { useConfig, useLiveStatus, useLocalState, useNow, useTrades } from './hooks.js'
-import { dateTime, pairTrades, priceIn, splitId, usd, venueName } from './format.js'
+import { dateTime, pairTrades, priceIn, registerCurrencies, setAccountCurrency, splitId, usd, venueName } from './format.js'
 import TopBar from './components/TopBar.jsx'
 import Watchlist from './components/Watchlist.jsx'
 import Summary from './components/Summary.jsx'
@@ -16,6 +16,7 @@ import OpenPositionDialog from './components/OpenPositionDialog.jsx'
 import Connections from './components/Connections.jsx'
 import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
+import Configuration from './components/Configuration.jsx'
 
 // Injected by Vite from the root package.json at build time.
 const UI_VERSION = __APP_VERSION__
@@ -27,6 +28,7 @@ const TABS = [
   { id: 'settings', label: 'Settings' },
   { id: 'news', label: 'News' },
   { id: 'connections', label: 'Connections' },
+  { id: 'configuration', label: 'Configuration' },
   { id: 'backtest', label: 'Backtest results' },
 ]
 
@@ -38,6 +40,7 @@ export default function App() {
   const { status, online } = useLiveStatus(selected || undefined)
   const assetKey = status?.symbols?.map((s) => `${s.symbol}@${s.timeframe}`).join(',') || ''
   const config = useConfig(assetKey)
+  if (config) { setAccountCurrency(config.accountCurrency); registerCurrencies(config.assets) }
   const rawTrades = useTrades((status?.totalTrades || 0) + (status?.live?.trades || 0))
   const now = useNow(1000)
 
@@ -261,6 +264,7 @@ export default function App() {
                   }}
                 />
               )}
+              {tab === 'configuration' && <Configuration onToast={setToast} />}
               {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={(name) => { setStrategy(name); setTab('settings') }} />}
             </div>
           </section>

@@ -28,3 +28,12 @@ export function startOfDay(t, tz) {
   guess = wall - offsetAt(guess);
   return guess;
 }
+
+/** Wall-clock time in a zone -> timestamp (DST-safe, two passes). */
+export function zonedToUtc(y, mo, d, hh, mm, tz) {
+  const wall = Date.UTC(y, mo - 1, d, hh, mm);
+  const offsetAt = (ts) => { const q = zonedParts(ts, tz); return Date.UTC(q.y, q.m - 1, q.d, q.hh, q.mm, q.ss) - Math.floor(ts / 1000) * 1000; };
+  let t = wall - offsetAt(wall);
+  t = wall - offsetAt(t);
+  return t;
+}

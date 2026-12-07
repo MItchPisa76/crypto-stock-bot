@@ -52,6 +52,7 @@ function desk(over = {}) {
   const broker = new FakeBroker();
   let t = 1_000_000;
   const d = new LiveDesk({ opts: { ...OPTS, ...over }, brokerFor: () => broker, now: () => t });
+  d.setVenueLive('binance', true);
   d.setLive(BTC, true);
   return { d, broker, tick: (ms) => { t += ms; } };
 }
@@ -62,7 +63,11 @@ test('switching on needs LIVE_TRADING and live keys', () => {
   assert.match(off.blockedReason(BTC), /LIVE_TRADING=true/);
   assert.throws(() => off.setLive(BTC, true), /LIVE_TRADING/);
   const on = new LiveDesk({ opts: OPTS });
+  assert.match(on.blockedReason(BTC), /Binance is set to paper/);
+  assert.throws(() => on.setLive(BTC, true), /set to paper/);
+  on.setVenueLive('binance', true);
   assert.equal(on.blockedReason(BTC), null);
+  assert.throws(() => on.setVenueLive('kraken', true), /LIVE_KRAKEN_API_KEY/);
   assert.match(on.blockedReason(parseAsset('kraken:ETH/USD')), /LIVE_KRAKEN_API_KEY/);
   assert.match(on.blockedReason(parseAsset('oanda:EUR/USD')), /not available for forex/);
 });
@@ -193,6 +198,8 @@ test('trader: confirmation, paper position check, routing of closes and the pani
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT', 'kraken:SOL/USD']), demo: true, live });
   await t.start();
   const id = 'binance:BTC/USDT';
+  assert.throws(() => t.setVenueLive('binance', true, 'yes'), /Type binance/);
+  assert.equal(t.setVenueLive('binance', true, 'binance'), true);
   assert.throws(() => t.setLive(id, true, 'nope'), /Type the asset name/);
   t.executor.open(id, t.state[id].lastPrice, { qty: 0.001 });
   assert.throws(() => t.setLive(id, true, id), /Close the paper position/);
@@ -279,6 +286,7 @@ test('trader: a real buy uses the ATR stop when it is chosen', async () => {
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, live });
   await t.start();
   const id = 'binance:BTC/USDT';
+  live.setVenueLive('binance', true);
   t.setLive(id, true, id);
   const seen = [];
   live.buy = async (asset, price, opts) => { seen.push(opts); };
@@ -304,4 +312,25 @@ test('alpaca broker: a cancel waits until the order is really cancelled', async 
   b.client = { cancelOrder: async () => {}, getOrder: async () => ({ status: states[Math.min(gets++, states.length - 1)] }) };
   await b.cancel('AAPL', 'o1');
   assert.equal(gets, 3);
+});
+
+test('platform switch: paper blocks new real buys, open positions keep their stop and can still be sold', async () => {
+  const { d, broker } = desk();
+  const pos = await d.buy(BTC, 100, BUY);
+  d.setVenueLive('binance', false);
+  assert.match(d.canBuy(BTC.id).reason, /Binance is set to paper/);
+  assert.equal(broker.orders[pos.stopOrderId].status, 'open'); // the exchange stop stays
+  const t = await d.sell(BTC.id, 100, 'manual');
+  assert.equal(t.reason, 'manual');
+  await assert.rejects(() => d.buy(BTC, 100, BUY), /set to paper/);
+  assert.deepEqual(d.snapshot().venues, []);
+});
+
+test('platform switch: state saved before it existed keeps the platforms of live assets', () => {
+  const d = new LiveDesk({ opts: OPTS });
+  d.restore({ assets: [BTC.id], positions: {}, trades: [] });
+  assert.equal(d.isVenueLive('binance'), true);
+  const fresh = new LiveDesk({ opts: OPTS });
+  fresh.restore({ assets: [], venues: [], positions: {}, trades: [] });
+  assert.equal(fresh.isVenueLive('binance'), false);
 });

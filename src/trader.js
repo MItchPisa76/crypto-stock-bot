@@ -20,7 +20,9 @@ import { summarizeConnections } from './connections.js';
 import { EquityHistory } from './equityHistory.js';
 import { DailySummary } from './notify/daily.js';
 import { NewsDesk } from './news/index.js';
-import { priceIn, signedIn, signedUsd, usd } from './utils/money.js';
+import { priceIn, signedIn, signedUsd, usd, registerCurrency } from './utils/money.js';
+import { getVenue } from './brokers/index.js';
+import { fxForAsset, setFxRate, accountCurrency } from './brokers/fx.js';
 
 const MAX_HISTORY = 200;
 const GROUP_NAME = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex' };
@@ -49,6 +51,9 @@ const MAX_ASSETS = 30;
  * market data -> strategy -> (behavior) -> risk -> executor.
  * Shared by the terminal bot (index.js) and the dashboard server (server.js).
  */
+// Platforms that need more than their name typed before real money (added by the broker modules)
+export const VENUE_CONFIRM = {};
+
 export class Trader {
   constructor({
     assets = parseAssets(),
@@ -77,6 +82,7 @@ export class Trader {
     this.symbols = assets.map(a => a.id); // asset ids, e.g. "binance:BTC/USDT"
     this.timeframe = config.crypto.timeframe; // default label; each asset has its own in state[id].timeframe
     this.executor = executor;
+    this.executor.fxOf = (sym) => { const a = this.state[sym]?.asset; return a ? fxForAsset(a) : null; };
     this.risk = risk;
     this.live = live; // real-money positions (assets switched on in the dashboard)
     this.live.onChange = () => { this.saveSoon(); this.#emitSoon(true); };
@@ -281,6 +287,8 @@ export class Trader {
     this.live.reconcile().catch(() => {});
     this.liveTimer = setInterval(() => this.live.reconcile().catch(() => {}), 30_000);
     this.liveTimer.unref?.();
+    this.fxTimer = setInterval(() => { for (const a of this.assets) this.refreshFx(a).catch(() => {}); }, 10 * 60_000);
+    this.fxTimer.unref?.();
     this.equityHistory.push({ time: Date.now(), equity: this.executor.getEquity() });
     this.history.record(this.executor.getEquity());
     const s = getSettings();
@@ -355,6 +363,8 @@ export class Trader {
     this.telegram.stop?.();
     clearInterval(this.liveTimer);
     this.liveTimer = null;
+    clearInterval(this.fxTimer);
+    this.fxTimer = null;
     this.emitTimer = null;
     this.running = false;
     logger.info('Trader stopped (open positions stay open and are saved)');
@@ -379,8 +389,43 @@ export class Trader {
 
   // ---------- data ----------
 
+  /** Broker stocks: look up the instrument once (currency when the id has none) and the currency rate. */
+  async #instrument(asset) {
+    const broker = getVenue(asset.venue);
+    if (!broker) return;
+    if (!asset.currency) {
+      const info = this.demo ? { currency: broker.demo?.search?.find(r => r.spec.toLowerCase() === asset.id.toLowerCase())?.currency || broker.demo?.currency || 'USD' } : await broker.instrument(asset);
+      if (/^[A-Z]{3}$/.test(String(info?.currency))) {
+        asset.currency = info.currency;
+        registerCurrency(asset.id, asset.currency);
+      }
+    }
+    await this.refreshFx(asset).catch((err) => logger.warn(`[${asset.id}] currency rate: ${err.message}`));
+  }
+
+  /** Currency rates from the broker (demo: a fixed made-up rate). Without one, cross-currency buys are refused. */
+  async refreshFx(asset) {
+    const acct = accountCurrency();
+    if (!asset.currency || asset.currency === acct) return;
+    if (this.demo) { setFxRate(asset.currency, acct, asset.currency === 'USD' ? 0.92 : 1 / 0.92, 'demo'); return; }
+    const broker = getVenue(asset.venue);
+    if (broker?.fxRate) {
+      const rate = await broker.fxRate(asset.currency, acct);
+      if (!setFxRate(asset.currency, acct, rate, broker.id)) throw new Error(`no usable ${asset.currency}/${acct} rate from ${broker.name}`);
+    }
+  }
+
+  /** Extra paper-order settings for broker stocks: currency rate, commission model, whole shares. */
+  #paperExtras(asset, params) {
+    if (!('currency' in asset)) return { extras: {} };
+    const fx = fxForAsset(asset);
+    if (!(fx > 0)) return { error: asset.currency ? `no ${asset.currency}/${accountCurrency()} rate yet` : 'the instrument currency is not known yet' };
+    return { extras: { fx, commission: params.risk.commission, ccy: accountCurrency(), wholeShares: asset.wholeShares !== false } };
+  }
+
   async #bootstrap(id) {
     const st = this.state[id];
+    await this.#instrument(st.asset);
     const { strategy } = getAssetParams(st.asset);
     const need = Math.min(1000, Math.max(150, warmupFor(strategy) * 3));
     const candles = this.demo
@@ -651,7 +696,9 @@ export class Trader {
       logger.warn(`[RISK] BUY ${id}: computed size is 0 (${limitedBy})`);
       return null;
     }
+    const { extras } = this.#paperExtras(st.asset, params);
     return this.executor.open(id, price, {
+      ...extras,
       qty,
       leverage,
       stopLossPct: stop.pct,
@@ -674,7 +721,7 @@ export class Trader {
     let value = 0;
     for (const [sym, pos] of Object.entries(this.executor.positions)) {
       const t = this.state[sym]?.asset.type ?? (() => { try { return parseAsset(sym).type; } catch { return 'crypto'; } })();
-      if (t === type) value += pos.qty * (this.executor.lastPrices[sym] ?? pos.entry);
+      if (t === type) value += pos.qty * (this.executor.lastPrices[sym] ?? pos.entry) * (this.executor.fxOf(sym) || pos.fx || 1);
     }
     const limit = risk.maxGroupExposurePct ?? 1;
     const room = limit >= 1 ? Infinity : Math.max(0, limit * equity - value);
@@ -690,10 +737,14 @@ export class Trader {
     // leverage is a crypto/futures-style setting; stocks always trade 1x
     const leverage = st.asset.type === 'stock' ? 1 : getSettings().leverage;
     const stop = stopDistance(params.risk, st, price);
+    const { extras, error } = this.#paperExtras(st.asset, params);
+    if (error) return { qty: 0, limitedBy: error, riskPct: 0, notional: 0, stopLossPct: stop.pct, leverage, stop };
+    const fx = extras.fx ?? 1;
     const detail = this.risk.sizeDetail({
       equity: this.executor.getEquity(),
       cash: this.executor.cash,
-      price,
+      price: price * fx, // account money per share; the quantity is the same
+
       leverage,
       feePct: params.risk.feePct,
       slippagePct: this.executor.slippagePct,
@@ -702,6 +753,11 @@ export class Trader {
       stopLossPct: stop.pct,
       maxPositionPct: params.risk.maxPositionPct,
     });
+    if (extras.wholeShares && detail.qty > 0) {
+      const whole = Math.floor(detail.qty + 1e-9);
+      const fill = price * fx * (1 + this.executor.slippagePct);
+      return { ...detail, qty: whole, notional: whole * fill, riskPct: detail.qty ? (detail.riskPct * whole) / detail.qty : 0, limitedBy: whole ? detail.limitedBy : 'one share costs more than the size allowed', leverage, stop };
+    }
     return { ...detail, leverage, stop };
   }
 
@@ -879,6 +935,27 @@ export class Trader {
     return this.live.isLive(id);
   }
 
+  /**
+   * Switch a whole platform between paper and real money. Turning it on needs `confirm` to equal the
+   * platform id (e.g. "binance") plus the LiveDesk checks (LIVE_TRADING, real-money keys).
+   */
+  setVenueLive(venue, on, confirm) {
+    const v = String(venue || '').toLowerCase();
+    if (!/^[a-z0-9]{2,20}$/.test(v)) throw new Error('Unknown platform');
+    const want = this.venueConfirmText(v);
+    if (on && confirm !== want) throw new Error(`Type ${want} to confirm real-money trading on this platform`);
+    this.live.setVenueLive(v, !!on);
+    if (!on) for (const [pid, p] of this.pending) if (p.live && p.symbol.startsWith(`${v}:`)) this.pending.delete(pid);
+    this.save();
+    this.#emit();
+    return this.live.isVenueLive(v);
+  }
+
+  /** What must be typed to switch a platform to real money (the platform id; some brokers ask for more). */
+  venueConfirmText(venue) {
+    return VENUE_CONFIRM[venue] || getVenue(venue)?.confirmText || venue;
+  }
+
   /** Paper and real trades together, oldest first. */
   getTrades() {
     return [...this.executor.trades, ...this.live.trades].sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
@@ -959,8 +1036,12 @@ export class Trader {
     const preview = this.manualPreview(id);
     if (v > preview.maxValue * 1.0001) throw new Error(`Not enough cash: at most ${usd(preview.maxValue)} at ${preview.leverage}x`);
     const price = st.lastPrice;
-    const qty = v / (price * (1 + this.executor.slippagePct));
+    const { extras, error } = this.#paperExtras(st.asset, params);
+    if (error) throw new Error(`Cannot buy yet: ${error}`);
+    const qty = v / (price * (extras.fx ?? 1) * (1 + this.executor.slippagePct));
+    if (extras.wholeShares && Math.floor(qty + 1e-9) < 1) throw new Error('The amount does not buy one whole share');
     const pos = this.executor.open(id, price, {
+      ...extras,
       qty,
       leverage: preview.leverage,
       stopLossPct: stop,
@@ -975,7 +1056,7 @@ export class Trader {
     const trade = this.executor.trades[this.executor.trades.length - 1];
     if (trade?.symbol === id && trade.side === 'buy') trade.manual = true;
     for (const [pid, p] of this.pending) if (p.symbol === id && p.side === 'buy') this.pending.delete(pid); // decided now
-    logger.warn(`[MANUAL] opened ${id}: ${qty.toFixed(6)} @ ${price} (value ${v.toFixed(2)}, stop ${(stop * 100).toFixed(2)}%)`);
+    logger.warn(`[MANUAL] opened ${id}: ${pos.qty.toFixed(6)} @ ${price} (value ${v.toFixed(2)}, stop ${(stop * 100).toFixed(2)}%)`);
     this.#alertNewTrades();
     this.saveSoon();
     this.#emit();

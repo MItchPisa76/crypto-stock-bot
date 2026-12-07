@@ -12,6 +12,8 @@ Starts in pure paper/simulation mode. Designed so you can later switch to live w
 - **Web Dashboard** (React + dark mode) with Start/Stop and live status
 - Custom JavaScript backtester
 - Optional news filter: headlines per asset scored by Claude, blocks buys on bad news (off by default)
+- Stocks through Interactive Brokers, Saxo and Webull (paper first), with a euro or dollar account
+- Configuration tab: keys and passwords saved encrypted, a test button per service, paper or real money per platform
 
 ## Quick Start
 
@@ -172,7 +174,7 @@ The bot can read headlines for each asset, score them (with built-in keyword rul
 
 ### Real money (per asset)
 
-Real orders are off by default and need three things: `LIVE_TRADING=true` in `.env`, live API keys for that venue, and switching the asset on in the dashboard (Settings tab, **Switch to real money**, then type the asset name). Supported: spot crypto on any exchange (Binance, Bybit, Kraken, Coinbase, OKX...) and Alpaca stocks. Not forex.
+Real orders are off by default and need four things: `LIVE_TRADING=true` in `.env`, live API keys for that venue, the platform switched to **Real money** on the Configuration tab (type the confirmation it asks for: the platform name, or `WEBULL REAL MONEY` for Webull), and the asset switched on in the dashboard (Settings tab, **Switch to real money**, then type the asset name). Supported: spot crypto on any exchange (Binance, Bybit, Kraken, Coinbase, OKX...), Alpaca, Interactive Brokers, Saxo and Webull stocks. Not forex. Switching a platform back to paper stops new real buys on it at once; open real positions keep their stop order.
 
 - **Keys** use their own names so paper or data keys can never place real orders: `LIVE_BINANCE_API_KEY` / `LIVE_BINANCE_SECRET` (any exchange: `LIVE_<EXCHANGE>_API_KEY`, `_SECRET`, and `_PASSWORD` where the exchange has a passphrase, e.g. OKX, KuCoin, Bitget), `ALPACA_LIVE_API_KEY` / `ALPACA_LIVE_SECRET_KEY`. Give the keys trading permission only, never withdrawals.
 - **Try it first with `LIVE_SANDBOX=true`**: real orders on the exchange's test account (Binance spot testnet with testnet keys, Bybit/OKX/Gate testnets, or your Alpaca paper account), no real money. Kraken, Coinbase, KuCoin and Bitget have no test account.
@@ -182,6 +184,34 @@ Real orders are off by default and need three things: `LIVE_TRADING=true` in `.e
 - Real positions and trades are saved with the rest of the state and shown with a red **Real** tag. The dashboard refuses the switch when it is reachable from other computers without `DASHBOARD_TOKEN`.
 
 > The real-order code is tested against simulated exchanges only. Start with `LIVE_SANDBOX=true`, then real money with a small `LIVE_MAX_ORDER`, and watch the first trades in the exchange app.
+
+### Configuration tab (keys and passwords)
+
+Every key, token and password (Alpaca, OANDA, crypto exchanges, Interactive Brokers, Saxo, Webull, email, Telegram, the Claude API and the dashboard token) can be entered on the **Configuration** tab instead of `.env`.
+
+- **Saved encrypted** in `data/secrets.enc.json` (AES-256-GCM, key from a master password with scrypt). The master password is asked once at start in the terminal (Enter skips it), or on the tab. Forgetting it means entering the keys again; nothing can recover them.
+- **Write-only**: a saved secret is never shown again. Each field says where its value comes from (*Saved here*, *From .env*, *Not set*) and, for long values, its last 4 characters. A saved value beats the same name in `.env`; **Remove** brings the `.env` value back.
+- **Test connection** makes one read-only call per service (nothing is bought or sent).
+- **Export to .env** writes the saved values into `.env` as plain text, after you type `EXPORT`.
+- **Safety**: every call needs `DASHBOARD_TOKEN` when one is set, comes only from the dashboard's own page (Origin check) and is rate-limited. Saving is refused when the dashboard is reachable from other computers (`HOST` not localhost) without a token. Saved values never appear in logs, API answers, the status stream or the state files. `LIVE_TRADING` cannot be set here: it stays a deliberate change in `.env` with a restart.
+- In demo mode values are kept in memory only.
+
+### Interactive Brokers, Saxo and Webull
+
+Stocks through three more brokers, each working first with market data and the paper account. Add them with **Add asset** (pick the broker, then **Search**) or in `ASSETS`. Whole shares only.
+
+| Broker | Ids | Needs | Paper / test | Real money |
+|---|---|---|---|---|
+| Interactive Brokers | `ibkr:AAPL`, `ibkr:SAP@IBIS/EUR` | IB Gateway or TWS on this computer with the API on | IBKR paper account (`IBKR_PORT`, 4002) | `IBKR_LIVE_PORT` and `IBKR_LIVE_ACCOUNT` |
+| Saxo | `saxo:AAPL:xnas`, `saxo:SAP:xetr` | A Saxo developer app; **Log in** on the Configuration tab | SIM app and login | A separate live app, login and `SAXO_LIVE_ACCOUNT_ID` |
+| Webull | `webull:AAPL` | A Webull OpenAPI app (US stocks) | Webull's sandbox app | The production app, `WEBULL_LIVE_ACCOUNT_ID`, typing `WEBULL REAL MONEY` |
+
+- **Currencies**: `ACCOUNT_CURRENCY=EUR` keeps the paper account in euros. A stock in another currency is valued and bought at the broker's rate (IBKR's IDEALPRO quote, Saxo's FX spot quote; Webull has none, so a euro account uses the rate from IBKR or Saxo). Without a rate, buys of that stock are refused. Prices stay in the stock's currency; totals are in the account currency.
+- **Fees**: IBKR uses its published commissions for your plan (`IBKR_PRICING` fixed or tiered: US per share, Germany 0.05% with a minimum) plus `IBKR_FX_FEE_PCT` for currency conversion. Saxo's prices depend on your account, so its paper fees are settings with estimated defaults (`SAXO_COMMISSION_PCT`, `SAXO_COMMISSION_MIN`, `SAXO_FX_FEE_PCT`); real orders record the commission Saxo reports. Webull: `WEBULL_COMMISSION_PER_ORDER` (default 0) plus the US sell fees. Real fills always record the broker's reported commission.
+- **Real money does not convert currencies**: an IBKR buy of a dollar stock needs dollars in the IBKR account. Saxo converts on its side.
+- **Limits**: IBKR history requests are spaced 10.5 s apart and cached; Saxo follows its rate-limit headers; Webull spaces each endpoint to its documented limit. Prices can be delayed (IBKR without a data subscription, the Saxo SIM and Webull sandbox).
+- **Webull** was built from Webull's US documentation; its European service was not verified. It uses the regular US session (9:30-16:00 New York) without the holiday calendar.
+- Sources and what was verified: [docs/brokers-plan.md](docs/brokers-plan.md).
 
 ## Backtesting
 The backtester runs the **same strategy, risk manager and paper executor as the live bot**, so what you test is what runs. Orders are decided on a candle's close and filled at the **next candle's open**, with fees, slippage, stop-loss / take-profit / trailing stop and liquidation inside candles.
@@ -223,6 +253,9 @@ src/
 ├── config.js
 ├── logger.js
 ├── exchange/
+├── brokers/              ← IBKR, Saxo, Webull (venue registry, FX, fee models)
+├── secrets/              ← encrypted keys, Configuration tab API
+├── live/                 ← real orders (LiveDesk)
 ├── strategy/
 ├── executor/
 └── backtest/
