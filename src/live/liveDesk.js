@@ -6,10 +6,13 @@ const MOVE_STOP_EVERY_MS = 30_000; // trailing stop: at most one cancel + replac
 const MOVE_STOP_MIN_STEP = 0.002; // ...and only when it rises by at least 0.2%
 const GAP_SELL = 0.015; // price this far below the stop with the stop still open: sell at market
 const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
+const venueOf = (id) => String(id).split(':')[0];
+const PLATFORM_NAMES = { binance: 'Binance', bybit: 'Bybit', okx: 'OKX', kraken: 'Kraken', coinbase: 'Coinbase', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca', oanda: 'OANDA' };
+export const platformName = (v) => PLATFORM_NAMES[v] || v.charAt(0).toUpperCase() + v.slice(1);
 
 /**
  * Real-money positions, separate from the paper account.
- * Rules that always apply: LIVE_TRADING=true, the asset switched on, at most `maxOrder` per buy,
+ * Rules that always apply: LIVE_TRADING=true, the platform switched to real money, the asset switched on, at most `maxOrder` per buy,
  * at most `maxPositions` open, no new buys after `maxDailyLoss` of realized losses today, spot only (1x),
  * and a stop order on the exchange for every position (if it cannot be placed, the position is sold again).
  * Take-profit and the trailing stop are handled by the bot while it runs.
@@ -20,6 +23,7 @@ export class LiveDesk {
     this.brokerFor = brokerFor;
     this.now = now;
     this.assets = new Set(); // ids switched to real money
+    this.venues = new Set(); // platforms switched to real money (Configuration tab); a second lock on top of the asset switch
     this.positions = {};
     this.trades = [];
     this.daily = { day: dayKey(now()), realized: 0 };
@@ -32,17 +36,45 @@ export class LiveDesk {
 
   // ---------- switch ----------
 
-  /** Why an asset cannot be switched to real money right now, or null. */
-  blockedReason(asset) {
+  /** Why a platform cannot be switched to real money right now, or null. */
+  venueBlockedReason(venue) {
     if (!this.opts.enabled) return 'Real money is off. Add LIVE_TRADING=true to your .env file and restart.';
-    if (asset.type === 'forex') return 'Real money is not available for forex.';
-    if (!hasLiveKeys(asset.venue, this.opts.sandbox)) {
-      const n = liveKeyNames(asset.venue);
-      return asset.venue === 'alpaca' && this.opts.sandbox
-        ? 'Add ALPACA_API_KEY and ALPACA_SECRET_KEY (paper account) to your .env file and restart.'
-        : `Add ${n.key} and ${n.secret} to your .env file and restart.`;
+    if (venue === 'oanda') return 'Real money is not available for forex.';
+    if (!hasLiveKeys(venue, this.opts.sandbox)) {
+      const n = liveKeyNames(venue);
+      return venue === 'alpaca' && this.opts.sandbox
+        ? 'Add ALPACA_API_KEY and ALPACA_SECRET_KEY (paper account) on the Configuration tab or in .env.'
+        : `Add ${n.key} and ${n.secret} on the Configuration tab or in .env.`;
     }
     return null;
+  }
+
+  /** Why an asset cannot be switched to real money right now, or null. */
+  blockedReason(asset) {
+    if (asset.type === 'forex') return this.opts.enabled ? 'Real money is not available for forex.' : this.venueBlockedReason(asset.venue);
+    const reason = this.venueBlockedReason(asset.venue);
+    if (reason) return reason;
+    if (!this.venues.has(asset.venue)) return `${platformName(asset.venue)} is set to paper. Switch it to real money on the Configuration tab first.`;
+    return null;
+  }
+
+  isVenueLive(venue) { return this.venues.has(venue); }
+
+  /**
+   * Platform switch. Switching to paper blocks new real buys on that platform at once; open real
+   * positions keep their stop order on the exchange and are still managed and sold by the bot.
+   */
+  setVenueLive(venue, on) {
+    if (on) {
+      const reason = this.venueBlockedReason(venue);
+      if (reason) throw new Error(reason);
+      this.venues.add(venue);
+      logger.warn(`[LIVE] ${platformName(venue)} switched to ${this.opts.sandbox ? 'the exchange test account' : 'REAL MONEY'}`);
+    } else {
+      this.venues.delete(venue);
+      logger.warn(`[LIVE] ${platformName(venue)} switched to paper: no new real buys there`);
+    }
+    this.onChange();
   }
 
   isLive(id) { return this.assets.has(id); }
@@ -73,6 +105,7 @@ export class LiveDesk {
   canBuy(id) {
     this.#rollDay();
     if (!this.opts.enabled) return { ok: false, reason: 'real money is off (LIVE_TRADING)' };
+    if (!this.venues.has(venueOf(id))) return { ok: false, reason: `${platformName(venueOf(id))} is set to paper (Configuration tab)` };
     if (!this.assets.has(id)) return { ok: false, reason: 'not switched to real money' };
     if (this.busy.has(id)) return { ok: false, reason: 'an order is already in progress' };
     if (this.positions[id]) return { ok: false, reason: 'position already open' };
@@ -283,17 +316,21 @@ export class LiveDesk {
       maxPositions: this.opts.maxPositions,
       todayRealized: this.todayRealized(),
       assets: [...this.assets],
+      venues: [...this.venues],
       busy: [...this.busy],
       errors: this.errors,
     };
   }
 
   snapshot() {
-    return { assets: [...this.assets], positions: this.positions, trades: this.trades, daily: this.daily };
+    return { assets: [...this.assets], venues: [...this.venues], positions: this.positions, trades: this.trades, daily: this.daily };
   }
 
   restore(s = {}) {
     if (Array.isArray(s.assets)) this.assets = new Set(s.assets);
+    // saved before the platform switch existed: keep the platforms of the assets that were on real money
+    if (Array.isArray(s.venues)) this.venues = new Set(s.venues.map(String));
+    else if (Array.isArray(s.assets)) this.venues = new Set(s.assets.map(venueOf));
     if (s.positions && typeof s.positions === 'object') this.positions = s.positions;
     if (Array.isArray(s.trades)) this.trades = s.trades;
     if (s.daily?.day) this.daily = s.daily;

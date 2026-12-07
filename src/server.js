@@ -14,24 +14,50 @@ import { cachePath, loadCandles, saveCandles, downloadHistory, cleanCandles } fr
 import { DemoMarket } from './feeds/demoFeed.js';
 import { timeframeToMs } from './utils/time.js';
 import { buildDailySummary } from './notify/daily.js';
+import { initSecrets, getStore, unlockSecrets } from './secrets/index.js';
+import { secretsRouter, requireToken } from './secrets/routes.js';
+import { makeTesters } from './secrets/testers.js';
+import { askHidden } from './secrets/prompt.js';
+import { redact } from './secrets/redact.js';
+import stocksExchange from './exchange/stocks.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const { port: PORT, host: HOST, token: TOKEN } = config.server;
+const { port: PORT, host: HOST } = config.server;
+const ORIGINS = [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, 'http://localhost:5173', 'http://127.0.0.1:5173'];
 
 // Only the local dashboard may call the API from a browser.
-app.use(cors({
-  origin: [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`, 'http://localhost:5173', 'http://127.0.0.1:5173'],
-}));
-app.use(express.json());
+app.use(cors({ origin: ORIGINS }));
+app.use(express.json({ limit: '64kb' }));
 
-// Optional shared-secret protection for the control endpoints (set DASHBOARD_TOKEN).
-function requireToken(req, res, next) {
-  if (!TOKEN) return next();
-  if (req.get('X-Auth-Token') === TOKEN) return next();
-  res.status(401).json({ success: false, message: 'Unauthorized' });
+// Safety net: no known secret value can leave in a JSON response (error messages included).
+app.use((req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = (body) => {
+    const text = JSON.stringify(body);
+    const clean = redact(text);
+    return clean === text ? json(body) : res.type('application/json').send(clean);
+  };
+  next();
+});
+
+// Saved keys (data/secrets.enc.json): the master password is asked once here, or later in the dashboard.
+initSecrets();
+if (getStore().state === 'locked' && !config.demo) {
+  for (let tries = 0; tries < 3; tries++) {
+    const pw = await askHidden('Master password for the saved keys (Enter to skip, unlock later in the dashboard): ');
+    if (!pw) break;
+    try {
+      unlockSecrets(pw);
+      logger.info('Saved keys unlocked');
+      break;
+    } catch (err) {
+      console.error(err.message);
+    }
+  }
+  if (getStore().state === 'locked') logger.warn('Saved keys are locked: .env values are used until you unlock them on the Configuration tab');
 }
 
 const trader = new Trader();
@@ -40,7 +66,7 @@ let clients = [];
 // each dashboard connection follows one symbol (?symbol=...), the rest of the status is shared
 function broadcastStatus() {
   for (const client of clients) {
-    const payload = `data: ${JSON.stringify({ type: 'status', data: trader.getStatus(client.symbol) })}\n\n`;
+    const payload = redact(`data: ${JSON.stringify({ type: 'status', data: trader.getStatus(client.symbol) })}\n\n`);
     client.res.write(payload);
   }
 }
@@ -60,7 +86,7 @@ app.get('/api/events', (req, res) => {
   res.flushHeaders();
   const client = { res, symbol: req.query.symbol };
   clients.push(client);
-  res.write(`data: ${JSON.stringify({ type: 'status', data: trader.getStatus(client.symbol) })}\n\n`);
+  res.write(redact(`data: ${JSON.stringify({ type: 'status', data: trader.getStatus(client.symbol) })}\n\n`));
   req.on('close', () => { clients = clients.filter(c => c !== client); });
 });
 
@@ -88,7 +114,7 @@ app.get('/api/config', (req, res) => {
     version: VERSION,
     mode: config.mode,
     demo: config.demo,
-    authRequired: !!TOKEN,
+    authRequired: !!config.server.token,
     assets: trader.assets.map(a => {
       const p = getAssetParams(a);
       return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'sellFees', 'slippagePct']) };
@@ -285,7 +311,7 @@ const LOCAL_HOSTS = ['127.0.0.1', 'localhost', '::1'];
 app.post('/api/live', requireToken, (req, res) => {
   try {
     const on = !!req.body?.on;
-    if (on && !TOKEN && !LOCAL_HOSTS.includes(HOST)) {
+    if (on && !config.server.token && !LOCAL_HOSTS.includes(HOST)) {
       throw new Error('The dashboard is reachable from other computers: set DASHBOARD_TOKEN before using real money');
     }
     const live = trader.setLive(String(req.body?.id || ''), on, req.body?.confirm);
@@ -369,6 +395,22 @@ app.post('/api/resume', requireToken, (req, res) => {
   broadcastStatus();
   res.json({ success: true });
 });
+
+// Configuration tab: keys and passwords (write-only), connection tests, paper / real money per platform
+const secretsApi = secretsRouter({
+  trader,
+  testers: makeTesters(),
+  host: HOST,
+  allowedOrigins: ORIGINS,
+  onApplied: () => {
+    stocksExchange.reset(); // new Alpaca keys on the next call
+    trader.notifier.transport = null; // new mail login on the next email
+    if (trader.news?.scorers?.claude) trader.news.scorers.claude.client = null; // new Claude key on the next scoring
+    broadcastStatus();
+  },
+});
+secretsApi.markStarted();
+app.use('/api', secretsApi.router);
 
 app.use(express.static(path.join(__dirname, '../client/dist')));
 app.get('*', (req, res) => {

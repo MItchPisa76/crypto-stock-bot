@@ -324,3 +324,29 @@ table.pick tr.muted td { color: var(--ink-2); }
 .news__blocked li { font-size: 13.5px; padding: 3px 0; }
 .news__when { color: var(--ink-2); margin-right: 4px; }
 .news__setup p { margin: 0 0 8px; }
+
+/* Configuration tab */
+.cfg { display: grid; gap: 16px; }
+.cfg__intro { display: grid; gap: 8px; }
+.cfg__intro .group__hint { margin: 0; max-width: 80ch; }
+.cfg__grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); align-items: start; }
+.cfg__card { border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); padding: 14px 16px; display: grid; gap: 10px; min-width: 0; }
+.cfg__card .group__title { margin: 0; }
+.cfg__card .group__hint { margin: 0; }
+.cfg__head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cfg__field { border-top: 1px solid var(--rule); padding-top: 10px; display: grid; gap: 4px; min-width: 0; }
+.cfg__label { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; }
+.cfg__req { color: var(--ink-2); font-size: 12.5px; }
+.cfg__value { font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere; }
+.cfg__hint { color: var(--ink-2); font-size: 13px; }
+.cfg__edit { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+.cfg__edit input, .cfg__edit select { flex: 1 1 180px; min-width: 0; }
+.cfg__test { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; border-top: 1px solid var(--rule); padding-top: 10px; }
+.cfg__warning { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--warn-bg); color: var(--warn); font-size: 13.5px; }
+.cfg__platform { display: grid; gap: 6px; padding: 10px; border-radius: 10px; background: var(--panel-2); }
+.cfg__platform--real { outline: 2px solid var(--loss); }
+.cfg__lock { max-width: 560px; }
+.cfg__pw { display: grid; gap: 4px; font-size: 14px; }
+@media (max-width: 640px) { .cfg__grid { grid-template-columns: 1fr; } }
+.cfg input, .cfg select, dialog input:not([type]) { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; }
+dialog input:not([type]) { width: 100%; margin-bottom: 16px; }

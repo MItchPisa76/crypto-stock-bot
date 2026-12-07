@@ -16,6 +16,7 @@ import OpenPositionDialog from './components/OpenPositionDialog.jsx'
 import Connections from './components/Connections.jsx'
 import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
+import Configuration from './components/Configuration.jsx'
 
 // Injected by Vite from the root package.json at build time.
 const UI_VERSION = __APP_VERSION__
@@ -27,6 +28,7 @@ const TABS = [
   { id: 'settings', label: 'Settings' },
   { id: 'news', label: 'News' },
   { id: 'connections', label: 'Connections' },
+  { id: 'configuration', label: 'Configuration' },
   { id: 'backtest', label: 'Backtest results' },
 ]
 
@@ -261,6 +263,7 @@ export default function App() {
                   }}
                 />
               )}
+              {tab === 'configuration' && <Configuration onToast={setToast} />}
               {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={(name) => { setStrategy(name); setTab('settings') }} />}
             </div>
           </section>

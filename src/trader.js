@@ -49,6 +49,9 @@ const MAX_ASSETS = 30;
  * market data -> strategy -> (behavior) -> risk -> executor.
  * Shared by the terminal bot (index.js) and the dashboard server (server.js).
  */
+// Platforms that need more than their name typed before real money (added by the broker modules)
+export const VENUE_CONFIRM = {};
+
 export class Trader {
   constructor({
     assets = parseAssets(),
@@ -877,6 +880,27 @@ export class Trader {
     this.save();
     this.#emit();
     return this.live.isLive(id);
+  }
+
+  /**
+   * Switch a whole platform between paper and real money. Turning it on needs `confirm` to equal the
+   * platform id (e.g. "binance") plus the LiveDesk checks (LIVE_TRADING, real-money keys).
+   */
+  setVenueLive(venue, on, confirm) {
+    const v = String(venue || '').toLowerCase();
+    if (!/^[a-z0-9]{2,20}$/.test(v)) throw new Error('Unknown platform');
+    const want = this.venueConfirmText(v);
+    if (on && confirm !== want) throw new Error(`Type ${want} to confirm real-money trading on this platform`);
+    this.live.setVenueLive(v, !!on);
+    if (!on) for (const [pid, p] of this.pending) if (p.live && p.symbol.startsWith(`${v}:`)) this.pending.delete(pid);
+    this.save();
+    this.#emit();
+    return this.live.isVenueLive(v);
+  }
+
+  /** What must be typed to switch a platform to real money (the platform id; some brokers ask for more). */
+  venueConfirmText(venue) {
+    return VENUE_CONFIRM[venue] || venue;
   }
 
   /** Paper and real trades together, oldest first. */
