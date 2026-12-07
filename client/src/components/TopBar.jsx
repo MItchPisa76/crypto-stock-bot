@@ -6,7 +6,7 @@ const BEHAVIORS = [
   { value: 'signals', label: 'Alerts only', title: 'The bot never trades, it only shows signals' },
 ]
 
-export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onRefresh, onToken, onConnections, busy }) {
+export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onRefresh, onToken, onConnections, onConfiguration, busy }) {
   const ceiling = status?.leverageCeiling || 1
   const levels = [1, 2, 3, 5, 10].filter((l) => l <= ceiling)
   if (!levels.includes(ceiling) && ceiling > 1 && ceiling < 10) levels.push(ceiling)
@@ -30,13 +30,17 @@ export default function TopBar({ version, serverVersion, status, online, config,
         <span className={`dot ${online ? (status?.running ? 'dot--on' : 'dot--warn') : 'dot--off'}`} />
         {!online ? 'Reconnecting to the bot' : status?.running ? 'Bot running' : 'Bot stopped'}
       </span>
-      {online && status?.connections && status.running && (
+      {online && status && (
         <button
           type="button" className="pill pill--btn" onClick={onConnections}
           title="See the connection to each exchange, broker and alert service"
         >
-          <span className={`dot ${status.connections.problems ? (status.connections.overall === 'down' ? 'dot--off' : 'dot--warn') : 'dot--on'}`} />
-          {status.connections.problems ? `${status.connections.problems} connection ${status.connections.problems === 1 ? 'problem' : 'problems'}` : 'All connected'}
+          {status.running && status.connections ? (
+            <>
+              <span className={`dot ${status.connections.problems ? (status.connections.overall === 'down' ? 'dot--off' : 'dot--warn') : 'dot--on'}`} />
+              {status.connections.problems ? `${status.connections.problems} connection ${status.connections.problems === 1 ? 'problem' : 'problems'}` : 'All connected'}
+            </>
+          ) : 'Connections'}
         </button>
       )}
 
@@ -78,6 +82,7 @@ export default function TopBar({ version, serverVersion, status, online, config,
           <HoldButton onConfirm={onPanic} disabled={!status.running && !status.positions?.length}>Hold to close everything</HoldButton>
         </>
       )}
+      {status && <button className="btn btn--quiet" onClick={onConfiguration} title="API keys, broker logins, alerts and paper or real money per platform">⚙ Configuration</button>}
       {config?.authRequired && <button className="btn btn--quiet" onClick={onToken}>Token</button>}
       <button className="btn iconbtn" onClick={onTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title="Switch theme">
         {theme === 'dark' ? '☀' : '☾'}
