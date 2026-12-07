@@ -455,3 +455,7 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .orbit__pct { font-size: 11px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
 .orbit__planet--gain .orbit__pct { fill: var(--gain); }
 .orbit__planet--loss .orbit__pct { fill: var(--loss); }
+.orbit__custom { margin: 0 0 8px; font-size: 13px; }
+.orbit__custom summary { cursor: pointer; color: var(--ink-2); }
+.orbit__customgrid { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 0 4px; }
+.orbit__customgrid input[type="color"] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--rule); background: none; }

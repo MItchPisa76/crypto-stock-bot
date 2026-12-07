@@ -47,3 +47,15 @@ test('orbit lightning: direction since the last refresh, fade, Telegram-like col
   assert.equal(flashLevel(5000, true), 0.85, 'paused / reduced motion: steady');
   assert.deepEqual(Object.keys(BOLT_COLORS), ['up', 'down']);
 });
+
+test('orbit lightning settings: defaults, saved values, broken or out-of-range values', async () => {
+  const { normalizeLightning, LIGHTNING_DEFAULTS, flashLevel } = await import('../client/src/orbit.js');
+  assert.deepEqual(normalizeLightning(''), LIGHTNING_DEFAULTS);
+  assert.deepEqual(normalizeLightning('{oops'), LIGHTNING_DEFAULTS);
+  assert.deepEqual(normalizeLightning(null), LIGHTNING_DEFAULTS);
+  const mine = normalizeLightning(JSON.stringify({ on: false, style: 'ring', up: '#00FF00', down: '#ff00aa', size: 1.5, duration: 1500, which: 'open' }));
+  assert.deepEqual(mine, { on: false, style: 'ring', up: '#00ff00', down: '#ff00aa', size: 1.5, duration: 1500, which: 'open' });
+  const bad = normalizeLightning({ on: 'yes', style: 'star', up: 'red', down: '#12', size: 9, duration: 50, which: 'some' });
+  assert.deepEqual(bad, { ...LIGHTNING_DEFAULTS, size: 2, duration: 200 });
+  assert.equal(flashLevel(750, false, 1500), 0.5, 'the fade follows the chosen duration');
+});
