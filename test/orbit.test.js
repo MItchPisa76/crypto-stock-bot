@@ -59,3 +59,28 @@ test('orbit lightning settings: defaults, saved values, broken or out-of-range v
   assert.deepEqual(bad, { ...LIGHTNING_DEFAULTS, size: 2, duration: 200 });
   assert.equal(flashLevel(750, false, 1500), 0.5, 'the fade follows the chosen duration');
 });
+
+test('orbit trail: length setting, points kept for the chosen time, jumps restart it, fading pieces', async () => {
+  const { normalizeTrail, trailMs, addTrailPoint, trailPieces, TRAIL_DEFAULTS } = await import('../client/src/orbit.js');
+  assert.deepEqual(normalizeTrail(''), TRAIL_DEFAULTS);
+  assert.deepEqual(normalizeTrail('{"length":180}'), { length: 180 });
+  assert.deepEqual(normalizeTrail({ length: 999 }), { length: 360 });
+  assert.deepEqual(normalizeTrail({ length: -5 }), { length: 0 });
+  assert.deepEqual(normalizeTrail('{bad'), TRAIL_DEFAULTS);
+  assert.equal(trailMs(90, 90_000), 22_500, 'a quarter turn of a 90 s orbit');
+
+  const list = [];
+  for (let t = 0; t <= 1000; t += 20) addTrailPoint(list, { t, x: t / 100, y: 0 }, 500);
+  assert.ok(list.length >= 6 && list.length <= 8, `about 500 ms of points every 80 ms (${list.length})`);
+  assert.ok(list[0].t >= 500);
+  addTrailPoint(list, { t: 1100, x: 200, y: 200 }, 500);
+  assert.equal(list.length, 1, 'a jump starts again');
+
+  assert.deepEqual(trailPieces([{ t: 0, x: 0, y: 0 }]), []);
+  const pts = Array.from({ length: 25 }, (_, i) => ({ t: i, x: i, y: 0 }));
+  const pieces = trailPieces(pts, 12);
+  assert.ok(pieces.length <= 12 && pieces.length > 1);
+  assert.ok(pieces[0].opacity < pieces.at(-1).opacity, 'fades towards the oldest end');
+  assert.equal(pieces.at(-1).opacity, 0.6);
+  assert.match(pieces[0].d, /^M0\.0,0\.0L1\.0,0\.0/);
+});

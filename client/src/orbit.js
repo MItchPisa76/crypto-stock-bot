@@ -90,3 +90,44 @@ export function normalizeLightning(raw) {
     which: LIGHTNING_WHICH.includes(o.which) ? o.which : d.which,
   }
 }
+
+// Trail: the path each position really travelled (angle and distance), as long as you choose.
+// Length in degrees of the orbit: 0 = no trail, 360 = one full turn (90 seconds of path).
+export const TRAIL_DEFAULTS = { length: 90 }
+export const TRAIL_MAX = 360
+export function normalizeTrail(raw) {
+  let o = raw
+  if (typeof raw === 'string') { try { o = JSON.parse(raw) } catch { o = {} } }
+  if (!o || typeof o !== 'object') o = {}
+  const n = Number(o.length)
+  return { length: Number.isFinite(n) && o.length !== null && o.length !== '' ? Math.round(Math.min(TRAIL_MAX, Math.max(0, n))) : TRAIL_DEFAULTS.length }
+}
+
+/** How long a trail of `deg` degrees lasts, for one turn every `turnMs`. */
+export const trailMs = (deg, turnMs) => (deg / 360) * turnMs
+
+/**
+ * Add a point { t, x, y } to a trail and drop the ones older than `maxAge` (ms). A point closer than
+ * `minGap` ms to the last one is skipped, so the trail does not grow with the frame rate. A jump of more than
+ * `maxJump` px (positions moved to new places when one opened or closed) starts the trail again. Returns the list.
+ */
+export function addTrailPoint(list, pt, maxAge, minGap = 80, maxJump = 60) {
+  let lastPt = list[list.length - 1]
+  if (lastPt && Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y) > maxJump) { list.length = 0; lastPt = undefined }
+  if (!lastPt || pt.t - lastPt.t >= minGap) list.push(pt)
+  while (list.length && pt.t - list[0].t > maxAge) list.shift()
+  return list
+}
+
+/** Split a trail into pieces, oldest first, each with an opacity that grows towards the planet. */
+export function trailPieces(list, pieces = 12, maxOpacity = 0.6) {
+  if (list.length < 2) return []
+  const out = []
+  const step = Math.max(1, Math.ceil((list.length - 1) / pieces))
+  for (let i = 0, k = 0; i < list.length - 1; i += step, k++) {
+    const pts = list.slice(i, Math.min(list.length, i + step + 1))
+    out.push({ d: `M${pts.map((p) => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join('L')}`, opacity: 0 })
+  }
+  out.forEach((p, k) => { p.opacity = +(maxOpacity * ((k + 1) / out.length)).toFixed(3) })
+  return out
+}
