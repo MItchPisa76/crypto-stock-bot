@@ -1,0 +1,209 @@
+# Plan: Interactive Brokers, Saxo and Webull, plus a Configuration tab
+
+This plan was written before the code. Every endpoint, field and flow below was read from the
+official documentation on 2026-12-07; the pages are cited. Anything not verified is marked
+**UNVERIFIED** and is either left configurable or cut from scope instead of guessed.
+
+## 1. What exists today
+
+- Prices: `src/feeds/pollingFeed.js` polls `fetchClosedCandles` (`src/exchange/data.js`), which
+  picks ccxt, Alpaca (`src/exchange/stocks.js`) or OANDA by `asset.type`. Stocks are only polled
+  while the Alpaca clock says the market is open.
+- Paper account: `src/executor/paper.js`, in one currency (dollars), fees as a share of the trade
+  value plus US regulatory sell fees.
+- Real money: `src/live/liveDesk.js` drives a broker object (`src/live/brokers.js`: `CryptoBroker`,
+  `AlpacaBroker`) through `check, buy, sell, placeStop, cancel, order, held, freeCash, minCost,
+  quoteOf, marketOpen`. Its rules: `LIVE_TRADING=true`, per-asset switch, `LIVE_MAX_ORDER`,
+  `LIVE_MAX_POSITIONS`, `LIVE_MAX_DAILY_LOSS`, a stop order on the exchange after every buy (sold
+  again if it cannot be placed), a reconcile loop every 30 s and the panic button.
+
+## 2. One broker interface
+
+`src/brokers/interface.js` documents it and `assertBroker()` checks an object implements it
+(used by the tests for every broker, fakes included).
+
+```
+Market data (no keys for trading needed where the broker allows)
+  candles(asset, timeframe, { limit, since })  -> [{ timestamp, open, high, low, close, volume }]  oldest first
+  lastPrice(asset)                             -> { price, delayed: boolean }
+  clock(asset)                                 -> { isOpen, nextOpen|null }
+  search(text)                                 -> [{ spec, symbol, exchange, currency, name }]
+  lookup(asset)                                -> { symbol, exchange, currency, ...broker ids }
+  account()                                    -> { currency, cash, totalValue, fx: { [ccy]: rateToAccount } }
+  testConnection()                             -> { ok, detail }        read-only
+Trading (the methods LiveDesk already calls)
+  check, buy(symbol, cost, refPrice), sell(symbol, qty), placeStop(symbol, qty, stop),
+  cancel(symbol, id), order(symbol, id), held(symbol), freeCash(symbol), minCost(symbol, price),
+  quoteOf(symbol), marketOpen(symbol), openOrders()
+```
+
+LiveDesk is not changed in its rules. It only gets the three venues in `getBroker`, their key
+names in `hasLiveKeys`/`liveKeyNames`, and Webull's extra confirmation (section 6).
+
+## 3. Asset ids
+
+| Id | Meaning |
+|---|---|
+| `ibkr:AAPL` | IBKR, SMART routing, USD |
+| `ibkr:SAP@IBIS` | IBKR, exchange code `IBIS`, currency read from the contract details |
+| `ibkr:SAP@IBIS/EUR` | same, currency written out (needed when the symbol trades in several currencies on that exchange) |
+| `saxo:AAPL:xnas` | Saxo's own symbol format (`Symbol` in `/ref/v1/instruments`, e.g. `GEN:xcse`); currency from the instrument |
+| `webull:AAPL` | Webull US stock, USD |
+
+The text after `@` is the broker's own exchange code. `XETRA` is the exchange's public name; the
+IBKR code is listed by the instrument search (**UNVERIFIED** that it is `IBIS`: the official pages
+read do not name it, so the search result is the source of truth and the dialog fills it in).
+When an asset is added from the dashboard search, the full id (with currency) is saved.
+
+## 4. Currencies
+
+- New setting `ACCOUNT_CURRENCY` (`USD` default, `EUR` supported): the paper account, the
+  account value and every account total are kept in it.
+- Prices stay in the instrument currency on the chart, tables and alerts.
+- A position in another currency is converted at the broker's rate when it opens and when it is
+  valued or closed: IBKR `$LEDGER` / account values, Saxo `InstrumentToAccountConversionRate`
+  (precheck), Webull is USD only. If no rate is known, buys of that asset are refused with a
+  plain reason rather than assuming 1:1.
+- The FX conversion cost is added to the fee shown for that asset (`IBKR_FX_FEE_PCT`,
+  `SAXO_FX_FEE_PCT`; see fees below).
+- Real money does not convert currencies: a real IBKR buy of a USD stock needs USD cash in the
+  IBKR account (`$LEDGER:USD`), otherwise it is refused with "convert EUR to USD in IBKR first".
+  Saxo converts on its side and reports the rate; that is used.
+
+## 5. Interactive Brokers (TWS API through IB Gateway or TWS)
+
+Library: **@stoqey/ib 1.6.15** (MIT, published 2026-11-10 per the npm registry, `engines: node >=18`,
+loads and runs on Node 22.23 here). It is a port of IBKR's official Java client 10.32.01 and offers
+`IBApiNext` with promise/observable calls (`getHistoricalData`, `getContractDetails`,
+`getMatchingSymbols`, `placeNewOrder`, `getAllOpenOrders`, `getAccountSummary`). Its README notes
+it does not implement IBKR's newer Protobuf protocol. Sources: https://github.com/stoqey/ib,
+https://registry.npmjs.org/@stoqey/ib. The alternative, IBKR's Client Portal Web API, needs a
+separate gateway login and is not what was asked.
+
+Verified (https://interactivebrokers.github.io/tws-api/, IBKR's static TWS API reference; it says
+the IBKR Campus pages are now the primary docs, which render only in a browser):
+- Ports: TWS live 7496, paper 7497 (`initial_setup.html`); IB Gateway live 4001, paper 4002
+  (stoqey README and its typings; **UNVERIFIED** on an IBKR page). Client id distinguishes up to
+  32 clients; a used id drops the connection (`connection.html`).
+- Daily restart: TWS/IBGW are designed to restart daily; with auto-restart they run Sunday to
+  Sunday, then need a new login (`initial_setup.html`). Codes 1100 (lost), 1101 (restored, data
+  lost: resubscribe), 1102 (restored, data kept), 2110, 504 not connected, 502 cannot connect
+  (`message_codes.html`). The adapter reconnects with backoff and resubscribes after 1101.
+- Pacing: 50 messages/s (code 100); historical data: no identical request within 15 s, no 6+
+  requests for the same contract within 2 s, at most 60 requests in 10 minutes, at most 50 open
+  (`historical_limitations.html`). The adapter keeps one queue with at least 10.5 s between
+  historical requests, caches bars per candle and takes the live price from streaming market data.
+- Market data types 1 live, 2 frozen, 3 delayed, 4 delayed frozen; requesting 3 returns live data
+  when subscribed and 15–20 min delayed data otherwise (`market_data_type.html`). Codes 354 / 10090
+  / 10186 / 10197 explain missing subscriptions; the price is flagged "delayed" in the dashboard.
+- Contracts: `SMART` plus `primaryExch` (`basic_contracts.html`); `reqContractDetails` gives
+  `tradingHours`, `liquidHours`, `timeZoneId` (`contract_details.html`); `reqMatchingSymbols`
+  returns up to 16 matches, one call per second at most (`matching_symbols.html`).
+- Orders: `MKT` and `STP` with `auxPrice` (`basic_orders.html`), `GTC`. **Fractional orders cannot be
+  placed via the API** (codes 10243, 10248), so IBKR buys whole shares only.
+- Account: `reqAccountSummary` tags (`NetLiquidation`, `TotalCashValue`, `AvailableFunds`...) and
+  `$LEDGER` / `$LEDGER:EUR` per currency (`account_summary.html`).
+- Commissions (https://www.interactivebrokers.ie/en/pricing/commissions-stocks.php): US Fixed
+  USD 0.005/share, min USD 1.00; Austria example 0.05% of trade value, min EUR 1.25 (tiered);
+  FX spot 0.20 bps, min USD 2.00 (https://www.interactivebrokers.com/en/pricing/commissions-spot-currencies.php).
+  Defaults use these; Germany and other markets are configurable (**UNVERIFIED** per exchange).
+  Real fills use the commission IBKR reports (`commissionReport`).
+- **UNVERIFIED**: anything specific to the IBKR Ireland entity (API and paper accounts are assumed
+  the same as other entities; the user's account will tell).
+
+## 6. Saxo (OpenAPI)
+
+Verified (https://www.developer.saxo/openapi/learn/...):
+- Environments (`/environments`): SIM REST `https://gateway.saxobank.com/sim/openapi`, auth
+  `https://sim.logonvalidation.net`; LIVE REST `https://gateway.saxobank.com/openapi`, auth
+  `https://live.logonvalidation.net`. App keys differ per environment. 24-hour tokens from the
+  portal work in SIM only.
+- OAuth code grant (`/oauth-authorization-code-grant`): `GET {auth}/authorize?response_type=code&client_id&state&redirect_uri`;
+  `POST {auth}/token` with HTTP Basic `client_id:client_secret`, form `grant_type=authorization_code&code&redirect_uri`;
+  response `access_token, expires_in (1200), token_type, refresh_token, refresh_token_expires_in (2400)`;
+  refresh with `grant_type=refresh_token&refresh_token&redirect_uri`. The redirect is
+  `http://localhost:<PORT>/api/saxo/callback`, `state` is random and checked.
+- Rate limits (`/rate-limiting`): 120 requests/min per session per service group, 1 order/s,
+  429 when exceeded, headers `X-RateLimit-<dimension>-Remaining/-Reset`; identical order requests
+  within 15 s are refused with 409 unless `x-request-id` differs.
+- Reference (https://www.developer.saxo/openapi/referencedocs/...): `/ref/v1/instruments?Keywords&AssetTypes=Stock`
+  (`Identifier` = Uic, `Symbol`, `CurrencyCode`, `ExchangeId`, `Description`);
+  `/ref/v1/instruments/details/{Uic}/{AssetType}` (`AmountDecimals`, `MinimumTradeSize`, `TickSize`, `SupportedOrderTypes`);
+  `/trade/v1/infoprices?Uic&AssetType&FieldGroups=Quote,PriceInfoDetails,InstrumentPriceDetails`
+  (`Quote.Bid/Ask/Mid/DelayedByMinutes`, `PriceInfoDetails.LastTraded`, `InstrumentPriceDetails.IsMarketOpen`);
+  `/chart/v3/charts?Uic&AssetType&Horizon&Count&Mode&Time` (`Data[].Time/Open/High/Low/Close/Volume`, `ChartInfo.DelayedByMinutes`, Horizon in minutes);
+  `/port/v1/accounts/me` (`AccountKey`, `Currency`, `FractionalOrderEnabled`); `/port/v1/balances/me`
+  (`CashAvailableForTrading`, `TotalValue`, `Currency`); `/port/v1/positions/me`;
+  `POST /trade/v2/orders` (`AccountKey, Uic, AssetType, BuySell, Amount, OrderType Market|StopIfTraded, OrderPrice, OrderDuration{DurationType DayOrder|GoodTillCancel}, ManualOrder`);
+  `POST /trade/v2/orders/precheck` with `FieldGroups: ["Costs"]` (`Cost.Commission`, `EstimatedTotalCost`, `InstrumentToAccountConversionRate`);
+  `DELETE /trade/v2/orders/{OrderIds}?AccountKey`; `/port/v1/orders/me` (open orders only);
+  `/cs/v1/audit/orderactivities?OrderId&EntryType=Last` (`Status` Placed/Fill/FinalFill/Cancelled/Expired..., `FilledAmount`, `AveragePrice`) for finished orders.
+- `ManualOrder` is documented as "whether order is placed automatically or manually"; the bot sends `false`.
+- Amount is in shares for stocks (`AmountType` CurrencyAmount is "only supported on MutualFunds"),
+  so Saxo buys whole shares. Fractional trading (`FractionalOrderEnabled`) is cut from scope.
+- Streaming is not used at first: prices are polled within the limits above.
+- Tokens are kept only in the encrypted secrets file, refreshed 60 s before expiry with one
+  refresh at a time; a failed refresh asks for a new login in the Configuration tab.
+
+## 7. Webull (OpenAPI, HTTP)
+
+Verified (https://developer.webull.com/apis/docs/..., markdown versions listed in
+https://developer.webull.com/apis/llms.txt):
+- Markets: US stocks/ETFs only, account currency USD (`about-open-api`, `reference/account-balance`).
+- Hosts (`sdk`): production `api.webull.com`, test `api.sandbox.webull.com`.
+- **A sandbox does exist**, contrary to the brief: "PaperTrade (sandbox) Trading API application is
+  approved automatically" with resettable sandbox accounts and 15-minute delayed data
+  (`authentication/IndividualApplicationAPI`, `market-data-api/overview`). Production credentials
+  do not work in the sandbox and vice versa. The bot supports it as Webull's test mode.
+- Signing (`authentication/signature`): headers `x-app-key, x-timestamp (YYYY-MM-DDThh:mm:ssZ),
+  x-signature, x-signature-algorithm HMAC-SHA256, x-signature-version 1.0, x-signature-nonce,
+  x-version v3`; sorted `query + signing headers + host`, `path&str1[&UPPER(SHA256(body))]`,
+  URL-encoded, `base64(HMAC-SHA256(app_secret + "&", ...))`. The page's worked example is a test.
+  The reference pages also list an `x-app-secret` header; the signature page says the secret is
+  never sent. The bot never sends it.
+- 2FA token (`authentication/token`): if enabled, `POST /auth/tokens/create`, approve in the app
+  within 5 minutes, then send `x-access-token`; invalid after 15 days unused. Stored encrypted.
+- Endpoints: `GET /trading/accounts/list`, `GET /trading/assets/balances/get?account_id`,
+  `GET /trading/assets/positions/list?account_id`, `GET /trading/instruments/stocks/profiles/list?category=US_STOCK&symbols`,
+  `GET /market-data/stocks/snapshots/list?symbols&category`, `POST /market-data/stocks/bars/list`
+  (`timespan M1..M240/D`, `count` ≤ 1200), `POST /trading/orders/place` (`account_id, new_orders[{client_order_id,
+  combo_type NORMAL, symbol, instrument_type EQUITY, market US, order_type MARKET|STOP_LOSS, side,
+  quantity, entrust_type QTY, time_in_force DAY|GTC, stop_price, support_trading_session CORE}]`),
+  `POST /trading/orders/cancel`, `GET /trading/orders/get?account_id&client_order_id`
+  (`status PENDING|SUBMITTED|CANCELLED|FILLED|FAILED|PARTIAL_FILLED`, `filled_quantity`, `filled_price`, `commission`, `fees`),
+  `GET /trading/orders/open-orders/list`.
+- Rate limits (`rate-limits`): per app key and endpoint, e.g. snapshots 300/60 s (sandbox 30/60 s); 429 when exceeded.
+- Real-time US quotes need a separate OpenAPI market data subscription (`market-data-api/overview`).
+- Webull accepts fractional quantities, but stop orders on fractional quantities are not documented,
+  so the bot buys whole shares (keeps the exchange stop reliable).
+- **UNVERIFIED / likely blocking for an account in Italy**: the SDK README lists a "Webull EU" broker,
+  but `developer.webull.eu` was not readable and every page read describes the US entity. The host
+  is configurable (`WEBULL_HOST`); nothing EU-specific is assumed.
+- Real money on Webull needs typing `WEBULL REAL MONEY` in the switch dialog, and the dashboard
+  warns to start with the smallest amount.
+
+## 8. Configuration tab and secrets
+
+- Storage: `data/secrets.enc.json`, AES-256-GCM, key from **scrypt** (Node's built-in `crypto`,
+  N=2^15, r=8, p=1) on a master password, random salt and IV, a header authenticated as AAD so
+  any change to the file is detected. The master password is asked once at start (terminal, or the
+  dashboard's Unlock card) and only the derived key stays in memory.
+- OS keychain considered and not used: `keytar` is no longer published (last release 2022-02),
+  `@napi-rs/keyring` is maintained (2026-10) but needs a native build and a desktop keyring
+  service, which headless Linux and this cloud setup do not have. One portable path is safer.
+- Priority: saved value > `.env` > not set, shown per field. `.env` keeps working.
+- The API never returns a saved secret: only `{ set, source, hint }` (last 4 characters for values
+  of 12+ characters). A redaction layer in the logger replaces any known secret value.
+- Writes need `DASHBOARD_TOKEN` when one is set; saving secrets is refused when `HOST` is not a
+  loopback address and no token is set; `Origin` must be the dashboard's own; writes are limited
+  to 30 a minute, unlock attempts to 5 a minute.
+- `LIVE_TRADING` is not in the tab. Saving never turns on real money.
+- "Export to .env" needs the typed confirmation `EXPORT` and warns that it writes plain text.
+
+## 9. Out of scope (and why)
+
+- Fractional shares on IBKR (API refuses them) and Saxo (stocks are traded in whole shares via `Amount`).
+- Automatic currency conversion orders for real money (IBKR `IDEALPRO` orders were not part of the
+  verified pages; the bot refuses instead).
+- Saxo streaming and Webull MQTT streaming (polling is within the documented limits).
+- Webull EU (not verifiable, see above).
