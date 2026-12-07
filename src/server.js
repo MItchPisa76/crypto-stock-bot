@@ -125,9 +125,9 @@ app.get('/api/config', (req, res) => {
     authRequired: !!config.server.token,
     assets: trader.assets.map(a => {
       const p = getAssetParams(a);
-      return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, fxFeePct: p.fxFeePct || 0, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'sellFees', 'commission', 'slippagePct']) };
+      return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, fxFeePct: p.fxFeePct || 0, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'takeProfitRunPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'sellFees', 'commission', 'slippagePct']) };
     }),
-    riskDefaults: pick(config.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'maxDailyLossPct', 'maxDrawdownPct', 'maxGroupExposurePct', 'stopAtrMult']),
+    riskDefaults: pick(config.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'takeProfitRunPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'maxDailyLossPct', 'maxDrawdownPct', 'maxGroupExposurePct', 'stopAtrMult']),
   });
 });
 

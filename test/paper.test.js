@@ -101,3 +101,31 @@ test('per-position fee (stocks are commission free)', () => {
   assert.equal(t.fee, 0);
   assert.ok(Math.abs(e.cash - 10000) < 1e-9);
 });
+
+test('let it run past the take-profit: holds while rising, sells on the first drop, never below the take-profit', () => {
+  const c = (o, h, l, cl, t) => ({ open: o, high: h, low: l, close: cl, timestamp: t });
+  const ex = new PaperExecutor(10_000, { feePct: 0, slippagePct: 0 });
+  ex.open('X', 100, { qty: 10, stopLossPct: 0.05, takeProfitPct: 0.04, takeProfitRunPct: 0.01 });
+  assert.equal(ex.markToMarket('X', c(100, 104.5, 100, 104.2, 1)), null, 'reached 104: no sale');
+  assert.equal(ex.positions.X.runHigh, 104.5);
+  assert.equal(ex.markToMarket('X', c(104.2, 108, 104.3, 107.9, 2)), null, 'still rising');
+  const t = ex.markToMarket('X', c(107.9, 108, 106.5, 106.8, 3));
+  assert.equal(t.reason, 'take-profit-run');
+  assert.ok(Math.abs(t.price - 108 * 0.99) < 1e-9, 'sold 1% below the high of 108');
+
+  // a fall straight back through the take-profit sells at the take-profit (or the gap open)
+  const ex2 = new PaperExecutor(10_000, { feePct: 0, slippagePct: 0 });
+  ex2.open('X', 100, { qty: 10, stopLossPct: 0.05, takeProfitPct: 0.04, takeProfitRunPct: 0.05 });
+  ex2.markToMarket('X', c(100, 104.1, 100, 104, 1));
+  const t2 = ex2.markToMarket('X', c(104, 104.05, 103, 103.2, 2));
+  assert.equal(t2.reason, 'take-profit-run');
+  assert.equal(t2.price, 104);
+
+  // off (0): sells at the take-profit as before
+  const ex3 = new PaperExecutor(10_000, { feePct: 0, slippagePct: 0 });
+  ex3.open('X', 100, { qty: 10, stopLossPct: 0.05, takeProfitPct: 0.04 });
+  assert.equal(ex3.markToMarket('X', c(100, 104.5, 100, 104.2, 1)).reason, 'take-profit');
+  // without a take-profit the setting does nothing
+  ex3.open('Y', 100, { qty: 1, takeProfitPct: 0, takeProfitRunPct: 0.01 });
+  assert.equal(ex3.positions.Y.takeProfitRunPct, 0);
+});

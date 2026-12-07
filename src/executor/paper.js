@@ -40,7 +40,7 @@ class PaperExecutor {
   }
 
   /** Open a long. Returns the position or null if it could not be opened. */
-  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, trailingStopPct = 0, feePct = this.feePct, sellFees = null, commission = null, fx = 1, ccy = null, wholeShares = false, time = Date.now() }) {
+  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0, feePct = this.feePct, sellFees = null, commission = null, fx = 1, ccy = null, wholeShares = false, time = Date.now() }) {
     if (this.positions[symbol]) return null;
     if (!(qty > 0) || !(price > 0) || !(fx > 0)) return null;
 
@@ -76,6 +76,10 @@ class PaperExecutor {
       highest: fill,
       stop: stopLossPct > 0 ? fill * (1 - stopLossPct) : null,
       takeProfit: takeProfitPct > 0 ? fill * (1 + takeProfitPct) : null,
+      // > 0: at the take-profit, keep the position while the price rises and sell on the first drop of this size
+      // from the high reached since (never below the take-profit price); 0 = sell at the take-profit
+      takeProfitRunPct: takeProfitPct > 0 && takeProfitRunPct > 0 ? takeProfitRunPct : 0,
+      runHigh: null, // highest price since the take-profit was reached (null = not reached yet)
       // isolated-margin liquidation (small buffer for maintenance margin)
       liquidation: lev > 1 ? fill * (1 - 1 / lev + 0.005) : null,
       openedAt: time,
@@ -146,13 +150,23 @@ class PaperExecutor {
       const trail = pos.highest * (1 - pos.trailingStopPct);
       if (stop === null || trail > stop) { stop = trail; reason = 'trailing-stop'; }
     }
+    // letting a profit run past the take-profit: same rule as the trailing stop (highs from previous
+    // candles only), with the take-profit price as the floor
+    if (pos.runHigh !== null && pos.runHigh !== undefined) {
+      const run = Math.max(pos.takeProfit, pos.runHigh * (1 - pos.takeProfitRunPct));
+      if (stop === null || run >= stop) { stop = run; reason = 'take-profit-run'; }
+    }
 
     if (stop && candle.low <= stop) {
       // a gap below the stop fills at the open, not at the stop price
       const fill = Math.min(stop, candle.open ?? stop);
       return this.close(symbol, fill, reason, { time: candle.timestamp });
     }
-    if (pos.takeProfit && candle.high >= pos.takeProfit) {
+    if (pos.takeProfit && candle.high >= pos.takeProfit && pos.takeProfitRunPct > 0) {
+      // reached: hold on while it keeps rising; from the next price on, a drop sells
+      if (pos.runHigh === null || pos.runHigh === undefined) logger.info(`[PAPER] ${symbol} reached the take-profit ${pos.takeProfit.toFixed(4)}: letting it run until it drops ${(pos.takeProfitRunPct * 100).toFixed(2)}%`);
+      pos.runHigh = Math.max(pos.runHigh ?? 0, candle.high);
+    } else if (pos.takeProfit && candle.high >= pos.takeProfit) {
       const fill = Math.max(pos.takeProfit, candle.open ?? pos.takeProfit);
       return this.close(symbol, fill, 'take-profit', { time: candle.timestamp });
     }

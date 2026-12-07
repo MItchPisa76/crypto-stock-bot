@@ -156,6 +156,7 @@ async function main() {
   if (args['max-position'] !== undefined) risk.maxPositionPct = numArg(args['max-position']);
   if (args['take-profit'] !== undefined) risk.takeProfitPct = numArg(args['take-profit']);
   if (args.trailing !== undefined) risk.trailingStopPct = numArg(args.trailing);
+  if (args['take-profit-run'] !== undefined) risk.takeProfitRunPct = numArg(args['take-profit-run']);
   if (args['risk-per-trade']) risk.riskPerTradePct = numArg(args['risk-per-trade']);
   if (args.fee !== undefined) risk.feePct = numArg(args.fee);
   if (args.slippage !== undefined) risk.slippagePct = numArg(args.slippage);
