@@ -1,0 +1,263 @@
+ok - /list and /info show positions; a position can be named by coin, pair or id
+ok - /list shows every asset even with no positions; /info works without a position; /stop all and /stop without a name
+ok - /mode shows and changes the mode; automatic needs /confirm
+ok - /reset asks for /confirm, then starts the update
+ok - /stop closes one position; /stop-all needs /confirm, then closes everything and halts
+ok - 2FA token: created, saved encrypted, sent as x-access-token, status in the test; card has the warning
+ok - ATR stop: distance follows volatility, falls back to the fixed stop without data or when off
+ok - LiveDesk rules apply to IBKR: switch, cap, stop after the buy, reconcile
+ok - LiveDesk rules apply to Saxo: platform switch, cap, stop after the buy
+ok - LiveDesk rules apply to Webull; real money needs its own typed text
+ok - LiveDesk: broker venues name their own missing keys and get the full market key
+ok - OANDA candles: mid prices, spread from bid/ask
+ok - a buy stays possible for entryWindow candles after the cross, not later
+ok - a corrupt or missing state file starts a fresh account
+ok - a failed reload keeps the old candles
+ok - a live tick can trigger the stop-loss before the candle closes
+ok - a new STARTING_EQUITY starts a fresh account, keeps settings and backs up the old one
+ok - a position crossing the lines sends red and green messages with a Close button
+ok - a real buy is capped, then protected by a stop on the exchange
+ok - a real stock sell while the market is closed keeps the stop-loss on the exchange
+ok - a restart restores cash, positions, trades, risk state, settings and the running flag
+ok - a stop hit while the bot was off closes the restored position on start
+ok - account mode: one alert for the account; Close everything asks, then closes
+ok - afterReset: one message after a /reset restart, none otherwise
+ok - alerts: batched into one message, respect events, errors are readable and never thrown
+ok - alpaca broker: a cancel waits until the order is really cancelled
+ok - an open position brings its asset back, and pressing stop is remembered
+ok - api: a plain form post (not JSON) is refused
+ok - api: create, save is write-only, source and masking, remove brings .env back
+ok - api: export to .env needs EXPORT, keeps other lines, replaces old values
+ok - api: platform switch needs LIVE_TRADING and a typed confirmation; LIVE_TRADING cannot be saved
+ok - api: token, origin check, JSON only, remote host without token, rate limit
+ok - api: unlock with the right password only; values are applied after unlock
+ok - asset specs: bad input is rejected
+ok - asset specs: venues, defaults and stocks
+ok - assets can be added and removed while running, and positions block removal
+ok - backtest uses the ATR stop and the honest size
+ok - backtest: the filter only sees news published by the decision candle close; walk-forward reports both
+ok - breakout: buys a new high, sells a new low, respects the trend filter
+ok - broker: account check, cash per currency, whole shares, stop GTC, fills with IBKR commissions
+ok - broker: account, cash in the instrument currency, precheck commission, market orders, stop GTC
+ok - broker: cash account only, whole shares, market and stop orders, fees from Webull
+ok - busy port: names the other bot when it is alive on that port, else another program
+ok - calendar XETR: every holiday and early close matches the exchange_calendars answer file
+ok - calendar XMIL: every holiday and early close matches the exchange_calendars answer file
+ok - calendar XNYS: every holiday and early close matches the exchange_calendars answer file
+ok - calendar: Easter, verified flag, unknown years, which calendar an asset follows
+ok - calendar: half days, weekend holidays and market state across time zones
+ok - candle size: validated per asset type, wins over the config, and can be reset
+ok - cash and exchange minimum limit the order
+ok - clock and search: readable results only
+ok - coinbase pairs parse and use the first-tier taker fee until the exchange reports one
+ok - compare in a worker gives the same result
+ok - compare: buy and hold is a full row (same return as before, worst drop, recent third, curve)
+ok - compare: every strategy on the same candles, with recent-third results and notes
+ok - connect: finds the latest chat that messaged the bot, saves it and confirms in Telegram
+ok - connection errors are explained; the library wrapper connects and reads ticks
+ok - crypto broker: fee taken in the coin shrinks the amount, stop-limit sits 1% under the trigger
+ok - currency rate from the IDEALPRO quote, inverted when needed
+ok - daily loss limit and position limit block new real buys
+ok - dashboard package uses the same version
+ok - data helpers: cleaning and gap counting
+ok - data routing: broker venues fetch their own candles
+ok - dedupe: the same story from two sources is one item, with both assets and the earliest time
+ok - demo market is deterministic per asset and ends before now
+ok - demo trader starts without network or keys, exposes status, and stops cleanly
+ok - desk: fetches, de-duplicates, scores each pair once, caches to disk, respects the hourly cap
+ok - desk: without a Claude key it scores with the keyword rules; Claude is an option and re-scores
+ok - dip: buys a sharp drop only in an uptrend, sells the bounce
+ok - engine: a gate can block or shrink entries, and never stops exits
+ok - equity is marked to market
+ok - errors in plain language
+ok - events desk: earnings from Finnhub only for US stocks, refused keys reported
+ok - events: CSV with stated coverage; a time without a zone is refused
+ok - events: Finnhub earnings with a fake fetch; refusals are reported, never thrown
+ok - events: earnings window in trading days; only breakout after an event
+ok - events: fail safe - no calendar, no earnings dates or an unknown year change nothing and say so
+ok - events: iCalendar files and titles
+ok - events: no entries from X minutes before to Y after; only the currencies an event moves
+ok - every Telegram message ends with the latest account value
+ok - every email ends with the latest account value, the test email too
+ok - exitOnCross=false never sells on the bearish cross
+ok - fee order: exchange-reported beats the built-in table
+ok - feed state: ok, slow, down, closed, stopped, demo
+ok - fees and FX: estimates as settings, rate from the FX spot quote
+ok - fees and slippage reduce pnl
+ok - fees and slippage reduce the result
+ok - fees: IBKR Ireland fixed and tiered defaults
+ok - fees: commission model, and the currency cost only for other currencies
+ok - fetchCandles calls OANDA with the token and learns half the spread as the fee
+ok - flat prices: no trades, equity unchanged
+ok - forex backtests annualize over 260 trading days
+ok - forex fee and slippage defaults are small, unlike crypto
+ok - forex is optional: off without OANDA_API_TOKEN, saved pairs are kept but not loaded, adding one explains why
+ok - forex runs in demo mode with realistic prices
+ok - forex specs: oanda, forex and fx prefixes, with or without a separator
+ok - forex weekend: closed Friday 5 pm to Sunday 5 pm New York time
+ok - fractional sizing works for expensive assets (old bug: floor() gave 0)
+ok - fx: rates from the broker only, inverse works, unusable values are refused
+ok - gap below the stop fills at the open, not at the stop price
+ok - grid: parse, expand, skip fast>=slow, apply to strategy/risk
+ok - helpers: untrusted numbers, bars, the rate gate and the cache
+ok - high-risk events block within N hours: dated events before and after, undated from publication
+ok - history: duration, bars from the library, cleaning
+ok - history: news files in simple or cache format; download scores once and resumes from the cache
+ok - ids, hosts, US session hours
+ok - ids: symbol:exchange as Saxo writes it
+ok - ids: ticker, @exchange and /currency; plain ids are US dollars
+ok - if the stop cannot be cancelled, nothing is sold and the stop stays
+ok - if the stop cannot be placed, the position is sold again
+ok - instrument lookup: currency from IBKR, ambiguous currencies need the id to say which
+ok - keyword scorer: sentiment, event, relevance and event dates without any API
+ok - launcher prints help without starting anything
+ok - let it run is off without a take-profit; plain take-profit unchanged
+ok - let it run past the take-profit: holds while rising, sells on the first drop, never below the take-profit
+ok - let it run: if the raised exchange stop fills while the bot is away, it counts as the take-profit run
+ok - let it run: past the take-profit the real position is held, the exchange stop follows, the first drop sells
+ok - leverage: liquidation loses the margin only
+ok - login refused without app keys or with locked secrets
+ok - login routes: token and origin on login, a one-time state on the callback, no token in the page or the API
+ok - login: authorize address with a random state, code exchange, tokens only in the encrypted store
+ok - manual close and risk limit changes take effect
+ok - manual open: defaults come from the bot, the order opens a paper position marked as yours
+ok - manual open: leverage per position, up to the ceiling; stocks 1x only
+ok - manual open: refuses without a price, while halted, over the cash, with bad numbers, or on real money
+ok - manual open: respects the most open positions and clears a waiting buy for that asset
+ok - market data: instrument lookup, chart v3 candles (cached), trading schedule, search
+ok - market data: signed requests, ETF category, candles cached, exact-ticker search
+ok - market hours: US stocks, forex weekend, crypto always, Alpaca clock with holidays
+ok - markets: Alpaca list = active, tradable US stocks; missing keys say so
+ok - markets: an unreachable exchange gives a plain reason, is not asked again for a minute, and an older list is kept
+ok - markets: cache for an hour, one download for concurrent requests
+ok - markets: crypto loader adds volumes when the exchange has cheap tickers, otherwise none
+ok - markets: disk copy is used after a restart and checked like exchange data
+ok - markets: forex is a short curated list; demo lists need no network
+ok - markets: leveraged tokens need the rest of the name to be a coin
+ok - markets: most traded first (unknown volumes last), or A to Z
+ok - markets: only spot pairs, never futures, swaps or options; junk symbols dropped
+ok - markets: price, 24h change and range, fees and minimum order; junk becomes unknown
+ok - markets: rows already in the list are flagged
+ok - markets: spot-only filter, quote filter, text search
+ok - metrics: drawdown, profit factor, win rate
+ok - minGap skips a cross where the averages barely separate (whipsaw)
+ok - nextZone gainLoss: first sight is silent, each line fires once, a quarter of the threshold re-arms
+ok - nextZone recover: red below -L, green when back above -L (with the band)
+ok - no look-ahead: results on a prefix equal the same prefix of the full run
+ok - notifier: a failed send is logged and shown, never thrown; the test email explains Gmail logins
+ok - notifier: batches close events into one email and caps emails per hour
+ok - notifier: nothing without SMTP settings, respects on/off and the chosen events
+ok - off switch, Telegram off and the recover mode
+ok - one point per minute with low and high; older minutes roll into hours; very old points are dropped
+ok - open position at the end is closed (end-of-test) and counted
+ok - orbit card: ETA to the take-profit or stop-loss at the current pace, durations in words
+ok - orbit lightning settings: defaults, saved values, broken or out-of-range values
+ok - orbit lightning: direction since the last refresh, fade, Telegram-like colors
+ok - orbit trail: length setting, points kept for the chosen time, jumps restart it, fading pieces
+ok - orbit: every position uses the same rings (stop, buy, take-profit)
+ok - orbit: missing stop or take-profit is mirrored around the buy price
+ok - orbit: words and points
+ok - orders fill at the NEXT candle open, never at the signal candle
+ok - pacing: one history request at a time, 10.5 s apart, cached for a minute
+ok - paper account: prices in the instrument currency, money in the account currency
+ok - paper executor charges regulatory fees on the sell only
+ok - per-position fee (stocks are commission free)
+ok - pid file: written, read, removed only by its owner
+ok - platform switch: paper blocks new real buys, open positions keep their stop and can still be sold
+ok - platform switch: state saved before it existed keeps the platforms of live assets
+ok - poller: answers only the connected chat, skips old messages, registers the menu and notes chats for Connect
+ok - poller: does nothing until Telegram is connected, and reports errors
+ok - poller: plain text in the private chat gets a hint; group chatter is ignored
+ok - positions keep the lowest price since the buy (Orbit card min)
+ok - range: only the asked window (plus one point each side), thinned to the asked size with low/high kept
+ok - rate limits: a 429 pauses the service group and the GET is tried once more; 401 refreshes the token
+ok - real money needs IBKR_LIVE_ACCOUNT; the Configuration card has no LIVE_TRADING
+ok - real money needs the live app, a live login and SAXO_LIVE_ACCOUNT_ID; the card has no LIVE_TRADING
+ok - recent trend: slope per minute, change over the window, direction
+ok - reconcile: filled stop, missing stop, sold elsewhere, and a gap below a stop-limit
+ok - redaction: known secrets never reach log lines or text
+ok - refactor baseline: fixed candles give the same trades, account, status and saved state
+ok - refactor baseline: main API responses keep their structure
+ok - refresh rate is validated and can be reset
+ok - registry: names, defaults, unknown names fall back to crossover
+ok - regulatory sell fee: SEC on value, FINRA per share, rounded up to the cent
+ok - resume after a drawdown halt measures again from the current value (no instant re-halt)
+ok - risk: daily loss halts trading
+ok - risk: drawdown halt survives a new day
+ok - risk: size by risk, capped by position limit
+ok - rsiBuyMax blocks buys when RSI is too high
+ok - rsiExit sells an open position when RSI is high, and not without a position
+ok - rules: block beats scale, and the smallest size wins
+ok - rules: hour windows follow daylight saving changes
+ok - rules: off by default and checked; nothing happens without a rule
+ok - rules: pre-holiday and half days; crypto has no holidays
+ok - rules: turn of the month counts trading days, skipping holidays
+ok - rules: weekdays in your time zone or the market time zone, across midnight
+ok - runtime risk settings validate, apply, and reset with null
+ok - saved to its own file at most once a minute, loaded back, imports the old short history
+ok - schedule: sends once at the set time, to channels with the daily summary on, never twice a day
+ok - score decays with age, weighs relevance, never sees headlines published after now
+ok - scorer: one structured-output request per batch, clamps values, handles a refusal
+ok - seasonality: groups with their counts, few observations flagged
+ok - sells while fast stays below slow (not only on the cross candle)
+ok - settings: calendar rules are validated; a bad rule changes nothing
+ok - settings: daily switch per channel and the time are validated, saved and restored
+ok - settings: defaults, validation and reset
+ok - settings: email on/off and events are validated, saved and restored
+ok - settings: leverage clamps to ceiling, behavior validated
+ok - settings: news filter switch and limits are validated and saved
+ok - settings: telegram on/off, events and chat are validated, saved and restored
+ok - signature: Webull's worked example gives the documented result
+ok - significance: random data shows no effect; a planted effect is found; few trades are noise
+ok - sizing includes fees and slippage: a stop-out loses the risk per trade, not more
+ok - sizing says which limit decided the size and the real risk
+ok - sma and ema both produce a buy on the up-move
+ok - sources: Alpaca answers (stocks and crypto) become items for the asked keys only
+ok - startReset refuses on Windows and outside a git clone
+ok - startReset: detached bash with fixed script, pid from the environment; a failure is reported and the bot keeps running
+ok - stocks carry sell fees, crypto does not
+ok - stocks get their own fee and timeframe defaults
+ok - stop-loss triggers on the candle low
+ok - store: round trip, nothing readable in the file, new IV on every save
+ok - store: wrong password and any change to the file are refused
+ok - strategy per asset: dashboard choice wins, is saved and restored, and can be reset
+ok - study: filters on random synthetic data give no clear effect; walk-forward reports out-of-sample only
+ok - summary text: day change from the last value before midnight, today's trades only, open positions
+ok - summary: one entry per server, worst asset wins, real-money and alert channels listed
+ok - switching back to paper needs a flat position; state survives a snapshot
+ok - switching candles while running reloads history and keeps the open position
+ok - switching on needs LIVE_TRADING and live keys
+ok - switching strategy while running keeps the position, drops stale orders and updates the status
+ok - take-profit sells at market and cancels the stop first
+ok - test connection: demo fakes it, failures are explained without secrets
+ok - test connection: the real testers use the values in use and only read
+ok - the Close button closes that position only; old or unknown buttons do nothing
+ok - the bash script: a leftover copy of the bot on the port is stopped too; another program is left alone
+ok - the bash script: pulls, installs, stops the whole old npm start and waits for the port before npm start
+ok - the chosen candle size is saved with the settings
+ok - the daily loss limit starts a new day at local midnight, not UTC
+ok - the last sent day is saved with the state, so a restart does not send it again
+ok - the trailing stop is raised on the exchange, at most every 30 s
+ok - the trend filter is checked on every candle of the window, not only the cross
+ok - time zones: local midnight and day keys, also across a daylight-saving change
+ok - today strip: open markets, next holiday and the events for your assets
+ok - tokens: refreshed 60 s before expiry, one refresh at a time; a refused refresh asks for a new login
+ok - tradeFrom: warm-up candles are not traded or measured
+ok - trader records every price update and saves the history next to the state file
+ok - trader: a buy signal is blocked by the news filter (once per reason), sells are not; approval re-checks
+ok - trader: a real buy uses the ATR stop when it is chosen
+ok - trader: after a stop-out the same lasting buy signal does not buy again; alerts are not repeated
+ok - trader: broker stock in another currency is sized in whole shares at the broker rate
+ok - trader: calendar rules block (once per reason) or shrink paper buys; sells untouched; approval re-checks
+ok - trader: confirmation, paper position check, routing of closes and the panic button
+ok - trader: emails approval requests, alerts-only signals and every trade, not old trades
+ok - trader: group limit blocks a buy when crypto already fills it; resume resets the peak
+ok - trader: status lists connections; check now times every venue, also while stopped
+ok - trader: the same alerts go to Telegram and email
+ok - trading hours: both documented formats, closed days and the next open
+ok - trailing stop follows the highest price
+ok - trend filter blocks buys while price is below the long EMA
+ok - venue registry: parsing, ids, currency and the interface checks
+ok - version comes from package.json and is semver
+ok - walk-forward: test windows are consecutive, never overlap training, and are unseen
+ok - warmup accounts for the trend period

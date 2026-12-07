@@ -1,0 +1,512 @@
+{
+  "trades": [
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 31616.18795,
+      "qty": 0.07907341656,
+      "fee": 2.5
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 184.385759,
+      "qty": 13.61753566,
+      "fee": 0
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 180.6980438,
+      "qty": 13.61753566,
+      "reason": "stop-loss",
+      "pnl": -50.28759298,
+      "fee": 0.07
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 31446.22742,
+      "qty": 0.07907341656,
+      "reason": "signal",
+      "pnl": -18.42592077,
+      "fee": 2.48656064
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 170.8810447,
+      "qty": 14.52953208,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 29404.32901,
+      "qty": 0.08475180827,
+      "fee": 2.492070055
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 177.7162865,
+      "qty": 14.52953208,
+      "reason": "take-profit",
+      "pnl": 99.24286486,
+      "fee": 0.07
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 28893.09393,
+      "qty": 0.08475180827,
+      "reason": "signal",
+      "pnl": -48.26890983,
+      "fee": 2.448741957
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 179.35931,
+      "qty": 13.91377515,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 28895.10888,
+      "qty": 0.0867352554,
+      "fee": 2.506224649
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 186.5336825,
+      "qty": 13.91377515,
+      "reason": "take-profit",
+      "pnl": 99.75260441,
+      "fee": 0.07
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 30050.91324,
+      "qty": 0.0867352554,
+      "reason": "take-profit",
+      "pnl": 95.13628767,
+      "fee": 2.606473635
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 31574.48627,
+      "qty": 0.08058048234,
+      "fee": 2.544287333
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 191.2039903,
+      "qty": 13.39512034,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 32837.46572,
+      "qty": 0.08058048234,
+      "reason": "take-profit",
+      "pnl": 96.58114717,
+      "fee": 2.646058827
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 188.3280358,
+      "qty": 13.39512034,
+      "reason": "signal",
+      "pnl": -38.59375607,
+      "fee": 0.07
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 175.4138977,
+      "qty": 14.58712345,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 30611.72268,
+      "qty": 0.08365845225,
+      "fee": 2.56092934
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 29999.48823,
+      "qty": 0.08365845225,
+      "reason": "stop-loss",
+      "pnl": -56.2892269,
+      "fee": 2.509710753
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 175.4662778,
+      "qty": 14.58712345,
+      "reason": "signal",
+      "pnl": 0.6940745471,
+      "fee": 0.07
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 177.9385666,
+      "qty": 14.30204503,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 29045.23759,
+      "qty": 0.08804308576,
+      "fee": 2.557232344
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 185.0561093,
+      "qty": 14.30204503,
+      "reason": "take-profit",
+      "pnl": 101.7254157,
+      "fee": 0.07
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 30207.04709,
+      "qty": 0.08804308576,
+      "reason": "take-profit",
+      "pnl": 97.07253977,
+      "fee": 2.659521638
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 31049.70206,
+      "qty": 0.08356231171,
+      "fee": 2.594584882
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 194.0506815,
+      "qty": 13.43813246,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 32291.69014,
+      "qty": 0.08356231171,
+      "reason": "take-profit",
+      "pnl": 98.49044212,
+      "fee": 2.698368277
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 194.1992896,
+      "qty": 13.43813246,
+      "reason": "signal",
+      "pnl": 1.927014323,
+      "fee": 0.07
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 31941.13077,
+      "qty": 0.08201617108,
+      "fee": 2.619689246
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 181.899228,
+      "qty": 14.40263,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 31302.30816,
+      "qty": 0.08201617108,
+      "reason": "stop-loss",
+      "pnl": -57.58076963,
+      "fee": 2.567295461
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 178.8802483,
+      "qty": 14.40263,
+      "reason": "signal",
+      "pnl": -43.55124776,
+      "fee": 0.07
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 177.481601,
+      "qty": 14.61788843,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 29539.66371,
+      "qty": 0.08824698785,
+      "fee": 2.606786344
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 184.580865,
+      "qty": 14.61788843,
+      "reason": "take-profit",
+      "pnl": 103.7062497,
+      "fee": 0.07
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 29986.18627,
+      "qty": 0.08824698785,
+      "reason": "signal",
+      "pnl": 34.15129399,
+      "fee": 2.646190615
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 30672.7517,
+      "qty": 0.08570703578,
+      "fee": 2.628870628
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 193.0232434,
+      "qty": 13.61604625,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 31899.66177,
+      "qty": 0.08570703578,
+      "reason": "take-profit",
+      "pnl": 99.79192902,
+      "fee": 2.734025453
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 200.7441732,
+      "qty": 13.61604625,
+      "reason": "take-profit",
+      "pnl": 105.0585364,
+      "fee": 0.07
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 32938.73835,
+      "qty": 0.08136569215,
+      "fee": 2.680083244
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 189.407084,
+      "qty": 14.17754739,
+      "fee": 0
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 185.6189423,
+      "qty": 14.17754739,
+      "reason": "stop-loss",
+      "pnl": -53.77655819,
+      "fee": 0.07
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 32445.20375,
+      "qty": 0.08136569215,
+      "reason": "signal",
+      "pnl": -45.47679349,
+      "fee": 2.63992646
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 178.7385794,
+      "qty": 14.85560597,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 30390.94497,
+      "qty": 0.08772579841,
+      "fee": 2.666069912
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 185.8881225,
+      "qty": 14.85560597,
+      "reason": "take-profit",
+      "pnl": 106.1407962,
+      "fee": 0.07
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 30132.66843,
+      "qty": 0.08772579841,
+      "reason": "signal",
+      "pnl": -27.96699784,
+      "fee": 2.643412396
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 190.250916,
+      "qty": 14.05939804,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 30301.99265,
+      "qty": 0.0883787676,
+      "fee": 2.678052766
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 197.8609526,
+      "qty": 14.05939804,
+      "reason": "take-profit",
+      "pnl": 106.9225342,
+      "fee": 0.07
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 31514.07236,
+      "qty": 0.0883787676,
+      "reason": "take-profit",
+      "pnl": 101.658883,
+      "fee": 2.785174877
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 33168.26193,
+      "qty": 0.08221590614,
+      "fee": 2.72695871
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 197.0815055,
+      "qty": 13.91094899,
+      "fee": 0
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 193.1398753,
+      "qty": 13.91094899,
+      "reason": "stop-loss",
+      "pnl": -54.90181539,
+      "fee": 0.07
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 33360.36181,
+      "qty": 0.08221590614,
+      "reason": "signal",
+      "pnl": 10.32395475,
+      "fee": 2.742752376
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 182.1295835,
+      "qty": 14.91143939,
+      "fee": 0
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "buy",
+      "price": 31497.85031,
+      "qty": 0.08639206043,
+      "fee": 2.721164188
+    },
+    {
+      "symbol": "binance:BTC/USDT",
+      "side": "sell",
+      "price": 30942.90041,
+      "qty": 0.08639206043,
+      "reason": "signal",
+      "pnl": -53.33765039,
+      "fee": 2.673220923
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "sell",
+      "price": 184.1927358,
+      "qty": 14.91143939,
+      "reason": "signal",
+      "pnl": 30.69457066,
+      "fee": 0.07
+    },
+    {
+      "symbol": "alpaca:AAPL",
+      "side": "buy",
+      "price": 187.8931516,
+      "qty": 14.42390769,
+      "fee": 0
+    }
+  ],
+  "positions": [
+    {
+      "symbol": "alpaca:AAPL",
+      "entry": 187.8931516,
+      "qty": 14.42390769,
+      "stop": 184.1352886,
+      "takeProfit": 195.4088776,
+      "highest": 190.4493976,
+      "lowest": 187.5173653
+    }
+  ],
+  "cash": 8130.460425,
+  "equity": 10872.00187,
+  "signals": [
+    "hold",
+    "hold"
+  ],
+  "risk": {
+    "halted": false,
+    "reason": null
+  }
+}
