@@ -33,3 +33,17 @@ test('orbit: words and points', () => {
   const right = point(100, 0.25);
   assert.ok(Math.abs(right.x - 400) < 1e-9 && Math.abs(right.y - 300) < 1e-9);
 });
+
+test('orbit lightning: direction since the last refresh, fade, Telegram-like colors', async () => {
+  const { trendOf, flashLevel, BOLT_COLORS, FLASH_MS } = await import('../client/src/orbit.js');
+  assert.equal(trendOf(100, 101), 'up');
+  assert.equal(trendOf(100, 99), 'down');
+  assert.equal(trendOf(100, 100, 'down'), 'down', 'no change keeps the last direction');
+  assert.equal(trendOf(undefined, 100), null, 'first refresh: nothing to compare');
+  assert.equal(trendOf(100, null, 'up'), 'up');
+  assert.equal(flashLevel(0), 1);
+  assert.equal(flashLevel(FLASH_MS / 2), 0.5);
+  assert.equal(flashLevel(FLASH_MS), 0);
+  assert.equal(flashLevel(5000, true), 0.85, 'paused / reduced motion: steady');
+  assert.deepEqual(Object.keys(BOLT_COLORS), ['up', 'down']);
+});

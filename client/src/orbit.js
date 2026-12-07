@@ -47,3 +47,22 @@ export function point(r, turns, c = 300) {
   const a = turns * 2 * Math.PI
   return { x: c + r * Math.sin(a), y: c - r * Math.cos(a) }
 }
+
+// Lightning on each refresh: green when the price rose since the previous refresh, red when it fell,
+// the same meaning as the 🟢 / 🔴 Telegram profit alerts. No change keeps the last direction.
+// Colors: a green and a red close to those emoji (fixed, so they look the same in every theme).
+export const BOLT_COLORS = { up: '#3fae49', down: '#e0383e' }
+export const FLASH_MS = 800
+
+/** 'up' | 'down' | null (no price yet and no earlier direction). */
+export function trendOf(prev, now, last = null) {
+  if (!(prev > 0) || !(now > 0) || now === prev) return last
+  return now > prev ? 'up' : 'down'
+}
+
+/** Flash strength 1 -> 0 over FLASH_MS; without motion it stays at a steady 0.85. */
+export function flashLevel(age, still = false) {
+  if (still) return 0.85
+  if (!(age >= 0) || age >= FLASH_MS) return 0
+  return 1 - age / FLASH_MS
+}
