@@ -85,8 +85,8 @@ export default function Connections({ connections, now, busy, onCheck }) {
                     )}
                     {s.state === 'closed' && (
                       <div className="conn__how">
-                        {s.nextOpen ? `The connection works; the market is closed and opens ${opensAt(s.nextOpen)} (your time). ` : 'The connection works; the market is closed. '}
-                        No new prices until then.
+                        {s.nextOpen ? `The connection works. The regular session is closed and opens ${opensAt(s.nextOpen)} (your time). ` : 'The connection works. The regular session is closed. '}
+                        The bot trades regular hours only, not pre-market, after-hours or overnight, even when Alpaca shows those as open.
                       </div>
                     )}
                     {s.error && <div className="conn__error loss" title={s.detail || undefined}>{s.error}</div>}
