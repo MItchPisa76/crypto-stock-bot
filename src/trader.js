@@ -38,7 +38,7 @@ export const historyFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.h
 export const newsFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.news.json');
 export const eventsDirFor = (stateFile) => path.join(path.dirname(stateFile), 'events');
 
-const REASON_TEXT = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit': 'take-profit', 'trailing-stop': 'trailing stop', liquidation: 'liquidation', manual: 'closed by you', panic: 'close everything', external: 'sold outside the bot' };
+const REASON_TEXT = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit': 'take-profit', 'take-profit-run': 'take-profit, after the rise', 'trailing-stop': 'trailing stop', liquidation: 'liquidation', manual: 'closed by you', panic: 'close everything', external: 'sold outside the bot' };
 
 /** Email text for one executed trade. */
 function tradeAlert(t, asset) {
@@ -743,6 +743,7 @@ export class Trader {
       stopLossPct: stop.pct,
       takeProfitPct: params.risk.takeProfitPct,
       trailingStopPct: params.risk.trailingStopPct,
+      takeProfitRunPct: params.risk.takeProfitRunPct,
       feePct: params.risk.feePct,
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
@@ -1138,6 +1139,7 @@ export class Trader {
       stopLossPct: stop,
       takeProfitPct: tp,
       trailingStopPct: trail,
+      takeProfitRunPct: params.risk.takeProfitRunPct,
       feePct: params.risk.feePct,
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),

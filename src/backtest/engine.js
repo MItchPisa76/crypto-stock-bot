@@ -83,7 +83,7 @@ function run(candles, opts = {}) {
         if (q > 0) {
           executor.open(symbol, c.open, {
             qty: q, leverage: lev, stopLossPct: stop.pct, takeProfitPct: r.takeProfitPct,
-            trailingStopPct: r.trailingStopPct, feePct: r.feePct, sellFees: assetType === 'stock' ? r.sellFees : null, time: c.timestamp,
+            trailingStopPct: r.trailingStopPct, takeProfitRunPct: r.takeProfitRunPct, feePct: r.feePct, sellFees: assetType === 'stock' ? r.sellFees : null, time: c.timestamp,
           });
         }
       } else if (pending === 'sell' && executor.getPosition(symbol)) {

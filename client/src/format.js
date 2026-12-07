@@ -77,6 +77,7 @@ export const REASONS = {
   signal: 'Signal',
   'stop-loss': 'Stop-loss',
   'take-profit': 'Take-profit',
+  'take-profit-run': 'Take-profit, after the rise',
   'trailing-stop': 'Trailing stop',
   liquidation: 'Liquidated',
   panic: 'Stopped by you',

@@ -170,7 +170,7 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
         `${pair(p.symbol)} on ${p.symbol.split(':')[0]}${p.live ? ' (real money)' : ' (paper)'}`,
         `Bought ${p.qty.toPrecision(6)} at ${priceIn(p.entry, p.symbol)} on ${when(p.openedAt)}${p.leverage > 1 ? `, ${p.leverage}x leverage` : ''}`,
         `Now ${priceIn(p.last, p.symbol)}: ${signedIn(pnl, p.symbol)} (${pct(p.last / p.entry - 1)}), value ${moneyIn(p.qty * p.last, p.symbol)}`,
-        `Stop-loss ${p.stop ? priceIn(p.stop, p.symbol) : 'none'}${p.trailingStopPct ? `, trailing ${(p.trailingStopPct * 100).toFixed(1)}% below the high of ${priceIn(p.highest, p.symbol)}` : ''}${p.takeProfit ? `, take-profit ${priceIn(p.takeProfit, p.symbol)}` : ''}`,
+        `Stop-loss ${p.stop ? priceIn(p.stop, p.symbol) : 'none'}${p.trailingStopPct ? `, trailing ${(p.trailingStopPct * 100).toFixed(1)}% below the high of ${priceIn(p.highest, p.symbol)}` : ''}${p.takeProfit ? `, take-profit ${priceIn(p.takeProfit, p.symbol)}${p.runHigh ? ` reached: letting it run, sells on a ${(p.takeProfitRunPct * 100).toFixed(1)}% drop from ${priceIn(p.runHigh, p.symbol)}` : p.takeProfitRunPct ? ` (then lets it run until a ${(p.takeProfitRunPct * 100).toFixed(1)}% drop)` : ''}` : ''}`,
       ];
       if (st) lines.push(`Strategy: ${describeStrategy(getAssetParams(st.asset).strategy).label}, last signal ${st.lastSignal}, ${st.timeframe} candles`);
       const news = st && trader.news?.enabled ? trader.news.assess(st.asset) : null;
@@ -241,7 +241,7 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
         `Bot ${trader.running ? 'running' : 'stopped'}${risk.halted ? `, trading halted (${REASON[risk.haltReason] || risk.haltReason})` : ''}`,
         `Mode: ${MODE_TEXT[s.behavior]}`,
         `Leverage ${s.leverage}x`,
-        `Risk per trade ${p(r.riskPerTradePct, 2)}, stop-loss ${r.stopAtrMult > 0 ? `${r.stopAtrMult}x the usual move` : p(r.stopLossPct)}, take-profit ${r.takeProfitPct ? p(r.takeProfitPct) : 'off'}, trailing ${r.trailingStopPct ? p(r.trailingStopPct) : 'off'}`,
+        `Risk per trade ${p(r.riskPerTradePct, 2)}, stop-loss ${r.stopAtrMult > 0 ? `${r.stopAtrMult}x the usual move` : p(r.stopLossPct)}, take-profit ${r.takeProfitPct ? `${p(r.takeProfitPct)}${r.takeProfitRunPct ? `, then lets it run until a ${p(r.takeProfitRunPct)} drop` : ''}` : 'off'}, trailing ${r.trailingStopPct ? p(r.trailingStopPct) : 'off'}`,
         `Largest position ${p(r.maxPositionPct, 0)}, most in one market ${r.maxGroupExposurePct >= 1 ? 'off' : p(r.maxGroupExposurePct, 0)}, at most ${r.maxOpenPositions} open`,
         `Daily loss limit ${r.maxDailyLossPct ? p(r.maxDailyLossPct) : 'off'} (${risk.timezone}), drawdown limit ${r.maxDrawdownPct ? p(r.maxDrawdownPct, 0) : 'off'}`,
         trader.news?.enabled ? `News filter ${s.news.filter ? `on: block buys below ${s.news.minScore} or ${s.news.highRiskHours}h around high-risk events` : 'off (news shown only)'}` : 'News filter: off',

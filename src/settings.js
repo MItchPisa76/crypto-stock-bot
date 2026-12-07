@@ -19,6 +19,7 @@ const RISK_LIMITS = {
   stopLossPct: [0.002, 0.5],
   takeProfitPct: [0, 2],
   trailingStopPct: [0, 0.5],
+  takeProfitRunPct: [0, 0.2],
   riskPerTradePct: [0.0005, 0.05],
   maxPositionPct: [0.01, 1],
   maxOpenPositions: [1, 50],
