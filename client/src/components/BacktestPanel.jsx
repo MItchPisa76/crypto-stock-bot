@@ -155,7 +155,9 @@ const PERIODS = [
 function Compare({ r, current, busy, onUse }) {
   const [pick, setPick] = useState(r.best || r.rows[0]?.name)
   useEffect(() => setPick(r.best || r.rows[0]?.name), [r])
-  const row = r.rows.find((x) => x.name === pick) || r.rows[0]
+  const all = r.benchmark ? [...r.rows, r.benchmark] : r.rows
+  const row = all.find((x) => x.name === pick) || r.rows[0]
+  const isBench = row?.name === r.benchmark?.name
   return (
     <>
       <p className="group__hint">
@@ -167,22 +169,23 @@ function Compare({ r, current, busy, onUse }) {
         <table className="pick">
           <thead><tr><th>Strategy</th><th className="num">Return</th><th className="num">Recent third</th><th className="num">Worst drop</th><th className="num">Trades</th><th className="num">Won</th><th className="num">Sharpe</th></tr></thead>
           <tbody>
-            {r.rows.map((x) => (
+            {all.map((x) => (
               <tr key={x.name} aria-selected={x.name === row?.name} onClick={() => setPick(x.name)} tabIndex={0} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setPick(x.name))}>
                 <td>
                   {x.label}
                   {x.name === r.best && <span className="chip chip--gain" style={{ marginLeft: 8 }}>Best</span>}
                   {x.name === current && <span className="chip" style={{ marginLeft: 8 }}>In use</span>}
+                  {x.name === r.benchmark?.name && <span className="chip" style={{ marginLeft: 8 }}>To beat</span>}
                 </td>
                 <td className={`num ${tone(x.metrics.totalReturnPct)}`}>{pct(x.metrics.totalReturnPct, 1, true)}</td>
                 <td className={`num ${tone(x.recent.totalReturnPct)}`}>{pct(x.recent.totalReturnPct, 1, true)}</td>
                 <td className="num">{pct(x.metrics.maxDrawdownPct, 1)}</td>
                 <td className="num">{x.metrics.trades}</td>
-                <td className="num">{pct(x.metrics.winRatePct, 0)}</td>
+                <td className="num">{x.name === r.benchmark?.name ? '–' : pct(x.metrics.winRatePct, 0)}</td>
                 <td className="num">{n2(x.metrics.sharpe)}</td>
               </tr>
             ))}
-            <tr className="muted"><td>Buy and hold</td><td className="num">{pct(r.buyHoldReturnPct, 1, true)}</td><td colSpan={5} /></tr>
+            {!r.benchmark && <tr className="muted"><td>Buy and hold</td><td className="num">{pct(r.buyHoldReturnPct, 1, true)}</td><td colSpan={5} /></tr>}
           </tbody>
         </table>
       </div>
@@ -191,10 +194,11 @@ function Compare({ r, current, busy, onUse }) {
         <>
           <div className="board__head" style={{ padding: 0 }}>
             <h3 className="group__title" style={{ margin: 0 }}>{row.label}: account value</h3>
-            {onUse && r.asset && row.name !== current && (
+            {onUse && r.asset && !isBench && row.name !== current && (
               <button className="btn btn--small" disabled={busy} onClick={() => onUse(row.name)}>Use {row.label.toLowerCase()} for this asset</button>
             )}
           </div>
+          {isBench && <p className="group__hint" style={{ margin: 0 }}>Buying once at the start and holding to the end, with the same fee. It is not a strategy the bot runs: it is the result each strategy should beat.</p>}
           <EquityCurve points={row.equityCurve} startingEquity={row.metrics.startingEquity} />
         </>
       )}

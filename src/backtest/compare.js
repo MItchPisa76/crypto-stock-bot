@@ -1,5 +1,7 @@
 import { runBacktest } from './engine.js';
 import { STRATEGIES, STRATEGY_NAMES, describeStrategy, warmupFor } from '../strategy/index.js';
+import { computeMetrics } from './metrics.js';
+import config from '../config.js';
 
 /** Keep at most `max` points of an equity curve (for the dashboard). */
 function thin(curve, max = 300) {
@@ -9,6 +11,20 @@ function thin(curve, max = 300) {
   for (let i = 0; i < max; i++) out.push(curve[Math.floor(i * step)]);
   out.push(curve[curve.length - 1]);
   return out;
+}
+
+/**
+ * Buy at the first candle's open, hold to the last close (one fee each way), measured like a strategy.
+ * The yardstick in the comparison: same money, same fee, no stops.
+ */
+export function buyAndHold(candles, { startingEquity = 10_000, feePct = 0, timeframe = config.crypto.timeframe, assetType = 'crypto' } = {}) {
+  if (candles.length < 2) return null;
+  const qty = (startingEquity * (1 - feePct)) / candles[0].open;
+  const equityCurve = candles.map(c => ({ t: c.timestamp, equity: qty * c.close }));
+  equityCurve[equityCurve.length - 1].equity *= 1 - feePct;
+  const finalEquity = equityCurve[equityCurve.length - 1].equity;
+  const roundTrips = [{ pnl: finalEquity - startingEquity, pnlPct: (finalEquity / startingEquity - 1) * 100, reason: 'end-of-test' }];
+  return { metrics: computeMetrics({ equityCurve, roundTrips, candles, timeframe, assetType, startingEquity, exposureCandles: candles.length, feePct }), equityCurve };
 }
 
 /**
@@ -33,6 +49,20 @@ export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAM
       equityCurve: thin(full.equityCurve),
     };
   });
+  const bhOpts = {
+    startingEquity: baseOpts.startingEquity ?? 10_000,
+    feePct: { ...config.risk, ...(baseOpts.risk || {}) }.feePct,
+    timeframe: baseOpts.timeframe ?? config.crypto.timeframe,
+    assetType: baseOpts.assetType ?? 'crypto',
+  };
+  const bhFull = buyAndHold(candles, bhOpts);
+  const bhRecent = buyAndHold(candles.slice(recentFrom), bhOpts);
+  const benchmark = bhFull && {
+    name: 'buyhold', label: 'Buy and hold',
+    metrics: bhFull.metrics,
+    recent: bhRecent?.metrics ?? bhFull.metrics,
+    equityCurve: thin(bhFull.equityCurve),
+  };
   const best = rows
     .filter(r => r.metrics.trades >= 5 && r.metrics.totalReturnPct > 0)
     .sort((a, b) => (b.metrics.sharpe ?? -Infinity) - (a.metrics.sharpe ?? -Infinity))[0];
@@ -52,7 +82,7 @@ export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAM
     recentFrom: candles[recentFrom]?.timestamp,
     buyHoldReturnPct: rows[0]?.metrics.buyHoldReturnPct ?? null,
     best: best?.name ?? null,
-    rows, notes,
+    rows, benchmark, notes,
   };
 }
 

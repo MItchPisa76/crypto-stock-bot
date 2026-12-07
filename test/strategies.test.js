@@ -71,6 +71,22 @@ test('compare: every strategy on the same candles, with recent-third results and
   assert.ok(c.notes.some(n => /default settings/.test(n)));
 });
 
+test('compare: buy and hold is a full row (same return as before, worst drop, recent third, curve)', () => {
+  const candles = generateSynthetic({ n: 1500, timeframe: '1h', seed: 11 });
+  const c = compareStrategies(candles, { timeframe: '1h', symbol: 'X/USD', assetType: 'crypto', startingEquity: 10_000, strategy: {}, risk: { feePct: 0.001 } });
+  const b = c.benchmark;
+  assert.equal(b.name, 'buyhold');
+  assert.ok(Math.abs(b.metrics.totalReturnPct - c.buyHoldReturnPct) < 1e-9);
+  assert.ok(Math.abs(b.metrics.maxDrawdownPct - c.rows[0].metrics.buyHoldMaxDrawdownPct) < 1e-9);
+  assert.equal(b.metrics.trades, 1);
+  const from = Math.floor((1500 * 2) / 3);
+  const expectRecent = (candles[1499].close / candles[from].open) * 0.999 ** 2 - 1;
+  assert.ok(Math.abs(b.recent.totalReturnPct - expectRecent * 100) < 1e-9);
+  assert.ok(b.equityCurve.length > 100 && b.equityCurve.length <= 301);
+  assert.ok(Number.isFinite(b.metrics.sharpe));
+  assert.ok(!c.rows.some(r => r.name === 'buyhold')); // never offered as a strategy to use
+});
+
 test('compare in a worker gives the same result', async () => {
   const candles = generateSynthetic({ n: 1500, timeframe: '1h', seed: 2 });
   const opts = { timeframe: '1h', symbol: 'X/USD', assetType: 'crypto', startingEquity: 10_000, strategy: {}, risk: {} };
