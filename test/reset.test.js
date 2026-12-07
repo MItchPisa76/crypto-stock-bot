@@ -83,7 +83,8 @@ test('afterReset: one message after a /reset restart, none otherwise', () => {
   assert.equal(clean('x https://a:b@h/y'), 'x https://***@h/y');
 });
 
-test('the bash script: pulls, installs in both folders, stops the bot, then runs npm start', { skip: process.platform === 'win32' }, async () => {
+// A clone with one new commit upstream, a fake npm that records its calls, and helpers to run the real script.
+function sandbox() {
   const dir = tmp();
   const git = (cwd, ...a) => execFileSync('git', a, { cwd, stdio: 'pipe', env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
   const origin = path.join(dir, 'origin.git');
@@ -95,24 +96,60 @@ test('the bash script: pulls, installs in both folders, stops the bot, then runs
   const work = path.join(dir, 'work');
   git(dir, 'clone', '-q', origin, work);
   fs.mkdirSync(path.join(work, 'client'));
+  fs.mkdirSync(path.join(work, 'scripts'));
+  fs.mkdirSync(path.join(work, 'src'));
   fs.writeFileSync(path.join(seed, 'a.txt'), '2');
   git(seed, 'commit', '-qam', 'two'); git(seed, 'push', '-q', 'origin', 'HEAD');
-
+  // like the real bot: src/server.js listens on the port; scripts/run.js starts it and stops it on SIGTERM
+  fs.writeFileSync(path.join(work, 'src', 'server.js'), "const s=require('net').createServer();s.listen(Number(process.argv[2]),'127.0.0.1',()=>{require('fs').writeFileSync(process.argv[3],String(process.pid))});process.on('SIGTERM',()=>process.exit(0));");
+  fs.writeFileSync(path.join(work, 'scripts', 'run.js'), "const {spawn}=require('child_process');const c=spawn(process.execPath,['src/server.js',...process.argv.slice(2)],{stdio:'inherit'});process.on('SIGTERM',()=>{c.kill();setTimeout(()=>process.exit(0),200)});c.on('exit',()=>process.exit(0));");
   const bin = path.join(dir, 'bin');
   fs.mkdirSync(bin);
   const record = path.join(dir, 'npm-calls.txt');
   fs.writeFileSync(path.join(bin, 'npm'), `#!/usr/bin/env bash\necho "$(basename "$PWD") $*" >> "${record}"\n`, { mode: 0o755 });
-  const bot = spawn('sleep', ['60']);
-  const out = fs.openSync(path.join(dir, 'log.txt'), 'w');
-  const code = await new Promise((resolve) => {
-    const c = spawn('bash', ['-c', SCRIPT], { cwd: work, stdio: ['ignore', out, out], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BOT_PID: String(bot.pid), START_ARGS: '-- --demo', DELAY: '0', GIT_TERMINAL_PROMPT: '0' } });
-    c.on('exit', resolve);
+  const port = 20000 + Math.floor(Math.random() * 20000);
+  const waitFile = async (f) => { for (let i = 0; i < 100 && !fs.existsSync(f); i++) await new Promise(r => setTimeout(r, 50)); return Number(fs.readFileSync(f, 'utf8')); };
+  const runScript = (botPid) => new Promise((resolve) => {
+    const logFile = path.join(dir, `log-${botPid}.txt`);
+    const out = fs.openSync(logFile, 'w');
+    const c = spawn('bash', ['-c', SCRIPT], { cwd: work, stdio: ['ignore', out, out], env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, BOT_PID: String(botPid), BOT_PORT: String(port), BOT_HOST: '127.0.0.1', START_ARGS: '-- --demo', DELAY: '0', GIT_TERMINAL_PROMPT: '0' } });
+    c.on('exit', (code) => { fs.closeSync(out); resolve({ code, log: fs.readFileSync(logFile, 'utf8') }); });
   });
-  fs.closeSync(out);
-  const log = fs.readFileSync(path.join(dir, 'log.txt'), 'utf8');
+  const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+  const calls = () => (fs.existsSync(record) ? fs.readFileSync(record, 'utf8').trim().split('\n') : []);
+  return { dir, work, port, waitFile, runScript, alive, calls };
+}
+
+test('the bash script: pulls, installs, stops the whole old npm start and waits for the port before npm start', { skip: process.platform === 'win32' }, async () => {
+  const sb = sandbox();
+  const runner = spawn(process.execPath, ['scripts/run.js', String(sb.port), path.join(sb.dir, 'bot.pid')], { cwd: sb.work, stdio: 'ignore' });
+  const bot = await sb.waitFile(path.join(sb.dir, 'bot.pid'));
+  const { code, log } = await sb.runScript(bot);
   assert.equal(code, 0, log);
-  assert.equal(fs.readFileSync(path.join(work, 'a.txt'), 'utf8'), '2', 'pulled');
-  assert.deepEqual(fs.readFileSync(record, 'utf8').trim().split('\n'), ['work install', 'client install', 'work start -- --demo']);
-  assert.equal(bot.exitCode !== null || bot.signalCode !== null, true, 'the old bot was stopped');
-  assert.match(log, /stopping the bot/);
+  assert.equal(fs.readFileSync(path.join(sb.work, 'a.txt'), 'utf8'), '2', 'pulled');
+  assert.deepEqual(sb.calls(), ['work install', 'client install', 'work start -- --demo']);
+  assert.match(log, new RegExp(`stopping the old bot: npm start \\(pid ${runner.pid}\\) and the bot \\(pid ${bot}\\)`));
+  assert.match(log, /old bot stopped, port \d+ free/);
+  assert.ok(!sb.alive(bot) && !sb.alive(runner.pid), 'old bot and its npm start are gone');
+});
+
+test('the bash script: a leftover copy of the bot on the port is stopped too; another program is left alone', { skip: process.platform === 'win32' || !(() => { try { execFileSync('lsof', ['-v'], { stdio: 'ignore' }); return true; } catch (e) { return e.status !== undefined && e.code !== 'ENOENT'; } })() }, async () => {
+  const sb = sandbox();
+  // the bot named in /reset is gone already, but another copy of it (same folder) holds the port
+  const leftover = spawn(process.execPath, ['src/server.js', String(sb.port), path.join(sb.dir, 'left.pid')], { cwd: sb.work, stdio: 'ignore' });
+  await sb.waitFile(path.join(sb.dir, 'left.pid'));
+  const gone = spawn('true'); await new Promise(r => gone.on('exit', r));
+  let r = await sb.runScript(gone.pid);
+  assert.equal(r.code, 0, r.log);
+  assert.match(r.log, /still held by an old copy of the bot/);
+  assert.ok(!sb.alive(leftover.pid));
+
+  const other = spawn(process.execPath, ['-e', `require('net').createServer().listen(${sb.port},'127.0.0.1');setTimeout(()=>{},60000)`], { stdio: 'ignore' });
+  await new Promise(r2 => setTimeout(r2, 500));
+  r = await sb.runScript(gone.pid);
+  other.kill();
+  assert.equal(r.code, 21, r.log);
+  assert.match(r.log, /used by another program .* left alone/);
+  assert.match(r.log, /still in use, so npm start would fail/);
+  assert.equal(sb.calls().filter(c => c.includes('start')).length, 1, 'no npm start the second time');
 });
