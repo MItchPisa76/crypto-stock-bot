@@ -74,6 +74,7 @@ class PaperExecutor {
       ccy,
       trailingStopPct,
       highest: fill,
+      lowest: fill, // lowest price since the buy (shown in the Orbit view)
       stop: stopLossPct > 0 ? fill * (1 - stopLossPct) : null,
       takeProfit: takeProfitPct > 0 ? fill * (1 + takeProfitPct) : null,
       // > 0: at the take-profit, keep the position while the price rises and sell on the first drop of this size
@@ -171,6 +172,7 @@ class PaperExecutor {
       return this.close(symbol, fill, 'take-profit', { time: candle.timestamp });
     }
     pos.highest = Math.max(pos.highest, candle.high);
+    pos.lowest = Math.min(pos.lowest ?? pos.entry, candle.low ?? candle.close);
     return null;
   }
 

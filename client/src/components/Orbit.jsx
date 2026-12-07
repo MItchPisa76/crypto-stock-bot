@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LIGHTNING_DEFAULTS, RINGS, flashLevel, normalizeLightning, point, radiusFor, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces } from '../orbit.js'
+import { LIGHTNING_DEFAULTS, RINGS, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces } from '../orbit.js'
 import { useLocalState } from '../hooks.js'
 import { pct, priceIn, splitId } from '../format.js'
 
@@ -74,6 +74,35 @@ function Lightning({ x, y, flash, still, size = 1, prefs = LIGHTNING_DEFAULTS })
   )
 }
 
+/** Details of an open position, shown while the mouse is on it. */
+function InfoCard({ p, at, now, trend }) {
+  if (!p) return null
+  const name = splitId(p.symbol).symbol
+  const change = now ? ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) : null
+  const eta = trend ? etaTo(p, now, trend.perMin) : null
+  const arrow = !trend ? '' : trend.dir === 'up' ? '↗ rising' : trend.dir === 'down' ? '↘ falling' : '→ flat'
+  const lines = [
+    { text: `${name}${p.live ? ' · real money' : ''}`, cls: 'orbit__cardtitle' },
+    { text: `Now ${priceIn(now, p.symbol)} (${pct(change, 2, true)})`, cls: change >= 0 ? 'orbit__cardgain' : 'orbit__cardloss' },
+    { text: `Bought at ${priceIn(p.entry, p.symbol)}` },
+    { text: `Max ${priceIn(p.highest ?? p.entry, p.symbol)} · Min ${priceIn(p.lowest ?? Math.min(p.entry, now || p.entry), p.symbol)}` },
+    { text: trend ? `Trend ${arrow}: ${pct(trend.pct * 100, 2, true)} in ${trend.minutes} min` : 'Trend: not enough candles yet' },
+    { text: eta ? `ETA ${eta.target}: ${durationText(eta.minutes)}` : p.runHigh ? 'ETA: past the take-profit, letting it run' : 'ETA: no clear direction now', cls: eta ? (eta.target === 'take-profit' ? 'orbit__cardgain' : 'orbit__cardloss') : '' },
+    { text: `Stop-loss ${p.stop ? priceIn(p.stop, p.symbol) : 'off'} · Take-profit ${p.takeProfit ? priceIn(p.takeProfit, p.symbol) : 'off'}`, cls: 'orbit__cardsmall' },
+  ]
+  const w = 275; const lh = 17; const h = lines.length * lh + 14
+  // beside the planet, kept inside the view
+  let x = at.x + 18; let y = at.y - h / 2
+  if (x + w > 596) x = at.x - 18 - w
+  y = Math.max(4, Math.min(596 - h, y))
+  return (
+    <g className="orbit__card" pointerEvents="none">
+      <rect x={x} y={y} width={w} height={h} rx="8" />
+      {lines.map((l, i) => <text key={i} x={x + 12} y={y + 20 + i * lh} className={l.cls || ''}>{l.text}</text>)}
+    </g>
+  )
+}
+
 /** The trails: the real path of each position over the last `lengthMs`, recorded as the view draws. */
 function useTrails(points, t, lengthMs) {
   const trails = useRef({})
@@ -141,7 +170,8 @@ function LightningPanel({ prefs, onChange }) {
 
 export default function OrbitView({ positions = [], symbols = [], selected, onSelect }) {
   const [paused, setPaused] = useState(reducedMotion)
-  const t = useClock(!paused)
+  const [hover, setHover] = useState(null) // open position under the mouse: the view holds still meanwhile
+  const t = useClock(!paused && !hover)
   const flashes = useFlashes(symbols)
   const [savedLightning, saveLightning] = useLocalState('bot-orbit-lightning', '')
   const lightning = normalizeLightning(savedLightning)
@@ -152,18 +182,23 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const radii = useSmooth(targets, t)
   const openIds = new Set(open.map((p) => p.symbol))
   const idle = symbols.filter((s) => !openIds.has(s.symbol))
-  const shownIdle = idle.slice(0, 12)
+  const shownIdle = idle.slice(0, 24)
+  const bySymbol = Object.fromEntries(symbols.map((s) => [s.symbol, s]))
   const spin = t / TURN_MS
   const [savedTrail, saveTrail] = useLocalState('bot-orbit-trail', '')
   const trailPrefs = normalizeTrail(savedTrail)
-  const places = Object.fromEntries(open.map((p, i) => [p.symbol, point(radii[p.symbol] ?? RINGS.buy, i / open.length + spin)]))
+  // while the mouse is on a position everything holds still (also against price moves), so the card stays put
+  const frozen = useRef({})
+  const fresh = Object.fromEntries(open.map((p, i) => [p.symbol, point(radii[p.symbol] ?? RINGS.buy, i / open.length + spin)]))
+  const places = hover ? Object.fromEntries(open.map((p) => [p.symbol, frozen.current[p.symbol] || fresh[p.symbol]])) : fresh
+  if (!hover) frozen.current = fresh
   const trails = useTrails(places, t, trailMs(trailPrefs.length, TURN_MS))
 
   return (
     <div className="orbit">
       <div className="orbit__bar">
         <p className="group__hint" style={{ margin: 0 }}>
-          Open positions circle the center. The closer to the outer green ring, the closer to the take-profit; the closer to the inner red ring, the closer to the stop-loss. The middle ring is the buy price. Every position uses the same rings, whatever its prices. At each refresh a lightning flashes: by default green if the price went up since the last refresh, red if it went down, like the Telegram alerts. Change it under Lightning. Each position leaves a trail of its path; set its length under Trail.
+          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss, the same rings for every position. Point at one for the estimated time to its take-profit or stop-loss, its highest and lowest price since the buy and its trend. Assets you only watch are gray, on the buy price ring. Lightning and Trail below change the effects.
         </p>
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
@@ -179,22 +214,23 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         <text x="300" y={300 - RINGS.buy - 6} className="orbit__ringlabel">Buy price</text>
         <text x="300" y={300 - RINGS.stop - 6} className="orbit__ringlabel orbit__ringlabel--stop">Stop-loss</text>
 
-        <circle cx="300" cy="300" r={RINGS.core - 14} className="orbit__core" />
+        <circle cx="300" cy="300" r={RINGS.core - 12} className="orbit__core" />
         <text x="300" y="297" className="orbit__corelabel">{open.length} open</text>
-        <text x="300" y="312" className="orbit__corelabel orbit__corelabel--small">{idle.length} watching</text>
+        <text x="300" y="311" className="orbit__corelabel orbit__corelabel--small">{idle.length} watching</text>
         {shownIdle.map((s, i) => {
-          const q = point(RINGS.core + 8, i / Math.max(shownIdle.length, 1) + 0.04)
+          // gray, on the buy price ring, spaced evenly and turning with the positions
+          const q = point(RINGS.buy, i / Math.max(shownIdle.length, 1) + 0.5 / Math.max(shownIdle.length, 1) + spin)
           const name = splitId(s.symbol).symbol
           return (
             <g key={s.symbol} className="orbit__idle" onClick={() => onSelect?.(s.symbol)} style={{ cursor: 'pointer' }}>
-              <title>{`${splitId(s.symbol).symbol}: no position, price ${priceIn(s.lastPrice, s.symbol)}`}</title>
-              <circle cx={q.x} cy={q.y} r={s.symbol === selected ? 4.5 : 3} />
-              {lightning.which === 'all' && <Lightning x={q.x} y={q.y} flash={flashes[s.symbol]} still={paused} size={0.55} prefs={lightning} />}
-              <text x={q.x} y={q.y + (q.y >= 300 ? 13 : -7)}>{name.slice(0, 9)}</text>
+              <title>{`${name}: watching, no position. Price ${priceIn(s.lastPrice, s.symbol)}`}</title>
+              <circle cx={q.x} cy={q.y} r={s.symbol === selected ? 6 : 4.5} />
+              {lightning.which === 'all' && <Lightning x={q.x} y={q.y} flash={flashes[s.symbol]} still={paused} size={0.6} prefs={lightning} />}
+              <text x={q.x} y={q.y + (q.y >= 300 ? 16 : -9)}>{name.slice(0, 9)}</text>
             </g>
           )
         })}
-        {idle.length > shownIdle.length && <text x="300" y={300 + RINGS.core + 30} className="orbit__corelabel orbit__corelabel--small">+{idle.length - shownIdle.length} more</text>}
+        {idle.length > shownIdle.length && <text x="300" y={300 + RINGS.core + 6} className="orbit__corelabel orbit__corelabel--small">+{idle.length - shownIdle.length} more not shown</text>}
 
         {open.map((p) => {
           const now = last[p.symbol]
@@ -213,8 +249,10 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           const tone = change === null ? '' : change >= 0 ? 'orbit__planet--gain' : 'orbit__planet--loss'
           const right = q.x >= 300
           return (
-            <g key={p.symbol} className={`orbit__planet ${tone} ${p.symbol === selected ? 'is-selected' : ''}`} onClick={() => onSelect?.(p.symbol)} style={{ cursor: 'pointer' }}>
-              <title>{`${name}${p.live ? ' (real money)' : ''}: bought at ${priceIn(p.entry, p.symbol)}, now ${priceIn(now, p.symbol)}, ${zoneOf(p, now)}. Stop-loss ${p.stop ? priceIn(p.stop, p.symbol) : 'off'}, take-profit ${p.takeProfit ? priceIn(p.takeProfit, p.symbol) : 'off'}.`}</title>
+            <g key={p.symbol} className={`orbit__planet ${tone} ${p.symbol === selected ? 'is-selected' : ''}`} onClick={() => onSelect?.(p.symbol)} style={{ cursor: 'pointer' }}
+              onMouseEnter={() => setHover(p.symbol)} onMouseLeave={() => setHover((h) => (h === p.symbol ? null : h))}
+              onFocus={() => setHover(p.symbol)} onBlur={() => setHover((h) => (h === p.symbol ? null : h))} tabIndex={0}
+              aria-label={`${name}: ${pct(change, 2, true)}, ${zoneOf(p, now)}`}>
               <circle cx={q.x} cy={q.y} r={p.symbol === selected ? 11 : 9} className={p.live ? 'orbit__body orbit__body--real' : 'orbit__body'} />
               <Lightning x={q.x} y={q.y} flash={flashes[p.symbol]} still={paused} prefs={lightning} />
               <text x={q.x + (right ? 15 : -15)} y={q.y - 2} textAnchor={right ? 'start' : 'end'} className="orbit__name">{name}</text>
@@ -222,6 +260,9 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
             </g>
           )
         })}
+        {hover && openIds.has(hover) && places[hover] && (
+          <InfoCard p={open.find((x) => x.symbol === hover)} at={places[hover]} now={last[hover]} trend={bySymbol[hover]?.trend} />
+        )}
       </svg>
       {!open.length && <p className="group__hint" style={{ textAlign: 'center' }}>No open positions: they appear here when the bot buys something or you open one.</p>}
     </div>

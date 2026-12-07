@@ -463,3 +463,13 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .orbit__trail path { fill: none; stroke: var(--ink-3); stroke-width: 3; stroke-linecap: butt; stroke-linejoin: round; }
 .orbit__trail--gain path { stroke: var(--gain); }
 .orbit__trail--loss path { stroke: var(--loss); }
+.orbit__idle circle { fill: var(--ink-3); opacity: 0.75; }
+.orbit__idle text { fill: var(--ink-3); }
+.orbit__planet:focus { outline: none; }
+.orbit__planet:focus-visible .orbit__body { stroke: var(--focus); stroke-width: 3; }
+.orbit__card rect { fill: var(--panel); stroke: var(--rule); filter: drop-shadow(0 6px 14px rgba(0,0,0,0.18)); }
+.orbit__card text { font-size: 12px; fill: var(--ink); font-variant-numeric: tabular-nums; }
+.orbit__card .orbit__cardtitle { font-weight: 700; font-size: 13px; }
+.orbit__card .orbit__cardgain { fill: var(--gain); }
+.orbit__card .orbit__cardloss { fill: var(--loss); }
+.orbit__card .orbit__cardsmall { fill: var(--ink-2); font-size: 11px; }

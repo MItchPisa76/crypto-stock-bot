@@ -9,7 +9,7 @@
 // the profit run) it moves out into the band beyond the outer ring; below the stop-loss, into the band
 // inside the inner ring.
 
-export const RINGS = { core: 46, stop: 120, buy: 195, target: 270, max: 292, min: 98 }
+export const RINGS = { core: 40, stop: 85, buy: 195, target: 270, max: 292, min: 64 }
 
 /** Stop-loss and take-profit used for the scale; missing ones are made symmetric around the buy price. */
 export function bounds(p) {
@@ -130,4 +130,29 @@ export function trailPieces(list, pieces = 12, maxOpacity = 0.6) {
   }
   out.forEach((p, k) => { p.opacity = +(maxOpacity * ((k + 1) / out.length)).toFixed(3) })
   return out
+}
+
+/**
+ * Estimated time until the price reaches the take-profit (rising) or the stop-loss (falling), at the pace of
+ * the recent trend (price per minute). Returns { target: 'take-profit' | 'stop-loss', minutes } or null
+ * (no trend, no movement, nothing in that direction, or more than a week away).
+ */
+export function etaTo(p, last, perMin) {
+  if (!(last > 0) || !Number.isFinite(perMin) || perMin === 0) return null
+  let target = null
+  let gap = 0
+  if (perMin > 0 && p.takeProfit > last && !p.runHigh) { target = 'take-profit'; gap = p.takeProfit - last }
+  else if (perMin < 0 && p.stop > 0 && p.stop < last) { target = 'stop-loss'; gap = last - p.stop }
+  if (!target) return null
+  const minutes = gap / Math.abs(perMin)
+  return minutes <= 7 * 24 * 60 ? { target, minutes } : null
+}
+
+/** "under a minute", "about 25 min", "about 3 h 10 min", "about 2 days". */
+export function durationText(minutes) {
+  if (!(minutes >= 0)) return ''
+  if (minutes < 1) return 'under a minute'
+  if (minutes < 60) return `about ${Math.round(minutes)} min`
+  if (minutes < 48 * 60) { const h = Math.floor(minutes / 60); const m = Math.round(minutes % 60); return `about ${h} h${m ? ` ${m} min` : ''}` }
+  return `about ${Math.round(minutes / 1440)} days`
 }
