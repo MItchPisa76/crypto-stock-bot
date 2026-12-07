@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, setToken } from './api.js'
 import { useConfig, useLiveStatus, useLocalState, useNow, useTrades } from './hooks.js'
-import { dateTime, pairTrades, priceIn, registerCurrencies, setAccountCurrency, splitId, usd, venueName } from './format.js'
+import { clock, dateTime, pairTrades, priceIn, registerCurrencies, setAccountCurrency, splitId, usd, venueName } from './format.js'
 import TopBar from './components/TopBar.jsx'
 import Watchlist from './components/Watchlist.jsx'
 import Summary from './components/Summary.jsx'
@@ -16,6 +16,7 @@ import OpenPositionDialog from './components/OpenPositionDialog.jsx'
 import Connections from './components/Connections.jsx'
 import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
+import { CalendarPanel, TodayStrip, calendarText } from './components/Calendar.jsx'
 import Configuration from './components/Configuration.jsx'
 
 // Injected by Vite from the root package.json at build time.
@@ -27,6 +28,7 @@ const TABS = [
   { id: 'trades', label: 'Trades' },
   { id: 'settings', label: 'Settings' },
   { id: 'news', label: 'News' },
+  { id: 'calendar', label: 'Calendar' },
   { id: 'connections', label: 'Connections' },
   { id: 'configuration', label: 'Configuration' },
   { id: 'backtest', label: 'Backtest results' },
@@ -99,6 +101,7 @@ export default function App() {
   const trades = useMemo(() => pairTrades(rawTrades), [rawTrades])
   const symbol = status?.symbol
   const asset = config?.assets?.find((a) => a.id === symbol)
+  const selectedRow = status?.symbols?.find((s) => s.symbol === symbol)
   const position = status?.positions?.find((p) => p.symbol === symbol) || null
   const markers = useMemo(
     () => rawTrades.filter((t) => t.symbol === symbol).slice(-60).map((t) => ({ side: t.side, price: t.price, time: t.time, pnl: t.pnl })),
@@ -176,6 +179,8 @@ export default function App() {
             </div>
           )}
 
+          <TodayStrip calendar={status.calendar} now={now} />
+
           <Summary status={status} onHistory={() => setTab('account')} />
 
           <Tickets
@@ -211,6 +216,9 @@ export default function App() {
                 <span><i style={{ background: 'var(--slow)' }} />{slowLabel}</span>
               </div>
             </div>
+            {calendarText(selectedRow?.calendar) && (
+              <p className={`calnote ${selectedRow.calendar.allow ? 'calnote--small' : ''}`} role="status">Last buy signal ({clock(selectedRow.calendar.at)}): {calendarText(selectedRow.calendar)}</p>
+            )}
             <PriceChart data={status.priceHistory} position={position} markers={markers} symbolKey={symbol} fastLabel={fastLabel} slowLabel={slowLabel} />
           </section>
 
@@ -279,6 +287,7 @@ export default function App() {
                   }}
                 />
               )}
+              {tab === 'calendar' && <CalendarPanel status={status} symbol={symbol} pair={pair} busy={busy} onToast={setToast} />}
               {tab === 'configuration' && <Configuration onToast={setToast} />}
               {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={(name) => { setStrategy(name); setTab('settings') }} />}
             </div>

@@ -588,8 +588,9 @@ export class Trader {
       const cal = this.calendarCheck(id);
       st.calendar = cal ? { at: Date.now(), allow: cal.allow, scale: cal.scale, text: describeCheck(cal), notes: cal.notes, live: this.live.isLive(id) } : null;
       if (cal && !cal.allow) {
-        if (st.calendarBlocked !== st.calendar.text) { // log and list once per reason while the signal lasts
-          st.calendarBlocked = st.calendar.text;
+        const key = st.calendar.text.replace(/\d+/g, '#'); // "FOMC in 42 minutes" and "in 41 minutes" are one reason
+        if (st.calendarBlocked !== key) { // log and list once per reason while the signal lasts
+          st.calendarBlocked = key;
           logger.warn(`[CALENDAR] BUY ${id} ${st.calendar.text}`);
           this.#recordCalendar(id, price, st.calendar.text, 'blocked');
         }

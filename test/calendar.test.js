@@ -309,7 +309,7 @@ import { EventsDesk, demoEvents } from '../src/events/desk.js';
 
 test('trader: calendar rules block (once per reason) or shrink paper buys; sells untouched; approval re-checks', () => {
   const id = 'binance:BTC/USDT';
-  const allDay = { from: '00:00', to: '23:59', act: 'inside', zone: 'local' }; // almost the whole day
+  const allDay = { days: [0, 1, 2, 3, 4, 5, 6], zone: 'local' }; // every day
   const t = new Trader({ assets: parseAssets([id]), demo: true });
   setStrategyOverride(id, 'breakout');
   const ts0 = Date.now() - 100 * 300_000;
@@ -317,30 +317,30 @@ test('trader: calendar rules block (once per reason) or shrink paper buys; sells
   const candle = (close) => ({ timestamp: ts0 + (k++) * 300_000, open: close, high: close, low: close, close });
   try {
     for (let i = 0; i < 30; i++) t.handleCandle(id, candle(100), { quiet: true });
-    updateSettings({ behavior: 'auto', calendar: { assets: { [id]: { hours: { mode: 'block', ...allDay } } } } });
+    updateSettings({ behavior: 'auto', calendar: { assets: { [id]: { weekdays: { mode: 'block', ...allDay } } } } });
     t.handleCandle(id, candle(101));
     t.handleCandle(id, candle(102));
     assert.equal(t.executor.getPosition(id), null);
     assert.equal(t.calendarLog.length, 1, 'listed once while the reason stays the same');
-    assert.match(t.calendarLog[0].text, /^blocked: between 00:00 and 23:59/);
+    assert.match(t.calendarLog[0].text, /^blocked: (Sun|Mon|Tues|Wednes|Thurs|Fri|Satur)day$/);
     assert.equal(t.getStatus().symbols[0].calendar.allow, false);
 
     const full = t.sizing(id, 103).qty;
-    updateSettings({ calendar: { assets: { [id]: { hours: { mode: 'scale', scale: 0.5, ...allDay } } } } });
+    updateSettings({ calendar: { assets: { [id]: { weekdays: { mode: 'scale', scale: 0.5, ...allDay } } } } });
     t.handleCandle(id, candle(103));
     const pos = t.executor.getPosition(id);
     assert.ok(pos, 'bought at a smaller size');
     assert.ok(Math.abs(pos.qty - full / 2) / full < 0.02, `${pos.qty} vs ${full}`);
     assert.equal(t.calendarLog[0].kind, 'reduced');
 
-    updateSettings({ calendar: { assets: { [id]: { hours: { mode: 'block', ...allDay } } } } });
+    updateSettings({ calendar: { assets: { [id]: { weekdays: { mode: 'block', ...allDay } } } } });
     t.executor.close(id, 103, 'manual');
     assert.equal(t.executor.getPosition(id), null, 'closing is never blocked');
     t.handleCandle(id, candle(100));
     updateSettings({ behavior: 'approve', calendar: { assets: { [id]: null } } });
     t.handleCandle(id, candle(104));
     assert.equal(t.pending.size, 1);
-    updateSettings({ calendar: { assets: { [id]: { hours: { mode: 'block', ...allDay } } } } });
+    updateSettings({ calendar: { assets: { [id]: { weekdays: { mode: 'block', ...allDay } } } } });
     assert.throws(() => t.approve([...t.pending.keys()][0]), /calendar rule/);
     const st = t.calendarStatus();
     assert.ok(st.today.markets.some(m => m.mic === 'XMIL'), 'Borsa Italiana always listed');

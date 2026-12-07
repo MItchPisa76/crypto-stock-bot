@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { EquityCurve } from './Charts.jsx'
+import FilterTest from './FilterTest.jsx'
 import { day, pct, priceIn, signedIn, tone, usd, REASONS } from '../format.js'
 
 const n2 = (v) => (v === null || v === undefined ? '–' : v === Infinity ? 'No losses' : Number(v).toFixed(2))
@@ -254,6 +255,7 @@ export default function BacktestPanel({ asset, pair, timeframe, current, busy, o
           <button className="btn btn--solid" disabled={running} onClick={compare}>{running ? 'Testing…' : 'Compare strategies'}</button>
         </div>
       )}
+      {asset && <FilterTest asset={asset} pair={pair} />}
       <div
         className={`drop ${over ? 'drop--over' : ''}`}
         onDragOver={(e) => { e.preventDefault(); setOver(true) }}

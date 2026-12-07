@@ -401,3 +401,33 @@ dialog.dialog--wide { max-width: 580px; width: min(580px, calc(100vw - 24px)); }
 .addasset__done .is-ok { color: var(--gain); }
 .addasset__done .is-err { color: var(--loss); }
 .addasset__results { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 220px; overflow: auto; }
+
+/* calendar and events */
+.today { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 10px 14px; border: 1px solid var(--rule); border-radius: 12px; background: var(--panel); font-size: 13.5px; }
+.today__title { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); }
+.today__item { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.today__item--soon { color: var(--warn); font-weight: 600; }
+.today__sub { color: var(--ink-2); }
+.calnote { margin: 0 0 8px; padding: 6px 12px; border-radius: 8px; background: var(--loss-bg); color: var(--loss); font-size: 14px; font-weight: 600; }
+.calnote--small { background: var(--warn-bg); color: var(--warn); }
+.asset__cal { grid-column: 1 / -1; font-size: 12.5px; color: var(--warn); margin-top: 4px; }
+.calpanel { display: grid; gap: 24px; }
+.calpanel .group { display: grid; gap: 10px; }
+.calpanel .group__hint { max-width: 80ch; }
+.calrules { display: grid; border: 1px solid var(--rule); border-radius: 12px; overflow: hidden; }
+.calrule { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 14px; border-top: 1px solid var(--rule); background: var(--panel); }
+.calrule:first-child { border-top: 0; }
+.calrule__text { flex: 1 1 340px; font-size: 14px; line-height: 2; }
+.calrule__text input, .calrule__text select { font: inherit; font-size: 13px; padding: 1px 4px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel-2); color: var(--ink); }
+.calrule__days { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.chip--on { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+.calrule__mode { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.calrule__size { font-size: 13px; color: var(--ink-2); }
+.calrule__size input { width: 52px; font: inherit; font-size: 13px; padding: 1px 4px; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel-2); color: var(--ink); }
+.calrule__own { font-size: 13px; color: var(--ink-2); }
+.callog { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 14px; }
+.verdict--helps { color: var(--gain); font-weight: 600; }
+.verdict--hurts { color: var(--loss); font-weight: 600; }
+.verdict--none { color: var(--ink-2); }
+td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
+.ftable td:first-child { white-space: normal; min-width: 180px; max-width: 300px; }
