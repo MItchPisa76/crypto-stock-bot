@@ -164,7 +164,7 @@ function PasswordForm({ mode, minPassword, onDone, onError }) {
       <h3 className="group__title">{create ? 'Choose a master password' : 'Unlock saved keys'}</h3>
       <p className="group__hint">
         {create
-          ? `Keys you save here are encrypted with this password (at least ${minPassword} characters) in data/secrets.enc.json. The bot asks for it once at each start and keeps it in memory only. If you forget it, the saved keys cannot be recovered: you would save them again.`
+          ? `Keys you save here are encrypted with this password (at least ${minPassword} characters) in data/secrets.enc.json. After each start of the bot, unlock them here with this password; it is kept in memory only. If you forget it, the saved keys cannot be recovered: you would save them again.`
           : 'Your saved keys are encrypted. Until you unlock them, values from .env are used.'}
       </p>
       <label className="cfg__pw">Choose a master password
