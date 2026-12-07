@@ -18,7 +18,9 @@ export const platformName = (v) => PLATFORM_NAMES[v] || v.charAt(0).toUpperCase(
  * Rules that always apply: LIVE_TRADING=true, the platform switched to real money, the asset switched on, at most `maxOrder` per buy,
  * at most `maxPositions` open, no new buys after `maxDailyLoss` of realized losses today, spot only (1x),
  * and a stop order on the exchange for every position (if it cannot be placed, the position is sold again).
- * Take-profit and the trailing stop are handled by the bot while it runs.
+ * Take-profit and the trailing stop are handled by the bot while it runs. With `takeProfitRunPct` the take-profit
+ * does not sell: the bot holds while the price rises, sells at market on a drop of that size from the high
+ * (never below the take-profit) and raises the exchange stop to that level, like the trailing stop.
  */
 export class LiveDesk {
   constructor({ opts = config.live, brokerFor = getBroker, now = () => Date.now() } = {}) {
@@ -141,7 +143,7 @@ export class LiveDesk {
   // ---------- orders ----------
 
   /** Real market buy of about `wantCost` (capped), then a protective stop on the exchange. */
-  async buy(asset, price, { wantCost, stopLossPct, takeProfitPct = 0, trailingStopPct = 0 }) {
+  async buy(asset, price, { wantCost, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0 }) {
     const check = this.canBuy(asset.id);
     if (!check.ok) throw new Error(`real buy blocked: ${check.reason}`);
     if (!(stopLossPct > 0)) throw new Error('real buys need a stop-loss');
@@ -164,7 +166,8 @@ export class LiveDesk {
         symbol: asset.id, venue: asset.venue, market, live: true,
         qty: fill.qty, entry: fill.price, margin: fill.qty * fill.price, leverage: 1, entryFee: fill.fee,
         stop, fixedStop: stop, takeProfit: takeProfitPct > 0 ? fill.price * (1 + takeProfitPct) : null,
-        trailingStopPct, highest: fill.price, stopOrderId: null, stopExpires: false, openedAt: time,
+        trailingStopPct, takeProfitRunPct: takeProfitPct > 0 && takeProfitRunPct > 0 ? takeProfitRunPct : 0, runHigh: null,
+        highest: fill.price, stopOrderId: null, stopExpires: false, openedAt: time,
       };
       this.positions[asset.id] = pos;
       this.lastPrices[asset.id] = fill.price;
@@ -211,7 +214,10 @@ export class LiveDesk {
     return this.#closed(id, fill.price, fill.fee, reason);
   }
 
-  #stopReason(pos) { return pos.stop > pos.fixedStop * (1 + 1e-9) ? 'trailing-stop' : 'stop-loss'; }
+  #stopReason(pos) {
+    if (pos.runHigh && pos.takeProfit && pos.stop >= pos.takeProfit * (1 - 1e-9)) return 'take-profit-run';
+    return pos.stop > pos.fixedStop * (1 + 1e-9) ? 'trailing-stop' : 'stop-loss';
+  }
 
   #closed(id, price, fee, reason) {
     const pos = this.positions[id];
@@ -235,11 +241,20 @@ export class LiveDesk {
     this.lastPrices[id] = price;
     if (!pos || this.busy.has(id)) return null;
     pos.highest = Math.max(pos.highest, high);
-    if (pos.takeProfit && price >= pos.takeProfit) {
-      return this.sell(id, price, 'take-profit').catch(() => null);
+    // letting the profit run: the level comes from highs before this price (as for paper), floor = take-profit
+    if (pos.runHigh) {
+      const level = Math.max(pos.takeProfit, pos.runHigh * (1 - pos.takeProfitRunPct));
+      if (price <= level) return this.sell(id, price, 'take-profit-run').catch(() => null);
     }
-    if (pos.trailingStopPct > 0) {
-      const want = pos.highest * (1 - pos.trailingStopPct);
+    if (pos.takeProfit && price >= pos.takeProfit) {
+      if (!(pos.takeProfitRunPct > 0)) return this.sell(id, price, 'take-profit').catch(() => null);
+      if (!pos.runHigh) logger.warn(`[LIVE ${id}] reached the take-profit ${pos.takeProfit}: letting it run until it drops ${(pos.takeProfitRunPct * 100).toFixed(2)}%`);
+      pos.runHigh = Math.max(pos.runHigh || 0, high, price);
+    }
+    if (pos.trailingStopPct > 0 || pos.runHigh) {
+      const trail = pos.trailingStopPct > 0 ? pos.highest * (1 - pos.trailingStopPct) : 0;
+      const run = pos.runHigh ? Math.max(pos.takeProfit, pos.runHigh * (1 - pos.takeProfitRunPct)) : 0;
+      const want = Math.max(trail, run);
       const due = this.now() - (this.lastStopMove[id] || 0) >= MOVE_STOP_EVERY_MS;
       if (want > pos.stop * (1 + MOVE_STOP_MIN_STEP) && want < price && due) {
         this.lastStopMove[id] = this.now();
@@ -258,7 +273,7 @@ export class LiveDesk {
         await broker.cancel(pos.market, pos.stopOrderId);
         const st = await broker.order(pos.market, pos.stopOrderId).catch(() => null);
         if (st?.status === 'filled') { this.#closed(id, st.price, st.fee, this.#stopReason(pos)); return; }
-        if (st?.status === 'open') throw new Error('could not raise the trailing stop: the old stop order could not be cancelled (it stays in place)');
+        if (st?.status === 'open') throw new Error('could not raise the stop: the old stop order could not be cancelled (it stays in place)');
       }
       try {
         const s = await broker.placeStop(pos.market, pos.qty, stop);
@@ -271,7 +286,7 @@ export class LiveDesk {
           pos.stopOrderId = null;
           await this.#sellNow(id, this.lastPrices[id] ?? pos.stop, 'no-stop');
         }
-        throw new Error(`could not raise the trailing stop: ${err.message}`);
+        throw new Error(`could not raise the stop: ${err.message}`);
       }
     });
   }
