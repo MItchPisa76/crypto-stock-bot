@@ -320,10 +320,11 @@ export class TelegramCommands {
   /** One getUpdates round: answer every new command from the connected chat. */
   async poll(timeout = 0) {
     const updates = await this.notifier.call('getUpdates', {
-      offset: this.offset ?? undefined, timeout, allowed_updates: ['message', 'channel_post'],
+      offset: this.offset ?? undefined, timeout, allowed_updates: ['message', 'channel_post', 'callback_query'],
     }, (timeout + 10) * 1000);
     for (const u of updates || []) {
       this.offset = u.update_id + 1;
+      if (u.callback_query) { await this.button(u.callback_query); continue; }
       const msg = u.message || u.channel_post;
       if (msg?.chat) this.notifier.noteChat?.(msg.chat); // lets the dashboard's Connect find a new chat
       if (!msg?.text) continue;
@@ -344,6 +345,31 @@ export class TelegramCommands {
       this.lastCommandAt = this.now();
       logger.info(`[TELEGRAM] ${command ? `command ${msg.text.split(/\s+/)[0]}` : 'text message (not a command)'}`);
       await this.notifier.reply(reply);
+    }
+  }
+
+  /** A tap on an alert's button (Close / Close everything / Yes). Only from the connected chat. */
+  async button(cq) {
+    const chatId = String(cq.message?.chat?.id ?? '');
+    const answer = (text) => this.notifier.call('answerCallbackQuery', { callback_query_id: cq.id, ...(text ? { text: text.slice(0, 200) } : {}) }).catch(() => {});
+    if (!chatId || chatId !== String(this.notifier.chatId)) {
+      if (!this.ignored.has(`cb:${chatId}`)) { this.ignored.add(`cb:${chatId}`); logger.warn(`[TELEGRAM] ignored a button from chat ${chatId || '?'}: only the connected chat may use the buttons`); }
+      await answer('Not allowed from this chat');
+      return;
+    }
+    let r;
+    try {
+      r = this.trader.moveAlerts ? await this.trader.moveAlerts.onButton(cq.data, (text) => handleCommand(text, this.trader, this.ctx, this.now())) : { toast: 'Buttons are off', reply: null };
+    } catch (err) {
+      r = { toast: 'Something went wrong', reply: `Something went wrong: ${err.message}` };
+    }
+    await answer(r.toast);
+    this.lastCommandAt = this.now();
+    if (!r.reply) return;
+    if (r.confirm) {
+      await this.notifier.call('sendMessage', { chat_id: this.notifier.chatId, text: `${this.notifier.demo ? '[Bot demo] ' : ''}${r.reply}`, reply_markup: { inline_keyboard: [[r.confirm]] } });
+    } else {
+      await this.notifier.reply(r.reply);
     }
   }
 

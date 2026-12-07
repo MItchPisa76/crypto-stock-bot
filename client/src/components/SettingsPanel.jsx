@@ -246,6 +246,64 @@ function AlertFooter({ prefs, what, grouping }) {
   )
 }
 
+const MOVE_CHOICES = [
+  { value: 'gainLoss', name: 'Losing or winning (recommended)', hint: (l, g) => `A red message when a position falls below −${l}%, a green one when it rises above +${g}%.` },
+  { value: 'recover', name: 'Losing, then back', hint: (l) => `A red message when a position falls below −${l}%, a green one when it climbs back above −${l}%.` },
+  { value: 'account', name: 'Whole account today', hint: (l, g) => `A red message when the account is down more than ${l}% since the start of the day, a green one when it is up more than ${g}%. The button closes every position, after you confirm.` },
+]
+const pctText = (v) => String(Number((v * 100).toFixed(3)))
+
+function PctInput({ id, label, value, busy, onSave }) {
+  const [text, setText] = useState(pctText(value))
+  useEffect(() => { setText(pctText(value)) }, [value])
+  const save = () => {
+    const n = Number(String(text).replace(',', '.'))
+    if (!Number.isFinite(n) || n < 0.01 || n > 50) { setText(pctText(value)); return }
+    if (Math.abs(n / 100 - value) > 1e-9) onSave(n / 100)
+  }
+  return (
+    <label htmlFor={id} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+      <span>{label}</span>
+      <input id={id} type="number" step="0.05" min="0.01" max="50" value={text} disabled={busy} style={{ width: 72 }}
+        onChange={(e) => setText(e.target.value)} onBlur={save} onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+      <span>%</span>
+    </label>
+  )
+}
+
+function ProfitAlerts({ moves, busy, onTelegram }) {
+  const set = (patch) => onTelegram({ moves: patch })
+  const choice = MOVE_CHOICES.find(c => c.value === moves.mode) || MOVE_CHOICES[0]
+  const l = pctText(moves.lossPct); const g = pctText(moves.gainPct)
+  return (
+    <div style={{ margin: '4px 0 12px' }}>
+      <label className="check">
+        <input type="checkbox" checked={moves.on} disabled={busy} onChange={(e) => set({ on: e.target.checked })} />
+        <span>Profit alerts with a Close button</span>
+      </label>
+      {moves.on && (
+        <>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', margin: '6px 0' }}>
+            <label htmlFor="moves-mode" style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+              <span>Alert when</span>
+              <select id="moves-mode" value={moves.mode} disabled={busy} onChange={(e) => set({ mode: e.target.value })}>
+                {MOVE_CHOICES.map(c => <option key={c.value} value={c.value}>{c.name}</option>)}
+              </select>
+            </label>
+            <PctInput id="moves-loss" label="Red below −" value={moves.lossPct} busy={busy} onSave={(v) => set({ lossPct: v })} />
+            {moves.mode !== 'recover' && <PctInput id="moves-gain" label="Green above +" value={moves.gainPct} busy={busy} onSave={(v) => set({ gainPct: v })} />}
+          </div>
+          <p className="group__hint">
+            {choice.hint(l, g)} Each message comes once when the line is crossed, before fees, and has a button that closes {moves.mode === 'account' ? 'everything' : 'that position'} (real-money positions too).
+            {moves.active ? '' : ' Turn on the Telegram messages above to receive them.'}
+            {moves.last ? ` Last one ${dateTime(moves.last.at)}.` : ''}
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
+
 function TelegramAlerts({ telegram, busy, onTelegram, onTelegramConnect, onTelegramTest }) {
   if (!telegram) return null
   if (!telegram.hasToken) {
@@ -279,6 +337,7 @@ function TelegramAlerts({ telegram, busy, onTelegram, onTelegramConnect, onTeleg
       </label>
       <AlertEvents name="Telegram" prefs={telegram} busy={busy} onChange={onTelegram} />
       <AlertFooter prefs={telegram} what="messages" grouping="Alerts a few seconds apart arrive in one message," />
+      {telegram.moves && <ProfitAlerts moves={telegram.moves} busy={busy} onTelegram={onTelegram} />}
       {telegram.commands?.enabled && (
         <p className="group__hint">
           You can also control the bot from this chat: /list shows every asset, then /info BTC, /stop BTC, /stop_all, /mode and /settings. Send /help for the list.

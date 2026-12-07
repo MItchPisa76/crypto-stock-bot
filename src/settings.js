@@ -34,6 +34,14 @@ function clampLeverage(v) {
   return Math.min(Math.max(1, n), config.risk.leverageCeiling);
 }
 
+// Telegram profit alerts with a Close button (src/notify/moveAlerts.js):
+//  gainLoss: red when a position falls below -lossPct, green when it rises above +gainPct
+//  recover:  red below -lossPct, green when it is back above -lossPct
+//  account:  the account value since the start of the day, red / green as gainLoss; the button closes everything
+export const MOVE_MODES = ['gainLoss', 'recover', 'account'];
+export const MOVE_LIMITS = [0.0001, 0.5]; // 0.01% to 50%
+const MOVE_DEFAULTS = { on: true, mode: 'gainLoss', lossPct: 0.001, gainPct: 0.001 };
+
 /**
  * Runtime-changeable settings (from the dashboard / API).
  * Leverage is always clamped to [1, leverageCeiling].
@@ -47,7 +55,7 @@ const settings = {
   timeframes: {}, // asset id -> candle size chosen in the dashboard
   strategies: {}, // asset id -> strategy name chosen in the dashboard
   email: { on: config.email.on, events: EMAIL_EVENTS.filter(e => config.email.events.includes(e)), daily: config.daily.on },
-  telegram: { on: config.telegram.on, events: EMAIL_EVENTS.filter(e => config.telegram.events.includes(e)), chatId: null, daily: config.daily.on },
+  telegram: { on: config.telegram.on, events: EMAIL_EVENTS.filter(e => config.telegram.events.includes(e)), chatId: null, daily: config.daily.on, moves: { ...MOVE_DEFAULTS } },
   daily: { time: config.daily.time }, // end-of-day summary time (HH:MM in DAILY_SUMMARY_TZ)
   news: { filter: config.news.filter, minScore: config.news.minScore, highRiskHours: config.news.highRiskHours, scorer: config.news.scorer },
   calendar: { global: normalizeRules({}), assets: {} }, // calendar and event rules (all off by default)
@@ -68,7 +76,8 @@ export function getSettings() {
     strategies: { ...settings.strategies },
     strategyNames: STRATEGY_NAMES,
     email: { on: settings.email.on, events: [...settings.email.events], daily: settings.email.daily },
-    telegram: { on: settings.telegram.on, events: [...settings.telegram.events], chatId: settings.telegram.chatId, daily: settings.telegram.daily },
+    telegram: { on: settings.telegram.on, events: [...settings.telegram.events], chatId: settings.telegram.chatId, daily: settings.telegram.daily, moves: { ...settings.telegram.moves } },
+    moveModes: MOVE_MODES,
     daily: { ...settings.daily },
     news: { ...settings.news },
     newsLimits: NEWS_LIMITS,
@@ -147,6 +156,23 @@ export function updateSettings(patch = {}) {
       if (e.chatId !== null && !/^(-?\d{1,20}|@\w{4,64})$/.test(String(e.chatId))) throw new Error('telegram.chatId must be a chat number or @channel');
       settings.telegram.chatId = e.chatId === null ? null : String(e.chatId);
     }
+    if (ch === 'telegram' && e.moves !== undefined) {
+      const m = e.moves;
+      if (m === null || typeof m !== 'object') throw new Error('telegram.moves must be an object');
+      const next = { ...settings.telegram.moves };
+      if (m.on !== undefined) next.on = !!m.on;
+      if (m.mode !== undefined) {
+        if (!MOVE_MODES.includes(m.mode)) throw new Error(`telegram.moves.mode must be one of: ${MOVE_MODES.join(', ')}`);
+        next.mode = m.mode;
+      }
+      for (const k of ['lossPct', 'gainPct']) {
+        if (m[k] === undefined) continue;
+        const v = m[k] === null ? MOVE_DEFAULTS[k] : Number(m[k]);
+        if (!Number.isFinite(v) || v < MOVE_LIMITS[0] || v > MOVE_LIMITS[1]) throw new Error(`telegram.moves.${k} must be between ${MOVE_LIMITS[0] * 100}% and ${MOVE_LIMITS[1] * 100}% (as a fraction, e.g. 0.001 = 0.1%)`);
+        next[k] = v;
+      }
+      settings.telegram.moves = next;
+    }
   }
   if (patch.daily !== undefined) {
     const d = patch.daily;
@@ -211,7 +237,7 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events] }, daily: { ...settings.daily }, news: { ...settings.news }, calendar: copyCalendar() };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events], moves: { ...settings.telegram.moves } }, daily: { ...settings.daily }, news: { ...settings.news }, calendar: copyCalendar() };
 }
 
 /** Re-apply saved settings; anything no longer valid (e.g. a lower leverage ceiling) is clamped or dropped. */
@@ -228,6 +254,7 @@ export function restoreSettings(s = {}) {
     if (!e) continue;
     tryApply({ [ch]: { on: e.on, daily: e.daily, events: Array.isArray(e.events) ? e.events.filter(x => EMAIL_EVENTS.includes(x)) : undefined } });
     if (ch === 'telegram' && e.chatId) tryApply({ telegram: { chatId: e.chatId } });
+    if (ch === 'telegram' && e.moves) tryApply({ telegram: { moves: e.moves } });
   }
   if (s.daily?.time) tryApply({ daily: { time: s.daily.time } });
   if (s.calendar?.global) tryApply({ calendar: { global: s.calendar.global } });

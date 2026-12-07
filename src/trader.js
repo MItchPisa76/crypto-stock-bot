@@ -16,6 +16,7 @@ import { LiveDesk } from './live/liveDesk.js';
 import { EmailNotifier } from './notify/email.js';
 import { TelegramNotifier } from './notify/telegram.js';
 import { TelegramCommands } from './notify/telegramCommands.js';
+import { MoveAlerts } from './notify/moveAlerts.js';
 import { timeframeToMs } from './utils/time.js';
 import { summarizeConnections } from './connections.js';
 import { EquityHistory } from './equityHistory.js';
@@ -97,6 +98,8 @@ export class Trader {
     // every email and Telegram message ends with the latest account value
     this.notifier.footer = () => this.accountLine();
     this.telegram.footer = () => this.accountLine();
+    // red / green profit alerts with a Close button (Telegram settings)
+    this.moveAlerts = new MoveAlerts({ trader: this, telegram: this.telegram });
     // commands from the connected Telegram chat (/list, /stop, /mode...); polled while the process runs
     this.telegramCommands = new TelegramCommands({ notifier: this.telegram, trader: this, enabled: config.telegram.commands && !!this.telegram.opts.token });
     // end-of-day summary; the server / terminal bot start its clock with startDailySummary()
@@ -265,6 +268,7 @@ export class Trader {
   #emit() {
     this.lastEmitAt = Date.now();
     this.#alertNewTrades();
+    try { this.moveAlerts.check(); } catch (err) { logger.error(`profit alerts: ${err.message}`); }
     this.saveSoon();
     for (const cb of this.listeners) {
       try { cb(); } catch (err) { logger.error(`listener error: ${err.message}`); }
@@ -1319,7 +1323,7 @@ export class Trader {
       historyBounds: this.history.bounds(),
       demo: this.demo,
       email: this.notifier.status(),
-      telegram: { ...this.telegram.status(), commands: this.telegramCommands.status() },
+      telegram: { ...this.telegram.status(), commands: this.telegramCommands.status(), moves: this.moveAlerts.status() },
       connections: this.getConnections(),
       daily: this.daily.status(),
       news: this.news.summary(this.assets),
