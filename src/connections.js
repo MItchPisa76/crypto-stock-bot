@@ -25,6 +25,11 @@ export function explainError(message) {
   return m.length > 140 ? `${m.slice(0, 139)}…` : m;
 }
 
+const nextOpenOf = (assets) => {
+  const t = Math.min(...assets.map(a => a.nextOpen || Infinity));
+  return Number.isFinite(t) ? t : null;
+};
+
 const RANK = { down: 4, slow: 3, ok: 1, closed: 1, demo: 1, stopped: 0, off: 0 };
 const worst = (states) => (states.length ? states.reduce((a, b) => ((RANK[b] ?? 0) > (RANK[a] ?? 0) ? b : a)) : 'ok');
 
@@ -60,6 +65,7 @@ export function summarizeConnections({ feeds = [], running, demo, checks = {}, l
       id: f.id,
       state: feedState({ running, demo, health: f.health, error: f.error, now }),
       lastMessageAt: f.health?.lastMessageAt ?? null,
+      nextOpen: f.health?.nextOpen ?? null,
       error: f.error || f.health?.lastError?.message || null,
     }));
     let state = worst(assets.map(a => a.state));
@@ -80,6 +86,7 @@ export function summarizeConnections({ feeds = [], running, demo, checks = {}, l
       how,
       state,
       lastAt,
+      nextOpen: state === 'closed' ? nextOpenOf(assets) : null,
       error: explainError(raw),
       detail: raw,
       check: check && { ...check, reason: explainError(check.error) },

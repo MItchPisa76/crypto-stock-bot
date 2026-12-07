@@ -33,6 +33,7 @@ export class PollingFeed {
     this.lastOpenSeenAt = 0; // stocks: when the market was last seen open
     this.lastError = null; // { message, time }
     this.marketClosed = false;
+    this.nextOpen = null; // stocks: when the market opens next (ms), from the Alpaca clock
   }
 
   onKline(cb) { this.klineCallbacks.push(cb); }
@@ -64,6 +65,7 @@ export class PollingFeed {
       intervalMs: this.intervalMs,
       lastError: this.lastError,
       marketClosed: this.marketClosed,
+      nextOpen: this.marketClosed ? this.nextOpen : null,
     };
   }
 
@@ -93,7 +95,14 @@ export class PollingFeed {
   /** Stocks and forex only poll while the market is open (plus 15 min after the close to catch the last bar). */
   async #isActive() {
     if (this.asset.type === 'crypto') return true;
-    const isOpen = this.asset.type === 'forex' ? forexMarketOpen() : (await stocksExchange.getClock()).isOpen;
+    let isOpen;
+    if (this.asset.type === 'forex') isOpen = forexMarketOpen();
+    else {
+      const clock = await stocksExchange.getClock();
+      isOpen = clock.isOpen;
+      const next = Date.parse(clock.nextOpen);
+      this.nextOpen = Number.isFinite(next) ? next : null;
+    }
     if (isOpen) this.lastOpenSeenAt = Date.now();
     return isOpen || Date.now() - this.lastOpenSeenAt < 15 * 60_000;
   }

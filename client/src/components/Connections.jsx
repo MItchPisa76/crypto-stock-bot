@@ -16,6 +16,17 @@ const exactTime = (ts) => {
   return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`
 }
 
+/** When a closed market opens next, in your time: 3:30 PM today, Tomorrow 3:30 PM, or Mon 3:30 PM. */
+const opensAt = (ts) => {
+  const d = new Date(ts)
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const day = new Date(); day.setHours(0, 0, 0, 0)
+  const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - day) / 86_400_000)
+  if (days <= 0) return `today at ${time}`
+  if (days === 1) return `tomorrow at ${time}`
+  return `${d.toLocaleDateString([], days < 7 ? { weekday: 'long' } : { weekday: 'short', month: 'short', day: 'numeric' })} at ${time}`
+}
+
 export const STATE_DOT = { ok: 'dot--on', closed: 'dot--idle', demo: 'dot--on', slow: 'dot--warn', down: 'dot--off', stopped: 'dot--idle', off: 'dot--idle' }
 
 const GROUPS = [
@@ -72,6 +83,12 @@ export default function Connections({ connections, now, busy, onCheck }) {
                         ))}
                       </div>
                     )}
+                    {s.state === 'closed' && (
+                      <div className="conn__how">
+                        {s.nextOpen ? `The connection works; the market is closed and opens ${opensAt(s.nextOpen)} (your time). ` : 'The connection works; the market is closed. '}
+                        No new prices until then.
+                      </div>
+                    )}
                     {s.error && <div className="conn__error loss" title={s.detail || undefined}>{s.error}</div>}
                     {s.check && !s.check.ok && s.check.reason !== s.error && (
                       <div className="conn__error loss" title={s.check.error || undefined}>Check now: {s.check.reason}</div>
@@ -80,7 +97,7 @@ export default function Connections({ connections, now, busy, onCheck }) {
                   <div className="conn__side">
                     <span className="conn__state">{s.stateText || STATE_TEXT[s.state] || s.state}</span>
                     {s.lastAt && (g.id === 'market'
-                      ? <span className="conn__check" title={`Last answer ${ago(now, s.lastAt)}`}>Last update {exactTime(s.lastAt)}</span>
+                      ? <span className="conn__check" title={`Last answer ${ago(now, s.lastAt)}`}>{s.state === 'closed' ? 'Last checked' : 'Last update'} {exactTime(s.lastAt)}</span>
                       : <span className="conn__check">{g.id === 'alerts' ? 'Last sent' : 'Last answer'} {ago(now, s.lastAt)}</span>)}
                     <Check c={s.check} />
                   </div>
