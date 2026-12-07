@@ -150,7 +150,7 @@ const config = {
     stopLossPct: num(process.env.STOP_LOSS_PCT, 0.02),
     takeProfitPct: num(process.env.TAKE_PROFIT_PCT, 0.04), // 0 disables
     trailingStopPct: num(process.env.TRAILING_STOP_PCT, 0), // 0 disables; follows the highest price
-    takeProfitRunPct: num(process.env.TAKE_PROFIT_RUN_PCT, 0), // >0: at the take-profit keep rising, sell on a drop this big from the high (paper); 0 = sell at the take-profit
+    takeProfitRunPct: num(process.env.TAKE_PROFIT_RUN_PCT, 0), // >0: at the take-profit keep rising, sell on a drop this big from the high (paper and real money); 0 = sell at the take-profit
     maxDailyLossPct: num(process.env.MAX_DAILY_LOSS_PCT, 0.03),
     maxDrawdownPct: num(process.env.MAX_DRAWDOWN_PCT, 0.1),
     maxOpenPositions: num(process.env.MAX_OPEN_POSITIONS, 3),

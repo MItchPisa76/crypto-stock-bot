@@ -118,6 +118,45 @@ test('take-profit sells at market and cancels the stop first', async () => {
   assert.ok(d.todayRealized() > 0);
 });
 
+test('let it run: past the take-profit the real position is held, the exchange stop follows, the first drop sells', async () => {
+  const { d, broker, tick } = desk();
+  const pos = await d.buy(BTC, 100, { ...BUY, takeProfitPct: 0.1, takeProfitRunPct: 0.02 });
+  broker.price = 111;
+  await d.onPrice(BTC.id, 111, 111);
+  assert.ok(d.positions[BTC.id], 'not sold at the take-profit');
+  assert.equal(pos.runHigh, 111);
+  assert.ok(Math.abs(pos.stop - 110) < 1e-9, 'exchange stop raised to the take-profit');
+  assert.deepEqual(broker.calls.at(-1), ['stop', pos.stop]);
+  tick(31_000);
+  broker.price = 120;
+  await d.onPrice(BTC.id, 120, 120);
+  assert.ok(Math.abs(pos.stop - 120 * 0.98) < 1e-9, 'exchange stop follows the run level');
+  broker.price = 119;
+  assert.equal(d.onPrice(BTC.id, 119, 119), null, 'a drop smaller than 2% keeps it');
+  broker.price = 117.5;
+  const trade = await d.onPrice(BTC.id, 117.5, 117.5);
+  assert.equal(trade.reason, 'take-profit-run');
+  assert.deepEqual(broker.calls.slice(-2).map(c => c[0]), ['cancel', 'sell']);
+  assert.equal(d.positions[BTC.id], undefined);
+});
+
+test('let it run: if the raised exchange stop fills while the bot is away, it counts as the take-profit run', async () => {
+  const { d, broker } = desk();
+  const pos = await d.buy(BTC, 100, { ...BUY, takeProfitPct: 0.1, takeProfitRunPct: 0.02 });
+  broker.price = 112;
+  await d.onPrice(BTC.id, 112, 112);
+  assert.ok(pos.stop >= 110);
+  broker.fillStop(pos.stopOrderId, 109.8);
+  await d.reconcile();
+  assert.equal(d.trades.at(-1).reason, 'take-profit-run');
+});
+
+test('let it run is off without a take-profit; plain take-profit unchanged', async () => {
+  const { d } = desk();
+  const pos = await d.buy(BTC, 100, { ...BUY, takeProfitPct: 0, takeProfitRunPct: 0.02 });
+  assert.equal(pos.takeProfitRunPct, 0);
+});
+
 test('the trailing stop is raised on the exchange, at most every 30 s', async () => {
   const { d, broker, tick } = desk();
   const pos = await d.buy(BTC, 100, { ...BUY, takeProfitPct: 0, trailingStopPct: 0.03 });

@@ -700,6 +700,7 @@ export class Trader {
         stopLossPct: stopDistance(params.risk, st, price).pct, // fixed or ATR stop, as for paper buys
         takeProfitPct: params.risk.takeProfitPct,
         trailingStopPct: params.risk.trailingStopPct,
+        takeProfitRunPct: params.risk.takeProfitRunPct,
       });
     job.catch(() => {}); // logged and shown by the live desk
     return job;
