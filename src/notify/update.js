@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import logger from '../logger.js';
 import { redact } from '../secrets/redact.js';
+import config from '../config.js';
 
 /**
  * Update and restart the bot from Telegram (/reset). After /confirm, a bash command starts 5 seconds later
@@ -23,7 +24,12 @@ export const DELAY_S = 5;
 const LOG = (root) => path.join(root, 'data', 'reset.log');
 const MARK = (root) => path.join(root, 'data', 'reset.json');
 
-// $BOT_PID, $START_ARGS and $DELAY come from the environment, never from the chat.
+// $BOT_PID, $BOT_PORT, $BOT_HOST, $START_ARGS and $DELAY come from the environment, never from the chat.
+// Stopping the old bot: the npm start that launched it (scripts/run.js, up to 3 levels up) is stopped, which
+// stops its whole tree (a --watch dev run included); then the bot itself if it is still there (forced after
+// 30 s); then the script waits until the port is free. If a leftover copy of this bot (src/server.js run from
+// this folder) still holds the port it is stopped too; another program is never touched. npm start runs only
+// once the port is free.
 export const SCRIPT = `set -u
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 fail() { log "$1 failed: the bot keeps running the current version"; exit "$2"; }
@@ -31,10 +37,32 @@ sleep "$DELAY"
 log "git pull"; git pull || fail "git pull" 11
 log "npm install"; npm install || fail "npm install" 12
 log "cd client && npm install"; (cd client && npm install) || fail "npm install in client" 13
-log "stopping the bot (pid $BOT_PID)"
-kill -TERM "$BOT_PID" 2>/dev/null
+cmd_of() { ps -o command= -p "$1" 2>/dev/null; }
+parent_of() { ps -o ppid= -p "$1" 2>/dev/null | tr -d ' '; }
+cwd_of() { readlink "/proc/$1/cwd" 2>/dev/null || lsof -a -p "$1" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p'; }
+port_free() { node -e "const s=require('net').createServer();s.once('error',()=>process.exit(1));s.listen(Number(process.env.BOT_PORT),process.env.BOT_HOST,()=>s.close(()=>process.exit(0)))"; }
+TOP="$BOT_PID"; P="$BOT_PID"
+for i in 1 2 3; do
+  P=$(parent_of "$P"); [ -n "$P" ] && [ "$P" -gt 1 ] || break
+  case "$(cmd_of "$P")" in *scripts/run.js*) TOP="$P";; esac
+done
+if [ "$TOP" != "$BOT_PID" ]; then log "stopping the old bot: npm start (pid $TOP) and the bot (pid $BOT_PID)"; else log "stopping the old bot (pid $BOT_PID)"; fi
+kill -TERM "$TOP" 2>/dev/null
 for i in $(seq 1 30); do kill -0 "$BOT_PID" 2>/dev/null || break; sleep 1; done
 kill -0 "$BOT_PID" 2>/dev/null && { log "still running after 30 s: forcing it"; kill -KILL "$BOT_PID"; sleep 1; }
+[ "$TOP" != "$BOT_PID" ] && kill -0 "$TOP" 2>/dev/null && { sleep 2; kill -0 "$TOP" 2>/dev/null && kill -KILL "$TOP"; }
+for i in $(seq 1 30); do port_free && break; sleep 1; done
+if ! port_free; then
+  for h in $(lsof -t -iTCP:"$BOT_PORT" -sTCP:LISTEN 2>/dev/null); do
+    case "$(cmd_of "$h")" in
+      *src/server.js*) if [ "$(cwd_of "$h")" = "$PWD" ]; then log "port $BOT_PORT still held by an old copy of the bot (pid $h): stopping it"; kill -TERM "$h"; else log "port $BOT_PORT is used by a program from another folder (pid $h): left alone"; fi;;
+      *) log "port $BOT_PORT is used by another program (pid $h): left alone";;
+    esac
+  done
+  for i in $(seq 1 15); do port_free && break; sleep 1; done
+fi
+port_free || { log "port $BOT_PORT is still in use, so npm start would fail: stop the program using it, then run npm start"; exit 21; }
+log "old bot stopped, port $BOT_PORT free"
 log "npm start $START_ARGS"
 exec npm start $START_ARGS
 `;
@@ -57,13 +85,13 @@ let child = null;
  * Start the update. `onFail(text)` is called (in this process) if a step fails before the restart.
  * Returns the Telegram reply. `spawnImpl` and `platform` are for the tests.
  */
-export function startReset({ root = ROOT, pid = process.pid, demo = process.env.DEMO === 'true', onFail = () => {}, spawnImpl = spawn, platform = process.platform, now = Date.now() } = {}) {
+export function startReset({ root = ROOT, pid = process.pid, port = config.server.port, host = config.server.host, demo = process.env.DEMO === 'true', onFail = () => {}, spawnImpl = spawn, platform = process.platform, now = Date.now() } = {}) {
   if (platform === 'win32') return '/reset needs bash, so it does not run on Windows. Update by hand: git pull, npm install, cd client, npm install, cd .., npm start.';
   if (child) return 'An update is already running. Wait for its result.';
   if (!fs.existsSync(path.join(root, '.git'))) return 'This folder is not a git clone, so git pull cannot update it. Nothing was done.';
   fs.mkdirSync(path.join(root, 'data'), { recursive: true });
   const out = fs.openSync(LOG(root), 'w');
-  const env = { ...process.env, BOT_PID: String(pid), START_ARGS: demo ? '-- --demo' : '', DELAY: String(DELAY_S), GIT_TERMINAL_PROMPT: '0' };
+  const env = { ...process.env, BOT_PID: String(pid), BOT_PORT: String(port), BOT_HOST: String(host), START_ARGS: demo ? '-- --demo' : '', DELAY: String(DELAY_S), GIT_TERMINAL_PROMPT: '0' };
   try {
     child = spawnImpl('bash', ['-c', SCRIPT], { cwd: root, env, detached: true, stdio: ['ignore', out, out] });
   } catch (err) {
