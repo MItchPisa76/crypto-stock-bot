@@ -953,7 +953,7 @@ export class Trader {
 
   /** What must be typed to switch a platform to real money (the platform id; some brokers ask for more). */
   venueConfirmText(venue) {
-    return VENUE_CONFIRM[venue] || venue;
+    return VENUE_CONFIRM[venue] || getVenue(venue)?.confirmText || venue;
   }
 
   /** Paper and real trades together, oldest first. */

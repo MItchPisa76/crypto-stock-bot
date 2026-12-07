@@ -4,5 +4,6 @@
  */
 import './ibkr/index.js';
 import './saxo/index.js';
+import './webull/index.js';
 
 export { getVenue, brokerVenues } from './registry.js';

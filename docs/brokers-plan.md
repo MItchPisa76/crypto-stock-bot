@@ -194,6 +194,19 @@ https://developer.webull.com/apis/llms.txt):
   is configurable (`WEBULL_HOST`); nothing EU-specific is assumed.
 - Real money on Webull needs typing `WEBULL REAL MONEY` in the switch dialog, and the dashboard
   warns to start with the smallest amount.
+- Token API (`reference/create-token`, `reference/check-token`): `POST /auth/tokens/create` (no body) and
+  `POST /auth/tokens/check {token}` return `{token, expires_at, status PENDING|NORMAL|INVALID|EXPIRED}`.
+  The card has "Create 2FA token" buttons; the token is saved encrypted and sent as `x-access-token`.
+- Market hours: the trade calendar endpoint is part of the broker (sell-side) API, not the individual
+  one, so the bot uses the regular US session 9:30-16:00 New York, Monday to Friday. **Exchange holidays
+  are not known**: on a holiday a market order is refused by Webull and the bot reports it.
+- The signature code is tested against the worked example on the signature page
+  (`WmKFpDtQMSUhCYjmgA66EX5dQo+pS4qOwu3Kl0tb6KU=`).
+- Paper fees: commission per order is a setting (`WEBULL_COMMISSION_PER_ORDER`, default 0, **not verified**
+  from a Webull price page); the US SEC/TAF sell fees already modelled for dollar stocks apply.
+  Real fills record `commission.actual_commission` plus `fees[].actual_value`.
+- Webull has no currency conversion API: with `ACCOUNT_CURRENCY=EUR` the USD rate comes from IBKR or Saxo
+  when one of them is used; without a rate, buys are refused.
 
 ## 8. Configuration tab and secrets
 

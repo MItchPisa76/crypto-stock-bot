@@ -143,6 +143,7 @@ export function servicesView() {
     id: s.id, group: s.group || null, name: s.name, about: s.about, test: !!s.test, platform: s.platform || null,
     warning: s.warning || null,
     oauth: typeof s.oauth === 'function' ? s.oauth() : null, // login status only, never a token
+    actions: typeof s.actions === 'function' ? s.actions() : null,
     fields: s.fields.map(fieldView),
   }));
 }

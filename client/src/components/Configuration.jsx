@@ -117,7 +117,7 @@ function Logins({ s, locked, demo, onLogin, onLogout }) {
   )
 }
 
-function ServiceCard({ s, locked, demo, picker, onSave, onRemove, onTest, onSwitch, onLogin, onLogout, test }) {
+function ServiceCard({ s, locked, demo, picker, onSave, onRemove, onTest, onSwitch, onLogin, onLogout, onAction, actionResult, test }) {
   return (
     <section className="cfg__card" aria-labelledby={`svc-${s.id}`}>
       <div className="cfg__head">
@@ -129,6 +129,12 @@ function ServiceCard({ s, locked, demo, picker, onSave, onRemove, onTest, onSwit
       {s.platform && <PlatformSwitch name={s.name.replace(/ \(.*\)$/, '')} p={s.platform} onSwitch={(on, confirm) => onSwitch(s.platform.venue, on, confirm)} />}
       {s.fields.map((f) => <Field key={f.env} f={f} locked={locked} onSave={onSave} onRemove={onRemove} />)}
       {s.oauth && <Logins s={s} locked={locked} demo={demo} onLogin={onLogin} onLogout={onLogout} />}
+      {s.actions?.length > 0 && (
+        <div className="cfg__test">
+          {s.actions.map((a) => <button key={a.id} className="btn btn--small" disabled={locked || actionResult?.busy} onClick={() => onAction(s.id, a.id)}>{a.label}</button>)}
+          {actionResult && !actionResult.busy && <span className={actionResult.ok ? 'gain' : 'loss'}>{actionResult.detail}</span>}
+        </div>
+      )}
       {s.test && (
         <div className="cfg__test">
           <button className="btn btn--small" disabled={test?.busy} onClick={() => onTest(s.id)}>{test?.busy ? 'Testing…' : 'Test connection'}</button>
@@ -227,6 +233,14 @@ export default function Configuration({ onToast }) {
   const logout = async (id, env) => {
     try { await api.post(`/api/oauth/${id}/logout`, { env }); toast('Logged out'); await load() } catch (e) { toast(e.message, true) }
   }
+  const runAction = async (service, action) => {
+    setTests((t) => ({ ...t, [`${service}#action`]: { busy: true } }))
+    try {
+      const r = await api.post('/api/secrets/action', { service, action })
+      setTests((t) => ({ ...t, [`${service}#action`]: r }))
+      await load()
+    } catch (e) { setTests((t) => ({ ...t, [`${service}#action`]: { ok: false, detail: e.message } })) }
+  }
   const doExport = async () => {
     try {
       const r = await api.post('/api/secrets/export', { confirm: typed })
@@ -239,7 +253,7 @@ export default function Configuration({ onToast }) {
   const others = data.services.filter((s) => s.group !== 'crypto')
   const chosen = crypto.find((s) => s.id === exchange) || crypto[0]
   const card = (s, picker) => (
-    <ServiceCard key={s.id} s={s} locked={locked} demo={data.demo} picker={picker} test={tests[s.id]} onSave={save} onRemove={remove} onTest={test} onSwitch={switchPlatform} onLogin={login} onLogout={logout} />
+    <ServiceCard key={s.id} s={s} locked={locked} demo={data.demo} picker={picker} test={tests[s.id]} onSave={save} onRemove={remove} onTest={test} onSwitch={switchPlatform} onLogin={login} onLogout={logout} onAction={runAction} actionResult={tests[`${s.id}#action`]} />
   )
 
   return (

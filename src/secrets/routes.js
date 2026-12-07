@@ -6,6 +6,7 @@ import {
   createSecrets, exportToEnv, getStore, removeValue, saveValue, servicesView, sourceOf, unlockSecrets,
 } from './index.js';
 import { testService } from './testers.js';
+import { redact } from './redact.js';
 import { MIN_PASSWORD } from './store.js';
 import { getVenue } from '../brokers/index.js';
 
@@ -165,6 +166,25 @@ export function secretsRouter({ trader, testers, host = config.server.host, allo
     if (!svc || !svc.test) return fail(res, new Error('Unknown service'));
     const result = await testService(id, testers, { demo });
     res.json({ success: true, service: id, ...result });
+  });
+
+  // Extra buttons on a card (Webull: create a 2FA token). The result text goes through redact.
+  r.post('/secrets/action', writeLimit, notRemote, async (req, res) => {
+    const id = String(req.body?.service || '');
+    const action = String(req.body?.action || '');
+    const svc = serviceById(id);
+    const known = typeof svc?.actions === 'function' ? svc.actions().map(a => a.id) : [];
+    if (!known.includes(action)) return fail(res, new Error('Unknown action'));
+    if (demo) return res.json({ success: true, ok: true, detail: 'Demo mode: nothing was sent.' });
+    if (store().state !== 'unlocked') return fail(res, new Error('Set or unlock the master password first'));
+    try {
+      const r = await svc.runAction(action);
+      logger.info(`Configuration: ${id} ${action}`);
+      applied([]);
+      res.json({ success: true, ok: !!r?.ok, detail: redact(String(r?.detail || 'Done.')) });
+    } catch (err) {
+      res.json({ success: true, ok: false, detail: redact(err.message) });
+    }
   });
 
   r.post('/secrets/export', writeLimit, notRemote, (req, res) => {

@@ -3,7 +3,7 @@ import { registerVenue } from '../registry.js';
 import { addService } from '../../secrets/catalog.js';
 import { IbConnection, ibError } from './connection.js';
 import { RateGate, TtlCache, cleanBars, toNum, toText, sleep, wholeShares } from '../util.js';
-import { validTimeZone, zonedParts } from '../../utils/tz.js';
+import { validTimeZone, zonedToUtc } from '../../utils/tz.js';
 import { timeframeToMs } from '../../utils/time.js';
 
 /**
@@ -45,15 +45,6 @@ export function parseIbkr(rest) {
   const currency = m[3] ? m[3].toUpperCase() : exchange ? null : 'USD';
   const key = `${symbol}${exchange ? `@${exchange}` : ''}${m[3] ? `/${currency}` : ''}`;
   return { symbol, exchange, currency, key, wholeShares: true };
-}
-
-/** Wall-clock time in a zone -> timestamp (DST-safe, two passes). */
-function zonedToUtc(y, mo, d, hh, mm, tz) {
-  const wall = Date.UTC(y, mo - 1, d, hh, mm);
-  const offsetAt = (ts) => { const q = zonedParts(ts, tz); return Date.UTC(q.y, q.m - 1, q.d, q.hh, q.mm, q.ss) - Math.floor(ts / 1000) * 1000; };
-  let t = wall - offsetAt(wall);
-  t = wall - offsetAt(t);
-  return t;
 }
 
 /**
