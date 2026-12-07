@@ -1,0 +1,105 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import logger from '../logger.js';
+import { redact } from '../secrets/redact.js';
+
+/**
+ * Update and restart the bot from Telegram (/reset). After /confirm, a bash command starts 5 seconds later
+ * (so the reply reaches Telegram first) and runs, in the bot's folder:
+ *   git pull
+ *   npm install
+ *   cd client && npm install && cd ..
+ *   npm start                      (after stopping this bot, which frees the port)
+ * The bot is stopped only when the first three steps worked; if one fails, the bot keeps running and
+ * sends the end of the log to Telegram. Output goes to data/reset.log. The restarted bot runs in the
+ * background (not in the terminal it was started from) and says so in Telegram once it is up.
+ * Fixed commands only: nothing from the message reaches the shell. Needs bash (Linux, macOS, WSL).
+ */
+
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const DELAY_S = 5;
+const LOG = (root) => path.join(root, 'data', 'reset.log');
+const MARK = (root) => path.join(root, 'data', 'reset.json');
+
+// $BOT_PID, $START_ARGS and $DELAY come from the environment, never from the chat.
+export const SCRIPT = `set -u
+log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
+fail() { log "$1 failed: the bot keeps running the current version"; exit "$2"; }
+sleep "$DELAY"
+log "git pull"; git pull || fail "git pull" 11
+log "npm install"; npm install || fail "npm install" 12
+log "cd client && npm install"; (cd client && npm install) || fail "npm install in client" 13
+log "stopping the bot (pid $BOT_PID)"
+kill -TERM "$BOT_PID" 2>/dev/null
+for i in $(seq 1 30); do kill -0 "$BOT_PID" 2>/dev/null || break; sleep 1; done
+kill -0 "$BOT_PID" 2>/dev/null && { log "still running after 30 s: forcing it"; kill -KILL "$BOT_PID"; sleep 1; }
+log "npm start $START_ARGS"
+exec npm start $START_ARGS
+`;
+
+/** Hide tokens in remote URLs (https://user:token@host) and every known secret. */
+export function clean(text) {
+  return redact(String(text || '').replace(/(\w+:\/\/)[^\s/@]+@/g, '$1***@')).trim();
+}
+
+export function logTail(root = ROOT, lines = 12, chars = 1500) {
+  let t = '';
+  try { t = fs.readFileSync(LOG(root), 'utf8'); } catch { return ''; }
+  t = clean(t).split(/\r?\n/).filter(Boolean).slice(-lines).join('\n');
+  return t.length > chars ? `…${t.slice(-chars)}` : t;
+}
+
+let child = null;
+
+/**
+ * Start the update. `onFail(text)` is called (in this process) if a step fails before the restart.
+ * Returns the Telegram reply. `spawnImpl` and `platform` are for the tests.
+ */
+export function startReset({ root = ROOT, pid = process.pid, demo = process.env.DEMO === 'true', onFail = () => {}, spawnImpl = spawn, platform = process.platform, now = Date.now() } = {}) {
+  if (platform === 'win32') return '/reset needs bash, so it does not run on Windows. Update by hand: git pull, npm install, cd client, npm install, cd .., npm start.';
+  if (child) return 'An update is already running. Wait for its result.';
+  if (!fs.existsSync(path.join(root, '.git'))) return 'This folder is not a git clone, so git pull cannot update it. Nothing was done.';
+  fs.mkdirSync(path.join(root, 'data'), { recursive: true });
+  const out = fs.openSync(LOG(root), 'w');
+  const env = { ...process.env, BOT_PID: String(pid), START_ARGS: demo ? '-- --demo' : '', DELAY: String(DELAY_S), GIT_TERMINAL_PROMPT: '0' };
+  try {
+    child = spawnImpl('bash', ['-c', SCRIPT], { cwd: root, env, detached: true, stdio: ['ignore', out, out] });
+  } catch (err) {
+    child = null;
+    return `Could not start the update: ${err.message}`;
+  } finally {
+    fs.closeSync(out);
+  }
+  fs.writeFileSync(MARK(root), JSON.stringify({ at: now }));
+  logger.warn(`[TELEGRAM] /reset: update starts in ${DELAY_S} s (log: data/reset.log)`);
+  child.on('error', (err) => { child = null; onFail(`The update could not run: ${err.message}`); });
+  child.on('exit', (code) => {
+    child = null;
+    try { fs.rmSync(MARK(root), { force: true }); } catch { /* gone */ }
+    if (code === 0) return; // exec npm start replaced the script: only reached if this bot was not stopped
+    logger.error(`[TELEGRAM] /reset failed (exit ${code}), see data/reset.log`);
+    onFail(`❌ Update failed. The bot keeps running the current version.\n\n${logTail(root) || '(no output)'}`);
+  });
+  child.unref();
+  return `Updating in ${DELAY_S} seconds: git pull, npm install, npm install in the client folder, then the bot restarts with npm start. Trading goes on until then. I will write again when the bot is back (or if a step fails). Log: data/reset.log on the computer.`;
+}
+
+/** Called once the restarted bot runs: the message to send, or null if this start did not come from /reset. */
+export function afterReset({ root = ROOT, version = '', now = Date.now() } = {}) {
+  let mark;
+  try { mark = JSON.parse(fs.readFileSync(MARK(root), 'utf8')); } catch { return null; }
+  try { fs.rmSync(MARK(root), { force: true }); } catch { /* gone */ }
+  if (!(mark?.at > now - 30 * 60_000)) return null; // stale marker
+  // the script's own step lines, plus what git pull said (the line after it)
+  let steps = [];
+  try {
+    const lines = clean(fs.readFileSync(LOG(root), 'utf8')).split(/\r?\n/);
+    lines.forEach((l, i) => {
+      if (/^\[\d{4}-\d\d-\d\d [\d:]+\] /.test(l)) steps.push(l.replace(/^\[[^\]]+\] /, '- '));
+      if (/\] git pull$/.test(l) && lines[i + 1]) steps.push(`  ${lines[i + 1].slice(0, 200)}`);
+    });
+  } catch { /* no log */ }
+  return `✅ Bot restarted after /reset${version ? `, version ${version}` : ''}.${steps.length ? `\n${steps.join('\n')}` : ''}`;
+}

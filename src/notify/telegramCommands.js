@@ -3,6 +3,8 @@ import { getSettings, updateSettings } from '../settings.js';
 import { getAssetParams } from '../assets.js';
 import { describeStrategy } from '../strategy/index.js';
 import { moneyIn, priceIn, signedIn } from '../utils/money.js';
+import { startReset, afterReset } from './update.js';
+import { VERSION } from '../version.js';
 
 /**
  * Telegram commands: control the bot from the chat it sends alerts to.
@@ -13,6 +15,7 @@ import { moneyIn, priceIn, signedIn } from '../utils/money.js';
  *   /stop-all           close every position and halt new buys (asks for /confirm)
  *   /mode [automatic|ask|notify]   show or change how the bot acts on signals (automatic asks for /confirm)
  *   /settings           behavior, risk limits, assets and strategies
+ *   /reset (/update)    5 s later: git pull, npm install, npm install in client/, then restart with npm start (asks for /confirm)
  *
  * Only messages from the connected chat (TELEGRAM_CHAT_ID or the dashboard's Connect) are obeyed;
  * anything else is ignored. Messages sent while the bot was off are not replayed.
@@ -35,6 +38,7 @@ const MENU = [
   { command: 'stop_all', description: 'Close everything and halt new buys' },
   { command: 'mode', description: 'Show or change the mode: automatic, ask, notify' },
   { command: 'settings', description: 'Mode, risk limits, assets and strategies' },
+  { command: 'reset', description: 'Update and restart: git pull, npm install, npm start' },
   { command: 'help', description: 'List the commands' },
 ];
 
@@ -46,6 +50,7 @@ export const HELP = [
   '/stop_all - close everything and halt new buys (asks for /confirm)',
   '/mode - show the mode; /mode automatic, /mode ask or /mode notify to change it',
   '/settings - mode, risk limits, assets and strategies',
+  '/reset - update and restart the bot: git pull, npm install (also in client), npm start (asks for /confirm)',
   '/help - this list',
   'An asset can be named BTC, BTC/USDT or binance:BTC/USDT.',
 ].join('\n');
@@ -199,6 +204,19 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
       }
     }
 
+    case '/reset':
+    case '/update': {
+      ctx.pending = {
+        expires: now + CONFIRM_MS,
+        action: () => {
+          logger.warn('[TELEGRAM] /reset confirmed');
+          return (ctx.startReset || startReset)({ onFail: (t) => ctx.notify?.(t) });
+        },
+      };
+      const real = Object.keys(trader.live?.positions || {}).length;
+      return `This updates and restarts the bot on the computer it runs on, 5 seconds after you confirm: git pull, npm install, cd client, npm install, cd .., npm start. The bot stops for a minute or two while it restarts${real ? `; the ${real} real-money ${real === 1 ? 'position keeps its' : 'positions keep their'} stop-loss on the exchange meanwhile` : ''}. Open positions and settings are saved and come back. Send /confirm within 60 seconds to do it, or any other command to cancel.`;
+    }
+
     case '/stop-all':
     case '/stopall': {
       const all = positions(trader);
@@ -272,7 +290,7 @@ export class TelegramCommands {
     this.now = now;
     this.offset = null;
     this.running = false;
-    this.ctx = { pending: null };
+    this.ctx = { pending: null, notify: (text) => this.notifier.reply(text).catch(() => {}) };
     this.lastCommandAt = null;
     this.lastError = null;
     this.ignored = new Set(); // chats we ignored (logged once)
@@ -297,6 +315,11 @@ export class TelegramCommands {
       if (!this.notifier.configured) { wait = 10_000; continue; } // not set up (yet): check again later
       try {
         if (!this.registered) await this.register();
+        if (!this.announced) { // first contact after a start: say so if it came from /reset
+          this.announced = true;
+          const back = afterReset({ version: VERSION });
+          if (back) await this.notifier.reply(back).catch(() => {});
+        }
         await this.poll(25);
         wait = 0;
         this.lastError = null;
