@@ -103,3 +103,30 @@ h1, h2, h3, p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
 }
+
+/* Warm: cream paper, brown ink, terracotta and olive accents. Only when picked with the theme button. */
+:root[data-theme='warm'] {
+  --paper: #efe5d6;
+  --panel: #fbf5eb;
+  --panel-2: #f4eadb;
+  --ink: #2d2219;
+  --ink-2: #67564a;
+  --ink-3: #8c7a6a;
+  --rule: #dccbb4;
+  --grid: #e9dcc9;
+  --grid-major: #d6c2a6;
+  --price: #2d2219;
+  --fast: #2f6b84;
+  --slow: #c0602b;
+  --gain: #3b6f3a;
+  --gain-bg: #e2ead0;
+  --loss: #a8352a;
+  --loss-bg: #f4dbd2;
+  --warn: #85560a;
+  --warn-bg: #f5e2b6;
+  --btn: #4a3324;
+  --btn-ink: #fbf5eb;
+  --focus: #c0602b;
+  --lift: 0 1px 0 rgba(74, 51, 36, 0.08), 0 14px 28px -18px rgba(74, 51, 36, 0.45);
+  color-scheme: light;
+}

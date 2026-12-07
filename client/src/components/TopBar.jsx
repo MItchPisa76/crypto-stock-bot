@@ -6,6 +6,9 @@ const BEHAVIORS = [
   { value: 'signals', label: 'Alerts only', title: 'The bot never trades, it only shows signals' },
 ]
 
+const THEME_NAME = { light: 'Light', warm: 'Warm', dark: 'Dark' }
+const NEXT = { light: 'warm', warm: 'dark', dark: 'light' }
+
 export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onRefresh, onToken, onConnections, onConfiguration, busy }) {
   const ceiling = status?.leverageCeiling || 1
   const levels = [1, 2, 3, 5, 10].filter((l) => l <= ceiling)
@@ -84,8 +87,8 @@ export default function TopBar({ version, serverVersion, status, online, config,
       )}
       {status && <button className="btn btn--quiet" onClick={onConfiguration} title="API keys, broker logins, alerts and paper or real money per platform">⚙ Configuration</button>}
       {config?.authRequired && <button className="btn btn--quiet" onClick={onToken}>Token</button>}
-      <button className="btn iconbtn" onClick={onTheme} aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'} title="Switch theme">
-        {theme === 'dark' ? '☀' : '☾'}
+      <button className="btn iconbtn" onClick={onTheme} aria-label={`${THEME_NAME[theme] || 'Light'} theme: switch to ${THEME_NAME[NEXT[theme]] || 'warm'}`} title={`Theme: ${THEME_NAME[theme] || 'Light'}. Click for ${THEME_NAME[NEXT[theme]] || 'warm'}`}>
+        {theme === 'dark' ? '☾' : theme === 'warm' ? '◐' : '☀'}
       </button>
     </header>
   )
