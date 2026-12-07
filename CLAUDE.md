@@ -30,7 +30,7 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), stocks (Alpaca, 
 - `src/utils/tz.js` – time-zone helpers (`config.timezone` from `TIMEZONE`) for the daily loss limit and the daily summary
 - `src/feeds/*`, `src/exchange/*` – Binance WebSocket, polling feed for other venues/Alpaca/OANDA (`exchange/forex.js`, weekend-aware; forex optional: `config.forex.enabled` from `OANDA_API_TOKEN`/`FOREX_ENABLED`, off -> trader parks saved pairs), demo feed
 - `src/backtest/*` – backtester reusing the same strategy/risk/executor (signals at close, fills at next open; optional `entryGate` for the calendar rules); `compare.js` runs all strategies (server runs it in a worker); CLI `--filters`, `--filter-walkforward`, `--calendar-report`, `--events`
-- `src/server.js` – Express + SSE API; `client/src/*` – React 18 + Vite dashboard (custom SVG charts)
+- `src/server.js` – Express + SSE API; `client/src/*` – React 18 + Vite dashboard (custom SVG charts); Orbit tab = `components/Orbit.jsx` + geometry in `client/src/orbit.js` (shared rings stop / buy / take-profit, tested in `test/orbit.test.js`)
 
 ## Conventions
 - Config priority: defaults/env < `bot.config.json` < per-asset overrides < runtime settings. Keys: `.env` < saved on the Configuration tab.
