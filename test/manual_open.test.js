@@ -71,3 +71,37 @@ test('manual open: respects the most open positions and clears a waiting buy for
     updateSettings({ risk: { maxOpenPositions: null } });
   }
 });
+
+test('manual open: leverage per position, up to the ceiling; stocks 1x only', () => {
+  const t = trader();
+  const p1 = t.manualPreview(BTC);
+  assert.equal(p1.leverage, 1); // the dashboard's leverage by default
+  assert.equal(p1.canLeverage, true);
+  assert.equal(p1.leverageCeiling, 5);
+  assert.equal(p1.liquidationPrice, null);
+
+  const p3 = t.manualPreview(BTC, { leverage: 3 });
+  assert.equal(p3.leverage, 3);
+  assert.ok(p3.maxValue > p1.maxValue * 2.5, 'more buying power with leverage');
+  assert.ok(Math.abs(p3.liquidationPrice - 100 * (1 - 1 / 3 + 0.005)) < 1e-9);
+  assert.throws(() => t.manualPreview(BTC, { leverage: 6 }), /between 1x and 5x/);
+  assert.throws(() => t.openPosition(BTC, { value: 100, leverage: 0.5 }), /between 1x and 5x/);
+  assert.throws(() => t.openPosition(BTC, { value: 100, leverage: 'lots' }), /between 1x and 5x/);
+
+  const pos = t.openPosition(BTC, { value: 3000, stopLossPct: 0.05, leverage: 3 });
+  assert.equal(pos.leverage, 3);
+  assert.ok(Math.abs(pos.qty * pos.entry - 3000) < 0.01, 'the amount is the position value');
+  assert.ok(pos.liquidation > 0 && pos.liquidation < pos.entry);
+  assert.ok(t.executor.cash > 8900, 'only the margin (about a third) leaves the cash');
+
+  t.state[AAPL].lastPrice = 200;
+  const s = t.manualPreview(AAPL, { leverage: 3 });
+  assert.equal(s.leverage, 1);
+  assert.equal(s.canLeverage, false);
+  assert.throws(() => t.openPosition(AAPL, { value: 400, leverage: 2 }), /Stocks trade without leverage/);
+  assert.equal(t.openPosition(AAPL, { value: 400, leverage: 1 }).leverage, 1);
+
+  updateSettings({ leverage: 2 });
+  assert.equal(t.manualPreview(BTC).leverage, 2); // no choice made: the dashboard's leverage
+  updateSettings({ leverage: 1 });
+});

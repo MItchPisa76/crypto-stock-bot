@@ -16,14 +16,16 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
   const [stop, setStop] = useState('')
   const [target, setTarget] = useState('')
   const [trail, setTrail] = useState('')
+  const [lev, setLev] = useState(null) // null: the dashboard's leverage
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => { if (open) { setId(initial); setError('') } }, [open, initial])
+  useEffect(() => { if (open) { setId(initial); setError(''); setLev(null) } }, [open, initial])
   useEffect(() => {
     if (!open || !id) return
     let live = true
     setInfo(null)
+    setLev(null)
     api.get(`/api/open?symbol=${encodeURIComponent(id)}`).then((d) => {
       if (!live) return
       setInfo(d)
@@ -34,6 +36,17 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
     }).catch((e) => live && setError(e.message))
     return () => { live = false }
   }, [open, id])
+  // another leverage: new cash limit and liquidation price (the amount and stops you typed are kept)
+  useEffect(() => {
+    if (!open || !id || lev === null) return
+    let live = true
+    api.get(`/api/open?symbol=${encodeURIComponent(id)}&leverage=${lev}`).then((d) => live && setInfo(d)).catch((e) => live && setError(e.message))
+    return () => { live = false }
+  }, [open, id, lev])
+  const ceiling = info?.leverageCeiling || 1
+  const levels = [1, 2, 3, 5, 10].filter((l) => l <= ceiling)
+  if (!levels.includes(ceiling) && ceiling > 1) levels.push(ceiling)
+  const leverage = info?.leverage || 1
 
   const v = Number(value)
   const stopPct = Number(stop) / 100
@@ -42,6 +55,8 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
   const fee = ready ? v * info.feePct : 0
   const lossAtStop = ready ? v * stopPct + 2 * fee : 0
   const tooBig = ready && v > info.maxValue
+  const margin = ready ? v / leverage : 0
+  const liqFirst = ready && leverage > 1 && (stopPct <= 0 || stopPct >= 1 / leverage - 0.005)
 
   const submit = async (e) => {
     e?.preventDefault()
@@ -50,9 +65,9 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
     setError('')
     try {
       await api.post('/api/open', {
-        symbol: id, value: v, stopLossPct: stopPct, takeProfitPct: Number(target) / 100, trailingStopPct: Number(trail) / 100,
+        symbol: id, value: v, stopLossPct: stopPct, takeProfitPct: Number(target) / 100, trailingStopPct: Number(trail) / 100, leverage,
       })
-      onOpened(`Bought ${splitId(id).symbol} for ${money(v)}`)
+      onOpened(`Bought ${splitId(id).symbol} for ${money(v)}${leverage > 1 ? ` at ${leverage}x` : ''}`)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -86,10 +101,20 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
         {info?.ok && (
           <>
             <p className="group__hint" style={{ margin: 0 }}>
-              Paper trade at the latest price, {priceIn(info.price, id)}{info.leverage > 1 ? `, ${info.leverage}x leverage` : ''}. Cash available {money(info.cash)}.
+              Paper trade at the latest price, {priceIn(info.price, id)}. Cash available {money(info.cash)}.
             </p>
+            {info.canLeverage && levels.length > 1 && (
+              <div className="field">
+                <span>Leverage</span>
+                <div className="seg" role="radiogroup" aria-label="Leverage">
+                  {levels.map((l) => (
+                    <button key={l} type="button" role="radio" aria-checked={leverage === l} onClick={() => setLev(l)}>{l}x</button>
+                  ))}
+                </div>
+              </div>
+            )}
             <label className="field">
-              <span>Amount in dollars{info.suggestedValue ? ` (the bot would buy ${money(info.suggestedValue)})` : ''}</span>
+              <span>Position value in dollars{info.suggestedValue ? ` (the bot would buy ${money(info.suggestedValue)}${leverage > 1 ? ' at 1x' : ''})` : ''}</span>
               <input type="number" min="1" step="1" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
             </label>
             <div className="openpos__row">
@@ -109,13 +134,15 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
             {ready && !tooBig && (
               <p className="group__hint" style={{ margin: 0 }}>
                 Buys about {qty.toPrecision(4)} {name.split('/')[0]} (fee about {money(fee)}).{' '}
+                {leverage > 1 && `Uses ${money(margin)} of your cash as margin; the rest is borrowed. If the price falls to ${priceIn(info.liquidationPrice, id)} the position is closed and the margin is lost. `}
                 {stopPct > 0
                   ? `If the stop-loss is hit you lose about ${money(lossAtStop)} (${((lossAtStop / info.equity) * 100).toFixed(1)}% of the account).`
                   : 'No stop-loss: nothing limits the loss on this position.'}
                 {' '}0 turns a stop or target off. The bot then looks after it like its own: stops, target and its strategy's sell signal can close it.
               </p>
             )}
-            {tooBig && <p className="form-error" role="alert">Not enough cash: at most {money(info.maxValue)}.</p>}
+            {liqFirst && !tooBig && <p className="cfg__warning" role="note">At {leverage}x the position would be liquidated before {stopPct > 0 ? 'the stop-loss is reached' : 'anything else stops it'}: use a stop-loss under {((1 / leverage - 0.005) * 100).toFixed(1)}% or less leverage.</p>}
+            {tooBig && <p className="form-error" role="alert">Not enough cash: at most {money(info.maxValue)}{leverage > 1 ? ` at ${leverage}x` : ''}.</p>}
           </>
         )}
         {error && <p className="form-error" role="alert">{error}</p>}

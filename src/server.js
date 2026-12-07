@@ -393,15 +393,16 @@ app.post('/api/close', requireToken, async (req, res) => {
 // Open a paper position by hand: defaults for the form, then the order
 app.get('/api/open', (req, res) => {
   try {
-    res.json(trader.manualPreview(String(req.query.symbol || '')));
+    const lev = req.query.leverage === undefined ? undefined : Number(req.query.leverage);
+    res.json(trader.manualPreview(String(req.query.symbol || ''), { leverage: lev }));
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }
 });
 app.post('/api/open', requireToken, (req, res) => {
   try {
-    const { symbol, value, stopLossPct, takeProfitPct, trailingStopPct } = req.body || {};
-    const pos = trader.openPosition(String(symbol || ''), { value, stopLossPct, takeProfitPct, trailingStopPct });
+    const { symbol, value, stopLossPct, takeProfitPct, trailingStopPct, leverage } = req.body || {};
+    const pos = trader.openPosition(String(symbol || ''), { value, stopLossPct, takeProfitPct, trailingStopPct, leverage });
     broadcastStatus();
     res.json({ success: true, position: pos });
   } catch (err) {
