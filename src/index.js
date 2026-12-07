@@ -22,7 +22,7 @@ async function main() {
   const hb = setInterval(() => {
     const st = trader.getStatus();
     logger.info(
-      `[HEARTBEAT] equity $${st.equity.toFixed(2)} | open ${st.openPositions} | trades ${st.totalTrades} | ` +
+      `[HEARTBEAT] equity ${st.equity.toFixed(2)} $ | open ${st.openPositions} | trades ${st.totalTrades} | ` +
       `halted ${st.risk.halted}`
     );
     trader.heartbeat();

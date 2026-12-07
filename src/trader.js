@@ -20,6 +20,7 @@ import { summarizeConnections } from './connections.js';
 import { EquityHistory } from './equityHistory.js';
 import { DailySummary } from './notify/daily.js';
 import { NewsDesk } from './news/index.js';
+import { priceIn, signedIn, signedUsd, usd } from './utils/money.js';
 
 const MAX_HISTORY = 200;
 const GROUP_NAME = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex' };
@@ -29,7 +30,6 @@ export const historyFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.h
 /** data/state.json -> data/state.news.json */
 export const newsFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.news.json');
 
-const fmtPrice = (p) => (p >= 1000 ? p.toLocaleString('en-US', { maximumFractionDigits: 2 }) : p >= 1 ? p.toFixed(p >= 100 ? 2 : 4) : p.toPrecision(4));
 const REASON_TEXT = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit': 'take-profit', 'trailing-stop': 'trailing stop', liquidation: 'liquidation', manual: 'closed by you', panic: 'close everything', external: 'sold outside the bot' };
 
 /** Email text for one executed trade. */
@@ -37,9 +37,9 @@ function tradeAlert(t, asset) {
   const pair = asset?.symbol || t.symbol.split(':').slice(1).join(':');
   const where = `${asset?.venue || t.symbol.split(':')[0]}, ${t.live ? 'REAL MONEY' : 'paper'}`;
   const qty = Number(t.qty.toPrecision(6));
-  if (t.side === 'buy') return { short: `Bought ${pair}${t.manual ? ' (by you)' : ''}`, line: `Bought ${qty} ${pair} at ${fmtPrice(t.price)} (${where}${t.manual ? ', opened by you' : ''}).` };
-  const pnl = `${t.pnl >= 0 ? '+' : '-'}${Math.abs(t.pnl).toFixed(2)}`;
-  return { short: `Sold ${pair} ${pnl}`, line: `Sold ${qty} ${pair} at ${fmtPrice(t.price)}: ${REASON_TEXT[t.reason] || t.reason}, profit ${pnl} (${where}).` };
+  if (t.side === 'buy') return { short: `Bought ${pair}${t.manual ? ' (by you)' : ''}`, line: `Bought ${qty} ${pair} at ${priceIn(t.price, t.symbol)} (${where}${t.manual ? ', opened by you' : ''}).` };
+  const pnl = signedIn(t.pnl, t.symbol);
+  return { short: `Sold ${pair} ${pnl}`, line: `Sold ${qty} ${pair} at ${priceIn(t.price, t.symbol)}: ${REASON_TEXT[t.reason] || t.reason}, profit ${pnl} (${where}).` };
 }
 const MAX_ASSETS = 30;
 
@@ -548,7 +548,7 @@ export class Trader {
       st.notified = { side, behavior };
       logger.info(`[SIGNAL ONLY] ${side.toUpperCase()} ${id} @ ${price.toFixed(4)}`);
       const pair = st.asset.symbol;
-      this.#alert('signal', { short: `${side.toUpperCase()} signal ${pair}`, line: `${side === 'buy' ? 'Buy' : 'Sell'} signal for ${pair} (${st.asset.venue}) at ${fmtPrice(price)}, ${describeStrategy(params.strategy).label.toLowerCase()}. Alerts only: the bot did not trade.` });
+      this.#alert('signal', { short: `${side.toUpperCase()} signal ${pair}`, line: `${side === 'buy' ? 'Buy' : 'Sell'} signal for ${pair} (${st.asset.venue}) at ${priceIn(price, id)}, ${describeStrategy(params.strategy).label.toLowerCase()}. Alerts only: the bot did not trade.` });
       return;
     }
     if (behavior === 'auto') {
@@ -566,7 +566,7 @@ export class Trader {
       createdAt: Date.now(),
       expiresAt: Date.now() + config.risk.pendingTtlMs,
     });
-    this.#alert('approval', { short: `Approve ${side.toUpperCase()} ${st.asset.symbol}?`, line: `${side === 'buy' ? 'Buy' : 'Sell'} ${st.asset.symbol} (${st.asset.venue}) at ${fmtPrice(price)} is waiting for your approval${this.live.isLive(id) ? ' (real money)' : ''}. It expires in ${Math.round(config.risk.pendingTtlMs / 60000)} minutes.` });
+    this.#alert('approval', { short: `Approve ${side.toUpperCase()} ${st.asset.symbol}?`, line: `${side === 'buy' ? 'Buy' : 'Sell'} ${st.asset.symbol} (${st.asset.venue}) at ${priceIn(price, id)} is waiting for your approval${this.live.isLive(id) ? ' (real money)' : ''}. It expires in ${Math.round(config.risk.pendingTtlMs / 60000)} minutes.` });
     logger.info(`[APPROVAL NEEDED] #${pid} ${side.toUpperCase()} ${id} @ ${price.toFixed(4)} (expires in ${Math.round(config.risk.pendingTtlMs / 60000)} min)`);
   }
 
@@ -957,7 +957,7 @@ export class Trader {
     const v = Number(value);
     if (!(v > 0)) throw new Error('Enter an amount above $0');
     const preview = this.manualPreview(id);
-    if (v > preview.maxValue * 1.0001) throw new Error(`Not enough cash: at most $${preview.maxValue.toFixed(2)} at ${preview.leverage}x`);
+    if (v > preview.maxValue * 1.0001) throw new Error(`Not enough cash: at most ${usd(preview.maxValue)} at ${preview.leverage}x`);
     const price = st.lastPrice;
     const qty = v / (price * (1 + this.executor.slippagePct));
     const pos = this.executor.open(id, price, {
@@ -993,18 +993,17 @@ export class Trader {
     this.#emit();
   }
 
-  /** One line with the latest account value, for alerts: "Account value $10,445.85 (+$445.85, +4.46% since the start) ..." */
+  /** One line with the latest account value, for alerts: "Account value 10,445.85 $ (+445.85 $, +4.46% since the start) ..." */
   accountLine() {
-    const usd = (v) => `$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
     const s = this.executor.getStats();
     const start = this.executor.startingEquity;
     const diff = s.equity - start;
     const pctTxt = start ? `, ${diff >= 0 ? '+' : '-'}${Math.abs((diff / start) * 100).toFixed(2)}%` : '';
-    let line = `Account value ${usd(s.equity)} (${diff >= 0 ? '+' : '-'}${usd(diff)}${pctTxt} since the start), cash ${usd(s.cash)}, ${s.openPositions} open ${s.openPositions === 1 ? 'position' : 'positions'}`;
+    let line = `Account value ${usd(s.equity)} (${signedUsd(diff)}${pctTxt} since the start), cash ${usd(s.cash)}, ${s.openPositions} open ${s.openPositions === 1 ? 'position' : 'positions'}`;
     const live = this.live.status();
     if (live.assets.length) {
       const today = live.todayRealized || 0;
-      line += `. Real money today: ${today >= 0 ? '+' : '-'}${usd(today)}, ${this.live.openCount()} open`;
+      line += `. Real money today: ${signedUsd(today)}, ${this.live.openCount()} open`;
     }
     return `${line}.`;
   }

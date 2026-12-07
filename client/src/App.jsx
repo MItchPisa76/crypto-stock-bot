@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, setToken } from './api.js'
 import { useConfig, useLiveStatus, useLocalState, useNow, useTrades } from './hooks.js'
-import { dateTime, money, pairTrades, price, splitId, venueName } from './format.js'
+import { dateTime, pairTrades, priceIn, splitId, usd, venueName } from './format.js'
 import TopBar from './components/TopBar.jsx'
 import Watchlist from './components/Watchlist.jsx'
 import Summary from './components/Summary.jsx'
@@ -145,7 +145,7 @@ export default function App() {
             <div className="banner banner--info" role="status">
               <span>
                 {status.restored.newAccount
-                  ? `Your starting equity changed from $${money(status.restored.newAccount.from, 0)} to $${money(status.restored.newAccount.to, 0)}, so the paper account started over. Your settings were kept${status.restored.newAccount.backedUp ? ' and the old account is backed up in the data folder' : ''}.`
+                  ? `Your starting equity changed from ${usd(status.restored.newAccount.from, 0)} to ${usd(status.restored.newAccount.to, 0)}, so the paper account started over. Your settings were kept${status.restored.newAccount.backedUp ? ' and the old account is backed up in the data folder' : ''}.`
                   : <>Picked up where you left off on {dateTime(status.restored.savedAt)}: {status.restored.positions} open {status.restored.positions === 1 ? 'position' : 'positions'} and {status.restored.trades} {status.restored.trades === 1 ? 'trade' : 'trades'} restored.</>}
                 {status.restored.wasRunning ? ' The bot was running, so it started again.' : ''}
               </span>
@@ -172,7 +172,7 @@ export default function App() {
             <div className="board__head">
               <h2 className="board__title">{pair}</h2>
               {status.live?.on && <span className="chip chip--real">{status.live.sandbox ? 'Exchange test account' : 'Real money'}</span>}
-              <span className="board__price">{price(status.lastPrice)}</span>
+              <span className="board__price">{priceIn(status.lastPrice, status.symbol)}</span>
               <span style={{ color: 'var(--ink-2)', fontSize: 13 }}>{venueName(venue)}, {status.timeframe} candles{strategyLabel ? `, ${strategyLabel.toLowerCase()}` : ''}</span>
               {status.timeframeOptions && (
                 <div className="seg seg--small" role="radiogroup" aria-label="Candle size">

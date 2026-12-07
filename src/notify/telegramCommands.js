@@ -2,6 +2,7 @@ import logger from '../logger.js';
 import { getSettings, updateSettings } from '../settings.js';
 import { getAssetParams } from '../assets.js';
 import { describeStrategy } from '../strategy/index.js';
+import { moneyIn, priceIn, signedIn } from '../utils/money.js';
 
 /**
  * Telegram commands: control the bot from the chat it sends alerts to.
@@ -22,10 +23,7 @@ const MODES = { automatic: 'auto', auto: 'auto', ask: 'approve', approve: 'appro
 const MODE_TEXT = { auto: 'automatic: trades on its own', approve: 'ask: every buy and sell waits for your approval', signals: 'notify: alerts only, never trades' };
 const REASON = { 'daily-loss': 'daily loss limit', 'max-drawdown': 'drawdown limit', manual: 'stopped by you' };
 
-const usd = (v) => `${v < 0 ? '-' : ''}$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const signedUsd = (v) => `${v >= 0 ? '+' : ''}${usd(v)}`;
 const pct = (v, d = 2) => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(d)}%`;
-const num = (p) => (p >= 1000 ? p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : p >= 1 ? p.toFixed(p >= 100 ? 2 : 4) : p.toPrecision(4));
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const pair = (id) => id.split(':').slice(1).join(':');
 const when = (t) => (t ? new Date(t).toISOString().slice(0, 16).replace('T', ' ') + ' UTC' : '?');
@@ -92,14 +90,14 @@ function find(trader, query) {
 /** One watched asset without a position, for /list. */
 function assetLine(trader, a) {
   const st = trader.state[a.id];
-  const price = st?.lastPrice > 0 ? num(st.lastPrice) : 'no price yet';
+  const price = st?.lastPrice > 0 ? priceIn(st.lastPrice, a.id) : 'no price yet';
   const waiting = [...(trader.pending?.values?.() || [])].find(p => p.symbol === a.id);
   return `${pair(a.id)} (${a.venue}${trader.live.isLive(a.id) ? ', real money' : ''}): ${price}, signal ${st?.lastSignal || 'none yet'}${waiting ? `, ${waiting.side} waiting for your approval` : ''}  ${infoLink(trader, a.id)}`;
 }
 
 function line(p) {
   const pnl = (p.last - p.entry) * p.qty;
-  return `${pair(p.symbol)} (${p.symbol.split(':')[0]}${p.live ? ', real money' : ''}): ${signedUsd(pnl)} (${pct(p.last / p.entry - 1)}), bought at ${num(p.entry)}, now ${num(p.last)}`;
+  return `${pair(p.symbol)} (${p.symbol.split(':')[0]}${p.live ? ', real money' : ''}): ${signedIn(pnl, p.symbol)} (${pct(p.last / p.entry - 1)}), bought at ${priceIn(p.entry, p.symbol)}, now ${priceIn(p.last, p.symbol)}`;
 }
 
 /**
@@ -154,11 +152,11 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
         const st = trader.state[ids[0]];
         const lines = [
           `${pair(ids[0])} on ${st.asset.venue}${trader.live.isLive(ids[0]) ? ' (real money)' : ' (paper)'}: no open position`,
-          `Price ${st.lastPrice > 0 ? num(st.lastPrice) : 'not known yet'}, last signal ${st.lastSignal}, ${st.timeframe} candles`,
+          `Price ${st.lastPrice > 0 ? priceIn(st.lastPrice, ids[0]) : 'not known yet'}, last signal ${st.lastSignal}, ${st.timeframe} candles`,
           `Strategy: ${describeStrategy(getAssetParams(st.asset).strategy).label}`,
         ];
         const waiting = [...(trader.pending?.values?.() || [])].find(p => p.symbol === ids[0]);
-        if (waiting) lines.push(`A ${waiting.side} at ${num(waiting.price)} is waiting for your approval in the dashboard.`);
+        if (waiting) lines.push(`A ${waiting.side} at ${priceIn(waiting.price, ids[0])} is waiting for your approval in the dashboard.`);
         if (st.error) lines.push(`Problem: ${st.error}`);
         const news = trader.news?.enabled ? trader.news.assess(st.asset) : null;
         if (news?.key && news.score !== null) lines.push(`News score ${news.score >= 0 ? '+' : ''}${news.score.toFixed(2)}${news.block ? ` (buys blocked: ${news.block})` : ''}`);
@@ -170,9 +168,9 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
       const st = trader.state[p.symbol];
       const lines = [
         `${pair(p.symbol)} on ${p.symbol.split(':')[0]}${p.live ? ' (real money)' : ' (paper)'}`,
-        `Bought ${p.qty.toPrecision(6)} at ${num(p.entry)} on ${when(p.openedAt)}${p.leverage > 1 ? `, ${p.leverage}x leverage` : ''}`,
-        `Now ${num(p.last)}: ${signedUsd(pnl)} (${pct(p.last / p.entry - 1)}), value ${usd(p.qty * p.last)}`,
-        `Stop-loss ${p.stop ? num(p.stop) : 'none'}${p.trailingStopPct ? `, trailing ${(p.trailingStopPct * 100).toFixed(1)}% below the high of ${num(p.highest)}` : ''}${p.takeProfit ? `, take-profit ${num(p.takeProfit)}` : ''}`,
+        `Bought ${p.qty.toPrecision(6)} at ${priceIn(p.entry, p.symbol)} on ${when(p.openedAt)}${p.leverage > 1 ? `, ${p.leverage}x leverage` : ''}`,
+        `Now ${priceIn(p.last, p.symbol)}: ${signedIn(pnl, p.symbol)} (${pct(p.last / p.entry - 1)}), value ${moneyIn(p.qty * p.last, p.symbol)}`,
+        `Stop-loss ${p.stop ? priceIn(p.stop, p.symbol) : 'none'}${p.trailingStopPct ? `, trailing ${(p.trailingStopPct * 100).toFixed(1)}% below the high of ${priceIn(p.highest, p.symbol)}` : ''}${p.takeProfit ? `, take-profit ${priceIn(p.takeProfit, p.symbol)}` : ''}`,
       ];
       if (st) lines.push(`Strategy: ${describeStrategy(getAssetParams(st.asset).strategy).label}, last signal ${st.lastSignal}, ${st.timeframe} candles`);
       const news = st && trader.news?.enabled ? trader.news.assess(st.asset) : null;
@@ -194,8 +192,8 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
       try {
         const t = await trader.closePosition(p.symbol);
         logger.warn(`[TELEGRAM] /stop ${p.symbol}`);
-        if (p.live) return `Real-money sell of ${pair(p.symbol)} sent${t?.price ? ` and filled at ${num(t.price)}` : ''}${t?.pnl !== undefined ? `: ${signedUsd(t.pnl)}` : ''}.`;
-        return `Closed ${pair(p.symbol)} at ${num(t.price)}: ${signedUsd(t.pnl)} after fees.\n${trader.accountLine()}`;
+        if (p.live) return `Real-money sell of ${pair(p.symbol)} sent${t?.price ? ` and filled at ${priceIn(t.price, p.symbol)}` : ''}${t?.pnl !== undefined ? `: ${signedIn(t.pnl, p.symbol)}` : ''}.`;
+        return `Closed ${pair(p.symbol)} at ${priceIn(t.price, p.symbol)}: ${signedIn(t.pnl, p.symbol)} after fees.\n${trader.accountLine()}`;
       } catch (err) {
         return `Could not close ${pair(p.symbol)}: ${err.message}`;
       }

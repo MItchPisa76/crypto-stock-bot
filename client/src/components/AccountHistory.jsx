@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { money, pct, tone } from '../format.js'
+import { money, pct, signedIn, signedUsd, tone, usd } from '../format.js'
 import { niceTicks, useWidth } from './Charts.jsx'
 
 const MIN = 60_000
@@ -249,7 +249,7 @@ export default function AccountHistory({ status, trades = [] }) {
           <div className="acct__period">{stamp(Math.max(from, first))} to {following ? 'now' : stamp(end)}</div>
           {change !== null && (
             <div className={`acct__change ${tone(change)}`}>
-              {change >= 0 ? '+' : '−'}${money(Math.abs(change))} ({pct(startV ? (change / startV) * 100 : 0, 2, true)}) in this period
+              {signedUsd(change)} ({pct(startV ? (change / startV) * 100 : 0, 2, true)}) in this period
             </div>
           )}
         </div>
@@ -306,7 +306,7 @@ export default function AccountHistory({ status, trades = [] }) {
             <text key={t.t} x={x(t.t)} y={H - 10} textAnchor="middle" style={t.strong ? { fill: 'var(--ink-2)', fontWeight: 600 } : undefined}>{t.label}</text>
           ))}
           {status.startingEquity > lo && status.startingEquity < hi && (
-            <text x={L + 6} y={y(status.startingEquity) - 6} style={{ fill: 'var(--ink-3)' }}>Start ${money(status.startingEquity, 0)}</text>
+            <text x={L + 6} y={y(status.startingEquity) - 6} style={{ fill: 'var(--ink-3)' }}>Start {usd(status.startingEquity, 0)}</text>
           )}
 
           {hp && (
@@ -316,10 +316,10 @@ export default function AccountHistory({ status, trades = [] }) {
               {(() => {
                 const rows = [
                   [stamp(hp.t), 'var(--ink-2)', 400],
-                  [`$${money(hp.v)}`, 'var(--ink)', 700],
+                  [usd(hp.v), 'var(--ink)', 700],
                   startV ? [`${pct(((hp.v - startV) / startV) * 100, 2, true)} since ${following && view.span === null ? 'the start' : 'the left edge'}`, hp.v >= startV ? 'var(--gain)' : 'var(--loss)', 400] : null,
-                  hp.hi - hp.lo > Math.abs(hp.v) * 1e-6 ? [`Low $${money(hp.lo)}, high $${money(hp.hi)}`, 'var(--ink-2)', 400] : null,
-                  hover.trade ? [`Sold ${hover.trade.symbol.split(':').slice(1).join(':')}: ${hover.trade.pnl >= 0 ? '+' : '−'}$${money(Math.abs(hover.trade.pnl))}`, hover.trade.pnl >= 0 ? 'var(--gain)' : 'var(--loss)', 600] : null,
+                  hp.hi - hp.lo > Math.abs(hp.v) * 1e-6 ? [`Low ${usd(hp.lo)}, high ${usd(hp.hi)}`, 'var(--ink-2)', 400] : null,
+                  hover.trade ? [`Sold ${hover.trade.symbol.split(':').slice(1).join(':')}: ${signedIn(hover.trade.pnl, hover.trade.symbol)}`, hover.trade.pnl >= 0 ? 'var(--gain)' : 'var(--loss)', 600] : null,
                 ].filter(Boolean)
                 const bw = 210
                 const bx = Math.min(Math.max(x(hp.t) + 12, L), L + plotW - bw - 4)

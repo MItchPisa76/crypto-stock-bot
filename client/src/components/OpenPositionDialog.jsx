@@ -1,9 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Dialog } from './Controls.jsx'
-import { money as fmtMoney, price, splitId, venueName } from '../format.js'
-
-const money = (v) => '$' + fmtMoney(v)
+import { priceIn, splitId, usd as money, venueName } from '../format.js'
 
 const pctText = (v) => (v ? String(Math.round(v * 10000) / 100) : '0')
 
@@ -88,7 +86,7 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
         {info?.ok && (
           <>
             <p className="group__hint" style={{ margin: 0 }}>
-              Paper trade at the latest price, {price(info.price)}{info.leverage > 1 ? `, ${info.leverage}x leverage` : ''}. Cash available {money(info.cash)}.
+              Paper trade at the latest price, {priceIn(info.price, id)}{info.leverage > 1 ? `, ${info.leverage}x leverage` : ''}. Cash available {money(info.cash)}.
             </p>
             <label className="field">
               <span>Amount in dollars{info.suggestedValue ? ` (the bot would buy ${money(info.suggestedValue)})` : ''}</span>

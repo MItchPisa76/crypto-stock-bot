@@ -98,7 +98,7 @@ test('trader: emails approval requests, alerts-only signals and every trade, not
   updateSettings({ behavior: 'signals' });
   t.handleCandle(id, candle(110));
   assert.deepEqual(notifier.queue.map(q => q.event), ['signal']);
-  assert.match(notifier.queue[0].line, /Buy signal for BTC\/USDT \(binance\) at 110\.00, breakout\. Alerts only/);
+  assert.match(notifier.queue[0].line, /Buy signal for BTC\/USDT \(binance\) at 110\.00 \$, breakout\. Alerts only/);
 
   updateSettings({ behavior: 'approve' });
   t.handleCandle(id, candle(120));
@@ -107,7 +107,7 @@ test('trader: emails approval requests, alerts-only signals and every trade, not
   const [pid] = t.pending.keys();
   t.approve(pid); // paper buy -> trade email
   assert.equal(notifier.queue[2].event, 'trade');
-  assert.match(notifier.queue[2].line, /^Bought .* BTC\/USDT at 120\.\d+ \(binance, paper\)\.$/);
+  assert.match(notifier.queue[2].line, /^Bought .* BTC\/USDT at 120\.\d+ \$ \(binance, paper\)\.$/);
 
   t.executor.close(id, 90, 'stop-loss');
   t.handleCandle(id, candle(90), { quiet: true });
@@ -138,8 +138,8 @@ test('every email ends with the latest account value, the test email too', async
   const body = tr.sent[0].text;
   const footer = body.split('\n\n').find((l) => l.startsWith('Account value'));
   assert.ok(footer, body);
-  assert.ok(footer.startsWith(`Account value $${usd(t.executor.getEquity())} (-$`), footer); // lost money: minus sign
+  assert.ok(footer.startsWith(`Account value ${usd(t.executor.getEquity())} $ (-`), footer); // lost money: minus sign
   assert.ok(body.indexOf('Account value') < body.indexOf('Sent by crypto-stock-bot'), 'before the sign-off');
   await notifier.sendTest();
-  assert.ok(tr.sent[1].text.includes('Settings, Email alerts.\n\nAccount value $'), tr.sent[1].text);
+  assert.ok(tr.sent[1].text.includes('Settings, Email alerts.\n\nAccount value '), tr.sent[1].text);
 });

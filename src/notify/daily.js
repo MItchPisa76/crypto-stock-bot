@@ -6,14 +6,14 @@ const DAY = 86_400_000;
 
 // time zones live in utils/tz.js (also used by the daily loss limit)
 import { validTimeZone, zonedParts, dayKey, startOfDay } from '../utils/tz.js';
+import { priceIn, signedIn, signedUsd, usdAbs } from '../utils/money.js';
 export { validTimeZone, zonedParts, dayKey, startOfDay };
 
 // ---------- the summary text ----------
 
-const usd = (v) => `$${Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const signed = (v) => `${v >= 0 ? '+' : '-'}${usd(v)}`;
+const usd = usdAbs;
+const signed = signedUsd;
 const pctOf = (v, base) => (base ? `${v >= 0 ? '+' : '-'}${Math.abs((v / base) * 100).toFixed(2)}%` : '');
-const num = (p) => (p >= 1000 ? p.toLocaleString('en-US', { maximumFractionDigits: 2 }) : p >= 1 ? p.toFixed(p >= 100 ? 2 : 4) : p.toPrecision(4));
 const pair = (id) => id.split(':').slice(1).join(':');
 const REASON = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit': 'take-profit', 'trailing-stop': 'trailing stop', liquidation: 'liquidation', manual: 'closed by you', panic: 'close everything', external: 'sold outside the bot' };
 
@@ -74,7 +74,7 @@ export function buildDailySummary(trader, { now = Date.now(), tz }) {
     for (const p of positions) {
       const last = ex.lastPrices[p.symbol] ?? p.entry;
       const pnl = (last - p.entry) * p.qty;
-      lines.push(`- ${pair(p.symbol)}: bought at ${num(p.entry)}, now ${num(last)}, ${signed(pnl)} (${pctOf(last - p.entry, p.entry)})${p.stop ? `, stop ${num(p.stop)}` : ''}`);
+      lines.push(`- ${pair(p.symbol)}: bought at ${priceIn(p.entry, p.symbol)}, now ${priceIn(last, p.symbol)}, ${signedIn(pnl, p.symbol)} (${pctOf(last - p.entry, p.entry)})${p.stop ? `, stop ${priceIn(p.stop, p.symbol)}` : ''}`);
     }
   }
 

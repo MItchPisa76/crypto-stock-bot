@@ -18,6 +18,25 @@ export const pct = (v, d = 2, sign = false) =>
 export const signedMoney = (v) =>
   v === null || v === undefined ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${money(Math.abs(v))}`
 
+/** Currency sign after the amount: 1,234.50 $, 99.00 €. Dollar stablecoins count as dollars. */
+const SIGNS = { USD: '$', USDT: '$', USDC: '$', FDUSD: '$', BUSD: '$', DAI: '$', EUR: '€', EURC: '€', GBP: '£', JPY: '¥' }
+export const currencySign = (code = 'USD') => SIGNS[String(code).toUpperCase()] || String(code).toUpperCase()
+
+/** The currency an asset is priced in: the part after "/" (BTC/EUR -> EUR), dollars for stocks. */
+export const quoteOf = (id = '') => {
+  const sym = splitId(id).symbol
+  return sym.includes('/') ? sym.split('/')[1] : 'USD'
+}
+
+/** Account money (the paper account is in dollars): 1,234.50 $ */
+export const usd = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${money(v, d)} $`)
+/** +12.30 $ / −4.10 $ */
+export const signedUsd = (v) => (v === null || v === undefined ? '–' : `${signedMoney(v)} $`)
+/** A price or amount in an asset's own currency: 0.9123 € for BTC/EUR, 187.25 $ for AAPL. */
+export const priceIn = (v, id) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${price(v)} ${currencySign(quoteOf(id))}`)
+export const moneyIn = (v, id, d = 2) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${money(v, d)} ${currencySign(quoteOf(id))}`)
+export const signedIn = (v, id) => (v === null || v === undefined ? '–' : `${signedMoney(v)} ${currencySign(quoteOf(id))}`)
+
 export const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '')
 
 export const clock = (ts) =>

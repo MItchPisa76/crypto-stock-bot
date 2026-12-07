@@ -134,12 +134,12 @@ test('every Telegram message ends with the latest account value', async () => {
   const usd = (v) => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const footer = text.split('\n\n').find((l) => l.startsWith('Account value'));
   assert.ok(footer, text);
-  assert.ok(footer.startsWith(`Account value $${usd(equity)} (+$`), footer);
-  assert.ok(footer.includes('% since the start), cash $'), footer);
+  assert.ok(footer.startsWith(`Account value ${usd(equity)} $ (+`), footer);
+  assert.ok(footer.includes('% since the start), cash '), footer);
   assert.ok(footer.endsWith(', 0 open positions.'), footer);
 
   await telegram.sendTest();
-  assert.ok(tg.calls[1].body.text.includes('work.\n\nAccount value $'), tg.calls[1].body.text);
+  assert.ok(tg.calls[1].body.text.includes('work.\n\nAccount value '), tg.calls[1].body.text);
 
   telegram.footer = () => { throw new Error('boom'); }; // a broken footer never blocks the alert
   telegram.notify('trade', { short: 'x', line: 'x' });

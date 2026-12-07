@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { EquityCurve } from './Charts.jsx'
-import { day, money, pct, price, tone, REASONS } from '../format.js'
+import { day, pct, priceIn, signedIn, tone, usd, REASONS } from '../format.js'
 
 const n2 = (v) => (v === null || v === undefined ? '–' : v === Infinity ? 'No losses' : Number(v).toFixed(2))
 
@@ -17,7 +17,7 @@ function Metrics({ m }) {
           ['Total return', pct(m.totalReturnPct, 1, true), tone(m.totalReturnPct)],
           ['Buy and hold', pct(m.buyHoldReturnPct, 1, true)],
           ['Per year', pct(m.cagrPct, 1, true)],
-          ['Final value', `$${money(m.finalEquity)}`],
+          ['Final value', usd(m.finalEquity)],
         ])}
       </section>
       <section>
@@ -78,9 +78,9 @@ function Single({ r }) {
             {[...r.trades].reverse().slice(0, 60).map((t, i) => (
               <tr key={i}>
                 <td>{day(t.exitTime)}</td>
-                <td className="num">{price(t.entryPrice)}</td>
-                <td className="num">{price(t.exitPrice)}</td>
-                <td className={`num ${tone(t.pnl)}`}>{money(t.pnl)} ({pct(t.pnlPct, 1, true)})</td>
+                <td className="num">{priceIn(t.entryPrice, r.asset)}</td>
+                <td className="num">{priceIn(t.exitPrice, r.asset)}</td>
+                <td className={`num ${tone(t.pnl)}`}>{signedIn(t.pnl, r.asset)} ({pct(t.pnlPct, 1, true)})</td>
                 <td>{REASONS[t.reason] || t.reason}</td>
               </tr>
             ))}

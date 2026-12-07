@@ -1,4 +1,4 @@
-import { dateTime, money, price, pct, signedMoney, splitId, tone, REASONS } from '../format.js'
+import { dateTime, moneyIn, priceIn, pct, signedIn, splitId, tone, REASONS } from '../format.js'
 
 export function PositionsTable({ positions, symbols, onClose }) {
   if (!positions.length) {
@@ -27,12 +27,12 @@ export function PositionsTable({ positions, symbols, onClose }) {
               <tr key={p.symbol}>
                 <td><strong>{splitId(p.symbol).symbol}</strong>{p.live && <> <span className="chip chip--real">Real</span></>}{p.manual && <> <span className="chip">By you</span></>}</td>
                 <td className="num">{p.qty.toFixed(p.qty < 1 ? 5 : 3)}</td>
-                <td className="num">{price(p.entry)}</td>
-                <td className="num">{price(now)}</td>
-                <td className={`num ${tone(pnl)}`}>{signedMoney(pnl)} ({pct(now ? ((now - p.entry) / p.entry) * 100 * p.leverage : null, 1, true)})</td>
-                <td className="num">{p.stop ? price(p.stop) : 'Off'}</td>
-                <td className="num">{p.takeProfit ? price(p.takeProfit) : 'Off'}</td>
-                <td className="num">{p.leverage}x{p.liquidation ? `, liquidated near ${price(p.liquidation)}` : ''}</td>
+                <td className="num">{priceIn(p.entry, p.symbol)}</td>
+                <td className="num">{priceIn(now, p.symbol)}</td>
+                <td className={`num ${tone(pnl)}`}>{signedIn(pnl, p.symbol)} ({pct(now ? ((now - p.entry) / p.entry) * 100 * p.leverage : null, 1, true)})</td>
+                <td className="num">{p.stop ? priceIn(p.stop, p.symbol) : 'Off'}</td>
+                <td className="num">{p.takeProfit ? priceIn(p.takeProfit, p.symbol) : 'Off'}</td>
+                <td className="num">{p.leverage}x{p.liquidation ? `, liquidated near ${priceIn(p.liquidation, p.symbol)}` : ''}</td>
                 <td className="num"><button className="btn btn--small" onClick={() => onClose(p)}>Close</button></td>
               </tr>
             )
@@ -64,10 +64,10 @@ export function TradesTable({ trades, onlyThis, symbolKey }) {
             <tr key={i}>
               <td>{dateTime(t.exitTime)}</td>
               <td><strong>{splitId(t.symbol).symbol}</strong>{t.live && <> <span className="chip chip--real">Real</span></>}</td>
-              <td className="num">{price(t.entry)}</td>
-              <td className="num">{price(t.exit)}</td>
-              <td className={`num ${tone(t.pnl)}`}>{signedMoney(t.pnl)} ({pct(t.pnlPct * (t.leverage || 1), 1, true)})</td>
-              <td className="num" title="Trading fees paid on the buy and the sell">${money(t.fees ?? 0)}</td>
+              <td className="num">{priceIn(t.entry, t.symbol)}</td>
+              <td className="num">{priceIn(t.exit, t.symbol)}</td>
+              <td className={`num ${tone(t.pnl)}`}>{signedIn(t.pnl, t.symbol)} ({pct(t.pnlPct * (t.leverage || 1), 1, true)})</td>
+              <td className="num" title="Trading fees paid on the buy and the sell">{moneyIn(t.fees ?? 0, t.symbol)}</td>
               <td><span className={`chip ${t.reason === 'stop-loss' || t.reason === 'liquidation' ? 'chip--loss' : t.reason === 'take-profit' ? 'chip--gain' : ''}`}>{REASONS[t.reason] || t.reason}</span></td>
             </tr>
           ))}
