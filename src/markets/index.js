@@ -15,8 +15,11 @@ import { fetchWithTimeout, toNum, toText } from '../brokers/util.js';
  * and a failure is remembered for a minute so a blocked exchange is not asked again at every click.
  * Everything from the exchange is untrusted: symbols must match strict patterns, names are trimmed text.
  *
- * Row: { id, symbol, base, quote, type: 'spot' | 'leveraged' | 'stock' | 'forex', name, volume24h, volumeUsd, active }
- *   volume24h = 24 h traded value in the quote currency (null when unknown); volumeUsd = rough dollar value, for sorting.
+ * Row: { id, symbol, base, quote, type: 'spot' | 'leveraged' | 'stock' | 'forex', name, volume24h, volumeUsd, active,
+ *        last, change24h, high24h, low24h, takerFee, makerFee, minCost, minAmount, exchange, fractionable }
+ *   volume24h = 24 h traded value in the quote currency (null when unknown); volumeUsd = rough dollar value, for sorting;
+ *   last / high24h / low24h in the quote currency; change24h in percent (2.4 = +2.4 %); fees as fractions (0.001 = 0.1 %);
+ *   minCost = smallest order in the quote currency, minAmount = in the base currency. Any of them null when unknown.
  */
 
 export const TTL_MS = 60 * 60_000;
@@ -24,6 +27,10 @@ const ERROR_TTL_MS = 60_000;
 const MIN_REFRESH_MS = 5 * 60_000; // "refresh" never asks the exchange more often than this
 const LOAD_TIMEOUT_MS = 45_000;
 const MAX_ROWS = 20_000;
+export const LIST_VERSION = 2; // saved lists from an older version are downloaded again
+
+/** A number from exchange data within [min, max], else null. */
+const inRange = (v, min, max) => { const n = toNum(v); return n !== null && n >= min && n <= max ? n : null; };
 
 const CRYPTO_SYMBOL = /^[A-Z0-9][A-Z0-9._-]{0,24}\/[A-Z0-9][A-Z0-9._-]{0,15}$/;
 const STOCK_SYMBOL = /^[A-Z][A-Z0-9.]{0,9}$/;
@@ -56,6 +63,7 @@ export function cryptoRows(venue, markets, tickers = null, currencies = null) {
     let volume = toNum(t?.quoteVolume);
     if (volume === null && toNum(t?.baseVolume) !== null && toNum(t?.last ?? t?.close) !== null) volume = t.baseVolume * (t.last ?? t.close);
     const name = toText(currencies?.[base]?.name, 60);
+    const last = inRange(t?.last ?? t?.close, Number.MIN_VALUE, 1e12);
     rows.push({
       id: `${venue}:${symbol}`, symbol, base, quote,
       type: isLeveragedToken(base, bases) ? 'leveraged' : 'spot',
@@ -63,6 +71,14 @@ export function cryptoRows(venue, markets, tickers = null, currencies = null) {
       volume24h: volume !== null && volume >= 0 ? volume : null,
       volumeUsd: null,
       active: m.active !== false,
+      last,
+      change24h: inRange(t?.percentage, -100, 1e5),
+      high24h: last !== null ? inRange(t?.high, Number.MIN_VALUE, 1e12) : null,
+      low24h: last !== null ? inRange(t?.low, Number.MIN_VALUE, 1e12) : null,
+      takerFee: inRange(m.taker, 0, 0.2),
+      makerFee: inRange(m.maker, -0.01, 0.2),
+      minCost: inRange(m.limits?.cost?.min, Number.MIN_VALUE, 1e9),
+      minAmount: inRange(m.limits?.amount?.min, Number.MIN_VALUE, 1e12),
     });
     if (rows.length >= MAX_ROWS) break;
   }
@@ -157,7 +173,7 @@ export function alpacaLoader({ fetchFn = (...a) => fetch(...a), keys = () => con
       // OTC stocks have no prices on Alpaca's IEX / SIP feeds
       if (!STOCK_SYMBOL.test(symbol) || seen.has(symbol) || a.tradable !== true || a.status !== 'active' || a.exchange === 'OTC') continue;
       seen.add(symbol);
-      assets.push({ id: `alpaca:${symbol}`, symbol, base: symbol, quote: 'USD', type: 'stock', name: toText(a.name, 80) || null, exchange: toText(a.exchange, 12) || null, volume24h: null, volumeUsd: null, active: true });
+      assets.push({ id: `alpaca:${symbol}`, symbol, base: symbol, quote: 'USD', type: 'stock', name: toText(a.name, 80) || null, exchange: toText(a.exchange, 12) || null, fractionable: a.fractionable === true, volume24h: null, volumeUsd: null, active: true });
       if (assets.length >= MAX_ROWS) break;
     }
     return { assets, volume: false };
@@ -165,9 +181,10 @@ export function alpacaLoader({ fetchFn = (...a) => fetch(...a), keys = () => con
 }
 
 /** OANDA needs the account for its full list: a short list of common pairs instead. */
+const CURRENCY_NAMES = { EUR: 'Euro', USD: 'US dollar', GBP: 'British pound', JPY: 'Japanese yen', CHF: 'Swiss franc', AUD: 'Australian dollar', CAD: 'Canadian dollar', NZD: 'New Zealand dollar', SEK: 'Swedish krona', NOK: 'Norwegian krone', MXN: 'Mexican peso', SGD: 'Singapore dollar', ZAR: 'South African rand' };
 export const FOREX_PAIRS = ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'USD/CAD', 'NZD/USD', 'EUR/GBP', 'EUR/JPY', 'EUR/CHF', 'GBP/JPY', 'AUD/JPY', 'EUR/AUD', 'EUR/CAD', 'GBP/CHF', 'CAD/JPY', 'AUD/NZD', 'USD/SEK', 'USD/NOK', 'USD/MXN', 'USD/SGD', 'USD/ZAR'];
 export const forexLoader = () => async () => ({
-  assets: FOREX_PAIRS.map(s => { const [base, quote] = s.split('/'); return { id: `oanda:${s}`, symbol: s, base, quote, type: 'forex', name: null, volume24h: null, volumeUsd: null, active: true }; }),
+  assets: FOREX_PAIRS.map(s => { const [base, quote] = s.split('/'); return { id: `oanda:${s}`, symbol: s, base, quote, type: 'forex', name: `${CURRENCY_NAMES[base]} / ${CURRENCY_NAMES[quote]}`, volume24h: null, volumeUsd: null, active: true }; }),
   volume: false,
   curated: true,
   note: 'A short list of common pairs. OANDA offers more: type any other pair yourself.',
@@ -200,7 +217,7 @@ export class MarketCatalog {
     if (!f) return null;
     try {
       const c = JSON.parse(fs.readFileSync(f, 'utf8'));
-      if (!Number.isFinite(c?.updatedAt) || !Array.isArray(c?.assets)) return null;
+      if (c?.v !== LIST_VERSION || !Number.isFinite(c?.updatedAt) || !Array.isArray(c?.assets)) return null;
       // the file is ours, but it is checked like exchange data
       const assets = c.assets.filter(r => r && typeof r.id === 'string' && r.id === `${exchange}:${r.symbol}` && (CRYPTO_SYMBOL.test(r.symbol) || STOCK_SYMBOL.test(r.symbol)));
       return { at: c.updatedAt, data: { ...c, assets } };
@@ -212,7 +229,7 @@ export class MarketCatalog {
     if (!f) return;
     try {
       fs.mkdirSync(this.dir, { recursive: true });
-      fs.writeFileSync(`${f}.tmp`, JSON.stringify(data));
+      fs.writeFileSync(`${f}.tmp`, JSON.stringify({ ...data, v: LIST_VERSION }));
       fs.renameSync(`${f}.tmp`, f);
     } catch (err) { logger.warn(`[markets] could not save the ${exchange} list: ${err.message}`); }
   }

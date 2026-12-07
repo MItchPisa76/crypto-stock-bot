@@ -24,6 +24,7 @@ import { brokerVenues, getVenue } from './brokers/index.js';
 import { rateLimit } from './secrets/routes.js';
 import { MarketCatalog, cryptoLoader, alpacaLoader, forexLoader, markAdded } from './markets/index.js';
 import { demoLoaders } from './markets/demo.js';
+import { CRYPTO_HOURS, alpacaHours, forexHours, stockHours } from './markets/hours.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -163,11 +164,30 @@ app.get('/api/markets/:exchange', listLimit, async (req, res) => {
   }
   try {
     const data = await catalog.list(exchange, { refresh: req.query.refresh === '1' });
-    res.json({ success: true, ...data, assets: markAdded(data.assets, trader.assets.map(a => a.id)) });
+    res.json({ success: true, ...data, assets: markAdded(data.assets, trader.assets.map(a => a.id)), hours: await hoursOf(exchange), server: serverOf(exchange) });
   } catch (err) {
     res.status(502).json({ success: false, exchange, message: err.message });
   }
 });
+
+// When the market is open (not cached: it changes) and where its prices come from
+async function hoursOf(exchange) {
+  if (exchange === 'oanda') return forexHours();
+  if (exchange === 'alpaca') return config.demo ? stockHours() : alpacaHours(config.stocks.apiKey && config.stocks.secret ? () => stocksExchange.getClock() : null);
+  return CRYPTO_HOURS;
+}
+function serverOf(exchange) {
+  const svc = trader.getConnections().services.find(s => s.id === `market:${exchange}`);
+  const name = svc?.name || { alpaca: 'Alpaca', oanda: 'OANDA' }[exchange] || exchange.charAt(0).toUpperCase() + exchange.slice(1);
+  const how = config.demo ? 'Made-up prices (demo)'
+    : exchange === 'alpaca' ? `Alpaca market data, ${config.stocks.feed.toUpperCase()} feed${config.stocks.feed === 'iex' ? ' (free: prices from the IEX exchange only)' : ' (all US exchanges)'}`
+      : exchange === 'oanda' ? `OANDA ${config.forex.env === 'live' ? 'live' : 'practice'} account prices`
+        : exchange === 'binance' ? `Live price stream from Binance${config.crypto.testnet ? ' testnet' : ''}, public data, no keys needed`
+          : `Prices fetched from ${name} every few seconds, public data, no keys needed`;
+  // state of the connection when the bot already watches something there (null otherwise)
+  const status = svc ? { state: svc.state, lastAt: svc.lastAt || null, error: svc.error || null } : null;
+  return { name, how, status };
+}
 
 // Instrument search for the broker stocks: ?venue=ibkr&q=SAP (read-only; the broker paces its own calls)
 const searchLimit = rateLimit({ max: 30 });
