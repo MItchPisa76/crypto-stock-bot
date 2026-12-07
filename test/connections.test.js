@@ -41,7 +41,8 @@ test('summary: one entry per server, worst asset wins, real-money and alert chan
     feeds: [
       { id: 'binance:BTC/USDT', venue: 'binance', type: 'crypto', health: h({ kind: 'stream' }) },
       { id: 'binance:ETH/USDT', venue: 'binance', type: 'crypto', health: h({ kind: 'stream', connected: false, lastError: { message: 'socket hang up' } }) },
-      { id: 'alpaca:AAPL', venue: 'alpaca', type: 'stock', health: h({ marketClosed: true }) },
+      { id: 'alpaca:AAPL', venue: 'alpaca', type: 'stock', health: h({ marketClosed: true, nextOpen: NOW + 3_600_000 }) },
+      { id: 'alpaca:MSFT', venue: 'alpaca', type: 'stock', health: h({ marketClosed: true, nextOpen: null }) },
       { id: 'kraken:SOL/USD', venue: 'kraken', type: 'crypto', health: h() },
     ],
     checks: { kraken: { ok: true, ms: 180, at: NOW - 5000 } },
@@ -58,6 +59,8 @@ test('summary: one entry per server, worst asset wins, real-money and alert chan
   assert.match(by['market:binance'].how, /Live stream from the Binance testnet/);
   assert.equal(by['market:alpaca'].state, 'closed');
   assert.equal(by['market:alpaca'].what, 'Stock prices');
+  assert.equal(by['market:alpaca'].nextOpen, NOW + 3_600_000);
+  assert.equal(by['market:kraken'].nextOpen, null);
   assert.equal(by['market:kraken'].state, 'ok');
   assert.equal(by['market:kraken'].check.ms, 180);
   assert.equal(by['live:kraken'].what, 'Real-money orders');
