@@ -20,6 +20,8 @@ import { makeTesters } from './secrets/testers.js';
 import { askHidden } from './secrets/prompt.js';
 import { redact } from './secrets/redact.js';
 import stocksExchange from './exchange/stocks.js';
+import { brokerVenues, getVenue } from './brokers/index.js';
+import { rateLimit } from './secrets/routes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -112,12 +114,13 @@ app.get('/api/config', (req, res) => {
   const pick = (o, keys) => Object.fromEntries(keys.map(k => [k, o[k]]));
   res.json({
     version: VERSION,
+    accountCurrency: config.account.currency,
     mode: config.mode,
     demo: config.demo,
     authRequired: !!config.server.token,
     assets: trader.assets.map(a => {
       const p = getAssetParams(a);
-      return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'sellFees', 'slippagePct']) };
+      return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, fxFeePct: p.fxFeePct || 0, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'sellFees', 'commission', 'slippagePct']) };
     }),
     riskDefaults: pick(config.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'maxDailyLossPct', 'maxDrawdownPct', 'maxGroupExposurePct', 'stopAtrMult']),
   });
@@ -132,7 +135,29 @@ const PRESETS = {
   forex: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'USD/CAD', 'EUR/GBP'],
 };
 const USD_EXCHANGES = ['coinbase', 'kraken']; // list most coins against USD rather than USDT
-app.get('/api/markets', (req, res) => res.json({ exchanges: EXCHANGES, usdExchanges: USD_EXCHANGES, presets: PRESETS, max: 30, forex: trader.forexOn, parkedForex: trader.parked.map(a => a.id) }));
+app.get('/api/markets', (req, res) => res.json({
+  exchanges: EXCHANGES, usdExchanges: USD_EXCHANGES, presets: PRESETS, max: 30, forex: trader.forexOn, parkedForex: trader.parked.map(a => a.id),
+  brokers: brokerVenues().map(v => ({ id: v.id, name: v.name, presets: v.presets || [], syntax: v.syntax || '', note: v.note || '', warning: v.warning || '' })),
+}));
+
+// Instrument search for the broker stocks: ?venue=ibkr&q=SAP (read-only; the broker paces its own calls)
+const searchLimit = rateLimit({ max: 30 });
+app.get('/api/instruments', searchLimit, async (req, res) => {
+  const venue = getVenue(req.query.venue);
+  const q = String(req.query.q || '').trim();
+  if (!venue) return res.status(400).json({ success: false, message: 'Unknown broker' });
+  if (!/^[\p{L}\p{N} .&'-]{1,40}$/u.test(q)) return res.status(400).json({ success: false, message: 'Type 1 to 40 letters or digits' });
+  try {
+    const results = config.demo ? demoSearch(venue, q) : await venue.search(q);
+    res.json({ success: true, results: results.slice(0, 20) });
+  } catch (err) {
+    res.status(502).json({ success: false, message: `${venue.name} search failed: ${err.message}` });
+  }
+});
+function demoSearch(venue, q) {
+  const up = q.toUpperCase().replace(/[^A-Z0-9.]/g, '');
+  return (venue.demo?.search || []).filter(r => r.symbol.includes(up) || r.name.toUpperCase().includes(up));
+}
 app.post('/api/assets', requireToken, async (req, res) => {
   try {
     const asset = await trader.addAsset(String(req.body?.spec || '').trim());

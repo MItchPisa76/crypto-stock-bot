@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, setToken } from './api.js'
 import { useConfig, useLiveStatus, useLocalState, useNow, useTrades } from './hooks.js'
-import { dateTime, pairTrades, priceIn, splitId, usd, venueName } from './format.js'
+import { dateTime, pairTrades, priceIn, registerCurrencies, setAccountCurrency, splitId, usd, venueName } from './format.js'
 import TopBar from './components/TopBar.jsx'
 import Watchlist from './components/Watchlist.jsx'
 import Summary from './components/Summary.jsx'
@@ -40,6 +40,7 @@ export default function App() {
   const { status, online } = useLiveStatus(selected || undefined)
   const assetKey = status?.symbols?.map((s) => `${s.symbol}@${s.timeframe}`).join(',') || ''
   const config = useConfig(assetKey)
+  if (config) { setAccountCurrency(config.accountCurrency); registerCurrencies(config.assets) }
   const rawTrades = useTrades((status?.totalTrades || 0) + (status?.live?.trades || 0))
   const now = useNow(1000)
 

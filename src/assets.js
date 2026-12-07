@@ -2,6 +2,8 @@ import ccxt from 'ccxt';
 import config from './config.js';
 import { getRiskOverrides, getRefreshOverride, getTimeframeOverride, getStrategyOverride } from './settings.js';
 import { feeFor, feeSource } from './fees.js';
+import { getVenue } from './brokers/index.js';
+import { registerCurrency } from './utils/money.js';
 
 const STOCK_VENUE = 'alpaca';
 const FOREX_VENUE = 'oanda';
@@ -24,6 +26,14 @@ export function parseAsset(spec) {
   } else {
     venue = STOCK_VENUE;
     symbol = s;
+  }
+
+  const broker = getVenue(venue);
+  if (broker) {
+    const p = broker.parse(symbol, spec);
+    const asset = { id: `${broker.id}:${p.key}`, venue: broker.id, symbol: p.symbol, type: 'stock', exchange: p.exchange || null, currency: p.currency || null, wholeShares: p.wholeShares !== false };
+    if (asset.currency) registerCurrency(asset.id, asset.currency);
+    return asset;
   }
 
   if (FOREX_ALIASES.includes(venue)) {
@@ -58,6 +68,14 @@ export function parseAssets(specs = config.assets) {
 
 function resolveFee(asset, ov) {
   if (ov.risk && ov.risk.feePct !== undefined) return { fee: ov.risk.feePct, source: 'override' };
+  const broker = getVenue(asset.venue);
+  if (broker) {
+    // broker model: commission per order (pct / per share / minimum) plus the currency conversion cost
+    const m = broker.fees(asset);
+    const fxPct = asset.currency && asset.currency !== config.account.currency ? m.fxPct || 0 : 0;
+    const pct = config.fees[asset.venue] !== undefined ? config.fees[asset.venue] : m.pct || 0;
+    return { fee: pct + fxPct, source: config.fees[asset.venue] !== undefined ? 'config' : m.source || 'model', commission: m.commission || null, fxPct };
+  }
   if (config.fees[asset.venue] !== undefined) return { fee: config.fees[asset.venue], source: 'config' };
   if (asset.type === 'stock') return { fee: config.risk.stockFeePct, source: 'config' };
   if (config.risk.feePctSet) return { fee: config.risk.feePct, source: 'config' };
@@ -72,7 +90,7 @@ function resolveFee(asset, ov) {
 export function getAssetParams(asset) {
   const ov = config.overrides[asset.id] || config.overrides[asset.symbol] || {};
   const defaultTf = asset.type === 'stock' ? config.stocks.timeframe : asset.type === 'forex' ? config.forex.timeframe : config.crypto.timeframe;
-  const { fee, source } = resolveFee(asset, ov);
+  const { fee, source, commission = null, fxPct = 0 } = resolveFee(asset, ov);
   return {
     // runtime setting (dashboard) > per-asset override > default
     timeframe: getTimeframeOverride(asset.id) || ov.timeframe || defaultTf,
@@ -85,10 +103,13 @@ export function getAssetParams(asset) {
       // forex pays the spread as its fee, so the generic crypto slippage would double count it
       ...(asset.type === 'forex' && ov.risk?.slippagePct === undefined ? { slippagePct: config.forex.slippagePct } : {}),
       feePct: fee,
-      // sell-only regulatory fees (stocks)
-      sellFees: asset.type === 'stock' ? { ...config.risk.stockSellFees, ...(ov.risk?.sellFees || {}) } : null,
+      // per-order commission (broker fee models), in the instrument currency
+      commission: ov.risk?.commission ?? commission,
+      // sell-only US regulatory fees (stocks in dollars)
+      sellFees: asset.type === 'stock' && (!asset.currency || asset.currency === 'USD') ? { ...config.risk.stockSellFees, ...(ov.risk?.sellFees || {}) } : null,
     },
     feeSource: source,
+    fxFeePct: fxPct,
     // runtime setting > per-asset override > REFRESH_SECONDS
     refreshSeconds: getRefreshOverride() ?? ov.refreshSeconds ?? config.refreshSeconds,
   };

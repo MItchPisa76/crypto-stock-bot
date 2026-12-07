@@ -319,7 +319,7 @@ export default function AccountHistory({ status, trades = [] }) {
                   [usd(hp.v), 'var(--ink)', 700],
                   startV ? [`${pct(((hp.v - startV) / startV) * 100, 2, true)} since ${following && view.span === null ? 'the start' : 'the left edge'}`, hp.v >= startV ? 'var(--gain)' : 'var(--loss)', 400] : null,
                   hp.hi - hp.lo > Math.abs(hp.v) * 1e-6 ? [`Low ${usd(hp.lo)}, high ${usd(hp.hi)}`, 'var(--ink-2)', 400] : null,
-                  hover.trade ? [`Sold ${hover.trade.symbol.split(':').slice(1).join(':')}: ${signedIn(hover.trade.pnl, hover.trade.symbol)}`, hover.trade.pnl >= 0 ? 'var(--gain)' : 'var(--loss)', 600] : null,
+                  hover.trade ? [`Sold ${hover.trade.symbol.split(':').slice(1).join(':')}: ${signedIn(hover.trade.pnl, hover.trade.symbol, hover.trade.ccy)}`, hover.trade.pnl >= 0 ? 'var(--gain)' : 'var(--loss)', 600] : null,
                 ].filter(Boolean)
                 const bw = 210
                 const bx = Math.min(Math.max(x(hp.t) + 12, L), L + plotW - bw - 4)

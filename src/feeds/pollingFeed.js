@@ -3,6 +3,7 @@ import { timeframeToMs } from '../utils/time.js';
 import { fetchClosedCandles } from '../exchange/data.js';
 import stocksExchange from '../exchange/stocks.js';
 import { forexMarketOpen } from '../exchange/forex.js';
+import { getVenue } from '../brokers/index.js';
 
 /**
  * Candle feed for venues without a WebSocket client here (all ccxt exchanges except Binance,
@@ -96,11 +97,12 @@ export class PollingFeed {
   async #isActive() {
     if (this.asset.type === 'crypto') return true;
     let isOpen;
+    const broker = getVenue(this.asset.venue);
     if (this.asset.type === 'forex') isOpen = forexMarketOpen();
     else {
-      const clock = await stocksExchange.getClock();
+      const clock = broker ? await broker.clock(this.asset) : await stocksExchange.getClock();
       isOpen = clock.isOpen;
-      const next = Date.parse(clock.nextOpen);
+      const next = typeof clock.nextOpen === 'number' ? clock.nextOpen : Date.parse(clock.nextOpen);
       this.nextOpen = Number.isFinite(next) ? next : null;
     }
     if (isOpen) this.lastOpenSeenAt = Date.now();

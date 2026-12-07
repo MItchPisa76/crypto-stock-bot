@@ -3,6 +3,7 @@ import Alpaca from '@alpacahq/alpaca-trade-api';
 import config from '../config.js';
 import logger from '../logger.js';
 import { regulatorySellFee } from '../fees.js';
+import { getVenue } from '../brokers/index.js';
 
 /**
  * Real-order brokers. Every method is async and throws a readable Error.
@@ -24,12 +25,16 @@ const env = (name) => (process.env[name] || '').trim();
 
 /** Which environment variables hold the live keys for a venue. */
 export function liveKeyNames(venue) {
+  const broker = getVenue(venue);
+  if (broker) { const m = broker.liveKeys(false).names || {}; return { key: m.key, secret: m.secret }; }
   if (venue === 'alpaca') return { key: 'ALPACA_LIVE_API_KEY', secret: 'ALPACA_LIVE_SECRET_KEY' };
   const p = `LIVE_${venue.toUpperCase()}`;
   return { key: `${p}_API_KEY`, secret: `${p}_SECRET`, password: `${p}_PASSWORD` };
 }
 
 export function hasLiveKeys(venue, sandbox = config.live.sandbox) {
+  const broker = getVenue(venue);
+  if (broker) return !!broker.liveKeys(sandbox).ok;
   if (venue === 'alpaca' && sandbox) return !!(config.stocks.apiKey && config.stocks.secret); // Alpaca paper account
   const n = liveKeyNames(venue);
   return !!(env(n.key) && env(n.secret));
@@ -289,6 +294,9 @@ export class AlpacaBroker {
 const brokers = new Map();
 /** One broker per venue (shared). */
 export function getBroker(venue) {
-  if (!brokers.has(venue)) brokers.set(venue, venue === 'alpaca' ? new AlpacaBroker() : new CryptoBroker(venue));
+  if (!brokers.has(venue)) {
+    const broker = getVenue(venue);
+    brokers.set(venue, broker ? broker.liveBroker({ sandbox: config.live.sandbox }) : venue === 'alpaca' ? new AlpacaBroker() : new CryptoBroker(venue));
+  }
   return brokers.get(venue);
 }

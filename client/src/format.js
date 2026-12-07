@@ -22,20 +22,31 @@ export const signedMoney = (v) =>
 const SIGNS = { USD: '$', USDT: '$', USDC: '$', FDUSD: '$', BUSD: '$', DAI: '$', EUR: '€', EURC: '€', GBP: '£', JPY: '¥' }
 export const currencySign = (code = 'USD') => SIGNS[String(code).toUpperCase()] || String(code).toUpperCase()
 
+// Broker stocks know their currency from the instrument (saxo:SAP:xetr -> EUR); set from /api/config
+const known = {}
+export const registerCurrencies = (assets = []) => { for (const a of assets) if (a.currency) known[a.id] = a.currency }
+
 /** The currency an asset is priced in: the part after "/" (BTC/EUR -> EUR), dollars for stocks. */
 export const quoteOf = (id = '') => {
+  if (known[id]) return known[id]
   const sym = splitId(id).symbol
-  return sym.includes('/') ? sym.split('/')[1] : 'USD'
+  return sym.includes('/') ? sym.split('/').pop() : 'USD'
 }
 
-/** Account money (the paper account is in dollars): 1,234.50 $ */
-export const usd = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${money(v, d)} $`)
+// The paper account's currency (ACCOUNT_CURRENCY), set from /api/config
+let account = 'USD'
+export const setAccountCurrency = (code) => { if (code) account = code }
+export const accountCurrency = () => account
+
+/** Account money: 1,234.50 $ (or € for a euro account) */
+export const usd = (v, d = 2) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${money(v, d)} ${currencySign(account)}`)
 /** +12.30 $ / −4.10 $ */
-export const signedUsd = (v) => (v === null || v === undefined ? '–' : `${signedMoney(v)} $`)
-/** A price or amount in an asset's own currency: 0.9123 € for BTC/EUR, 187.25 $ for AAPL. */
-export const priceIn = (v, id) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${price(v)} ${currencySign(quoteOf(id))}`)
-export const moneyIn = (v, id, d = 2) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${money(v, d)} ${currencySign(quoteOf(id))}`)
-export const signedIn = (v, id) => (v === null || v === undefined ? '–' : `${signedMoney(v)} ${currencySign(quoteOf(id))}`)
+export const signedUsd = (v) => (v === null || v === undefined ? '–' : `${signedMoney(v)} ${currencySign(account)}`)
+/** A price or amount in an asset's own currency: 0.9123 € for BTC/EUR, 187.25 $ for AAPL. `ccy` overrides it. */
+const signFor = (id, ccy) => currencySign(ccy || quoteOf(id))
+export const priceIn = (v, id, ccy) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${price(v)} ${signFor(id, ccy)}`)
+export const moneyIn = (v, id, d = 2, ccy) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${money(v, d)} ${signFor(id, ccy)}`)
+export const signedIn = (v, id, ccy) => (v === null || v === undefined ? '–' : `${signedMoney(v)} ${signFor(id, ccy)}`)
 
 export const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '')
 
@@ -54,7 +65,7 @@ export const countdown = (ms) => {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
 
-const VENUES = { binance: 'Binance', bybit: 'Bybit', okx: 'OKX', kraken: 'Kraken', coinbase: 'Coinbase', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca', oanda: 'OANDA' }
+const VENUES = { ibkr: 'Interactive Brokers', saxo: 'Saxo', webull: 'Webull', binance: 'Binance', bybit: 'Bybit', okx: 'OKX', kraken: 'Kraken', coinbase: 'Coinbase', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca', oanda: 'OANDA' }
 export const venueName = (v) => VENUES[v] || (v ? v[0].toUpperCase() + v.slice(1) : '')
 
 export const splitId = (id) => {
@@ -85,7 +96,7 @@ export function pairTrades(raw) {
       const e = open[t.symbol]
       closed.push({
         symbol: t.symbol, entryTime: e.time, exitTime: t.time, entry: e.price, exit: t.price,
-        qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100, reason: t.reason, leverage: e.leverage, fees: (e.fee || 0) + (t.fee || 0), live: !!t.live,
+        qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100, reason: t.reason, leverage: e.leverage, fees: (e.fee || 0) + (t.fee || 0), live: !!t.live, ccy: t.ccy,
       })
       delete open[t.symbol]
     }

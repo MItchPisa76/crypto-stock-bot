@@ -350,3 +350,4 @@ table.pick tr.muted td { color: var(--ink-2); }
 @media (max-width: 640px) { .cfg__grid { grid-template-columns: 1fr; } }
 .cfg input, .cfg select, dialog input:not([type]) { padding: 7px 10px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; font-size: 14px; }
 dialog input:not([type]) { width: 100%; margin-bottom: 16px; }
+.addasset__results { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 220px; overflow: auto; }

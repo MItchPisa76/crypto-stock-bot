@@ -1,13 +1,16 @@
 import config from '../config.js';
 import logger from '../logger.js';
 import { getBroker, hasLiveKeys, liveKeyNames } from './brokers.js';
+import { getVenue } from '../brokers/index.js';
 
 const MOVE_STOP_EVERY_MS = 30_000; // trailing stop: at most one cancel + replace per asset every 30 s
 const MOVE_STOP_MIN_STEP = 0.002; // ...and only when it rises by at least 0.2%
 const GAP_SELL = 0.015; // price this far below the stop with the stop still open: sell at market
 const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
 const venueOf = (id) => String(id).split(':')[0];
-const PLATFORM_NAMES = { binance: 'Binance', bybit: 'Bybit', okx: 'OKX', kraken: 'Kraken', coinbase: 'Coinbase', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca', oanda: 'OANDA' };
+// what the broker is asked about: the id without the venue ("BTC/USDT", "AAPL", "SAP@IBIS/EUR", "AAPL:xnas")
+const marketOf = (asset) => asset.id.slice(asset.venue.length + 1);
+const PLATFORM_NAMES = { ibkr: 'Interactive Brokers', saxo: 'Saxo', webull: 'Webull', binance: 'Binance', bybit: 'Bybit', okx: 'OKX', kraken: 'Kraken', coinbase: 'Coinbase', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca', oanda: 'OANDA' };
 export const platformName = (v) => PLATFORM_NAMES[v] || v.charAt(0).toUpperCase() + v.slice(1);
 
 /**
@@ -41,6 +44,8 @@ export class LiveDesk {
     if (!this.opts.enabled) return 'Real money is off. Add LIVE_TRADING=true to your .env file and restart.';
     if (venue === 'oanda') return 'Real money is not available for forex.';
     if (!hasLiveKeys(venue, this.opts.sandbox)) {
+      const broker = getVenue(venue);
+      if (broker) return `Add ${broker.liveKeys(this.opts.sandbox).missing.join(', ')} on the Configuration tab or in .env.`;
       const n = liveKeyNames(venue);
       return venue === 'alpaca' && this.opts.sandbox
         ? 'Add ALPACA_API_KEY and ALPACA_SECRET_KEY (paper account) on the Configuration tab or in .env.'
@@ -142,20 +147,21 @@ export class LiveDesk {
     if (!(stopLossPct > 0)) throw new Error('real buys need a stop-loss');
     return this.#locked(asset.id, async () => {
       const broker = this.brokerFor(asset.venue);
+      const market = marketOf(asset);
       await broker.check();
-      const free = await broker.freeCash(asset.symbol);
+      const free = await broker.freeCash(market);
       const cost = Math.min(wantCost, this.opts.maxOrder, free * 0.98);
-      const min = await broker.minCost(asset.symbol, price);
+      const min = await broker.minCost(market, price);
       if (!(cost > 0) || cost < min) {
         throw new Error(`order of ${cost.toFixed(2)} is below the exchange minimum of ${min.toFixed(2)} (cash available ${free.toFixed(2)}, cap ${this.opts.maxOrder})`);
       }
 
-      const fill = await broker.buy(asset.symbol, cost, price);
+      const fill = await broker.buy(market, cost, price);
       const time = this.now();
       this.trades.push({ side: 'buy', symbol: asset.id, price: fill.price, qty: fill.qty, fee: fill.fee, time, live: true, orderId: fill.orderId });
       const stop = fill.price * (1 - stopLossPct);
       const pos = {
-        symbol: asset.id, venue: asset.venue, market: asset.symbol, live: true,
+        symbol: asset.id, venue: asset.venue, market, live: true,
         qty: fill.qty, entry: fill.price, margin: fill.qty * fill.price, leverage: 1, entryFee: fill.fee,
         stop, fixedStop: stop, takeProfit: takeProfitPct > 0 ? fill.price * (1 + takeProfitPct) : null,
         trailingStopPct, highest: fill.price, stopOrderId: null, stopExpires: false, openedAt: time,
@@ -165,7 +171,7 @@ export class LiveDesk {
       logger.warn(`[LIVE] BUY ${fill.qty} ${asset.id} @ ${fill.price} for ${(fill.qty * fill.price).toFixed(2)} (fee ${fill.fee.toFixed(4)})`);
 
       try {
-        const s = await broker.placeStop(asset.symbol, pos.qty, stop);
+        const s = await broker.placeStop(market, pos.qty, stop);
         pos.stopOrderId = s.orderId;
         pos.stopExpires = !!s.expires;
       } catch (err) {
@@ -188,7 +194,7 @@ export class LiveDesk {
     const pos = this.positions[id];
     const broker = this.brokerFor(pos.venue);
     // stocks: a sell cannot fill while the market is closed, so keep the stop-loss rather than cancel it first
-    if (broker.marketOpen && !(await broker.marketOpen())) {
+    if (broker.marketOpen && !(await broker.marketOpen(pos.market))) {
       throw new Error('the stock market is closed: nothing was sold and the stop-loss stays on the exchange');
     }
     if (pos.stopOrderId) {
@@ -289,7 +295,7 @@ export class LiveDesk {
         }
         const held = await broker.held(pos.market);
         if (held < pos.qty * 0.5) return this.#closed(id, last ?? pos.entry, 0, 'outside');
-        if (broker.marketOpen && !(await broker.marketOpen())) return null; // stocks: re-place when the market opens
+        if (broker.marketOpen && !(await broker.marketOpen(pos.market))) return null; // stocks: re-place when the market opens
         const s = await broker.placeStop(pos.market, Math.min(pos.qty, held), pos.stop);
         Object.assign(pos, { stopOrderId: s.orderId, stopExpires: !!s.expires });
         logger.warn(`[LIVE ${id}] stop-loss placed again at ${pos.stop}`);
