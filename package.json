@@ -1,6 +1,6 @@
 {
   "name": "crypto-stock-bot",
-  "version": "0.8.1",
+  "version": "0.9.0",
   "description": "Local automated trader for crypto & stocks – paper trading + web dashboard",
   "main": "src/index.js",
   "type": "module",
@@ -16,7 +16,8 @@
     "compare": "node src/backtest.js --compare",
     "test": "node --test test/*.test.js",
     "client": "cd client && npm run dev",
-    "build": "cd client && npm run build"
+    "build": "cd client && npm run build",
+    "calendars:check": "node scripts/calendars-check.mjs"
   },
   "keywords": [
     "trading",

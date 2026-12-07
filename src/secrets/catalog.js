@@ -112,6 +112,15 @@ export const SERVICES = [
     ],
   },
   {
+    id: 'finnhub',
+    name: 'Finnhub (earnings dates)',
+    about: 'Optional: earnings dates for your US stocks, for the calendar rules. Without a key the earnings rule does nothing unless you add an event file.',
+    test: false,
+    fields: [
+      { env: 'FINNHUB_API_KEY', label: 'API key', required: true, hint: 'finnhub.io, sign up, Dashboard, API key. Check there what your plan includes.', link: 'https://finnhub.io/dashboard', secret: true, apply: 'live' },
+    ],
+  },
+  {
     id: 'dashboard',
     name: 'Dashboard password',
     about: 'Protects buttons that change things. Needed when the dashboard is reachable from other computers.',

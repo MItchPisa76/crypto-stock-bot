@@ -20,6 +20,8 @@ import { timeframeToMs } from '../utils/time.js';
  *  - an open position at the end is closed at the last close
  *  - optional news filter (`news`): a buy decided at a candle's close only sees headlines published
  *    by that close (candle open time + candle length), scored per asset as the live bot does
+ *  - optional calendar and event rules (`entryGate(closeTime)` -> { allow, scale, reasons }): checked when a buy
+ *    is decided; a blocked buy is skipped, a scaled one buys `scale` x the normal size. Exits are never touched.
  *
  * @param candles   [{timestamp, open, high, low, close, volume}] oldest first
  * @param tradeFrom index of the first candle that may trade/be measured (earlier ones are warm-up only)
@@ -35,9 +37,13 @@ function run(candles, opts = {}) {
     symbol = 'ASSET',
     assetType = 'crypto',
     news = null, // { items (sorted by publishedAt), key, ...thresholds } - see src/news/assess.js
+    entryGate = null, // (closeTime) => { allow, scale, reasons } - see src/calendar/rules.js
   } = opts;
   const tfMs = timeframeToMs(timeframe);
   const newsBlocks = [];
+  const calendarBlocks = []; // { t, reason }
+  const calendarScaled = []; // { t, scale, reason }
+  let pendingScale = 1;
 
   const s = { ...config.strategy, ...strategy };
   const r = { ...config.risk, ...risk };
@@ -73,9 +79,10 @@ function run(candles, opts = {}) {
           groupRoom: r.maxGroupExposurePct >= 1 ? Infinity : r.maxGroupExposurePct * equity, // one asset: its group is only itself
           riskPerTradePct: r.riskPerTradePct, stopLossPct: stop.pct, maxPositionPct: r.maxPositionPct,
         });
-        if (qty > 0) {
+        const q = qty * pendingScale; // calendar rules can only make it smaller
+        if (q > 0) {
           executor.open(symbol, c.open, {
-            qty, leverage: lev, stopLossPct: stop.pct, takeProfitPct: r.takeProfitPct,
+            qty: q, leverage: lev, stopLossPct: stop.pct, takeProfitPct: r.takeProfitPct,
             trailingStopPct: r.trailingStopPct, feePct: r.feePct, sellFees: assetType === 'stock' ? r.sellFees : null, time: c.timestamp,
           });
         }
@@ -84,6 +91,7 @@ function run(candles, opts = {}) {
         cooldownUntil = i + s.cooldownCandles;
       }
       pending = null;
+      pendingScale = 1;
 
       // 2) intra-candle exits (stop / target / trailing / liquidation)
       if (executor.markToMarket(symbol, c)) cooldownUntil = i + s.cooldownCandles;
@@ -104,8 +112,13 @@ function run(candles, opts = {}) {
       if (sig === 'buy' && !inPos && !reentryBlocked && i >= cooldownUntil && riskMgr.canOpen(executor.openCount(), r.maxOpenPositions).ok) {
         const closeTime = c.timestamp + tfMs; // the decision is made when this candle closes
         const block = news ? assessNews(news.items, news.key, closeTime, news).block : null;
+        const gate = !block && entryGate ? entryGate(closeTime) : null;
         if (block) newsBlocks.push({ t: closeTime, reason: block });
-        else pending = 'buy';
+        else if (gate && !gate.allow) calendarBlocks.push({ t: closeTime, reason: gate.reasons.map(r => r.text).join('; ') });
+        else {
+          pending = 'buy';
+          if (gate && gate.scale < 1) { pendingScale = Math.max(0, Math.min(1, gate.scale)); calendarScaled.push({ t: closeTime, scale: pendingScale, reason: gate.reasons.map(r => r.text).join('; ') }); }
+        }
       }
       else if (sig === 'sell' && inPos) pending = 'sell';
     }
@@ -128,7 +141,7 @@ function run(candles, opts = {}) {
     startingEquity, exposureCandles, feePct: r.feePct,
   });
 
-  return { metrics, trades: roundTrips, equityCurve, newsBlocks, halted: riskMgr.halted ? riskMgr.haltReason : null, params: { strategy: s, risk: r, leverage: lev, timeframe } };
+  return { metrics, trades: roundTrips, equityCurve, newsBlocks, calendarBlocks, calendarScaled, halted: riskMgr.halted ? riskMgr.haltReason : null, params: { strategy: s, risk: r, leverage: lev, timeframe } };
 }
 
 /** Runs quietly: the executor logs every fill, which would flood the console in optimisation runs. */

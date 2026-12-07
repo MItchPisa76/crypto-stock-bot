@@ -1,6 +1,7 @@
+import path from 'path';
 import config from './config.js';
 import logger from './logger.js';
-import { getSettings, getRiskOverrides, getRefreshOverride, snapshotSettings, restoreSettings, getTimeframeOverride, setTimeframeOverride, getStrategyOverride, setStrategyOverride } from './settings.js';
+import { getCalendarRules, getSettings, getRiskOverrides, getRefreshOverride, snapshotSettings, restoreSettings, getTimeframeOverride, setTimeframeOverride, getStrategyOverride, setStrategyOverride } from './settings.js';
 import { parseAsset, parseAssets, getAssetParams } from './assets.js';
 import { saveStoredAssets } from './assetStore.js';
 import { loadState, saveState, backupState, STATE_FILE } from './stateStore.js';
@@ -20,6 +21,9 @@ import { summarizeConnections } from './connections.js';
 import { EquityHistory } from './equityHistory.js';
 import { DailySummary } from './notify/daily.js';
 import { NewsDesk } from './news/index.js';
+import { EventsDesk } from './events/desk.js';
+import { checkEntry, anyRuleOn, describeCheck } from './calendar/rules.js';
+import { todayStrip } from './calendar/today.js';
 import { priceIn, signedIn, signedUsd, usd, registerCurrency } from './utils/money.js';
 import { getVenue } from './brokers/index.js';
 import { fxForAsset, setFxRate, accountCurrency } from './brokers/fx.js';
@@ -31,6 +35,7 @@ const GROUP_NAME = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex' };
 export const historyFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.history.json');
 /** data/state.json -> data/state.news.json */
 export const newsFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.news.json');
+export const eventsDirFor = (stateFile) => path.join(path.dirname(stateFile), 'events');
 
 const REASON_TEXT = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit': 'take-profit', 'trailing-stop': 'trailing stop', liquidation: 'liquidation', manual: 'closed by you', panic: 'close everything', external: 'sold outside the bot' };
 
@@ -67,6 +72,7 @@ export class Trader {
     stateFile = STATE_FILE,
     history = null, // long account-value history (data/state.history.json next to the state file)
     news = null, // headlines and the news filter (data/state.news.json; off unless NEWS_ENABLED)
+    events = null, // economic and earnings calendars for the calendar rules (data/events/*.csv|ics, Finnhub)
   } = {}) {
     this.demo = demo;
     this.persist = persist;
@@ -101,6 +107,8 @@ export class Trader {
       file: persist ? newsFileFor(stateFile) : null,
       demo,
     });
+    this.events = events || new EventsDesk({ dir: eventsDirFor(stateFile), demo });
+    this.calendarLog = []; // recent entries the calendar rules blocked or made smaller (newest first)
     this.seenTrades = new WeakSet(); // trades already alerted (or from before this start)
     this.liveTimer = null;
 
@@ -216,6 +224,7 @@ export class Trader {
     this.daily.stop();
     this.telegramCommands.stop();
     this.news.stop();
+    this.events.stop();
     this.save();
     if (this.persist) this.history.save();
     this.persist = false; // stop() must not overwrite running=true
@@ -576,6 +585,18 @@ export class Trader {
         return;
       }
       st.newsBlocked = null;
+      const cal = this.calendarCheck(id);
+      st.calendar = cal ? { at: Date.now(), allow: cal.allow, scale: cal.scale, text: describeCheck(cal), notes: cal.notes, live: this.live.isLive(id) } : null;
+      if (cal && !cal.allow) {
+        const key = st.calendar.text.replace(/\d+/g, '#'); // "FOMC in 42 minutes" and "in 41 minutes" are one reason
+        if (st.calendarBlocked !== key) { // log and list once per reason while the signal lasts
+          st.calendarBlocked = key;
+          logger.warn(`[CALENDAR] BUY ${id} ${st.calendar.text}`);
+          this.#recordCalendar(id, price, st.calendar.text, 'blocked');
+        }
+        return;
+      }
+      st.calendarBlocked = null;
       if (st.reentryBlocked) {
         logger.info(`[RE-ENTRY] BUY ${id} skipped: just exited, waiting for a new buy signal`);
         return;
@@ -691,7 +712,21 @@ export class Trader {
       return trade;
     }
 
-    const { qty, leverage, stop, limitedBy } = this.sizing(id, price, params);
+    const sized = this.sizing(id, price, params);
+    const { leverage, stop } = sized;
+    let { qty, limitedBy } = sized;
+    // calendar rules can make a paper entry smaller, never bigger (real-money orders are not changed here)
+    const cal = this.calendarCheck(id);
+    if (cal?.allow && cal.scale < 1 && qty > 0) {
+      const { extras } = this.#paperExtras(st.asset, params);
+      qty *= cal.scale;
+      if (extras.wholeShares) qty = Math.floor(qty + 1e-9);
+      if (qty <= 0) limitedBy = `calendar rule (${describeCheck(cal)}) leaves less than one share`;
+      else {
+        logger.info(`[CALENDAR] BUY ${id} ${describeCheck(cal)}`);
+        this.#recordCalendar(id, price, describeCheck(cal), 'reduced');
+      }
+    }
     if (qty <= 0) {
       logger.warn(`[RISK] BUY ${id}: computed size is 0 (${limitedBy})`);
       return null;
@@ -708,6 +743,41 @@ export class Trader {
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
     });
+  }
+
+  /**
+   * Calendar and event rules for a new entry of `id` now: null when no rule is on, otherwise
+   * { allow, scale, reasons, notes }. Exits and stops never pass through here.
+   */
+  calendarCheck(id, t = Date.now()) {
+    const st = this.state[id];
+    if (!st) return null;
+    const rules = getCalendarRules(id);
+    if (!anyRuleOn(rules)) return null;
+    return checkEntry({ asset: st.asset, t, rules, events: this.events.store, tz: config.timezone, strategy: getAssetParams(st.asset).strategy.name });
+  }
+
+  #recordCalendar(id, price, text, kind) {
+    this.calendarLog.unshift({ at: Date.now(), symbol: id, price, text, kind, live: this.live.isLive(id) });
+    this.calendarLog.length = Math.min(this.calendarLog.length, 30);
+  }
+
+  /** Today strip, event-file status and the recent calendar decisions, for the dashboard. */
+  calendarStatus() {
+    return {
+      today: todayStrip({ assets: this.assets, store: this.events.store }),
+      events: this.events.status(this.assets),
+      log: this.calendarLog.slice(0, 15),
+      rulesOn: this.symbols.filter(id => anyRuleOn(getCalendarRules(id))),
+      timezone: config.timezone,
+    };
+  }
+
+  /** Read the event files again (after adding or changing one). */
+  reloadEvents() {
+    this.events.reload();
+    this.#emit();
+    return this.events.status(this.assets);
   }
 
   /** Account-wide limits: config < dashboard settings (per-asset overrides do not change them). */
@@ -782,6 +852,8 @@ export class Trader {
       if (!check.ok) throw new Error(`Risk check failed: ${check.reason}`);
       const newsBlock = this.news.blockReason(st.asset);
       if (newsBlock) throw new Error(`Blocked by the news filter: ${newsBlock}`);
+      const cal = this.calendarCheck(p.symbol);
+      if (cal && !cal.allow) throw new Error(`Blocked by a calendar rule: ${describeCheck(cal).replace(/^blocked: /, '')}`);
     } else if (!pos) {
       throw new Error('No open position to sell');
     }
@@ -1109,6 +1181,7 @@ export class Trader {
     this.daily.start();
     this.telegramCommands.start();
     this.news.start(() => this.assets); // headlines refresh while the process runs (only when NEWS_ENABLED)
+    this.events.start(() => this.assets); // earnings dates from Finnhub (only with FINNHUB_API_KEY)
   }
 
   /** Fetch and score headlines now (dashboard "Refresh"). */
@@ -1250,6 +1323,7 @@ export class Trader {
       connections: this.getConnections(),
       daily: this.daily.status(),
       news: this.news.summary(this.assets),
+      calendar: this.calendarStatus(),
       refreshSeconds: settings.refreshSeconds,
       refreshOptions: settings.refreshOptions,
       timeframeOptions: settings.timeframeOptions[st.asset.type] || settings.timeframeOptions.crypto,
@@ -1281,6 +1355,7 @@ export class Trader {
           connected: s.feed ? s.feed.getHealth().connected : false,
           error: s.error,
           live: this.live.isLive(id),
+          calendar: s.calendar && Date.now() - s.calendar.at < 6 * 3_600_000 ? s.calendar : null,
         };
       }),
     };

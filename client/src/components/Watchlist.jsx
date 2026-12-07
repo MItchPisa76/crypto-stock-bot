@@ -1,4 +1,5 @@
 import { priceIn, pct, splitId, venueName, tone } from '../format.js'
+import { calendarText } from './Calendar.jsx'
 
 export default function Watchlist({ symbols, positions, selected, onSelect, onAdd }) {
   const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
@@ -20,6 +21,8 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
                 <span className="asset__tag">
                   {pos ? (
                     <span className={`chip chip--${pnl >= 0 ? 'gain' : 'loss'}`}>In position {pct(pnl, 1, true)}</span>
+                  ) : s.lastSignal === 'buy' && s.calendar && !s.calendar.allow ? (
+                    <span className="chip chip--warn" title={calendarText(s.calendar)}>Buy signal, blocked</span>
                   ) : s.lastSignal === 'buy' ? (
                     <span className="chip chip--gain">Buy signal</span>
                   ) : s.lastSignal === 'sell' ? (
@@ -28,6 +31,7 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
                     <span className={tone(0)}>No signal</span>
                   )}
                 </span>
+                {s.lastSignal === 'buy' && !pos && calendarText(s.calendar) && <span className="asset__cal">{calendarText(s.calendar)}</span>}
                 {s.error && <span className="asset__err">Could not load: {s.error}</span>}
               </button>
             </li>

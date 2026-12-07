@@ -12,6 +12,7 @@ Starts in pure paper/simulation mode. Designed so you can later switch to live w
 - **Web Dashboard** (React + dark mode) with Start/Stop and live status
 - Custom JavaScript backtester
 - Optional news filter: headlines per asset scored by Claude, blocks buys on bad news (off by default)
+- Optional calendar and event rules (weekdays, hours, month end, holidays, FOMC / ECB / CPI / jobs report, earnings) that block or shrink new buys, with a test that says whether they help (off by default)
 - Stocks through Interactive Brokers, Saxo and Webull (paper first), with a euro or dollar account
 - Configuration tab: keys and passwords saved encrypted, a test button per service, paper or real money per platform
 
@@ -52,7 +53,7 @@ Then open **http://localhost:3000**. One command does everything; `npm start` al
 - **Survives restarts.** Cash, open positions, trade history, the account chart, risk limits (peak, today's start, a halt) and your dashboard settings are saved in `data/state.json` a moment after every change and on shutdown. On the next start the bot picks up where it left off, starts trading again if it was running, and checks open positions' stop-loss / take-profit against the candles that closed while it was off. Changing `STARTING_EQUITY` starts a fresh paper account with the new amount (settings are kept and the old account is backed up as `data/state-<time>.json`). Pending approvals are not kept. Delete `data/state.json` (or set `STATE_FILE`) to start over with a fresh account. Demo mode never saves.
 - **Fees** are shown in the summary, per trade and in Settings.
 - **Account value history** (Account value tab, or click the small chart in the summary; `GET /api/equity?from=&to=&points=`): a chart you can drag or swipe back in time, zoom with the mouse wheel or a pinch, or move with the arrow and plus/minus keys, with 1h / 1d / 1w / 1m / All buttons and **Back to now**. Hover for the value, the change since the left edge, and the low/high inside that point; dots are closed trades. It keeps one point per minute for the last 7 days and one per hour for up to 2 years, saved in `data/state.history.json` (at most once a minute; a new `STARTING_EQUITY` backs it up and starts a fresh chart). Older versions' short history is imported on the first start.
-The tabs (Positions, Account value, Trades, Settings, News, Connections, Configuration, Backtest results) are below the price chart. The top bar has two shortcuts that open a tab and scroll to it: the connections chip and **⚙ Configuration**.
+The tabs (Positions, Account value, Trades, Settings, News, Calendar, Connections, Configuration, Backtest results) are below the price chart. The top bar has two shortcuts that open a tab and scroll to it: the connections chip and **⚙ Configuration**.
 
 - **Connections** (tab, and the *All connected* / *N connection problems* chip in the top bar, shown as *Connections* while the bot is stopped; `GET /api/connections`): one line per server: market data per exchange (Binance stream, polled exchanges, Alpaca, OANDA) with each asset, real-money order connections, and email / Telegram. Shows connected, no answer lately, not connected, market closed or off, the time of the last answer, and the reason in plain language (hover for the raw error). **Check now** (`POST /api/connections/check`) asks every server for its latest candles and shows how long it took, also while the bot is stopped.
 
@@ -177,6 +178,63 @@ The bot can read headlines for each asset, score them (with built-in keyword rul
   - A single backtest prints the result with and without the filter. `--walkforward` runs each unseen test window with and without it, using the same parameters, and prints both side by side. Thresholds: `--news-min-score`, `--news-high-risk-hours`.
   - Caveat: a model scoring old headlines may know what happened next (the keyword rules cannot). The prompt tells it to judge only from the text, but treat backtested news results with extra care.
 
+### Calendar and events (optional, off by default)
+Rules that hold back **new buys** at certain times, on top of whatever strategy an asset uses. They never block a sale, a stop-loss, a take-profit or a trailing stop, and they never loosen a risk limit. Each rule is **off**, **no new buys** (block) or **smaller buys** (for example 50% of the normal size; the smallest size wins when several rules apply, and a block beats any size). Real-money buys can be blocked but are never resized: the real-money order code is unchanged.
+
+Set them in the **Calendar** tab, for all assets or for one asset (an asset's own rule replaces the rule for all assets; `POST /api/settings {"calendar": {"global": {...}, "assets": {"alpaca:AAPL": {...} | null}}}`). Saved across restarts.
+
+| Rule | What it checks |
+|---|---|
+| Weekdays | the day in your time zone (`TIMEZONE`, e.g. `Europe/Rome`) or in the market's |
+| Hours | between / outside two clock times, your time or the market's (a window can cross midnight; daylight saving is followed) |
+| First minutes | more than N minutes after the exchange opened (stocks) |
+| Turn of the month | inside / outside the last N and first M **trading** days of the month (holidays skipped) |
+| Before a holiday | the last N trading days before a market holiday |
+| Half days | days the market closes early |
+| Economic events | from X minutes before to Y minutes after FOMC, ECB, US CPI and the US jobs report; only for assets the event moves (USD events: US stocks, USD forex pairs, crypto; ECB: euro stocks, EUR pairs, EUR-quoted crypto) |
+| Earnings | from N trading days before a company's earnings to the day itself (stocks) |
+| After an event | optionally, only the breakout strategy may buy for N hours after one of those events |
+
+On a blocked or smaller buy the asset list and the chart say why (*Blocked: FOMC statement in 40 minutes*), the Calendar tab lists recent decisions, and the log has a `[CALENDAR]` line (once per reason). An approval waiting for you is checked again when you approve it. Manual buys (Open a position) are not affected.
+
+**Today strip** (above the account summary, `GET /api/calendar`): Borsa Italiana and Xetra (always), NYSE / Nasdaq when you watch a US stock, open or closed with the next opening or closing in your time, each one's next holiday or half day, crypto (always open), and the next events for your assets.
+
+**Holiday calendars.** NYSE / Nasdaq (with half days), Borsa Italiana and Xetra (with its 14:00 last trading day of the year) are computed from rules (fixed dates, Easter, nth weekday, weekend shifts) plus a list of one-off closures, in `src/calendar/exchanges.js`. The rules are transcribed from the open-source [exchange_calendars](https://github.com/gerrymanoim/exchange_calendars) library, version 4.13.4 (Apache-2.0: `exchange_calendars/exchange_calendar_xnys.py`, `us_holidays.py`, `exchange_calendar_xmil.py`, `exchange_calendar_xetr.py`, `common_holidays.py`), and tested day by day against that library's own answer files (`tests/resources/xnys.csv`, `xmil.csv`, `xetr.csv`, kept in `test/fixtures/calendars/`): every holiday and early close from 2000 matches. What is verified and what is not:
+- NYSE verified up to 2023-01-13, Xetra up to 2023-06-06, **Borsa Italiana only up to 2019-09-27** (the end of the library's answer file). Later dates come from the same rules and are marked *not yet checked* in the dashboard.
+- Crypto has no holidays; forex follows its weekly hours only.
+- Years outside 2000 to 2035 are unknown: holiday rules then do nothing and say so.
+- The exchanges' own pages (nyse.com, borsaitaliana.it, xetra.com) could not be reached from where this was written, so they were not compared directly.
+
+**Keeping them correct in future years.** Run `npm run calendars:check` (also `-- --csv xnys=path/to/xnys.csv` with newer exchange_calendars answer files): it compares the rules with the fixtures, with any newer answer file you pass, and, when `ALPACA_API_KEY` / `ALPACA_SECRET_KEY` are set, with Alpaca's market calendar for the coming years (`getCalendar` of `@alpacahq/alpaca-trade-api`, i.e. `GET /v2/calendar`: every weekday missing there is a day without trading). It ends by listing the coming holidays and half days of each exchange to compare with the exchange's yearly notice. A one-off closure (a national day of mourning, a new holiday) goes into `ADHOC` in `exchanges.js`; then regenerate the fixtures (`node scripts/calendar-fixtures.mjs <dir with the CSVs>`) and move `verifiedTo`.
+
+**Event calendars.** No event date is built in: FOMC, ECB, CPI and jobs-report dates change every year and must come from the official calendars (Federal Reserve FOMC calendar, ECB monetary policy meetings, BLS release schedule). Put them in `.csv` or `.ics` files in `data/events/` (read at start; **Read the files again** in the Calendar tab, or `POST /api/calendar/reload`):
+```
+# covers 2027-01-01 2027-12-31 macro
+# covers 2027-01-01 2027-06-30 earnings AAPL
+time,type,name,currency,impact,symbol,hour
+2027-01-01T14:00:00-05:00,FOMC,Example only (not a real date),USD,high,,
+2027-01-01,EARNINGS,,,,AAPL,amc
+```
+- `time` needs a date **and a time zone** for FOMC, ECB, CPI and NFP (a line without one is refused and reported); earnings need only the date (`hour`: `bmo` before the open, `amc` after the close).
+- The `# covers` lines say for which period a file is complete. Without them a file covers its first to its last event. Outside the covered period the event rules do nothing and the Calendar tab says *No economic calendar loaded*: a missing or broken calendar never changes how the bot trades.
+- `.ics` files: each event's `DTSTART` (UTC or with `TZID`) and `SUMMARY`; the type is read from the title (FOMC / Federal Open Market, ECB / Governing Council, CPI / Consumer Price Index, Employment Situation / Nonfarm).
+- **Earnings from Finnhub** (optional, `FINNHUB_API_KEY`, also on the Configuration tab): `GET https://finnhub.io/api/v1/calendar/earnings?from=&to=&symbol=&token=` for each US stock you watch, from 7 days back to 120 days ahead, refreshed every 12 hours, one request every 2 seconds. The path and fields (`earningsCalendar[].symbol, date, hour`) are taken from Finnhub's own published client (npm `finnhub` 2.0.16 `src/index.js`, 1.2.19 `dist/model/EarningRelease.js`). Finnhub's free-plan coverage and rate limit could not be checked from here: see [finnhub.io/pricing](https://finnhub.io/pricing) and [finnhub.io/docs/api/earnings-calendar](https://finnhub.io/docs/api/earnings-calendar) before relying on it. A refused or failed request is listed in the Calendar tab and the earnings rule then does nothing for that stock. Finnhub's economic calendar is not used (its time zone could not be verified).
+- Demo mode shows a few made-up events (their names say so).
+
+**Does a rule help? Measure it.** In **Backtest results**, **Test filters** runs two years of the asset's history (at least 1-hour candles, the asset's fees and slippage, the same risk settings) for the strategy in use or all three (`POST /api/compare/filters {"id": "...", "days": 730, "strategy": "all"}`), and shows:
+- each filter on its own against no filter: return, worst drop, trades, win rate and Sharpe side by side;
+- a verdict: **helps**, **no clear effect** or **hurts**. The trades a filter would have removed or shrunk are compared with the ones it keeps; a permutation test (the labels shuffled 1,000 to 2,000 times, seeded) gives the chance that a difference that large is luck. *Helps* needs less than 5% and a better Sharpe; *hurts* the reverse. With fewer than 30 trades, or fewer than 10 trades changed by the filter, the verdict is *too few trades to tell: treat any difference as noise*. On random data a filter shows an effect by chance only about 5% of the time (tested);
+- a walk-forward test: on each training window (a third of the period) the best filter, or none, is picked; it is then judged on the next unseen window (a twelfth). Only the unseen windows are reported, against no filter on the same windows;
+- average return and volatility by weekday (market time and your time), by hour (your time), around the month end, around holidays and half days and around events, with the number of days or candles and *too few to tell* under 30 observations;
+- when an event filter is tested on a period the event files do not cover: *Historical event data is missing for N% of the period* instead of a silent skip.
+
+The same from the terminal, over several assets with an overall verdict:
+```bash
+npm run backtest -- --filters --assets binance:BTC/USDT,alpaca:AAPL,alpaca:MSFT --strategies all --days 1095 --events data/events
+npm run backtest -- --filter-walkforward --assets alpaca:AAPL --only no-pre-holiday,no-macro
+npm run backtest -- --calendar-report --asset alpaca:SPY --tz Europe/Rome
+```
+
 ### Real money (per asset)
 
 Real orders are off by default and need four things: `LIVE_TRADING=true` in `.env`, live API keys for that venue, the platform switched to **Real money** on the Configuration tab (type the confirmation it asks for: the platform name, or `WEBULL REAL MONEY` for Webull), and the asset switched on in the dashboard (Settings tab, **Switch to real money**, then type the asset name). Supported: spot crypto on any exchange (Binance, Bybit, Kraken, Coinbase, OKX...), Alpaca, Interactive Brokers, Saxo and Webull stocks. Not forex. Switching a platform back to paper stops new real buys on it at once; open real positions keep their stop order.
@@ -248,6 +306,7 @@ Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / C
 - `npm run bot` → Run the bot in pure terminal mode
 - `npm run backtest` → Backtest / optimize / walk-forward (see above)
 - `npm run compare` → All strategies side by side on the same history
+- `npm run calendars:check` → Compare the holiday rules with the reference data and list the coming holidays
 - `npm run build` → Build the React dashboard for production
 
 ## Structure
@@ -261,6 +320,8 @@ src/
 ├── brokers/              ← IBKR, Saxo, Webull (venue registry, FX, fee models)
 ├── secrets/              ← encrypted keys, Configuration tab API
 ├── live/                 ← real orders (LiveDesk)
+├── calendar/             ← holiday calendars, calendar rules, filter tests
+├── events/               ← economic and earnings event files, Finnhub earnings
 ├── strategy/
 ├── executor/
 └── backtest/
