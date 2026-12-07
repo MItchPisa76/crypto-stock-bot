@@ -5,6 +5,7 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), stocks (Alpaca, 
 ## Commands
 - `npm start` – installs missing deps, builds the dashboard, runs bot + server (http://localhost:3000). Flags: `-- --demo`, `-- --open`
 - `npm run dev` – backend auto-restart + Vite hot reload (http://localhost:5173)
+- `npm run stop` – stops the running bot (also one in the background after /reset) via `data/bot.pid` (`src/pidFile.js`; busy port at start = plain message, nothing started)
 - `npm run demo` – synthetic market data, no keys or network
 - `npm test` – `node --test test/*.test.js` (keep green; version in root and `client/package.json` must match)
 - `npm run backtest` / `npm run walkforward` / `npm run compare` – see README

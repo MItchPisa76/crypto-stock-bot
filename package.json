@@ -1,12 +1,13 @@
 {
   "name": "crypto-stock-bot",
-  "version": "0.9.11",
+  "version": "0.9.12",
   "description": "Local automated trader for crypto & stocks – paper trading + web dashboard",
   "main": "src/index.js",
   "type": "module",
   "scripts": {
     "start": "node scripts/run.js",
     "dev": "node scripts/run.js --dev",
+    "stop": "node scripts/stop.js",
     "demo": "node scripts/run.js --demo",
     "setup": "npm install && npm install --prefix client",
     "server": "node src/server.js",
