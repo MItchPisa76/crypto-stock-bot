@@ -22,11 +22,11 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
 
   const cryptoExchanges = (markets?.exchanges || ['binance']).filter((e) => e !== 'alpaca' && e !== 'oanda')
   const usdQuote = kind === 'crypto' && (markets?.usdExchanges || []).includes(exchange)
-  const presets = kind === 'stock' && stockVenue !== 'alpaca' ? b?.presets : markets?.presets[{ crypto: usdQuote ? 'cryptoUsd' : 'crypto', stock: 'stocks', forex: 'forex' }[kind]]
   const brokers = markets?.brokers || []
   const b = brokers.find((x) => x.id === broker) || brokers[0]
   const stockVenue = b && broker && broker !== 'alpaca' ? b.id : 'alpaca'
   const venue = { crypto: exchange, stock: stockVenue, forex: 'oanda' }[kind]
+  const presets = kind === 'stock' && stockVenue !== 'alpaca' ? b?.presets : markets?.presets[{ crypto: usdQuote ? 'cryptoUsd' : 'crypto', stock: 'stocks', forex: 'forex' }[kind]]
   const forexOff = kind === 'forex' && markets && !markets.forex
   // broker ids keep the case of the exchange part (saxo:SAP:xetr); the broker checks them
   const typed = stockVenue !== 'alpaca' && kind === 'stock' ? pair.trim() : pair.trim().toUpperCase()
