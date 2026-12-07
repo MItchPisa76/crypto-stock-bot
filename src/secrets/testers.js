@@ -1,6 +1,7 @@
 import config from '../config.js';
 import { explainError } from '../connections.js';
 import { redact } from './redact.js';
+import { getVenue } from '../brokers/index.js';
 
 /**
  * "Test connection": one harmless, read-only call per service with the values in use now.
@@ -79,11 +80,12 @@ export function makeTesters({ fetchFn = (...a) => fetch(...a), env = process.env
 /** Run the tester for a service id ("alpaca", "crypto:kraken"...): always resolves, never with a secret inside. */
 export async function testService(id, testers, { demo = config.demo } = {}) {
   if (demo) return { ok: true, detail: 'Demo mode: no real connection was made.' };
-  const [kind, venue] = String(id).split(':');
-  const fn = testers[kind];
+  const [kind, sub] = String(id).split(':');
+  const venue = getVenue(kind);
+  const fn = testers[kind] || (venue?.test ? () => venue.test() : null);
   if (!fn) return { ok: false, detail: 'There is nothing to test for this service.' };
   try {
-    const r = await withTimeout(Promise.resolve(fn(venue)));
+    const r = await withTimeout(Promise.resolve(fn(sub)));
     return { ok: !!r.ok, detail: redact(r.detail) };
   } catch (err) {
     const raw = redact(err?.message || String(err));

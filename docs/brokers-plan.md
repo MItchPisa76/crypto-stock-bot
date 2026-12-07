@@ -50,9 +50,9 @@ names in `hasLiveKeys`/`liveKeyNames`, and Webull's extra confirmation (section 
 | `saxo:AAPL:xnas` | Saxo's own symbol format (`Symbol` in `/ref/v1/instruments`, e.g. `GEN:xcse`); currency from the instrument |
 | `webull:AAPL` | Webull US stock, USD |
 
-The text after `@` is the broker's own exchange code. `XETRA` is the exchange's public name; the
-IBKR code is listed by the instrument search (**UNVERIFIED** that it is `IBIS`: the official pages
-read do not name it, so the search result is the source of truth and the dialog fills it in).
+The text after `@` is the broker's own exchange code. `XETRA` is the exchange's public name; IBKR's
+code for it is `IBIS` (verified: "Xetra (IBIS)" on https://www.interactivebrokers.ie/en/pricing/commissions-stocks.php).
+The instrument search fills in the code for any other exchange.
 When an asset is added from the dashboard search, the full id (with currency) is saved.
 
 ## 4. Currencies
@@ -97,12 +97,18 @@ the IBKR Campus pages are now the primary docs, which render only in a browser):
   when subscribed and 15–20 min delayed data otherwise (`market_data_type.html`). Codes 354 / 10090
   / 10186 / 10197 explain missing subscriptions; the price is flagged "delayed" in the dashboard.
 - Contracts: `SMART` plus `primaryExch` (`basic_contracts.html`); `reqContractDetails` gives
-  `tradingHours`, `liquidHours`, `timeZoneId` (`contract_details.html`); `reqMatchingSymbols`
+  `tradingHours`, `liquidHours`, `timeZoneId` (`contract_details.html`); the `liquidHours` format
+  (`20180323:0930-20180323:1600;...`, older `20090507:0700-1830,1830-2330;20090508:CLOSED`) is on
+  `classIBApi_1_1ContractDetails.html` and drives the market clock; `reqMatchingSymbols`
   returns up to 16 matches, one call per second at most (`matching_symbols.html`).
 - Orders: `MKT` and `STP` with `auxPrice` (`basic_orders.html`), `GTC`. **Fractional orders cannot be
   placed via the API** (codes 10243, 10248), so IBKR buys whole shares only.
 - Account: `reqAccountSummary` tags (`NetLiquidation`, `TotalCashValue`, `AvailableFunds`...) and
-  `$LEDGER` / `$LEDGER:EUR` per currency (`account_summary.html`).
+  `$LEDGER` / `$LEDGER:EUR` per currency with `CashBalance` (`account_summary.html`).
+- Currency rate: the IDEALPRO `CASH` contract (`basic_contracts.html`, "FX Pairs"), mid of bid/ask.
+- Commissions (Germany, same page): fixed SmartRouting 0.05% min EUR 3.00; tiered 0.05% min EUR 1.25,
+  max EUR 29.00. US: fixed USD 0.005/share min USD 1.00, tiered USD 0.0035 min USD 0.35, both at most
+  1% of the trade value. Third-party exchange and clearing fees on tiered are not modelled.
 - Commissions (https://www.interactivebrokers.ie/en/pricing/commissions-stocks.php): US Fixed
   USD 0.005/share, min USD 1.00; Austria example 0.05% of trade value, min EUR 1.25 (tiered);
   FX spot 0.20 bps, min USD 2.00 (https://www.interactivebrokers.com/en/pricing/commissions-spot-currencies.php).

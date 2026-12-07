@@ -1056,7 +1056,7 @@ export class Trader {
     const trade = this.executor.trades[this.executor.trades.length - 1];
     if (trade?.symbol === id && trade.side === 'buy') trade.manual = true;
     for (const [pid, p] of this.pending) if (p.symbol === id && p.side === 'buy') this.pending.delete(pid); // decided now
-    logger.warn(`[MANUAL] opened ${id}: ${qty.toFixed(6)} @ ${price} (value ${v.toFixed(2)}, stop ${(stop * 100).toFixed(2)}%)`);
+    logger.warn(`[MANUAL] opened ${id}: ${pos.qty.toFixed(6)} @ ${price} (value ${v.toFixed(2)}, stop ${(stop * 100).toFixed(2)}%)`);
     this.#alertNewTrades();
     this.saveSoon();
     this.#emit();

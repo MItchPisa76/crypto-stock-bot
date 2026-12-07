@@ -5,7 +5,7 @@
  * States: ok | closed (market closed, nothing to fetch) | slow (no answer for a while) | down | stopped (bot off) | demo | off (not set up)
  */
 
-const NAMES = { binance: 'Binance', bybit: 'Bybit', kraken: 'Kraken', coinbase: 'Coinbase', okx: 'OKX', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca', oanda: 'OANDA' };
+const NAMES = { ibkr: 'Interactive Brokers', saxo: 'Saxo', webull: 'Webull', binance: 'Binance', bybit: 'Bybit', kraken: 'Kraken', coinbase: 'Coinbase', okx: 'OKX', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca', oanda: 'OANDA' };
 export const venueLabel = (v) => NAMES[v] || v.charAt(0).toUpperCase() + v.slice(1);
 
 /** A short plain-language reason for a raw network / exchange error (the raw text stays available as `detail`). */
