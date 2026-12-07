@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { BOLT_COLORS, RINGS, flashLevel, point, radiusFor, trendOf, zoneOf } from '../orbit.js'
+import { LIGHTNING_DEFAULTS, RINGS, flashLevel, normalizeLightning, point, radiusFor, trendOf, zoneOf } from '../orbit.js'
+import { useLocalState } from '../hooks.js'
 import { pct, priceIn, splitId } from '../format.js'
 
 // One turn every 90 seconds, the same for every position.
@@ -59,16 +60,55 @@ function useFlashes(symbols) {
 // a small lightning bolt, centered on 0,0, about 18 px tall
 const BOLT = 'M2.5,-9 L-4.5,1.2 L-0.4,1.2 L-2.5,9 L4.5,-1.4 L0.4,-1.4 Z'
 
-function Lightning({ x, y, flash, still, size = 1 }) {
-  if (!flash) return null
-  const k = flashLevel(performance.now() - flash.at, still)
+function Lightning({ x, y, flash, still, size = 1, prefs = LIGHTNING_DEFAULTS }) {
+  if (!flash || !prefs.on) return null
+  const k = flashLevel(performance.now() - flash.at, still, prefs.duration)
   if (k <= 0) return null
-  const color = BOLT_COLORS[flash.dir]
+  const color = flash.dir === 'up' ? prefs.up : prefs.down
+  const s = size * prefs.size
   return (
     <g className="orbit__flash" pointerEvents="none" style={{ opacity: k }}>
-      <circle cx={x} cy={y} r={(9 + (still ? 4 : (1 - k) * 12)) * size} fill="none" stroke={color} strokeWidth={2} />
-      <path d={BOLT} transform={`translate(${x},${y - 22 * size}) scale(${1.25 * size})`} fill={color} stroke="var(--panel)" strokeWidth={0.8} />
+      {prefs.style !== 'bolt' && <circle cx={x} cy={y} r={(9 + (still ? 4 : (1 - k) * 12)) * s} fill="none" stroke={color} strokeWidth={2} />}
+      {prefs.style !== 'ring' && <path d={BOLT} transform={`translate(${x},${y - 22 * s}) scale(${1.25 * s})`} fill={color} stroke="var(--panel)" strokeWidth={0.8} />}
     </g>
+  )
+}
+
+/** "Lightning" panel: your own colors, shape, size and duration, saved in this browser. */
+function LightningPanel({ prefs, onChange }) {
+  const set = (patch) => onChange({ ...prefs, ...patch })
+  const row = { display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }
+  return (
+    <details className="orbit__custom">
+      <summary>Lightning: {prefs.on ? 'on' : 'off'}</summary>
+      <div className="orbit__customgrid">
+        <label className="check"><input type="checkbox" checked={prefs.on} onChange={(e) => set({ on: e.target.checked })} /> Show a lightning at each refresh</label>
+        <label style={row}>Shape
+          <select value={prefs.style} onChange={(e) => set({ style: e.target.value })}>
+            <option value="both">Bolt and ring</option>
+            <option value="bolt">Bolt only</option>
+            <option value="ring">Ring only</option>
+          </select>
+        </label>
+        <label style={row}>On
+          <select value={prefs.which} onChange={(e) => set({ which: e.target.value })}>
+            <option value="all">Every asset</option>
+            <option value="open">Open positions only</option>
+          </select>
+        </label>
+        <label style={row}>Price up <input type="color" value={prefs.up} onChange={(e) => set({ up: e.target.value })} aria-label="Color when the price goes up" /></label>
+        <label style={row}>Price down <input type="color" value={prefs.down} onChange={(e) => set({ down: e.target.value })} aria-label="Color when the price goes down" /></label>
+        <label style={row}>Size
+          <input type="range" min="0.5" max="2" step="0.1" value={prefs.size} onChange={(e) => set({ size: Number(e.target.value) })} />
+          <span>{Math.round(prefs.size * 100)}%</span>
+        </label>
+        <label style={row}>Lasts
+          <input type="range" min="200" max="3000" step="100" value={prefs.duration} onChange={(e) => set({ duration: Number(e.target.value) })} />
+          <span>{(prefs.duration / 1000).toFixed(1)} s</span>
+        </label>
+        <div><button type="button" className="btn btn--small btn--quiet" onClick={() => onChange(LIGHTNING_DEFAULTS)}>Back to default</button></div>
+      </div>
+    </details>
   )
 }
 
@@ -76,6 +116,9 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const [paused, setPaused] = useState(reducedMotion)
   const t = useClock(!paused)
   const flashes = useFlashes(symbols)
+  const [savedLightning, saveLightning] = useLocalState('bot-orbit-lightning', '')
+  const lightning = normalizeLightning(savedLightning)
+  const setLightning = (v) => saveLightning(JSON.stringify(normalizeLightning(v)))
   const last = Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice]))
   const open = [...positions].sort((a, b) => (a.openedAt ?? 0) - (b.openedAt ?? 0))
   const targets = Object.fromEntries(open.map((p) => [p.symbol, radiusFor(p, last[p.symbol])]))
@@ -89,10 +132,11 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     <div className="orbit">
       <div className="orbit__bar">
         <p className="group__hint" style={{ margin: 0 }}>
-          Open positions circle the center. The closer to the outer green ring, the closer to the take-profit; the closer to the inner red ring, the closer to the stop-loss. The middle ring is the buy price. Every position uses the same rings, whatever its prices. At each refresh a lightning flashes: green if the price went up since the last refresh, red if it went down, like the Telegram alerts.
+          Open positions circle the center. The closer to the outer green ring, the closer to the take-profit; the closer to the inner red ring, the closer to the stop-loss. The middle ring is the buy price. Every position uses the same rings, whatever its prices. At each refresh a lightning flashes: by default green if the price went up since the last refresh, red if it went down, like the Telegram alerts. Change it under Lightning.
         </p>
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
+      <LightningPanel prefs={lightning} onChange={setLightning} />
       <svg viewBox="0 0 600 600" className="orbit__svg" role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
         <circle cx="300" cy="300" r={RINGS.target} className="orbit__ring orbit__ring--target" />
         <circle cx="300" cy="300" r={RINGS.buy} className="orbit__ring orbit__ring--buy" />
@@ -111,7 +155,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
             <g key={s.symbol} className="orbit__idle" onClick={() => onSelect?.(s.symbol)} style={{ cursor: 'pointer' }}>
               <title>{`${splitId(s.symbol).symbol}: no position, price ${priceIn(s.lastPrice, s.symbol)}`}</title>
               <circle cx={q.x} cy={q.y} r={s.symbol === selected ? 4.5 : 3} />
-              <Lightning x={q.x} y={q.y} flash={flashes[s.symbol]} still={paused} size={0.55} />
+              {lightning.which === 'all' && <Lightning x={q.x} y={q.y} flash={flashes[s.symbol]} still={paused} size={0.55} prefs={lightning} />}
               <text x={q.x} y={q.y + (q.y >= 300 ? 13 : -7)}>{name.slice(0, 9)}</text>
             </g>
           )
@@ -131,7 +175,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
             <g key={p.symbol} className={`orbit__planet ${tone} ${p.symbol === selected ? 'is-selected' : ''}`} onClick={() => onSelect?.(p.symbol)} style={{ cursor: 'pointer' }}>
               <title>{`${name}${p.live ? ' (real money)' : ''}: bought at ${priceIn(p.entry, p.symbol)}, now ${priceIn(now, p.symbol)}, ${zoneOf(p, now)}. Stop-loss ${p.stop ? priceIn(p.stop, p.symbol) : 'off'}, take-profit ${p.takeProfit ? priceIn(p.takeProfit, p.symbol) : 'off'}.`}</title>
               <circle cx={q.x} cy={q.y} r={p.symbol === selected ? 11 : 9} className={p.live ? 'orbit__body orbit__body--real' : 'orbit__body'} />
-              <Lightning x={q.x} y={q.y} flash={flashes[p.symbol]} still={paused} />
+              <Lightning x={q.x} y={q.y} flash={flashes[p.symbol]} still={paused} prefs={lightning} />
               <text x={q.x + (right ? 15 : -15)} y={q.y - 2} textAnchor={right ? 'start' : 'end'} className="orbit__name">{name}</text>
               <text x={q.x + (right ? 15 : -15)} y={q.y + 12} textAnchor={right ? 'start' : 'end'} className="orbit__pct">{pct(change, 2, true)}</text>
             </g>

@@ -60,9 +60,33 @@ export function trendOf(prev, now, last = null) {
   return now > prev ? 'up' : 'down'
 }
 
-/** Flash strength 1 -> 0 over FLASH_MS; without motion it stays at a steady 0.85. */
-export function flashLevel(age, still = false) {
+/** Flash strength 1 -> 0 over `duration` ms; without motion it stays at a steady 0.85. */
+export function flashLevel(age, still = false, duration = FLASH_MS) {
   if (still) return 0.85
-  if (!(age >= 0) || age >= FLASH_MS) return 0
-  return 1 - age / FLASH_MS
+  if (!(age >= 0) || age >= duration) return 0
+  return 1 - age / duration
+}
+
+// Your own lightning (Orbit tab, "Lightning" panel), kept in the browser.
+export const LIGHTNING_STYLES = ['both', 'bolt', 'ring']
+export const LIGHTNING_WHICH = ['all', 'open']
+export const LIGHTNING_DEFAULTS = { on: true, style: 'both', up: BOLT_COLORS.up, down: BOLT_COLORS.down, size: 1, duration: FLASH_MS, which: 'all' }
+const clampNum = (v, lo, hi, d) => (Number.isFinite(Number(v)) && v !== null && v !== '' ? Math.min(hi, Math.max(lo, Number(v))) : d)
+const color = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v)) ? String(v).toLowerCase() : d)
+
+/** Saved preferences (JSON text or object, possibly old or broken) -> a complete, valid set. */
+export function normalizeLightning(raw) {
+  let o = raw
+  if (typeof raw === 'string') { try { o = JSON.parse(raw) } catch { o = {} } }
+  if (!o || typeof o !== 'object') o = {}
+  const d = LIGHTNING_DEFAULTS
+  return {
+    on: typeof o.on === 'boolean' ? o.on : d.on,
+    style: LIGHTNING_STYLES.includes(o.style) ? o.style : d.style,
+    up: color(o.up, d.up),
+    down: color(o.down, d.down),
+    size: clampNum(o.size, 0.5, 2, d.size),
+    duration: Math.round(clampNum(o.duration, 200, 3000, d.duration)),
+    which: LIGHTNING_WHICH.includes(o.which) ? o.which : d.which,
+  }
 }
