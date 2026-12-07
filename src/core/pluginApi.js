@@ -7,6 +7,7 @@
  * risk limits and secret handling. beforeEntry can only refuse or shrink a buy.
  */
 import { insertByOrder } from './plugins/hooks.js';
+import { getPluginSetting } from '../settings.js';
 
 const METHODS = ['get', 'post', 'put', 'delete'];
 const ID = /^[a-z][a-z0-9-]{0,39}$/;
@@ -47,11 +48,15 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
       adds(`route ${m.toUpperCase()} /api${path}`);
     },
 
-    /** A section of the runtime settings (GET/POST /api/settings). validate(patch, current) -> new value. */
+    /**
+     * A section of the runtime settings (GET/POST /api/settings, saved with the other settings).
+     * validate(patch, current) -> new value, or throws a readable error. Returns a function giving the current value.
+     */
     setting(section, { defaults, validate, view = (v) => v }) {
-      if (!ID.test(section)) fail(`bad settings section "${section}"`);
+      if (!/^[a-z][a-zA-Z0-9]{0,39}$/.test(section)) fail(`bad settings section "${section}" (letters and digits, e.g. marketClose)`);
       registry.settings.push({ plugin: name, section, defaults, validate: fn(validate, 'setting validate'), view });
       adds(`settings ${section}`);
+      return () => getPluginSetting(section) ?? structuredClone(defaults);
     },
 
     /** A card on the Configuration tab (keys, passwords): the service format of src/secrets/catalog.js. */
@@ -66,6 +71,12 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
 
     /** A line in the Connections view: fn() -> [{ id, label, ok, detail }]. */
     connection(f) { registry.connections.push({ plugin: name, fn: fn(f, 'connection') }); adds('connection status'); },
+
+    /**
+     * Once the trader is ready: fn(trader) with a narrow handle (see src/core/traderHandle.js). fn may return
+     * a function the core calls when the bot shuts down (to clear timers).
+     */
+    onTrader(f) { registry.onTrader.push({ plugin: name, fn: fn(f, 'onTrader') }); adds('trader hook'); },
 
     /** A command line command: npm run plugin -- <name> [args]. run(args) may be async. */
     command(cmd, { description = '', run }) {

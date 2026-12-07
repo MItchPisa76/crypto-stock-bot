@@ -88,7 +88,9 @@ api.addStrategy('always-hold', {
 ```
 
 ### beforeEntry(fn, { order })
-Called before each buy (paper and backtest). Return nothing (no opinion) or
+Called before each buy, after the risk, news and calendar checks (also when you approve a buy, and again
+when the paper size is computed). `ctx` is `{ id, asset, price, time, realMoney, backtest }`. Return nothing
+(no opinion) or
 `{ allow, scale, reasons, notes }`. Any `allow: false` blocks the buy; otherwise the smallest `scale` wins.
 A hook can only refuse or shrink a buy (scale is kept between 0 and 1) and exits never pass through it.
 A hook that throws does nothing for that buy and leaves a note. Lower `order` runs first (default 100).
@@ -113,10 +115,26 @@ api.route('get', '/hello', (req, res) => res.json({ hello: 'world' }));
 ```
 
 ### setting(section, { defaults, validate, view })
-A section of the runtime settings (`GET/POST /api/settings`). `validate(patch, current)` returns the new
-value or throws a readable error.
+A section of the runtime settings: it appears in `GET /api/settings`, is changed with
+`POST /api/settings { "<section>": {...} }` and is saved with the other settings. `validate(patch, current)`
+returns the new value or throws a readable error. The section name is letters and digits (`marketClose`).
+It returns a function that gives the current value. A saved section whose plugin is off stays in the saved
+file unchanged, so turning the plugin back on brings it back.
 ```js
-api.setting('hello', { defaults: { greeting: 'hi' }, validate: (patch, cur) => ({ ...cur, greeting: String(patch.greeting ?? cur.greeting) }) });
+const current = api.setting('hello', { defaults: { greeting: 'hi' }, validate: (patch, cur) => ({ ...cur, greeting: String(patch.greeting ?? cur.greeting) }) });
+current().greeting; // 'hi'
+```
+
+### onTrader(fn)
+Called once the trader is built, with a narrow handle (`src/core/traderHandle.js`): `running()`,
+`paperPositions()` and `closePaper(id, reason)`. It never gives access to real-money positions, the live
+desk, the risk limits or the secrets. `fn` may return a function the core calls on shutdown.
+```js
+api.onTrader((trader) => {
+  const timer = setInterval(() => { if (trader.running()) { /* ... */ } }, 30_000);
+  timer.unref();
+  return () => clearInterval(timer);
+});
 ```
 
 ### configCard(service)
@@ -156,4 +174,5 @@ export default function register(api) {
 |---|---|
 | route, `GET /api/plugins` | now |
 | addVenue, addStrategy | now (they add to the existing venue and strategy lists) |
-| beforeEntry, afterExit, on/emit, setting, configCard, tab/panel, notifier, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |
+| beforeEntry, setting, onTrader | now (first used by `market-close`) |
+| afterExit, on/emit, configCard, tab/panel, notifier, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

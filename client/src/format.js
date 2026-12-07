@@ -82,6 +82,7 @@ export const REASONS = {
   liquidation: 'Liquidated',
   panic: 'Stopped by you',
   manual: 'Closed by you',
+  'market-close': 'Market close',
   'end-of-test': 'End of test',
   'no-stop': 'Stop-loss failed',
   outside: 'Sold outside the bot',

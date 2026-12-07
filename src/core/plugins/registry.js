@@ -15,12 +15,13 @@ export class PluginRegistry {
     this.notifiers = [];      // { plugin, id, notifier }
     this.connections = [];    // { plugin, fn }
     this.commands = [];       // { plugin, name, description, run }
+    this.onTrader = [];       // { plugin, fn }  fn(traderHandle) when the trader is ready; may return a stop function
   }
 
   /** Remove everything a plugin registered here (used when its register() fails half way). */
   forget(name) {
     this.plugins = this.plugins.filter(p => p.name !== name);
-    for (const k of ['beforeEntry', 'afterExit', 'routes', 'settings', 'configCards', 'tabs', 'notifiers', 'connections', 'commands']) {
+    for (const k of ['beforeEntry', 'afterExit', 'routes', 'settings', 'configCards', 'tabs', 'notifiers', 'connections', 'commands', 'onTrader']) {
       this[k] = this[k].filter(x => x.plugin !== name);
     }
   }

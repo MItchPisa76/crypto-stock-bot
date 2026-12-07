@@ -62,6 +62,29 @@ const settings = {
   calendar: { global: normalizeRules({}), assets: {} }, // calendar and event rules (all off by default)
 };
 
+// Sections added by plugins (api.setting): section -> { value, defaults, validate, view }. A saved section whose
+// plugin is not loaded is kept as it was, so switching the plugin back on restores it.
+const pluginSections = new Map();
+let savedPluginValues = {};
+
+/** Add a plugin's settings section (called at start-up for each api.setting). */
+export function registerSettingsSection(section, { defaults, validate, view = (v) => v }) {
+  if (section in settings || pluginSections.has(section)) throw new Error(`Settings section "${section}" already exists`);
+  pluginSections.set(section, { value: structuredClone(defaults), defaults, validate, view });
+  if (savedPluginValues[section] !== undefined) tryRestoreSection(section, savedPluginValues[section]);
+}
+
+/** Current value of a plugin's section (a copy). */
+export function getPluginSetting(section) {
+  const s = pluginSections.get(section);
+  return s ? structuredClone(s.value) : undefined;
+}
+
+function tryRestoreSection(section, saved) {
+  const s = pluginSections.get(section);
+  try { s.value = s.validate(saved, structuredClone(s.value)); } catch { /* stale value: keep the defaults */ }
+}
+
 // news filter values that can be changed in the dashboard
 const NEWS_LIMITS = { minScore: [-1, 1], highRiskHours: [0, 168] };
 
@@ -87,6 +110,7 @@ export function getSettings() {
     leverageCeiling: config.risk.leverageCeiling,
     behaviors: BEHAVIORS,
     riskLimits: RISK_LIMITS,
+    ...Object.fromEntries([...pluginSections].map(([k, s]) => [k, s.view(structuredClone(s.value))])),
   };
 }
 
@@ -126,6 +150,13 @@ export function getRiskOverrides() {
 }
 
 export function updateSettings(patch = {}) {
+  // plugin sections: check them all first, apply them at the end
+  const nextPlugin = [];
+  for (const [k, s] of pluginSections) {
+    if (patch[k] === undefined) continue;
+    if (patch[k] === null || typeof patch[k] !== 'object') throw new Error(`${k} must be an object`);
+    nextPlugin.push([s, s.validate(patch[k], structuredClone(s.value))]);
+  }
   if (patch.behavior !== undefined) {
     if (!BEHAVIORS.includes(patch.behavior)) {
       throw new Error(`behavior must be one of: ${BEHAVIORS.join(', ')}`);
@@ -233,12 +264,20 @@ export function updateSettings(patch = {}) {
       settings.riskOverrides[key] = n;
     }
   }
+  for (const [sec, v] of nextPlugin) sec.value = v;
   return getSettings();
 }
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events], moves: { ...settings.telegram.moves } }, daily: { ...settings.daily }, news: { ...settings.news }, calendar: copyCalendar() };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events], moves: { ...settings.telegram.moves } }, daily: { ...settings.daily }, news: { ...settings.news }, calendar: copyCalendar(), ...pluginSnapshot() };
+}
+
+/** Plugin sections to save: the loaded ones, plus saved ones whose plugin is off now (kept unchanged). */
+function pluginSnapshot() {
+  const out = structuredClone(savedPluginValues);
+  for (const [k, s] of pluginSections) out[k] = structuredClone(s.value);
+  return out;
 }
 
 /** Re-apply saved settings; anything no longer valid (e.g. a lower leverage ceiling) is clamped or dropped. */
@@ -260,6 +299,10 @@ export function restoreSettings(s = {}) {
   if (s.daily?.time) tryApply({ daily: { time: s.daily.time } });
   if (s.calendar?.global) tryApply({ calendar: { global: s.calendar.global } });
   for (const [id, r] of Object.entries(s.calendar?.assets || {})) tryApply({ calendar: { assets: { [id]: r } } });
+  // anything else is a plugin's section: applied if its plugin is loaded, otherwise kept for later
+  const core = new Set(['behavior', 'leverage', 'riskOverrides', 'refreshSeconds', 'timeframes', 'strategies', 'email', 'telegram', 'daily', 'news', 'calendar']);
+  savedPluginValues = Object.fromEntries(Object.entries(s).filter(([k, v]) => !core.has(k) && v && typeof v === 'object'));
+  for (const k of Object.keys(savedPluginValues)) if (pluginSections.has(k)) tryRestoreSection(k, savedPluginValues[k]);
   if (s.news) tryApply({ news: { filter: s.news.filter, minScore: s.news.minScore, highRiskHours: s.news.highRiskHours, ...(s.news.scorer ? { scorer: s.news.scorer } : {}) } });
 }
 

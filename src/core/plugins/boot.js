@@ -7,10 +7,16 @@ import config from '../../config.js';
 import logger from '../../logger.js';
 import { registerVenue } from '../../brokers/registry.js';
 import { registerStrategy } from '../../strategy/index.js';
+import { registerSettingsSection } from '../../settings.js';
 import { loadPlugins } from './loader.js';
 
-export function startPlugins(opts = {}) {
-  return loadPlugins({ logger, config, registerVenue, addStrategy: registerStrategy, ...opts });
+export async function startPlugins(opts = {}) {
+  const loaded = await loadPlugins({ logger, config, registerVenue, addStrategy: registerStrategy, ...opts });
+  // the plugins' settings sections join GET/POST /api/settings and the saved settings
+  for (const s of loaded.registry.settings) {
+    try { registerSettingsSection(s.section, s); } catch (err) { logger.error(`[PLUGINS] ${s.plugin}: ${err.message}`); }
+  }
+  return loaded;
 }
 
 /** The answer of GET /api/plugins: what is loaded (and what it adds), what is off and why. */

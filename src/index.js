@@ -7,8 +7,8 @@ import { startPlugins } from './core/plugins/boot.js';
 const HEARTBEAT_INTERVAL = 2 * 60 * 1000; // every 2 minutes
 
 async function main() {
-  await startPlugins(); // before the trader, so the plugins' venues are known
-  const trader = new Trader();
+  const { registry } = await startPlugins(); // before the trader, so the plugins' venues are known
+  const trader = new Trader({ plugins: registry });
   const s = getSettings();
   logger.info(
     `Starting crypto-stock-bot in [${config.mode.toUpperCase()}] mode | ` +

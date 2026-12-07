@@ -15,7 +15,7 @@ const usd = usdAbs;
 const signed = signedUsd;
 const pctOf = (v, base) => (base ? `${v >= 0 ? '+' : '-'}${Math.abs((v / base) * 100).toFixed(2)}%` : '');
 const pair = (id) => id.split(':').slice(1).join(':');
-const REASON = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit': 'take-profit', 'take-profit-run': 'take-profit, after the rise', 'trailing-stop': 'trailing stop', liquidation: 'liquidation', manual: 'closed by you', panic: 'close everything', external: 'sold outside the bot' };
+const REASON = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit': 'take-profit', 'take-profit-run': 'take-profit, after the rise', 'trailing-stop': 'trailing stop', liquidation: 'liquidation', manual: 'closed by you', 'market-close': 'before the market close', panic: 'close everything', external: 'sold outside the bot' };
 
 /**
  * Build the end-of-day summary for the day containing `now` (in `tz`).

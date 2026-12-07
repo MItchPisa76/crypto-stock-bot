@@ -57,7 +57,7 @@ if (getStore().state === 'locked' && !config.demo) logger.warn('Saved keys are l
 
 // plugins (src/plugins/*, chosen in plugins.json / .env) load before the trader, so their venues are known
 const plugins = await startPlugins();
-const trader = new Trader();
+const trader = new Trader({ plugins: plugins.registry });
 let clients = [];
 
 // each dashboard connection follows one symbol (?symbol=...), the rest of the status is shared
