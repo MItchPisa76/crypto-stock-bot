@@ -27,6 +27,7 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
   const [q, setQ] = useState('')
   const [quote, setQuote] = useState('')
   const [spotOnly, setSpotOnly] = useState(true)
+  const [availableOnly, setAvailableOnly] = useState(false) // hide assets already added and markets not trading
   const [sort, setSort] = useState('volume')
   const [activeIdx, setActiveIdx] = useState(0)
   const [selected, setSelected] = useState([])
@@ -67,13 +68,14 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
   const quotes = useMemo(() => quotesOf(rows), [rows])
   const showSpot = kind === 'crypto' && rows.some((r) => r.type === 'leveraged' || !r.active)
   const matches = useMemo(
-    () => sortRows(filterRows(rows, { q, quote, spotOnly: showSpot ? spotOnly : false }), hasVolume ? sort : 'az'),
-    [rows, q, quote, spotOnly, showSpot, sort, hasVolume],
+    () => sortRows(filterRows(rows, { q, quote, spotOnly: showSpot ? spotOnly : false }), hasVolume ? sort : 'az')
+      .filter((r) => !availableOnly || (r.active && !existing.includes(r.id))),
+    [rows, q, quote, spotOnly, showSpot, sort, hasVolume, availableOnly, existing],
   )
   const shown = matches.slice(0, SHOWN)
   const isAdded = (id) => existing.includes(id)
   const pickable = (r) => r.active && !isAdded(r.id)
-  useEffect(() => { setActiveIdx(0) }, [q, quote, spotOnly, sort])
+  useEffect(() => { setActiveIdx(0) }, [q, quote, spotOnly, sort, availableOnly])
   useEffect(() => {
     listRef.current?.querySelector(`[data-idx="${activeIdx}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [activeIdx])
@@ -184,7 +186,7 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
         {listMode && (
           <MarketPicker
             venue={venue} list={list} rows={rows} matches={matches} shown={shown} quotes={quotes} hasVolume={hasVolume}
-            q={q} setQ={setQ} quote={quote} setQuote={setQuote} showSpot={showSpot} spotOnly={spotOnly} setSpotOnly={setSpotOnly}
+            q={q} setQ={setQ} quote={quote} setQuote={setQuote} showSpot={showSpot} spotOnly={spotOnly} setSpotOnly={setSpotOnly} availableOnly={availableOnly} setAvailableOnly={setAvailableOnly}
             sort={sort} setSort={setSort} activeIdx={activeIdx} setActiveIdx={setActiveIdx} onKey={onSearchKey} listRef={listRef}
             selected={selected} toggle={toggle} isAdded={isAdded} kind={kind}
             onRetry={() => load(true)} onManual={() => { setManual(true); setError('') }}
@@ -257,7 +259,7 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
   )
 }
 
-function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q, setQ, quote, setQuote, showSpot, spotOnly, setSpotOnly, sort, setSort, activeIdx, setActiveIdx, onKey, listRef, selected, toggle, isAdded, kind, onRetry, onManual }) {
+function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q, setQ, quote, setQuote, showSpot, spotOnly, setSpotOnly, availableOnly, setAvailableOnly, sort, setSort, activeIdx, setActiveIdx, onKey, listRef, selected, toggle, isAdded, kind, onRetry, onManual }) {
   const name = venueName(venue)
   const listId = `markets-${venue}`
   if (list.venue !== venue || list.loading || (!list.data && !list.error)) {
@@ -308,6 +310,9 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
             <input type="checkbox" checked={spotOnly} onChange={(e) => setSpotOnly(e.target.checked)} /> Spot only
           </label>
         )}
+        <label className="check" title="Hides the assets you already added and markets that are not trading">
+          <input type="checkbox" checked={availableOnly} onChange={(e) => setAvailableOnly(e.target.checked)} /> Available only
+        </label>
         {hasVolume && (
           <div className="seg seg--small" role="radiogroup" aria-label="Sort">
             <button type="button" role="radio" aria-checked={sort === 'volume'} onClick={() => setSort('volume')}>Most traded</button>
