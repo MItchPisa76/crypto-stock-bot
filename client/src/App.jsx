@@ -35,6 +35,20 @@ const TABS = [
 export default function App() {
   const [selected, setSelected] = useLocalState('bot-asset', '')
   const [tab, setTab] = useLocalState('bot-tab', 'positions')
+  // the tabs sit under the chart: show the tab, then scroll to it
+  const openTab = useCallback((id) => {
+    setTab(id)
+    const go = (behavior) => {
+      const row = document.getElementById(`tab-${id}`)?.closest('.tabs')
+      if (!row) return
+      const bar = document.querySelector('.topbar')
+      const covered = bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0 // the top bar wraps to 1-3 rows
+      const top = row.getBoundingClientRect().top + window.scrollY - covered - 12
+      if (Math.abs(top - window.scrollY) > 4) window.scrollTo({ top, behavior })
+    }
+    requestAnimationFrame(() => go('smooth'))
+    setTimeout(() => go('auto'), 900) // the tab may load and move things meanwhile
+  }, [setTab])
   const [theme, setTheme] = useLocalState('bot-theme', '')
   const [restoredSeen, setRestoredSeen] = useLocalState('bot-restored-seen', 0)
   const { status, online } = useLiveStatus(selected || undefined)
@@ -131,7 +145,8 @@ export default function App() {
         onLeverage={(l) => act(`Leverage set to ${l}x`, () => api.post('/api/settings', { leverage: l }))}
         onRefresh={(s) => act(`Refreshing every ${s} seconds`, () => api.post('/api/settings', { refreshSeconds: s }))}
         onToken={() => setTokenOpen(true)}
-        onConnections={() => setTab('connections')}
+        onConnections={() => openTab('connections')}
+        onConfiguration={() => openTab('configuration')}
       />
 
       <div className="body">

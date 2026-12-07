@@ -135,7 +135,9 @@
 .chart__empty { height: 340px; display: grid; place-items: center; color: var(--ink-2); text-align: center; padding: 20px; }
 
 /* ---------- tabs and tables ---------- */
-.tabs { display: flex; gap: 22px; border-bottom: 1px solid var(--rule); }
+/* tall enough for a shortcut to bring the tab row to the top while a tab is still loading */
+.tabpanel { min-height: 100vh; }
+.tabs { display: flex; flex-wrap: wrap; column-gap: 22px; border-bottom: 1px solid var(--rule); }
 .tab { border: 0; background: transparent; padding: 8px 0 10px; font-weight: 600; color: var(--ink-2); border-bottom: 3px solid transparent; margin-bottom: -1px; }
 .tab[aria-selected='true'] { color: var(--ink); border-bottom-color: var(--ink); }
 .tabpanel { padding-top: 18px; }
