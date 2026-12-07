@@ -167,7 +167,7 @@ function PasswordForm({ mode, minPassword, onDone, onError }) {
           ? `Keys you save here are encrypted with this password (at least ${minPassword} characters) in data/secrets.enc.json. The bot asks for it once at each start and keeps it in memory only. If you forget it, the saved keys cannot be recovered: you would save them again.`
           : 'Your saved keys are encrypted. Until you unlock them, values from .env are used.'}
       </p>
-      <label className="cfg__pw">Master password
+      <label className="cfg__pw">Choose a master password
         <input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete={create ? 'new-password' : 'current-password'} />
       </label>
       {create && (
