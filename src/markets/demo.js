@@ -20,7 +20,13 @@ export function demoCryptoList(venue) {
   const markets = {};
   const tickers = {};
   const currencies = {};
-  const spot = (base, quote, active = true) => { const s = `${base}/${quote}`; markets[s] = { symbol: s, base, quote, spot: true, type: 'spot', active }; return s; };
+  const fee = USD_VENUES.has(venue) ? (venue === 'coinbase' ? 0.012 : 0.004) : 0.001;
+  const spot = (base, quote, active = true) => {
+    const s = `${base}/${quote}`;
+    const minCost = quote === 'BTC' ? 0.0001 : quote === 'EUR' ? 5 : venue === 'kraken' ? 0.5 : 5;
+    markets[s] = { symbol: s, base, quote, spot: true, type: 'spot', active, taker: fee, maker: fee * 0.6, limits: { cost: { min: minCost }, amount: { min: null } } };
+    return s;
+  };
   COINS.forEach(([base, name, price, bn], i) => {
     currencies[base] = { name };
     quotes.forEach((quote, qi) => {
@@ -29,7 +35,8 @@ export function demoCryptoList(venue) {
       const s = spot(base, quote);
       const px = quote === 'EUR' ? price * 0.93 : quote === 'BTC' ? price / 90000 : price;
       const share = [1, 0.25, 0.05, 0.08][qi];
-      tickers[s] = { symbol: s, last: px, quoteVolume: bn * 1e9 * share * (USD_VENUES.has(venue) ? 0.2 : 1) * (quote === 'EUR' ? 0.93 : quote === 'BTC' ? 1 / 90000 : 1) };
+      const chg = ((i * 37 + qi * 11) % 140) / 10 - 6; // -6 % .. +8 %, fixed per pair
+      tickers[s] = { symbol: s, last: px, percentage: chg, high: px * (1 + Math.abs(chg) / 100 + 0.01), low: px * (1 - 0.02), quoteVolume: bn * 1e9 * share * (USD_VENUES.has(venue) ? 0.2 : 1) * (quote === 'EUR' ? 0.93 : quote === 'BTC' ? 1 / 90000 : 1) };
     });
   });
   if (!USD_VENUES.has(venue)) {
@@ -54,7 +61,7 @@ const STOCKS = [
 ];
 export function demoStockList() {
   return {
-    assets: STOCKS.map(([symbol, name, exchange]) => ({ id: `alpaca:${symbol}`, symbol, base: symbol, quote: 'USD', type: 'stock', name, exchange, volume24h: null, volumeUsd: null, active: true })),
+    assets: STOCKS.map(([symbol, name, exchange], i) => ({ id: `alpaca:${symbol}`, symbol, base: symbol, quote: 'USD', type: 'stock', name, exchange, fractionable: i % 7 !== 3, volume24h: null, volumeUsd: null, active: true })),
     volume: false,
     note: 'Demo: a made-up list of US stocks.',
   };

@@ -10,8 +10,8 @@ import { demoCryptoList, demoStockList } from '../src/markets/demo.js';
 
 const mk = (symbol, extra = {}) => { const [base, quote] = symbol.split('/'); return { symbol, base, quote, spot: true, type: 'spot', active: true, ...extra }; };
 const MARKETS = {
-  'BTC/USDT': mk('BTC/USDT'),
-  'ETH/USDT': mk('ETH/USDT'),
+  'BTC/USDT': mk('BTC/USDT', { taker: 0.001, maker: 0.0008, limits: { cost: { min: 5 }, amount: { min: 0.00001 } } }),
+  'ETH/USDT': mk('ETH/USDT', { taker: 'free', limits: { cost: { min: -1 } } }),
   'ETH/EUR': mk('ETH/EUR'),
   'SOL/USDC': mk('SOL/USDC'),
   'LUNA/USDT': mk('LUNA/USDT', { active: false }),
@@ -24,8 +24,8 @@ const MARKETS = {
   'btc/usdt': mk('btc/usdt'),
 };
 const TICKERS = {
-  'BTC/USDT': { last: 90000, quoteVolume: 2e9 },
-  'ETH/USDT': { last: 3000, quoteVolume: 9e8 },
+  'BTC/USDT': { last: 90000, quoteVolume: 2e9, percentage: 2.5, high: 91000, low: 88000 },
+  'ETH/USDT': { last: 3000, quoteVolume: 9e8, percentage: 'NaN', high: -5 },
   'ETH/EUR': { last: 2800, baseVolume: 1000, last2: 0 }, // no quoteVolume: base volume x price
   'SOL/USDC': { last: 190, quoteVolume: 'lots' },          // junk: unknown
   'EUR/USDT': { last: 1.1 },
@@ -48,6 +48,16 @@ test('markets: only spot pairs, never futures, swaps or options; junk symbols dr
   assert.ok(Math.abs(by['ETH/EUR'].volumeUsd - 3.08e6) < 1, 'EUR volume converted with EUR/USDT');
   assert.equal(by['SOL/USDC'].volume24h, null);
   assert.equal(by['BTC/USDT'].volumeUsd, 2e9);
+});
+
+test('markets: price, 24h change and range, fees and minimum order; junk becomes unknown', () => {
+  const by = Object.fromEntries(cryptoRows('binance', MARKETS, TICKERS).map(r => [r.symbol, r]));
+  const b = by['BTC/USDT'];
+  assert.deepEqual([b.last, b.change24h, b.high24h, b.low24h, b.takerFee, b.makerFee, b.minCost, b.minAmount], [90000, 2.5, 91000, 88000, 0.001, 0.0008, 5, 0.00001]);
+  const e = by['ETH/USDT'];
+  assert.deepEqual([e.last, e.change24h, e.high24h, e.takerFee, e.minCost], [3000, null, null, null, null]);
+  const n = cryptoRows('binance', MARKETS, null)[0];
+  assert.equal(n.last, null, 'no tickers: no price');
 });
 
 test('markets: leveraged tokens need the rest of the name to be a coin', () => {
@@ -172,6 +182,7 @@ test('markets: disk copy is used after a restart and checked like exchange data'
     const file = path.join(dir, 'kraken.json');
     assert.ok(fs.existsSync(file));
     const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.equal(saved.v, 2);
     saved.assets.push({ id: 'kraken:<b>x</b>', symbol: '<b>x</b>' });
     fs.writeFileSync(file, JSON.stringify(saved));
     let n = 0;
@@ -179,6 +190,10 @@ test('markets: disk copy is used after a restart and checked like exchange data'
     const got = await b.list('kraken');
     assert.equal(n, 0, 'no download: the saved list is fresh');
     assert.deepEqual(got.assets.map(r => r.symbol), ['BTC/USD']);
+    fs.writeFileSync(file, JSON.stringify({ ...saved, v: 1 }));
+    const c = new MarketCatalog({ dir, now: () => 2000, loaders: { kraken: async () => { n++; return { assets: [], volume: false }; } } });
+    await c.list('kraken');
+    assert.equal(n, 1, 'a list saved by an older version is downloaded again');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -191,7 +206,7 @@ test('markets: Alpaca list = active, tradable US stocks; missing keys say so', a
     return {
       ok: true,
       json: async () => [
-        { symbol: 'AAPL', name: 'Apple Inc. Common Stock', exchange: 'NASDAQ', status: 'active', tradable: true },
+        { symbol: 'AAPL', name: 'Apple Inc. Common Stock', exchange: 'NASDAQ', status: 'active', tradable: true, fractionable: true },
         { symbol: 'BRK.B', name: 'Berkshire Hathaway', exchange: 'NYSE', status: 'active', tradable: true },
         { symbol: 'OLD', name: 'Not tradable', exchange: 'NYSE', status: 'active', tradable: false },
         { symbol: 'PINK', name: 'Over the counter', exchange: 'OTC', status: 'active', tradable: true },
@@ -203,6 +218,7 @@ test('markets: Alpaca list = active, tradable US stocks; missing keys say so', a
   const out = await alpacaLoader({ fetchFn, keys: () => ({ apiKey: 'k', secret: 's', paper: true }) })();
   assert.deepEqual(out.assets.map(r => r.id), ['alpaca:AAPL', 'alpaca:BRK.B']);
   assert.equal(out.assets[0].quote, 'USD');
+  assert.deepEqual(out.assets.map(r => [r.exchange, r.fractionable]), [['NASDAQ', true], ['NYSE', false]]);
   assert.match(seen.url, /^https:\/\/paper-api\.alpaca\.markets\/v2\/assets\?status=active&asset_class=us_equity$/);
   assert.equal(seen.headers['APCA-API-KEY-ID'], 'k');
 
@@ -216,11 +232,46 @@ test('markets: Alpaca list = active, tradable US stocks; missing keys say so', a
 test('markets: forex is a short curated list; demo lists need no network', async () => {
   const fx = await forexLoader()();
   assert.ok(fx.curated && fx.note);
-  assert.ok(fx.assets.some(r => r.id === 'oanda:EUR/USD'));
+  assert.equal(fx.assets.find(r => r.id === 'oanda:EUR/USD').name, 'Euro / US dollar');
   const demo = demoCryptoList('binance');
   assert.ok(demo.assets.length > 50);
   assert.ok(demo.assets.some(r => r.type === 'leveraged') && demo.assets.some(r => !r.active));
   assert.equal(sortRows(filterRows(demo.assets))[0].symbol, 'BTC/USDT');
   assert.ok(demoCryptoList('coinbase').assets.some(r => r.symbol === 'BTC/USD'));
   assert.ok(demoStockList().assets.some(r => r.id === 'alpaca:AAPL'));
+});
+
+test('market hours: US stocks, forex weekend, crypto always, Alpaca clock with holidays', async () => {
+  const { stockHours, forexHours, alpacaHours, CRYPTO_HOURS } = await import('../src/markets/hours.js');
+  const at = (s) => Date.parse(s);
+  // Monday 2026-12-07 15:00 UTC = 10:00 New York: open, closes 16:00 NY = 21:00 UTC
+  let h = stockHours(at('2026-12-07T15:00:00Z'));
+  assert.equal(h.open, true);
+  assert.equal(h.nextClose, at('2026-12-07T21:00:00Z'));
+  // Saturday: closed, opens Monday 9:30 NY = 14:30 UTC
+  h = stockHours(at('2026-12-12T12:00:00Z'));
+  assert.equal(h.open, false);
+  assert.equal(h.nextOpen, at('2026-12-14T14:30:00Z'));
+  // before the open on a weekday, and summer time (EDT: 9:30 NY = 13:30 UTC)
+  assert.equal(stockHours(at('2026-07-06T12:00:00Z')).nextOpen, at('2026-07-06T13:30:00Z'));
+
+  // forex: Wednesday open until Friday 17:00 NY (22:00 UTC in winter)
+  h = forexHours(at('2026-12-09T12:00:00Z'));
+  assert.equal(h.open, true);
+  assert.equal(h.nextClose, at('2026-12-11T22:00:00Z'));
+  // Saturday: closed until Sunday 17:00 NY
+  h = forexHours(at('2026-12-12T12:00:00Z'));
+  assert.equal(h.open, false);
+  assert.equal(h.nextOpen, at('2026-12-13T22:00:00Z'));
+  // Friday after the close, and Sunday after the open
+  assert.equal(forexHours(at('2026-12-11T23:00:00Z')).open, false);
+  assert.equal(forexHours(at('2026-12-13T23:00:00Z')).open, true);
+
+  assert.equal(CRYPTO_HOURS.always, true);
+
+  // a holiday: Alpaca says closed on a weekday
+  const holiday = await alpacaHours(async () => ({ isOpen: false, nextOpen: '2026-12-28T09:30:00-05:00', nextClose: '2026-12-28T16:00:00-05:00' }), at('2026-12-25T15:00:00Z'));
+  assert.deepEqual([holiday.open, holiday.nextOpen, holiday.holidays], [false, at('2026-12-28T14:30:00Z'), true]);
+  const fallback = await alpacaHours(async () => { throw new Error('keys'); }, at('2026-12-07T15:00:00Z'));
+  assert.deepEqual([fallback.open, fallback.holidays], [true, false]);
 });

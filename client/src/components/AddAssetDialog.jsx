@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Dialog } from './Controls.jsx'
-import { venueName } from '../format.js'
+import { pct, price, venueName } from '../format.js'
 import { useLocalState } from '../hooks.js'
 import { filterRows, loadMarketList, quotesOf, sortRows, volumeText } from '../marketList.js'
 
@@ -277,10 +277,12 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
   const d = list.data
   const active = shown[activeIdx]
   const thing = kind === 'stock' ? 'stocks' : kind === 'forex' ? 'pairs' : 'markets'
+  const openNow = isOpenNow(d.hours)
   return (
     <div className="markets">
       {d.stale && <p className="cfg__warning" role="note">Showing the list saved {ago(d.updatedAt)}. {d.message}</p>}
       {d.note && <p className="group__hint">{d.note}</p>}
+      <ServerInfo server={d.server} hours={d.hours} />
       <label className="field">
         <span>Search {rows.length.toLocaleString('en-US')} {thing} on {name}</span>
         <input
@@ -332,20 +334,92 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
             >
               <span className="markets__box" aria-hidden="true">{on ? '✓' : ''}</span>
               <span className="markets__name">
-                <strong>{r.symbol}</strong>
-                {(r.name || (r.base && r.base !== r.symbol)) && <small>{[r.name, kind === 'stock' ? r.exchange : r.quote && `in ${r.quote}`].filter(Boolean).join(' · ')}</small>}
+                <span className="markets__title">
+                  <strong>{r.symbol}</strong>
+                  {added ? <span className="chip">Added</span>
+                    : !r.active ? <span className="chip chip--warn">Not trading</span>
+                      : r.type === 'leveraged' ? <span className="chip chip--warn">Leveraged token</span>
+                        : d.hours && !d.hours.always && openNow !== null ? <span className={`chip ${openNow ? 'chip--gain' : ''}`}>{openNow ? 'Open' : 'Closed'}</span> : null}
+                </span>
+                {subtitle(r, kind) && <small>{subtitle(r, kind)}</small>}
+                {details(r, d.hours).length > 0 && <small className="markets__facts" title="Trading fee per buy or sell · smallest order the exchange accepts · lowest and highest price in the last 24 hours">{details(r, d.hours).join(' · ')}</small>}
               </span>
               <span className="markets__meta">
-                {added ? <span className="chip">Added</span>
-                  : !r.active ? <span className="chip chip--warn">Not trading</span>
-                    : r.type === 'leveraged' ? <span className="chip chip--warn">Leveraged token</span>
-                      : r.volume24h !== null && r.volume24h !== undefined ? <span className="markets__vol" title="Traded in the last 24 hours">{volumeText(r.volume24h, r.quote)}</span> : null}
+                {num(r.last) && (
+                  <span className="markets__price">
+                    {priceText(r.last)} {r.quote}
+                    {num(r.change24h) && <span className={r.change24h > 0 ? 'gain' : r.change24h < 0 ? 'loss' : ''}> {pct(r.change24h, 1, true)}</span>}
+                  </span>
+                )}
+                {num(r.volume24h) && <span className="markets__vol" title="Traded in the last 24 hours">24h {volumeText(r.volume24h, r.quote)}</span>}
               </span>
             </li>
           )
         })}
       </ul>
       <button type="button" className="linkbtn" onClick={onManual}>Not in the list? Type it yourself</button>
+    </div>
+  )
+}
+
+const num = (v) => typeof v === 'number' && Number.isFinite(v)
+/** Small prices (PEPE, SHIB) keep 3 significant digits instead of rounding to 0.00. */
+function priceText(v) {
+  if (Math.abs(v) > 0 && Math.abs(v) < 0.001) return Number(v.toPrecision(3)).toString()
+  return price(v)
+}
+const plain = (v) => Number(v).toLocaleString(undefined, { maximumSignificantDigits: 6 })
+const feeText = (f) => `${(f * 100).toFixed(f * 100 < 0.1 ? 3 : 2).replace(/0+$/, '').replace(/\.$/, '')}%`
+/** Second line: the name, then where it trades. */
+function subtitle(r, kind) {
+  if (kind === 'stock') return [r.name, r.exchange].filter(Boolean).join(' · ')
+  if (kind === 'forex') return r.name || ''
+  return [r.name, r.quote && `in ${r.quote}`].filter(Boolean).join(' · ')
+}
+/** Third line: the facts that matter before buying. */
+function details(r, hours) {
+  const out = []
+  if (hours) out.push(hours.always ? 'open 24/7' : r.type === 'forex' ? 'Sun 17:00–Fri 17:00 New York' : 'Mon–Fri 9:30–16:00 New York')
+  if (num(r.takerFee)) out.push(`fee ${feeText(r.takerFee)}`)
+  if (num(r.minCost)) out.push(`min order ${plain(r.minCost)} ${r.quote}`)
+  else if (num(r.minAmount)) out.push(`min order ${plain(r.minAmount)} ${r.base}`)
+  if (num(r.low24h) && num(r.high24h)) out.push(`24h ${priceText(r.low24h)}–${priceText(r.high24h)}`)
+  if (r.type === 'stock' && typeof r.fractionable === 'boolean') out.push(r.fractionable ? 'fractional shares' : 'whole shares only')
+  return out
+}
+/** Open right now? Worked out again from the next open / close, since the list can be a few minutes old. */
+function isOpenNow(h, now = Date.now()) {
+  if (!h) return null
+  if (h.always) return true
+  if (h.open) return !h.nextClose || now < h.nextClose
+  return !!h.nextOpen && now >= h.nextOpen
+}
+const when = (ts) => new Date(ts).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+
+/** Where the prices come from and when the market is open. */
+function ServerInfo({ server, hours }) {
+  if (!server && !hours) return null
+  const open = isOpenNow(hours)
+  const st = server?.status
+  const conn = st && { ok: 'connected', demo: 'running', closed: 'connected, market closed', slow: 'no answer lately', down: 'not connected', stopped: 'bot stopped', off: 'not set up' }[st.state]
+  return (
+    <div className="markets__server">
+      {server && (
+        <p>
+          <span className={`dot ${st ? (st.state === 'down' ? 'dot--off' : st.state === 'slow' ? 'dot--warn' : 'dot--on') : ''}`} aria-hidden="true" />{' '}
+          <strong>Server: {server.name}</strong> · {server.how}
+          {conn && <> · {conn}{st.lastAt && st.state !== 'down' ? `, last price ${new Date(st.lastAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}</>}
+          {st?.error && <span className="loss"> ({st.error})</span>}
+        </p>
+      )}
+      {hours && (
+        <p>
+          <strong className={open ? 'gain' : open === false ? 'loss' : ''}>{hours.always ? 'Open 24/7' : open ? 'Open now' : 'Closed now'}</strong>
+          {!hours.always && open && hours.nextClose && ` · closes ${when(hours.nextClose)} your time`}
+          {!hours.always && !open && hours.nextOpen && ` · opens ${when(hours.nextOpen)} your time`}
+          {!hours.always && <> · {hours.hours}{hours.holidays ? '' : ', holidays not included'}</>}
+        </p>
+      )}
     </div>
   )
 }
