@@ -326,10 +326,15 @@ Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / C
 - `npm run calendars:check` → Compare the holiday rules with the reference data and list the coming holidays
 - `npm run build` → Build the React dashboard for production
 
+## Plugins
+Extra features are being moved into plugins (`src/plugins/<name>/`) that you can switch off: in `plugins.json` in the bot folder (`{ "news": false }`, not in git) or with `PLUGINS_DISABLED=news,ibkr` in `.env`. A missing or broken plugin is skipped with one line in the log; the bot still starts. `GET /api/plugins` lists what is loaded. How to write one: [docs/plugins.md](docs/plugins.md).
+
 ## Structure
 ```
 src/
 ├── server.js             ← Express + SSE + bot control
+├── core/                 ← plugin loader, plugin API, event bus
+├── plugins/              ← one folder per plugin (see docs/plugins.md)
 ├── index.js              ← Pure terminal bot
 ├── config.js
 ├── logger.js

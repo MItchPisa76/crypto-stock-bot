@@ -1,5 +1,20 @@
 # crypto-stock-bot
 
+## HOW WE WRITE CODE IN THIS PROJECT (read first, applies to everything, now and later)
+These rules come before any task. If a task conflicts with them, say so in your plan instead of breaking them.
+
+1. A human must be able to edit this project. Small files, one clear job each, plain names, short comments that say why, no clever tricks, no hidden global state. When in doubt, choose the simpler and more explicit code. Someone new should find where to change something in a few minutes.
+2. Everything must keep working as in the previous version. Same behaviour, same API responses, same settings and .env names, same saved files. A change that alters behaviour must be requested explicitly and written in the plan.
+3. Tests come with each new sub-version, and I decide when we bump it. Do not bump the version number, and do not write the batch of new tests for a release, until I say "bump to the next sub-version". Until then, work in small commits and keep the existing tests passing (run them before each commit). When I do say it, add or update tests for everything that changed since the last sub-version, run the whole suite, bump the version in package.json and client/package.json together, and update the docs. Never weaken, skip or delete a test to make it pass. Tests need no network and no real keys.
+4. The base is small. The core only does the essential work: assets and feeds, strategy runner, paper executor, risk manager, settings and state, server shell, plugin loader, logging, config and the secrets store.
+5. Every extra feature is a plugin, so the user can add or remove features. A plugin lives in its own directory under src/plugins/<name>/ with plugin.json, index.js, its own code and its own tests. The core never imports from a plugin directly; it only loads what plugins.json enables. If a plugin is removed or disabled, the bot still runs and the feature is simply absent.
+6. Every server is a plugin too: each exchange, broker and data source (Binance, Kraken, Alpaca, OANDA, IBKR, Saxo, Webull, and any new one) registers through the same venue interface.
+7. Safety stays in the core. Live-order caps, the exchange stop after each buy, risk limits and secret handling are never optional, and a plugin may add a veto but never remove or loosen one. Live trading is never enabled by default.
+8. Keep the docs true. When behaviour, settings or structure change, update README.md, CLAUDE.md and docs/plugins.md in the same commit, and keep CLAUDE.md short and readable (a map, not a history).
+9. Work in small steps: one change per commit, existing tests green before each commit, and a short plan first for anything big. Open the pull request, and wait for me before bumping the version.
+
+If you think a rule should change, say so and ask; do not quietly work around it.
+
 Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), stocks (Alpaca, Interactive Brokers, Saxo, Webull) and OANDA forex, with a React dashboard. Long-only. Paper by default; real money only with `LIVE_TRADING=true`, live keys, the platform switch (Configuration tab) and the asset switch (`src/live/*`).
 
 ## Commands
@@ -7,12 +22,13 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), stocks (Alpaca, 
 - `npm run dev` – backend auto-restart + Vite hot reload (http://localhost:5173)
 - `npm run stop` – stops the running bot (also one in the background after /reset) via `data/bot.pid` (`src/pidFile.js`; busy port at start = plain message, nothing started)
 - `npm run demo` – synthetic market data, no keys or network
-- `npm test` – `node --test test/*.test.js` (keep green; version in root and `client/package.json` must match)
+- `npm test` – the tests in `test/` and `src/plugins/*/test/` (keep green; version in root and `client/package.json` must match). `test/refactor_*.test.js` compare with snapshots in `test/fixtures/refactor/` (rewrite only with `UPDATE_SNAPSHOTS=1` when a change in output was asked for)
 - `npm run backtest` / `npm run walkforward` / `npm run compare` – see README
 - `npm run calendars:check` – holiday rules vs reference data (+ Alpaca calendar with keys); lists the coming holidays
 - `npm run build` – build the dashboard into `client/dist`
 
 ## Layout
+- `src/core/` – plugin loader (`plugins/loader.js`: finds `src/plugins/*/plugin.json`, on/off from `enabledByDefault` < `plugins.json` (not in git) < `PLUGINS_DISABLED`/`PLUGINS_ENABLED`), `pluginApi.js` (the `register(api)` object), `plugins/hooks.js` (beforeEntry: block wins, smallest scale), `bus.js` (events), `plugins/boot.js` (server and bot load plugins before the trader; `GET /api/plugins`, plugin routes). See `docs/plugins.md`. Features still move into `src/plugins/` step by step
 - `src/trader.js` – orchestrates assets (id = `venue:SYMBOL`): feed -> strategy -> behavior (auto/approve/signals) -> risk -> executor; live ticks, add/remove assets
 - `src/assets.js`, `src/fees.js`, `src/assetStore.js` – asset parsing, per-asset params, fee resolution, saved asset list (`data/assets.json`)
 - `src/stateStore.js` – saves/restores the paper account, risk state, settings and running flag (`data/state.json`, not in demo)
@@ -39,4 +55,4 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), stocks (Alpaca, 
 - Never commit `.env`, API keys or tokens. Live-order code exists only in `src/live/*` and the broker classes in `src/brokers/*`; don't extend it, loosen its limits or enable it by default without an explicit request.
 - Dashboard copy is plain language, sentence case. UI changes: rebuild and check in a browser (Playwright is available).
 - Commits end with the `Co-Authored-By` line; open PRs against `main`.
-- When a change is finished and tests pass: push, open a PR against main and merge it.
+- When a change is finished and tests pass: push and open a PR against main, then wait for the user (no merge, no version bump until asked).

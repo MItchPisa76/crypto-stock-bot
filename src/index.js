@@ -2,10 +2,12 @@ import config from './config.js';
 import logger from './logger.js';
 import { getSettings } from './settings.js';
 import Trader from './trader.js';
+import { startPlugins } from './core/plugins/boot.js';
 
 const HEARTBEAT_INTERVAL = 2 * 60 * 1000; // every 2 minutes
 
 async function main() {
+  await startPlugins(); // before the trader, so the plugins' venues are known
   const trader = new Trader();
   const s = getSettings();
   logger.info(

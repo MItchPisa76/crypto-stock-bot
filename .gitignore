@@ -11,3 +11,5 @@ dist/
 coverage/
 .idea/
 .vscode/
+# your plugin choices (see docs/plugins.md)
+plugins.json
