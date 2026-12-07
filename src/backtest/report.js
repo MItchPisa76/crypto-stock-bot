@@ -5,7 +5,7 @@ const date = (ts) => new Date(ts).toISOString().slice(0, 10);
 export function printMetrics(m, title = 'RESULTS') {
   const rows = [
     ['Period', `${f2(m.years, 2)} years, ${m.candles} candles`],
-    ['Start -> final equity', `$${f2(m.startingEquity)} -> $${f2(m.finalEquity)}`],
+    ['Start -> final equity', `${f2(m.startingEquity)} $ -> ${f2(m.finalEquity)} $`],
     ['Total return', pct(m.totalReturnPct)],
     ['Buy & hold', pct(m.buyHoldReturnPct)],
     ['CAGR', pct(m.cagrPct)],
@@ -13,7 +13,7 @@ export function printMetrics(m, title = 'RESULTS') {
     ['Sharpe / Sortino / Calmar', `${f2(m.sharpe)} / ${f2(m.sortino)} / ${f2(m.calmar)}`],
     ['Trades', `${m.trades}   win rate ${pct(m.winRatePct, 1)}   time in market ${pct(m.exposurePct, 1)}`],
     ['Profit factor', f2(m.profitFactor)],
-    ['Avg trade / win / loss', `$${f2(m.avgTrade)} / $${f2(m.avgWin)} / $${f2(m.avgLoss)}   (avg ${pct(m.avgTradePct)})`],
+    ['Avg trade / win / loss', `${f2(m.avgTrade)} $ / ${f2(m.avgWin)} $ / ${f2(m.avgLoss)} $   (avg ${pct(m.avgTradePct)})`],
     ['Exits', Object.entries(m.exitReasons).map(([k, v]) => `${k}:${v}`).join('  ') || '-'],
   ];
   console.log(`\n========== ${title} ==========`);

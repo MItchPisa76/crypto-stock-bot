@@ -48,7 +48,7 @@ test('manual open: refuses without a price, while halted, over the cash, with ba
   assert.match(t.manualPreview(AAPL).reason, /No price yet/);
   assert.throws(() => t.openPosition(AAPL, { value: 100 }), /No price yet/);
   assert.throws(() => t.openPosition(BTC, { value: 0 }), /above \$0/);
-  assert.throws(() => t.openPosition(BTC, { value: 50_000 }), /Not enough cash: at most \$/);
+  assert.throws(() => t.openPosition(BTC, { value: 50_000 }), /Not enough cash: at most [\d.,]+ \$/);
   assert.throws(() => t.openPosition(BTC, { value: 100, stopLossPct: 0.9 }), /Stop-loss must be between 0 and 50%/);
   assert.throws(() => t.openPosition('kraken:XYZ/USD', { value: 100 }), /Unknown asset/);
   t.risk.halt('manual', 'test');

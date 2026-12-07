@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { dateTime, money, pct, signedMoney, splitId, venueName } from '../format.js'
+import { currencySign, dateTime, money, pct, signedUsd, splitId, usd, venueName } from '../format.js'
 import { Dialog } from './Controls.jsx'
 
 const BEHAVIOR_CHOICES = [
@@ -24,7 +24,7 @@ function feeText(asset) {
     ? `${pct(fee * 100, 3)} per buy and per sell (${FEE_SOURCES[asset.feeSource] || asset.feeSource})`
     : 'No commission'
   if (!sell || !(sell.secPct > 0 || sell.tafPerShare > 0)) return base
-  return `${base}. Sells also pay the SEC fee of ${pct(sell.secPct * 100, 5)} and the FINRA fee of $${sell.tafPerShare} per share (at most $${sell.tafMax}), each rounded up to the cent.`
+  return `${base}. Sells also pay the SEC fee of ${pct(sell.secPct * 100, 5)} and the FINRA fee of ${sell.tafPerShare} $ per share (at most ${sell.tafMax} $), each rounded up to the cent.`
 }
 
 const RISK_ROWS = [
@@ -96,10 +96,10 @@ function RealMoney({ status, symbol, onLive }) {
       )}
       {!live.on && live.blocked && <p className="group__hint" style={{ margin: 0 }}>{live.blocked}</p>}
       <ul>
-        <li>Each buy spends at most {money(live.maxOrder, 0)} {quote}, even if the risk settings would size it larger.</li>
+        <li>Each buy spends at most {money(live.maxOrder, 0)} {currencySign(quote)}, even if the risk settings would size it larger.</li>
         <li>Right after a buy, a stop-loss order is placed on the exchange, so it works even when the bot is off. If it cannot be placed, the bot sells again.</li>
         <li>The take-profit and the trailing stop only work while the bot runs.</li>
-        <li>At most {live.maxPositions} real {live.maxPositions === 1 ? 'position' : 'positions'} at once. New real buys stop for the day after {money(live.maxDailyLoss, 0)} of losses (today: {signedMoney(live.todayRealized || 0)}).</li>
+        <li>At most {live.maxPositions} real {live.maxPositions === 1 ? 'position' : 'positions'} at once. New real buys stop for the day after {usd(live.maxDailyLoss, 0)} of losses (today: {signedUsd(live.todayRealized || 0)}).</li>
         <li>No leverage: real trades always use your own money only.</li>
       </ul>
       {error && <p className="form-error" role="alert" style={{ margin: 0 }}>Last real order failed: {error.message}</p>}
@@ -130,7 +130,7 @@ function RealMoney({ status, symbol, onLive }) {
           {live.sandbox
             ? 'The bot will send real orders to the exchange test account. No real money moves.'
             : 'The bot will place real orders with your money on the exchange. Losses are real and cannot be undone.'}
-          {' '}Each buy spends at most {money(live.maxOrder, 0)} {quote}{status.behavior === 'auto' ? ', and the bot trades automatically.' : status.behavior === 'approve' ? ', and every buy and sell still waits for your approval.' : ', but the bot only shows alerts until you change how it acts.'}
+          {' '}Each buy spends at most {money(live.maxOrder, 0)} {currencySign(quote)}{status.behavior === 'auto' ? ', and the bot trades automatically.' : status.behavior === 'approve' ? ', and every buy and sell still waits for your approval.' : ', but the bot only shows alerts until you change how it acts.'}
         </p>
         <label className="field" style={{ display: 'grid', gap: 6 }}>
           <span>Type {symbol} to confirm</span>
@@ -172,7 +172,7 @@ function NextBuy({ sizing }) {
   const stop = `${pct(sizing.stopPct * 100, 1)} below the buy price${sizing.stopSource === 'atr' ? ', set from the recent price swings' : ''}`
   return (
     <p className="sizing" role="note">
-      A buy of {sym} now would be about ${money(sizing.value, 0)} ({pct(sizing.valuePct * 100, 0)} of the account{sizing.leverage > 1 ? `, at ${sizing.leverage}x` : ''}), with the stop {stop}.{' '}
+      A buy of {sym} now would be about {usd(sizing.value, 0)} ({pct(sizing.valuePct * 100, 0)} of the account{sizing.leverage > 1 ? `, at ${sizing.leverage}x` : ''}), with the stop {stop}.{' '}
       {why
         ? <>If the stop is hit you lose about <strong>{pct(sizing.riskPct * 100, 2)}</strong> of the account including fees, less than the {pct(sizing.intendedRiskPct * 100, 2)} risk per trade, because {why}.</>
         : <>If the stop is hit you lose about <strong>{pct(sizing.riskPct * 100, 2)}</strong> of the account, fees and slippage included.</>}

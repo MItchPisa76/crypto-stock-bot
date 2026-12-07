@@ -67,13 +67,13 @@ test('summary text: day change from the last value before midnight, today\'s tra
   assert.equal(day, '2026-12-06');
   assert.ok(title.startsWith('[Bot demo] Daily summary Dec 6: '), title);
   assert.ok(text.startsWith('Daily summary for Sun, Dec 6, 2026 (Europe/Rome)'), text);
-  assert.ok(text.includes(', from $10,000.00'), text); // start of the day = last value before midnight
+  assert.ok(text.includes(', from 10,000.00 $'), text); // start of the day = last value before midnight
   assert.ok(text.includes('Trades today: 5 (3 buys, 2 sells)'), text); // yesterday's sell not counted
   assert.ok(text.includes('Closed: 2, won 1, lost 1.'), text);
-  assert.match(text, /Best: BTC\/USDT \+\$[\d.,]+ \(take-profit\)\. Worst: SOL\/USD -\$[\d.,]+ \(stop-loss\)/);
-  assert.ok(text.includes('Open positions (1), cash $'), text);
-  assert.match(text, /- BTC\/USDT: bought at 200\.\d\d, now 210\.00, \+\$[\d.]+ \(\+4\.\d\d%\), stop /);
-  assert.ok(text.includes("Today's range: low $9,950.00"), text);
+  assert.match(text, /Best: BTC\/USDT \+[\d.,]+ \$ \(take-profit\)\. Worst: SOL\/USD -[\d.,]+ \$ \(stop-loss\)/);
+  assert.ok(text.includes('Open positions (1), cash '), text);
+  assert.match(text, /- BTC\/USDT: bought at 200\.\d\d \$, now 210\.00 \$, \+[\d.]+ \$ \(\+4\.\d\d%\), stop [\d.]+ \$/);
+  assert.ok(text.includes("Today's range: low 9,950.00 $"), text);
   assert.ok(text.includes('\n\nBot: stopped, '), text);
 });
 

@@ -46,8 +46,8 @@ test('/list and /info show positions; a position can be named by coin, pair or i
   const { t } = setup();
   const list = await handleCommand('/list', t);
   assert.match(list, /Open positions \(2\)/);
-  assert.match(list, /BTC\/USDT \(binance\): \+\$19\.90 \(\+9\.95%\), bought at 100\.05, now 110\.00/);
-  assert.match(list, /ETH\/USDT .*-\$20\.10/);
+  assert.match(list, /BTC\/USDT \(binance\): \+19\.90 \$ \(\+9\.95%\), bought at 100\.05 \$, now 110\.00 \$/);
+  assert.match(list, /ETH\/USDT .*-20\.10 \$/);
   assert.match(list, /Account value/);
   assert.match(list, /\/info_btc/);
   assert.match(list, /Also watching \(1\):\n- AAPL \(alpaca\): no price yet, signal hold  \/info_aapl/);
@@ -63,7 +63,7 @@ test('/list and /info show positions; a position can be named by coin, pair or i
 test('/stop closes one position; /stop-all needs /confirm, then closes everything and halts', async () => {
   const { t } = setup();
   const ctx = {};
-  assert.match(await handleCommand('/stop BTC', t, ctx), /Closed BTC\/USDT at 109\.95: \+\$19\.37 after fees/);
+  assert.match(await handleCommand('/stop BTC', t, ctx), /Closed BTC\/USDT at 109\.95 \$: \+19\.37 \$ after fees/);
   assert.equal(t.executor.getPosition(BTC), null);
   assert.ok(t.executor.getPosition(ETH));
   assert.match(await handleCommand('/stop BTC', t, ctx), /No open position/);
@@ -152,10 +152,10 @@ test('/list shows every asset even with no positions; /info works without a posi
   assert.match(list, /^No open positions\.\n\nWatching \(3\):/);
   assert.match(list, /- BTC\/USDT \(binance\): no price yet, signal hold  \/info_binance_btc_usdt/);
   assert.match(list, /- BTC\/USD \(coinbase\): .*\/info_coinbase_btc_usd/);
-  assert.match(list, /- AAPL \(alpaca\): 231\.50, signal buy  \/info_aapl/);
+  assert.match(list, /- AAPL \(alpaca\): 231\.50 \$, signal buy  \/info_aapl/);
   assert.match(await handleCommand('/info_coinbase_btc_usd', t), /^BTC\/USD on coinbase \(paper\): no open position/);
   assert.match(await handleCommand('/info BTC', t), /matches 2 assets; tap one:\n- \/info_binance_btc_usdt binance:BTC\/USDT/);
-  assert.match(await handleCommand('/info aapl', t), /AAPL on alpaca \(paper\): no open position\nPrice 231\.50, last signal buy/);
+  assert.match(await handleCommand('/info aapl', t), /AAPL on alpaca \(paper\): no open position\nPrice 231\.50 \$, last signal buy/);
   assert.match(await handleCommand('/stop', t), /No open positions to close/);
 
   t.executor.open(BTC, 100, { qty: 1, stopLossPct: 0.05 });
