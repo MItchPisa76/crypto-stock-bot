@@ -975,12 +975,14 @@ export class Trader {
    * What a manual buy of `id` would start from (the form's defaults): the price, the size the bot would
    * pick, the cash, and the asset's stop-loss, take-profit and trailing stop. Paper only.
    */
-  manualPreview(id) {
+  manualPreview(id, { leverage: wanted } = {}) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
     const params = getAssetParams(st.asset);
     const price = st.lastPrice;
-    const leverage = st.asset.type === 'stock' ? 1 : getSettings().leverage;
+    const canLeverage = st.asset.type !== 'stock';
+    const ceiling = canLeverage ? getSettings().leverageCeiling : 1;
+    const leverage = canLeverage ? this.#manualLeverage(wanted ?? getSettings().leverage, ceiling) : 1;
     const check = this.#manualCheck(id, params);
     const suggested = price > 0 && check.ok ? this.sizing(id, price, params) : null;
     const feePct = params.risk.feePct;
@@ -988,6 +990,10 @@ export class Trader {
       symbol: id,
       price: price > 0 ? price : null,
       leverage,
+      leverageCeiling: ceiling,
+      canLeverage,
+      // isolated margin, as the paper executor: the price at which the margin is gone (null at 1x)
+      liquidationPrice: price > 0 && leverage > 1 ? price * (1 - 1 / leverage + 0.005) : null,
       feePct,
       cash: this.executor.cash,
       equity: this.executor.getEquity(),
@@ -999,6 +1005,13 @@ export class Trader {
       ok: check.ok,
       reason: check.ok ? null : check.reason,
     };
+  }
+
+  /** Leverage for a manual buy: a number from 1 to the ceiling (MAX_LEVERAGE_CEILING), else a readable error. */
+  #manualLeverage(v, ceiling) {
+    const n = Number(v);
+    if (!Number.isFinite(n) || n < 1 || n > ceiling) throw new Error(`Leverage must be between 1x and ${ceiling}x`);
+    return Math.round(n * 100) / 100;
   }
 
   /** Why a manual buy is not possible right now, if it is not. */
@@ -1014,10 +1027,11 @@ export class Trader {
 
   /**
    * Open a paper position by hand (dashboard form) at the latest price.
-   * @param value  position value in dollars (before leverage margin and fees)
+   * @param value     position value in dollars (before leverage margin and fees)
+   * @param leverage  1 to MAX_LEVERAGE_CEILING (default: the dashboard's leverage); stocks 1 only
    * Stops, target and the strategy's sell signal then manage it like any other position.
    */
-  openPosition(id, { value, stopLossPct, takeProfitPct = 0, trailingStopPct = 0 } = {}) {
+  openPosition(id, { value, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, leverage } = {}) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
     const params = getAssetParams(st.asset);
@@ -1033,7 +1047,8 @@ export class Trader {
     const trail = num(trailingStopPct, 'Trailing stop', 0.5);
     const v = Number(value);
     if (!(v > 0)) throw new Error('Enter an amount above $0');
-    const preview = this.manualPreview(id);
+    if (st.asset.type === 'stock' && leverage !== undefined && Number(leverage) !== 1) throw new Error('Stocks trade without leverage (1x)');
+    const preview = this.manualPreview(id, { leverage });
     if (v > preview.maxValue * 1.0001) throw new Error(`Not enough cash: at most ${usd(preview.maxValue)} at ${preview.leverage}x`);
     const price = st.lastPrice;
     const { extras, error } = this.#paperExtras(st.asset, params);
@@ -1056,7 +1071,7 @@ export class Trader {
     const trade = this.executor.trades[this.executor.trades.length - 1];
     if (trade?.symbol === id && trade.side === 'buy') trade.manual = true;
     for (const [pid, p] of this.pending) if (p.symbol === id && p.side === 'buy') this.pending.delete(pid); // decided now
-    logger.warn(`[MANUAL] opened ${id}: ${pos.qty.toFixed(6)} @ ${price} (value ${v.toFixed(2)}, stop ${(stop * 100).toFixed(2)}%)`);
+    logger.warn(`[MANUAL] opened ${id}: ${pos.qty.toFixed(6)} @ ${price} (value ${v.toFixed(2)}, ${preview.leverage}x, stop ${(stop * 100).toFixed(2)}%)`);
     this.#alertNewTrades();
     this.saveSoon();
     this.#emit();
