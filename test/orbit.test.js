@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { RINGS, radiusFor, zoneOf, bounds, point } from '../client/src/orbit.js';
+
+const pos = { entry: 100, stop: 98, takeProfit: 104 };
+
+test('orbit: every position uses the same rings (stop, buy, take-profit)', () => {
+  assert.equal(radiusFor(pos, 100), RINGS.buy);
+  assert.equal(radiusFor(pos, 98), RINGS.stop);
+  assert.equal(radiusFor(pos, 104), RINGS.target);
+  assert.equal(radiusFor(pos, 102), (RINGS.buy + RINGS.target) / 2, 'halfway to the take-profit');
+  assert.equal(radiusFor(pos, 99), (RINGS.buy + RINGS.stop) / 2);
+  // a very different trade, same relative place, same radius
+  assert.equal(radiusFor({ entry: 50000, stop: 45000, takeProfit: 70000 }, 60000), radiusFor(pos, 102));
+  assert.equal(radiusFor(pos, 200), RINGS.max, 'past the take-profit: clamped outside the outer ring');
+  assert.equal(radiusFor(pos, 1), RINGS.min);
+  assert.equal(radiusFor(pos, null), RINGS.buy);
+});
+
+test('orbit: missing stop or take-profit is mirrored around the buy price', () => {
+  assert.deepEqual(bounds({ entry: 100, stop: 95, takeProfit: null }), { stop: 95, target: 105, hasStop: true, hasTarget: false });
+  assert.deepEqual(bounds({ entry: 100, stop: null, takeProfit: 110 }), { stop: 90, target: 110, hasStop: false, hasTarget: true });
+  assert.deepEqual(bounds({ entry: 100 }), { stop: 98, target: 102, hasStop: false, hasTarget: false });
+});
+
+test('orbit: words and points', () => {
+  assert.equal(zoneOf(pos, 103), '75% of the way to the take-profit');
+  assert.equal(zoneOf(pos, 99), '50% of the way to the stop-loss');
+  assert.equal(zoneOf(pos, 105), 'past the take-profit');
+  assert.equal(zoneOf(pos, 97), 'at the stop-loss');
+  const top = point(100, 0);
+  assert.ok(Math.abs(top.x - 300) < 1e-9 && Math.abs(top.y - 200) < 1e-9);
+  const right = point(100, 0.25);
+  assert.ok(Math.abs(right.x - 400) < 1e-9 && Math.abs(right.y - 300) < 1e-9);
+});

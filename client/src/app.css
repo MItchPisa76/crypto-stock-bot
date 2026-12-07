@@ -431,3 +431,27 @@ dialog.dialog--wide { max-width: 580px; width: min(580px, calc(100vw - 24px)); }
 .verdict--none { color: var(--ink-2); }
 td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .ftable td:first-child { white-space: normal; min-width: 180px; max-width: 300px; }
+
+/* Orbit view */
+.orbit__bar { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+.orbit__svg { display: block; width: 100%; max-width: 620px; margin: 0 auto; overflow: visible; }
+.orbit__ring { fill: none; stroke: var(--grid-major); stroke-width: 1.2; }
+.orbit__ring--target { stroke: var(--gain); stroke-dasharray: 2 5; }
+.orbit__ring--stop { stroke: var(--loss); stroke-dasharray: 2 5; }
+.orbit__ringlabel { font-size: 11px; fill: var(--ink-3); text-anchor: middle; }
+.orbit__ringlabel--target { fill: var(--gain); }
+.orbit__ringlabel--stop { fill: var(--loss); }
+.orbit__core { fill: var(--panel-2); stroke: var(--rule); }
+.orbit__corelabel { font-size: 12px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
+.orbit__corelabel--small { font-size: 10px; font-weight: 400; fill: var(--ink-2); }
+.orbit__idle circle { fill: var(--ink-3); }
+.orbit__idle text { font-size: 9px; fill: var(--ink-2); text-anchor: middle; }
+.orbit__body { fill: var(--ink-3); stroke: var(--panel); stroke-width: 2; }
+.orbit__planet--gain .orbit__body { fill: var(--gain); }
+.orbit__planet--loss .orbit__body { fill: var(--loss); }
+.orbit__body--real { stroke: var(--warn); stroke-width: 3; }
+.orbit__planet.is-selected .orbit__body { stroke: var(--ink); stroke-width: 2.5; }
+.orbit__name { font-size: 12px; font-weight: 600; fill: var(--ink); }
+.orbit__pct { font-size: 11px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
+.orbit__planet--gain .orbit__pct { fill: var(--gain); }
+.orbit__planet--loss .orbit__pct { fill: var(--loss); }

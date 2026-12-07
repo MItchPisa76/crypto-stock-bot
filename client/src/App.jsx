@@ -18,6 +18,7 @@ import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
 import { CalendarPanel, TodayStrip, calendarText } from './components/Calendar.jsx'
 import Configuration from './components/Configuration.jsx'
+import OrbitView from './components/Orbit.jsx'
 
 // Injected by Vite from the root package.json at build time.
 const UI_VERSION = __APP_VERSION__
@@ -27,6 +28,7 @@ const NEXT_THEME = { light: 'warm', warm: 'dark', dark: 'light' }
 
 const TABS = [
   { id: 'positions', label: 'Positions' },
+  { id: 'orbit', label: 'Orbit' },
   { id: 'account', label: 'Account value' },
   { id: 'trades', label: 'Trades' },
   { id: 'settings', label: 'Settings' },
@@ -246,6 +248,7 @@ export default function App() {
                   onClose={(p) => act(`Closed ${splitId(p.symbol).symbol}`, () => api.post('/api/close', { symbol: p.symbol }))}
                 />
               )}
+              {tab === 'orbit' && <OrbitView positions={status.positions || []} symbols={status.symbols || []} selected={symbol} onSelect={setSelected} />}
               {tab === 'trades' && <TradesTable trades={trades} onlyThis={false} symbolKey={symbol} />}
               {tab === 'settings' && (
                 <SettingsPanel
