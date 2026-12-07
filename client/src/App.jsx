@@ -22,6 +22,9 @@ import Configuration from './components/Configuration.jsx'
 // Injected by Vite from the root package.json at build time.
 const UI_VERSION = __APP_VERSION__
 
+// the theme button cycles light -> warm -> dark
+const NEXT_THEME = { light: 'warm', warm: 'dark', dark: 'light' }
+
 const TABS = [
   { id: 'positions', label: 'Positions' },
   { id: 'account', label: 'Account value' },
@@ -140,7 +143,7 @@ export default function App() {
         config={config}
         theme={document.documentElement.getAttribute('data-theme')}
         busy={busy}
-        onTheme={() => setTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark')}
+        onTheme={() => setTheme(NEXT_THEME[document.documentElement.getAttribute('data-theme')] || 'warm')}
         onStart={() => act('Bot started', () => api.post('/api/start'))}
         onStop={() => act('Bot stopped', () => api.post('/api/stop'))}
         onPanic={() => act('All positions closed. Trading is halted.', () => api.post('/api/panic'))}
