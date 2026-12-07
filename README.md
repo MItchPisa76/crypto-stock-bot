@@ -138,6 +138,19 @@ Once connected, you can also control the bot from the same chat (the commands ap
 
 A position can be named by its coin or stock (`BTC`), its pair (`BTC/USDT`) or its full id (`binance:BTC/USDT`); if a name fits several, the bot lists them. Plain text in your private chat with the bot gets a pointer to `/help`. Only the connected chat is obeyed (commands from any other chat are ignored and logged), and commands sent while the bot was off are not replayed. In a group, anyone in the group can send commands. `TELEGRAM_COMMANDS=false` turns them off. Commands read messages with long polling, so no other program (or webhook) may use the same bot token.
 
+#### Profit alerts with a Close button
+Once connected, the bot also messages you when a position crosses a profit line, with a button under the message that closes it (Settings → Telegram alerts → *Profit alerts with a Close button*, on by default). Three choices:
+
+| Alert when | Red message | Green message | Button |
+|---|---|---|---|
+| Losing or winning (recommended, default) | a position falls below −0.1% | a position rises above +0.1% | closes that position |
+| Losing, then back | a position falls below −0.1% | it climbs back above −0.1% | closes that position |
+| Whole account today | the account is down more than 0.1% since the start of the day (your time zone) | it is up more than 0.1% | closes everything, after a second tap on *Yes, close everything* within 60 seconds |
+
+Both lines can be changed (0.01% to 50%). The profit is (price now / buy price − 1) × leverage, before fees: the same number as the dashboard's position chip, for paper and real-money positions. Each message comes once when the line is crossed; the same one comes again only after the value has moved back by a quarter of the line, so a price sitting on the line does not flood you. When the bot starts (or a position opens) it notes which side of the line it is on without a message. Profit alerts count towards `TELEGRAM_MAX_PER_HOUR`.
+
+The Close button works like `/stop` (a real-money position is sold on the exchange). Only taps from the connected chat are obeyed. A button works once and only for the position it was sent for: if that position was closed (even if a new one was opened on the same asset since), it answers *already closed*. Buttons are kept in memory, so after a restart old buttons answer with a pointer to `/stop`.
+
 ### Daily summary
 At the end of each day (default 23:55) the bot sends one summary by email and/or Telegram: the account value and the day's change (from the last value before midnight), the day's low and high, today's trades with fees, wins and losses, the best and worst trade, open positions with their profit so far, the real-money result, and whether the bot is running or halted. Switch it on per channel and change the time in the dashboard (Settings, Daily summary), where **Preview today** shows the text and **Send now** sends it right away.
 
