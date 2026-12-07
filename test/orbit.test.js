@@ -84,3 +84,21 @@ test('orbit trail: length setting, points kept for the chosen time, jumps restar
   assert.equal(pieces.at(-1).opacity, 0.6);
   assert.match(pieces[0].d, /^M0\.0,0\.0L1\.0,0\.0/);
 });
+
+test('orbit card: ETA to the take-profit or stop-loss at the current pace, durations in words', async () => {
+  const { etaTo, durationText, RINGS } = await import('../client/src/orbit.js');
+  const p = { entry: 100, stop: 95, takeProfit: 110 };
+  assert.deepEqual(etaTo(p, 105, 0.5), { target: 'take-profit', minutes: 10 });
+  assert.deepEqual(etaTo(p, 100, -1), { target: 'stop-loss', minutes: 5 });
+  assert.equal(etaTo(p, 105, 0), null);
+  assert.equal(etaTo(p, 105, NaN), null);
+  assert.equal(etaTo({ ...p, takeProfit: null }, 105, 1), null, 'rising without a take-profit');
+  assert.equal(etaTo({ ...p, runHigh: 112 }, 111, 1), null, 'already past the take-profit');
+  assert.equal(etaTo(p, 105, 0.0000001), null, 'more than a week away');
+  assert.equal(durationText(0.5), 'under a minute');
+  assert.equal(durationText(25.4), 'about 25 min');
+  assert.equal(durationText(190), 'about 3 h 10 min');
+  assert.equal(durationText(120), 'about 2 h');
+  assert.equal(durationText(3 * 1440), 'about 3 days');
+  assert.ok(RINGS.stop < 100 && RINGS.min < RINGS.stop && RINGS.core < RINGS.min, 'smaller stop-loss ring');
+});

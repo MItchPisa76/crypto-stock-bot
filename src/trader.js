@@ -18,6 +18,7 @@ import { TelegramNotifier } from './notify/telegram.js';
 import { TelegramCommands } from './notify/telegramCommands.js';
 import { MoveAlerts } from './notify/moveAlerts.js';
 import { timeframeToMs } from './utils/time.js';
+import { recentTrend } from './utils/trend.js';
 import { summarizeConnections } from './connections.js';
 import { EquityHistory } from './equityHistory.js';
 import { DailySummary } from './notify/daily.js';
@@ -1363,6 +1364,7 @@ export class Trader {
           error: s.error,
           live: this.live.isLive(id),
           calendar: s.calendar && Date.now() - s.calendar.at < 6 * 3_600_000 ? s.calendar : null,
+          trend: recentTrend(s.closes, s.lastPrice, s.tfMs), // last 12 closed candles + the latest price (Orbit view)
         };
       }),
     };

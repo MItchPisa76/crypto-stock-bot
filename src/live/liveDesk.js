@@ -241,6 +241,7 @@ export class LiveDesk {
     this.lastPrices[id] = price;
     if (!pos || this.busy.has(id)) return null;
     pos.highest = Math.max(pos.highest, high);
+    pos.lowest = Math.min(pos.lowest ?? pos.entry, price); // display only (Orbit view)
     // letting the profit run: the level comes from highs before this price (as for paper), floor = take-profit
     if (pos.runHigh) {
       const level = Math.max(pos.takeProfit, pos.runHigh * (1 - pos.takeProfitRunPct));
