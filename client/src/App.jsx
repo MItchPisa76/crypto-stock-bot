@@ -317,7 +317,7 @@ export default function App() {
         open={addOpen}
         onClose={() => setAddOpen(false)}
         existing={status.symbols.map((s) => s.symbol)}
-        onAdded={(a) => { setAddOpen(false); setSelected(a.id); setToast({ text: `${a.symbol} added` }) }}
+        onAdded={(a, n = 1) => { setAddOpen(false); setSelected(a.id); setToast({ text: n > 1 ? `${n} assets added` : `${a.symbol} added` }) }}
       />
 
       <Dialog

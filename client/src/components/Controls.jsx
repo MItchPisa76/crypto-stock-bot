@@ -56,7 +56,7 @@ export function HoldButton({ children, onConfirm, ms = 1200, disabled }) {
   )
 }
 
-export function Dialog({ open, onClose, title, children, actions }) {
+export function Dialog({ open, onClose, title, children, actions, wide = false }) {
   const ref = useRef(null)
   useEffect(() => {
     const d = ref.current
@@ -65,7 +65,7 @@ export function Dialog({ open, onClose, title, children, actions }) {
     if (!open && d.open) d.close()
   }, [open])
   return (
-    <dialog ref={ref} onClose={onClose} onCancel={onClose} aria-labelledby="dlg-title">
+    <dialog ref={ref} onClose={onClose} onCancel={onClose} aria-labelledby="dlg-title" className={wide ? 'dialog--wide' : undefined}>
       <h2 id="dlg-title">{title}</h2>
       {children}
       <div className="dialog__actions">{actions}</div>

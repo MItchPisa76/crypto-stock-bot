@@ -22,6 +22,8 @@ import { redact } from './secrets/redact.js';
 import stocksExchange from './exchange/stocks.js';
 import { brokerVenues, getVenue } from './brokers/index.js';
 import { rateLimit } from './secrets/routes.js';
+import { MarketCatalog, cryptoLoader, alpacaLoader, forexLoader, markAdded } from './markets/index.js';
+import { demoLoaders } from './markets/demo.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -139,6 +141,33 @@ app.get('/api/markets', (req, res) => res.json({
   exchanges: EXCHANGES, usdExchanges: USD_EXCHANGES, presets: PRESETS, max: 30, forex: trader.forexOn, parkedForex: trader.parked.map(a => a.id),
   brokers: brokerVenues().map(v => ({ id: v.id, name: v.name, presets: v.presets || [], syntax: v.syntax || '', note: v.note || '', warning: v.warning || '' })),
 }));
+
+// The assets an exchange really offers, for the add dialog: GET /api/markets/binance (read-only, public data;
+// cached ~1 hour in memory and in data/markets/, one download at a time per exchange)
+const CRYPTO_LISTS = EXCHANGES.filter(e => e !== 'alpaca' && e !== 'oanda');
+const catalog = new MarketCatalog({
+  loaders: config.demo
+    ? demoLoaders(CRYPTO_LISTS)
+    : { ...Object.fromEntries(CRYPTO_LISTS.map(v => [v, cryptoLoader(v)])), alpaca: alpacaLoader(), oanda: forexLoader() },
+  dir: config.demo ? null : path.join(path.dirname(process.env.STATE_FILE || 'data/state.json'), 'markets'),
+});
+const listLimit = rateLimit({ max: 60 });
+app.get('/api/markets/:exchange', listLimit, async (req, res) => {
+  const exchange = String(req.params.exchange || '').toLowerCase();
+  if (!/^[a-z0-9]{2,20}$/.test(exchange)) return res.status(400).json({ success: false, message: 'Unknown exchange' });
+  const broker = getVenue(exchange);
+  if (!catalog.has(exchange)) {
+    // brokers without a full list yet (IBKR, Saxo, Webull): the dialog keeps their search
+    if (broker) return res.json({ success: true, exchange, updatedAt: null, assets: [], volume: false, none: true, note: `There is no full list for ${broker.name} yet: search by name or ticker, or type the full id.` });
+    return res.status(404).json({ success: false, message: 'Unknown exchange' });
+  }
+  try {
+    const data = await catalog.list(exchange, { refresh: req.query.refresh === '1' });
+    res.json({ success: true, ...data, assets: markAdded(data.assets, trader.assets.map(a => a.id)) });
+  } catch (err) {
+    res.status(502).json({ success: false, exchange, message: err.message });
+  }
+});
 
 // Instrument search for the broker stocks: ?venue=ibkr&q=SAP (read-only; the broker paces its own calls)
 const searchLimit = rateLimit({ max: 30 });
