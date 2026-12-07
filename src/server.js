@@ -8,6 +8,7 @@ import { getSettings, updateSettings } from './settings.js';
 import Trader from './trader.js';
 import { getAssetParams } from './assets.js';
 import { VERSION } from './version.js';
+import { writePid, removePid, readPid, isAlive, portBusyText } from './pidFile.js';
 import fs from 'fs';
 import { compareInWorker } from './backtest/compare.js';
 import { filterReportInWorker } from './calendar/study.js';
@@ -527,7 +528,8 @@ app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '../client/dist/index.html'));
 });
 
-app.listen(PORT, HOST, () => {
+const server = app.listen(PORT, HOST, () => {
+  if (!config.demo) { try { writePid({ port: PORT }); } catch (err) { logger.warn(`Could not write data/bot.pid: ${err.message}`); } }
   trader.startDailySummary();
   logger.info(`Bot desk v${VERSION} running at http://${HOST === '127.0.0.1' ? 'localhost' : HOST}:${PORT}${config.demo ? ' (DEMO data)' : ''}`);
   if (config.demo) trader.start().catch(err => logger.error(`Demo start failed: ${err.message}`));
@@ -537,11 +539,24 @@ app.listen(PORT, HOST, () => {
   }
 });
 
+// A busy port (usually another copy of the bot): explain and stop before anything starts. Nothing is saved:
+// this copy never ran, and saving would overwrite the other copy's account.
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    const info = readPid();
+    console.error(`\n${portBusyText({ port: PORT, host: HOST, info, alive: !!info && isAlive(info.pid) })}\n`);
+  } else {
+    console.error(`\nThe server could not start: ${err.message}\n`);
+  }
+  process.exit(1);
+});
+
 // Save the account before exiting so the next start restores it (and resumes trading if it was running).
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
     logger.info('Saving state and shutting down...');
     trader.shutdown();
+    removePid();
     process.exit(0);
   });
 }
