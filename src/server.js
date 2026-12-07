@@ -19,7 +19,6 @@ import { buildDailySummary } from './notify/daily.js';
 import { initSecrets, getStore, unlockSecrets } from './secrets/index.js';
 import { secretsRouter, requireToken } from './secrets/routes.js';
 import { makeTesters } from './secrets/testers.js';
-import { askHidden } from './secrets/prompt.js';
 import { redact } from './secrets/redact.js';
 import stocksExchange from './exchange/stocks.js';
 import { brokerVenues, getVenue } from './brokers/index.js';
@@ -50,22 +49,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Saved keys (data/secrets.enc.json): the master password is asked once here, or later in the dashboard.
+// Saved keys (data/secrets.enc.json): unlocked with the master password on the Configuration tab (no terminal prompt).
 initSecrets();
-if (getStore().state === 'locked' && !config.demo) {
-  for (let tries = 0; tries < 3; tries++) {
-    const pw = await askHidden('Master password for the saved keys (Enter to skip, unlock later in the dashboard): ');
-    if (!pw) break;
-    try {
-      unlockSecrets(pw);
-      logger.info('Saved keys unlocked');
-      break;
-    } catch (err) {
-      console.error(err.message);
-    }
-  }
-  if (getStore().state === 'locked') logger.warn('Saved keys are locked: .env values are used until you unlock them on the Configuration tab');
-}
+if (getStore().state === 'locked' && !config.demo) logger.warn('Saved keys are locked: .env values are used until you unlock them on the Configuration tab');
 
 const trader = new Trader();
 let clients = [];

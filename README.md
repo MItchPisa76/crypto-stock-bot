@@ -268,7 +268,7 @@ Real orders are off by default and need four things: `LIVE_TRADING=true` in `.en
 
 Every key, token and password (Alpaca, OANDA, crypto exchanges, Interactive Brokers, Saxo, Webull, email, Telegram, the Claude API and the dashboard token) can be entered on the **Configuration** tab (or the **⚙ Configuration** button in the top bar) instead of `.env`.
 
-- **Saved encrypted** in `data/secrets.enc.json` (AES-256-GCM, key from a master password with scrypt). The master password is asked once at start in the terminal (Enter skips it), or on the tab. Forgetting it means entering the keys again; nothing can recover them.
+- **Saved encrypted** in `data/secrets.enc.json` (AES-256-GCM, key from a master password with scrypt). The bot does not ask for the master password in the terminal: after each start, unlock the saved keys on the Configuration tab (until then `.env` values are used). Forgetting it means entering the keys again; nothing can recover them.
 - **Write-only**: a saved secret is never shown again. Each field says where its value comes from (*Saved here*, *From .env*, *Not set*) and, for long values, its last 4 characters. A saved value beats the same name in `.env`; **Remove** brings the `.env` value back.
 - **Test connection** makes one read-only call per service (nothing is bought or sent).
 - **Export to .env** writes the saved values into `.env` as plain text, after you type `EXPORT`.

@@ -212,8 +212,8 @@ https://developer.webull.com/apis/llms.txt):
 
 - Storage: `data/secrets.enc.json`, AES-256-GCM, key from **scrypt** (Node's built-in `crypto`,
   N=2^15, r=8, p=1) on a master password, random salt and IV, a header authenticated as AAD so
-  any change to the file is detected. The master password is asked once at start (terminal, or the
-  dashboard's Unlock card) and only the derived key stays in memory.
+  any change to the file is detected. The master password is entered on the dashboard's Unlock card
+  after each start (no terminal prompt) and only the derived key stays in memory.
 - OS keychain considered and not used: `keytar` is no longer published (last release 2022-02),
   `@napi-rs/keyring` is maintained (2026-10) but needs a native build and a desktop keyring
   service, which headless Linux and this cloud setup do not have. One portable path is safer.
