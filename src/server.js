@@ -27,6 +27,7 @@ import { MarketCatalog, cryptoLoader, alpacaLoader, forexLoader, markAdded } fro
 import { demoLoaders } from './markets/demo.js';
 import { CRYPTO_HOURS, alpacaHours, forexHours, stockHours } from './markets/hours.js';
 import { startPlugins, pluginsView, mountPluginRoutes } from './core/plugins/boot.js';
+import { pluginList, saveChoice } from './core/plugins/choices.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -461,7 +462,17 @@ app.post('/api/resume', requireToken, (req, res) => {
 });
 
 // What the plugins add: their routes, and the list the dashboard builds its plugin tabs from
-app.get('/api/plugins', (req, res) => res.json(pluginsView(plugins)));
+app.get('/api/plugins', (req, res) => res.json({ ...pluginsView(plugins), available: pluginList({ loaded: plugins.loaded }) }));
+// Plugins tab: switch a plugin on or off in plugins.json; it applies at the next start
+app.post('/api/plugins/:name', requireToken, (req, res) => {
+  try {
+    const plugin = saveChoice(req.params.name, req.body?.enabled, { loaded: plugins.loaded });
+    logger.info(`[PLUGINS] ${plugin.name} switched ${req.body.enabled ? 'on' : 'off'} in plugins.json (applies at the next start)`);
+    res.json({ success: true, plugin });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
 mountPluginRoutes(app, plugins.registry, requireToken, () => broadcastStatus());
 
 // Configuration tab: keys and passwords (write-only), connection tests, paper / real money per platform

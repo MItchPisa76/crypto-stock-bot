@@ -20,6 +20,7 @@ import NewsPanel from './components/NewsPanel.jsx'
 import { CalendarPanel, TodayStrip, calendarText } from './components/Calendar.jsx'
 import Configuration from './components/Configuration.jsx'
 import OrbitView from './components/Orbit.jsx'
+import PluginsPanel from './components/PluginsPanel.jsx'
 
 // Injected by Vite from the root package.json at build time.
 const UI_VERSION = __APP_VERSION__
@@ -37,6 +38,7 @@ const TABS = [
   { id: 'connections', label: 'Connections' },
   { id: 'configuration', label: 'Configuration' },
   { id: 'backtest', label: 'Backtest results' },
+  { id: 'plugins', label: 'Plugins' },
   { id: 'orbit', label: 'Orbit' },
 ]
 
@@ -305,6 +307,7 @@ export default function App() {
               )}
               {tab === 'calendar' && <CalendarPanel status={status} symbol={symbol} pair={pair} busy={busy} onToast={setToast} />}
               {tab === 'configuration' && <Configuration onToast={setToast} />}
+              {tab === 'plugins' && <PluginsPanel busy={busy} onToast={setToast} />}
               {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={(name) => { setStrategy(name); setTab('settings') }} />}
             </div>
           </section>

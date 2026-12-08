@@ -19,6 +19,7 @@ strongest:
    ```json
    { "news": false, "my-plugin": true }
    ```
+   The dashboard's **Plugins** tab writes this file for you: one switch per plugin.
 3. `.env`: `PLUGINS_DISABLED=news,ibkr` and `PLUGINS_ENABLED=my-plugin`
 
 Restart the bot after a change. A plugin that is off is not even imported. These never stop the bot,
@@ -30,7 +31,11 @@ each gives one line in the log instead:
 - a plugin whose `register()` throws (what it registered before throwing is removed again)
 
 `GET /api/plugins` lists what is loaded, what each plugin adds and its dashboard tabs, and what is off with
-the reason.
+the reason. Its `available` list has every plugin found, for the Plugins tab: `{ name, version, description,
+needs, enabledByDefault, loaded, saved, env, next, nextReason }` (`loaded` = running now, `saved` = the
+`plugins.json` choice or null, `env` = `'enabled'`/`'disabled'` when `.env` decides, `next` = on after the
+next start). `POST /api/plugins/:name { "enabled": true|false }` (dashboard token) saves the choice in
+`plugins.json` (`src/core/plugins/choices.js`); it applies at the next start, and `.env` still wins.
 
 ## A plugin folder
 
