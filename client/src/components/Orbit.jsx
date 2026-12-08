@@ -193,7 +193,7 @@ function LightningPanel({ prefs, onChange }) {
   )
 }
 
-export default function OrbitView({ positions = [], symbols = [], selected, onSelect }) {
+export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew }) {
   const [paused, setPaused] = useState(reducedMotion)
   const [hover, setHover] = useState(null) // open position under the mouse: the view holds still meanwhile
   const t = useClock(!paused && !hover)
@@ -226,7 +226,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     <div className="orbit">
       <div className="orbit__bar">
         <p className="group__hint" style={{ margin: 0 }}>
-          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss, the same rings for every position. Past the amber dashed ring the gain covers the buy and sell fees. Each position keeps its own place on the circle and all turn together. A bigger planet has a longer estimated time to its take-profit or stop-loss. Point at one for that time, its highest and lowest price since the buy and its trend. Assets you only watch are gray, on the buy price ring. Lightning, Trail and Speed below change the view.
+          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss, the same rings for every position. Past the amber dashed ring the gain covers the buy and sell fees. Each position keeps its own place on the circle and all turn together. A bigger planet has a longer estimated time to its take-profit or stop-loss. Point at one for that time, its highest and lowest price since the buy and its trend; click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. Lightning, Trail and Speed below change the view.
         </p>
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
@@ -258,7 +258,8 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           const q = point(RINGS.buy, i / Math.max(shownIdle.length, 1) + 0.5 / Math.max(shownIdle.length, 1) + spin)
           const name = splitId(s.symbol).symbol
           return (
-            <g key={s.symbol} className="orbit__idle" onClick={() => onSelect?.(s.symbol)} style={{ cursor: 'pointer' }}>
+            <g key={s.symbol} className="orbit__idle" onClick={() => (onNew ? onNew(s.symbol) : onSelect?.(s.symbol))} style={{ cursor: 'pointer' }}
+              role="button" tabIndex={0} aria-label={`${splitId(s.symbol).symbol}: no position, open one`} onKeyDown={(e) => { if (e.key === 'Enter') onNew?.(s.symbol) }}>
               <title>{`${name}: watching, no position. Price ${priceIn(s.lastPrice, s.symbol)}`}</title>
               <circle cx={q.x} cy={q.y} r={s.symbol === selected ? 6 : 4.5} />
               {lightning.which === 'all' && <Lightning x={q.x} y={q.y} flash={flashes[s.symbol]} still={paused} size={0.6} prefs={lightning} />}
@@ -288,7 +289,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           const eta = now ? etaTo(p, now, trend?.perMin) : null
           const size = bodyRadius(eta?.minutes) + (p.symbol === selected ? 2 : 0)
           return (
-            <g key={p.symbol} className={`orbit__planet ${tone} ${p.symbol === selected ? 'is-selected' : ''}`} onClick={() => onSelect?.(p.symbol)} style={{ cursor: 'pointer' }}
+            <g key={p.symbol} className={`orbit__planet ${tone} ${p.symbol === selected ? 'is-selected' : ''}`} onClick={() => (onPosition ? onPosition(p.symbol) : onSelect?.(p.symbol))} onKeyDown={(e) => { if (e.key === 'Enter') onPosition?.(p.symbol) }} style={{ cursor: 'pointer' }}
               onMouseEnter={() => setHover(p.symbol)} onMouseLeave={() => setHover((h) => (h === p.symbol ? null : h))}
               onFocus={() => setHover(p.symbol)} onBlur={() => setHover((h) => (h === p.symbol ? null : h))} tabIndex={0}
               aria-label={`${name}: ${pct(change, 2, true)}, ${zoneOf(p, now)}`}>

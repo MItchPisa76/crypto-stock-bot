@@ -13,6 +13,7 @@ import BacktestPanel from './components/BacktestPanel.jsx'
 import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
 import AddAssetDialog from './components/AddAssetDialog.jsx'
 import OpenPositionDialog from './components/OpenPositionDialog.jsx'
+import PositionDialog from './components/PositionDialog.jsx'
 import Connections from './components/Connections.jsx'
 import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
@@ -71,6 +72,8 @@ export default function App() {
   const [confirmAuto, setConfirmAuto] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
   const [buyOpen, setBuyOpen] = useState(false)
+  const [buyFor, setBuyFor] = useState(null) // asset picked in the Orbit view for a new position
+  const [showPos, setShowPos] = useState(null) // asset id whose position properties are open
   const [removing, setRemoving] = useState(false)
   const [checking, setChecking] = useState(false)
 
@@ -248,7 +251,13 @@ export default function App() {
                   onClose={(p) => act(`Closed ${splitId(p.symbol).symbol}`, () => api.post('/api/close', { symbol: p.symbol }))}
                 />
               )}
-              {tab === 'orbit' && <OrbitView positions={status.positions || []} symbols={status.symbols || []} selected={symbol} onSelect={setSelected} />}
+              {tab === 'orbit' && (
+                <OrbitView
+                  positions={status.positions || []} symbols={status.symbols || []} selected={symbol} onSelect={setSelected}
+                  onPosition={(id) => { setSelected(id); setShowPos(id) }}
+                  onNew={(id) => { setSelected(id); setBuyFor(id); setBuyOpen(true) }}
+                />
+              )}
               {tab === 'trades' && <TradesTable trades={trades} onlyThis={false} symbolKey={symbol} />}
               {tab === 'settings' && (
                 <SettingsPanel
@@ -323,10 +332,20 @@ export default function App() {
 
       <OpenPositionDialog
         open={buyOpen}
-        onClose={() => setBuyOpen(false)}
+        onClose={() => { setBuyOpen(false); setBuyFor(null) }}
         symbols={status.symbols}
-        initial={status.symbol}
-        onOpened={(text) => { setBuyOpen(false); setToast({ text }) }}
+        initial={buyFor || status.symbol}
+        onOpened={(text) => { setBuyOpen(false); setBuyFor(null); setToast({ text }) }}
+      />
+
+      <PositionDialog
+        open={!!showPos && !!(status.positions || []).find((p) => p.symbol === showPos)}
+        position={(status.positions || []).find((p) => p.symbol === showPos)}
+        now={status.symbols.find((s) => s.symbol === showPos)?.lastPrice}
+        busy={busy}
+        onClose={() => setShowPos(null)}
+        onShow={() => { setSelected(showPos); setShowPos(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
+        onClosePosition={() => { const id = showPos; setShowPos(null); act(`Closed ${splitId(id).symbol}`, () => api.post('/api/close', { symbol: id })) }}
       />
 
       <AddAssetDialog
