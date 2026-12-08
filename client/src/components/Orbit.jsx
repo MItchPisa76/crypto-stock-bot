@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LIGHTNING_DEFAULTS, RINGS, SPEED_DEFAULTS, feeRings, SPEED_LIMITS, bodyRadius, normalizeSpeed, spacedPhases, toneOf, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces, trailsShown } from '../orbit.js'
+import { candleTurn, speedMode, LIGHTNING_DEFAULTS, RINGS, SPEED_DEFAULTS, feeRings, SPEED_LIMITS, bodyRadius, normalizeSpeed, spacedPhases, toneOf, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces, trailsShown } from '../orbit.js'
 import { useLocalState } from '../hooks.js'
 import { pct, priceIn, splitId } from '../format.js'
 
@@ -135,17 +135,31 @@ function useTrails(points, t, lengthMs) {
   return out
 }
 
-function SpeedPanel({ prefs, onChange }) {
+const turnText = (s) => (s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`)
+
+/** Speed: by default one turn = one candle (the longest candle size on the orbit); or a custom speed. */
+function SpeedPanel({ prefs, onChange, mode, onMode, candle }) {
+  const byCandles = mode === 'candles' && candle
   return (
     <details className="orbit__custom">
-      <summary>Speed: one turn in {prefs.turnSeconds} s</summary>
+      <summary>Speed: {byCandles ? `one turn per ${candle.timeframe} candle` : `one turn in ${turnText(prefs.turnSeconds)}`}</summary>
       <div className="orbit__customgrid">
-        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>Slower
-          <input type="range" min={-SPEED_LIMITS[1]} max={-SPEED_LIMITS[0]} step="15" value={-prefs.turnSeconds} onChange={(e) => onChange({ turnSeconds: -Number(e.target.value) })} aria-label="Speed of the orbit (seconds per turn)" style={{ accentColor: 'var(--ink)' }} />
-          Faster
-          <span>one turn in {prefs.turnSeconds >= 60 ? `${Math.floor(prefs.turnSeconds / 60)} min${prefs.turnSeconds % 60 ? ` ${prefs.turnSeconds % 60} s` : ''}` : `${prefs.turnSeconds} s`}</span>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+          <input type="radio" name="orbit-speed" checked={mode === 'candles'} onChange={() => onMode('candles')} />
+          Match the candles: one turn lasts one candle{candle ? ` (${candle.timeframe}, the longest candle size here)` : ' (no candle size known yet)'}
         </label>
-        <div><button type="button" className="btn btn--small btn--quiet" onClick={() => onChange(SPEED_DEFAULTS)}>Back to default</button></div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+          <input type="radio" name="orbit-speed" checked={mode === 'custom'} onChange={() => onMode('custom')} />
+          Custom speed
+        </label>
+        {mode === 'custom' && (
+          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>Slower
+            <input type="range" min={-SPEED_LIMITS[1]} max={-SPEED_LIMITS[0]} step="15" value={-prefs.turnSeconds} onChange={(e) => onChange({ turnSeconds: -Number(e.target.value) })} aria-label="Speed of the orbit (seconds per turn)" style={{ accentColor: 'var(--ink)' }} />
+            Faster
+            <span>one turn in {turnText(prefs.turnSeconds)}</span>
+          </label>
+        )}
+        <div><button type="button" className="btn btn--small btn--quiet" onClick={() => { onMode('candles'); onChange(SPEED_DEFAULTS) }}>Back to default</button></div>
       </div>
     </details>
   )
@@ -222,7 +236,11 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const bySymbol = Object.fromEntries(symbols.map((s) => [s.symbol, s]))
   const [savedSpeed, saveSpeed] = useLocalState('bot-orbit-speed', '')
   const speed = normalizeSpeed(savedSpeed)
-  const turnMs = speed.turnSeconds * 1000
+  const [savedMode, saveMode] = useLocalState('bot-orbit-speed-mode', 'candles')
+  const mode = speedMode(savedMode)
+  const candle = candleTurn(symbols, new Set(positions.map((p) => p.symbol)))
+  // one turn = one candle of the longest size on the orbit (the custom speed when chosen, or while no size is known)
+  const turnMs = mode === 'candles' && candle ? candle.ms : speed.turnSeconds * 1000
   const spin = useSpin(t, turnMs)
   const [savedTrail, saveTrail] = useLocalState('bot-orbit-trail', '')
   const trailPrefs = normalizeTrail(savedTrail)
@@ -238,14 +256,14 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     <div className="orbit">
       <div className="orbit__bar">
         <p className="group__hint" style={{ margin: 0 }}>
-          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss the bot really uses now (a trailing stop follows the price up), the same rings for every position. When a stop has climbed above the buy price, a short red mark on the position's line shows where it sits. Past the amber dashed ring the gain covers the buy and sell fees. The positions share the circle at equal distances and all turn together. A light green planet is in profit, but the gain does not cover the fees yet. A bigger planet has a longer estimated time to its take-profit or stop-loss. Point at one for that time, its highest and lowest price since the buy and its trend (only its trail stays visible meanwhile); click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. Lightning, Trail and Speed below change the view.
+          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss the bot really uses now (a trailing stop follows the price up), the same rings for every position. When a stop has climbed above the buy price, a short red mark on the position's line shows where it sits. Past the amber dashed ring the gain covers the buy and sell fees. The positions share the circle at equal distances and all turn together: one turn lasts one candle (the longest candle size here) unless you pick a custom speed. A light green planet is in profit, but the gain does not cover the fees yet. A bigger planet has a longer estimated time to its take-profit or stop-loss. Point at one for that time, its highest and lowest price since the buy and its trend (only its trail stays visible meanwhile); click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. Lightning, Trail and Speed below change the view.
         </p>
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
       <div className="orbit__panels">
         <LightningPanel prefs={lightning} onChange={setLightning} />
         <TrailPanel prefs={trailPrefs} turnMs={turnMs} onChange={(v) => saveTrail(JSON.stringify(normalizeTrail(v)))} />
-        <SpeedPanel prefs={speed} onChange={(v) => saveSpeed(JSON.stringify(normalizeSpeed(v)))} />
+        <SpeedPanel prefs={speed} onChange={(v) => saveSpeed(JSON.stringify(normalizeSpeed(v)))} mode={mode} onMode={saveMode} candle={candle} />
       </div>
       <svg viewBox="0 0 600 600" className="orbit__svg" role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
         <circle cx="300" cy="300" r={RINGS.target} className="orbit__ring orbit__ring--target" />
