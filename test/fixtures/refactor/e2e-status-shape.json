@@ -74,7 +74,15 @@
     "problems": "number",
     "services": [
       {
-        "assets": [],
+        "assets": [
+          {
+            "error": "null",
+            "id": "string",
+            "lastMessageAt": "null",
+            "nextOpen": "null",
+            "state": "string"
+          }
+        ],
         "check": "null",
         "detail": "null",
         "error": "null",

@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 
 const DIR = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'fixtures', 'refactor');
 
+const isBare = (x) => x === 'null' || (Array.isArray(x) && !x.length);
+
 /** The structure of a value: keys and value types, arrays by the union of their items' structures. */
 export function shapeOf(v) {
   if (v === null) return 'null';
@@ -15,7 +17,10 @@ export function shapeOf(v) {
     let plain = null;
     for (const item of v) {
       const s = shapeOf(item);
-      if (s && typeof s === 'object' && !Array.isArray(s)) Object.assign(merged, s);
+      // a union: an item with null (or an empty list) for a key does not hide another item's fuller shape
+      if (s && typeof s === 'object' && !Array.isArray(s)) {
+        for (const [k, x] of Object.entries(s)) if (!(k in merged) || !isBare(x)) merged[k] = x;
+      }
       else plain = s;
     }
     return [Object.keys(merged).length ? sortKeys(merged) : plain];
