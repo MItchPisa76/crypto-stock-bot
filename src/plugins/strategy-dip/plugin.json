@@ -1,0 +1,8 @@
+{
+  "name": "strategy-dip",
+  "version": "1.0.0",
+  "description": "Buy dips: in an uptrend, buy a sharp drop (very low RSI) and sell the bounce",
+  "group": "strategies",
+  "needs": [],
+  "enabledByDefault": true
+}

@@ -1,0 +1,8 @@
+{
+  "name": "strategy-breakout",
+  "version": "1.0.0",
+  "description": "Breakout: buy above the highest close of recent candles, sell below the lowest",
+  "group": "strategies",
+  "needs": [],
+  "enabledByDefault": true
+}

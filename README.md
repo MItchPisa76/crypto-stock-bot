@@ -84,6 +84,8 @@ Every buy and sell pays a fee. The rate comes from, in order: a per-asset overri
 ### Strategies
 All three read closed candles only, are long only, and use the same stop-loss, take-profit, trailing stop and position sizing. Pick one with `STRATEGY` (default `crossover`), per asset in `bot.config.json` (`"strategy": {"name": "dip"}`), or in the dashboard.
 
+Each strategy is a plugin (`strategy-crossover`, `strategy-breakout`, `strategy-dip`, all on by default, in the Strategies section of the Plugins tab), so you can switch one off or add your own. An asset whose strategy is off uses `crossover` (or the first strategy that is on); its saved choice is kept and comes back when you switch the plugin on again. With every strategy plugin off, the assets only watch prices: no buys and no signal sales (stops and take-profits still work). The backtester loads the same strategy plugins.
+
 | Name | Buys | Sells | Good at | Weak at |
 |---|---|---|---|---|
 | `crossover` (follow the trend) | the fast average is above the slow one, within `ENTRY_WINDOW` (5) candles of the cross, with a gap of at least `MIN_GAP` (0.25) x the average candle move | the fast average is below the slow one (or RSI exit) | long trends | sideways markets: many small losses |
@@ -359,7 +361,8 @@ src/
 ├── live/                 ← real orders (LiveDesk)
 ├── calendar/             ← holiday calendars, calendar rules, filter tests
 ├── events/               ← economic and earnings event files, Finnhub earnings
-├── strategy/
+├── strategy/             ← strategy registry, options, loader (the strategies are plugins)
+├── plugins/              ← plugins: strategy-*, alerts, display, trading tools
 ├── executor/
 └── backtest/
 client/                   ← React dashboard (Vite)

@@ -26,7 +26,7 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
     /** An exchange, broker or data source, with the venue interface of src/brokers/registry.js. */
     addVenue(venue) { registerVenue(venue); adds(`venue ${venue.id}`); },
 
-    /** A strategy: { label, defaults, signal(closes, p, ctx), warmup(p), lines(closes, p), lineLabels(p) }. */
+    /** A strategy: { label, description, order, defaults, options, signal(closes, p, ctx), warmup(p), lines(closes, p), lineLabels(p) } (see src/strategy/registry.js). */
     addStrategy(id, strategy) { if (!ID.test(id)) fail(`bad strategy id "${id}"`); addStrategy(id, strategy); adds(`strategy ${id}`); },
 
     /** Before each buy: fn(ctx) -> undefined | { allow, scale, reasons, notes }. Lower order runs first. */

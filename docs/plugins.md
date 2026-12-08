@@ -87,10 +87,19 @@ Real orders always go through the core's live desk, with its caps, the exchange 
 the reconcile loop: a venue only supplies the broker adapter (`liveBroker`).
 
 ### addStrategy(id, strategy)
+A strategy, in a plugin with `"group": "strategies"` (the built-in ones: `strategy-crossover`, `strategy-breakout`,
+`strategy-dip`). `signal(closes, p, { inPosition })` reads closing prices only and returns `'buy'`, `'sell'` or
+`'hold'`; `p` is `defaults` with the user's values on top. `options` lists what people may change (one entry per
+key of `defaults`: `{ key, label, hint, type: 'int'|'number'|'choice'|'bool', min, max, step, choices }`, checked by
+`src/strategy/options.js`); `order` places it in lists (default 100). Strategy plugins are also loaded on their own
+by `src/strategy/index.js` for the backtester, with an `api` that has only `addStrategy`, so their `register()`
+must call nothing else. Each one's test calls `checkStrategyContract(id, STRATEGY)` from `src/strategy/contract.js`.
 ```js
 api.addStrategy('always-hold', {
-  label: 'Always hold', defaults: {}, signal: () => 'hold', warmup: () => 1,
-  lines: () => ({}), lineLabels: () => [],
+  label: 'Always hold', description: 'Never buys.', defaults: { patience: 3 },
+  options: [{ key: 'patience', label: 'Patience', type: 'int', min: 1, max: 10 }],
+  signal: () => 'hold', warmup: () => 1,
+  lines: () => ({ smaFast: null, smaSlow: null, rsi: null }), lineLabels: () => [],
 });
 ```
 
@@ -220,6 +229,7 @@ own tests).
 
 | Plugin | On by default | What it adds |
 |---|---|---|
+| strategy-crossover, strategy-breakout, strategy-dip | yes | the three strategies (Strategies section); with all three off the assets only watch prices |
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; settings dialog on the Plugins tab |
 | daily-summary | yes | end-of-day summary by email and Telegram, its settings dialog on the Plugins tab, `/api/daily-summary` |
 | paper-reset | yes | Reset statistics / Start a fresh paper account (its dialog on the Plugins tab, `/reset_stats`, `/fresh_account`); paper only |
@@ -232,7 +242,7 @@ own tests).
 | Call | Used by the core since |
 |---|---|
 | route, `GET /api/plugins` | now |
-| addVenue, addStrategy | now (they add to the existing venue and strategy lists) |
+| addVenue, addStrategy | now (addStrategy by the three strategy plugins; addVenue adds to the existing venue list) |
 | beforeEntry, setting, onTrader | now (first used by `market-close`) |
 | notifier, setting `restore` | now (first used by `notify-email`) |
 | status, saved | now (first used by `daily-summary`) |
