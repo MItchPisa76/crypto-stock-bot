@@ -19,7 +19,7 @@ strongest:
    ```json
    { "news": false, "my-plugin": true }
    ```
-   The dashboard's **Plugins** tab writes this file for you: one switch per plugin.
+   The dashboard's **Plugins** tab writes this file for you: one switch per plugin. Each row also has a recap of the plugin's settings and a **Settings** button with its form in a dialog: add the form to `client/src/components/plugins/PluginSettings.jsx` and the recap to `plugins/recaps.js`.
 3. `.env`: `PLUGINS_DISABLED=news,ibkr` and `PLUGINS_ENABLED=my-plugin`
 
 Restart the bot after a change. A plugin that is off is not even imported. These never stop the bot,
@@ -208,11 +208,11 @@ own tests).
 
 | Plugin | On by default | What it adds |
 |---|---|---|
-| market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; Settings tab section |
-| daily-summary | yes | end-of-day summary by email and Telegram, the Daily summary section in Settings, `/api/daily-summary` |
-| paper-reset | yes | Reset statistics / Start a fresh paper account (Settings tab, `/reset_stats`, `/fresh_account`); paper only |
-| notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset; the Telegram section in Settings |
-| notify-email | yes | email alerts (SMTP), the Email alerts section in Settings, `POST /api/email/test` |
+| market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; settings dialog on the Plugins tab |
+| daily-summary | yes | end-of-day summary by email and Telegram, its settings dialog on the Plugins tab, `/api/daily-summary` |
+| paper-reset | yes | Reset statistics / Start a fresh paper account (its dialog on the Plugins tab, `/reset_stats`, `/fresh_account`); paper only |
+| notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset; its settings dialog on the Plugins tab |
+| notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
 
 ## Which calls the core uses already
 

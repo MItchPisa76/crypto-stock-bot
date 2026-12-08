@@ -144,5 +144,5 @@ test('every email ends with the latest account value, the test email too', async
   assert.ok(footer.startsWith(`Account value ${usd(t.executor.getEquity())} $ (-`), footer); // lost money: minus sign
   assert.ok(body.indexOf('Account value') < body.indexOf('Sent by crypto-stock-bot'), 'before the sign-off');
   await notifier.sendTest();
-  assert.ok(tr.sent[1].text.includes('Settings, Email alerts.\n\nAccount value '), tr.sent[1].text);
+  assert.ok(tr.sent[1].text.includes('the Plugins tab, notify-email settings.\n\nAccount value '), tr.sent[1].text);
 });

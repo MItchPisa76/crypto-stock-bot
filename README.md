@@ -110,7 +110,7 @@ Get an email when the bot buys or sells (including stop-loss, take-profit and tr
    SMTP_PASS=abcd efgh ijkl mnop   # the app password (spaces are ignored)
    EMAIL_TO=you@gmail.com          # optional, defaults to SMTP_USER; several addresses: a,b
    ```
-3. In the dashboard (Settings → Email alerts) switch the emails on or off, pick the events and send a test email. The choice is saved across restarts.
+3. In the dashboard (Plugins tab → notify-email → **Settings**) switch the emails on or off, pick the events and send a test email. The choice is saved across restarts.
 
 Each email ends with the latest account value, like Telegram messages. Alerts a few seconds apart arrive in one email (`EMAIL_BATCH_SECONDS`, default 10) and at most `EMAIL_MAX_PER_HOUR` (default 20) emails go out an hour; skipped alerts are counted in the next email. Other providers: set `SMTP_HOST` and `SMTP_PORT` (465 = SSL, 587 = STARTTLS). `EMAIL_ALERTS=false` starts with emails off, `EMAIL_EVENTS=trade,approval,signal` sets the default events, `DASHBOARD_URL` adds a link. A failed email never affects trading; the error is logged and shown in Settings. Email alerts are the `notify-email` plugin: `PLUGINS_DISABLED=notify-email` removes them.
 
@@ -120,7 +120,7 @@ The same alerts (buys and sells, orders waiting for approval, alerts-only signal
 1. In Telegram, open **@BotFather**, send `/newbot` and follow the steps. It gives you a token like `123456789:AAH...`.
 2. Add `TELEGRAM_BOT_TOKEN=<that token>` to `.env` and restart.
 3. Open your new bot in Telegram and send it any message (for example `/start`).
-4. In the dashboard (Settings → Telegram alerts) press **Connect**: the bot finds your chat, saves it and sends a confirmation. Then pick the events and send a test message.
+4. In the dashboard (Plugins tab → notify-telegram → **Settings**) press **Connect**: the bot finds your chat, saves it and sends a confirmation. Then pick the events and send a test message.
 
 Every Telegram message (and every email) ends with the latest account value (worked out when the message is sent), for example: *Account value $10,445.85 (+$445.85, +4.46% since the start), cash $8,200.00, 2 open positions.* With assets on real money it also shows today's real-money result.
 
@@ -145,7 +145,7 @@ Once connected, you can also control the bot from the same chat (the commands ap
 A position can be named by its coin or stock (`BTC`), its pair (`BTC/USDT`) or its full id (`binance:BTC/USDT`); if a name fits several, the bot lists them. Plain text in your private chat with the bot gets a pointer to `/help`. Only the connected chat is obeyed (commands from any other chat are ignored and logged), and commands sent while the bot was off are not replayed. In a group, anyone in the group can send commands. `TELEGRAM_COMMANDS=false` turns them off. Commands read messages with long polling, so no other program (or webhook) may use the same bot token.
 
 #### Profit alerts with a Close button
-Once connected, the bot also messages you when a position crosses a profit line, with a button under the message that closes it (Settings → Telegram alerts → *Profit alerts with a Close button*, on by default). Three choices:
+Once connected, the bot also messages you when a position crosses a profit line, with a button under the message that closes it (Plugins tab → notify-telegram → **Settings** → *Profit alerts with a Close button*, on by default). Three choices:
 
 | Alert when | Red message | Green message | Button |
 |---|---|---|---|
@@ -158,12 +158,12 @@ Both lines can be changed (0.01% to 50%). The profit is (price now / buy price �
 The Close button works like `/stop` (a real-money position is sold on the exchange). Only taps from the connected chat are obeyed. A button works once and only for the position it was sent for: if that position was closed (even if a new one was opened on the same asset since), it answers *already closed*. Buttons are kept in memory, so after a restart old buttons answer with a pointer to `/stop`.
 
 ### Daily summary
-At the end of each day (default 23:55) the bot sends one summary by email and/or Telegram: the account value and the day's change (from the last value before midnight), the day's low and high, today's trades with fees, wins and losses, the best and worst trade, open positions with their profit so far, the real-money result, and whether the bot is running or halted. Switch it on per channel and change the time in the dashboard (Settings, Daily summary), where **Preview today** shows the text and **Send now** sends it right away.
+At the end of each day (default 23:55) the bot sends one summary by email and/or Telegram: the account value and the day's change (from the last value before midnight), the day's low and high, today's trades with fees, wins and losses, the best and worst trade, open positions with their profit so far, the real-money result, and whether the bot is running or halted. Switch it on per channel and change the time in the dashboard (Plugins tab → daily-summary → **Settings**), where **Preview today** shows the text and **Send now** sends it right away.
 
 - The day and the time follow `DAILY_SUMMARY_TZ` (default: `TIMEZONE`, then `TZ`, else the computer's time zone), e.g. `DAILY_SUMMARY_TZ=Europe/Rome`. `DAILY_SUMMARY_TIME=23:55` sets the default time, `DAILY_SUMMARY=false` starts with it off.
 - It is sent once per day: the day is saved with the state, so a restart does not send it again. If the bot (or computer) was off at that time, it is sent when it starts later the same day; a missed day is not sent the next morning.
 - It runs while the dashboard server or terminal bot runs, even with trading stopped. It does not count toward the hourly message limits.
-- It is the `daily-summary` plugin: `PLUGINS_DISABLED=daily-summary` removes it (and its Settings section).
+- It is the `daily-summary` plugin: `PLUGINS_DISABLED=daily-summary` removes it (and its row on the Plugins tab).
 
 ### News filter (optional, off by default)
 The bot can read headlines for each asset, score them (with built-in keyword rules, or optionally with Claude), and block **buys** (never sells) when the news is bad. No Anthropic key is needed.
@@ -256,14 +256,14 @@ npm run backtest -- --calendar-report --asset alpaca:SPY --tz Europe/Rome
 ```
 
 ### Reset the paper account
-In the Settings tab, under **Paper account**, two buttons (each asks you to confirm first; also `/reset_stats` and `/fresh_account` in Telegram):
+On the Plugins tab, paper-reset → **Settings**, two buttons (each asks you to confirm first; also `/reset_stats` and `/fresh_account` in Telegram):
 - **Reset statistics**: trades, win rate, realized profit and fees count from now on, and the account-value chart starts again (the old chart file is backed up). Cash, open positions and the trades list stay.
 - **Start a fresh paper account**: the open paper positions are closed, cash goes back to the starting balance, the paper trades and the chart are cleared. The old `data/state.json` is backed up next to it first.
 
 Both change paper money only: real-money positions, orders and limits are never touched, and a halted bot stays halted until you press Resume. It is the `paper-reset` plugin: `PLUGINS_DISABLED=paper-reset` removes it.
 
 ### Market close (on by default)
-Shortly before a market closes, the bot sells the open **paper** positions on it: stocks before their exchange closes (New York, Milan and Xetra from the holiday calendar, half days included), forex before the weekend (Friday 17:00 New York time). In those last minutes it makes no new paper buys, so it does not buy something only to sell it again. Crypto never closes and is not affected; real-money positions are not touched (they keep their exchange stop). Stocks on an exchange the calendar does not cover are not closed. Change it in the Settings tab (on/off, 5 to 60 minutes) or with `MARKET_CLOSE_EXIT` / `MARKET_CLOSE_MINUTES` (1 to 120) in `.env`; the sales show as "Market close" in the trades. It is the `market-close` plugin: `PLUGINS_DISABLED=market-close` removes it.
+Shortly before a market closes, the bot sells the open **paper** positions on it: stocks before their exchange closes (New York, Milan and Xetra from the holiday calendar, half days included), forex before the weekend (Friday 17:00 New York time). In those last minutes it makes no new paper buys, so it does not buy something only to sell it again. Crypto never closes and is not affected; real-money positions are not touched (they keep their exchange stop). Stocks on an exchange the calendar does not cover are not closed. Change it in the Plugins tab (market-close → **Settings**: on/off, 5 to 60 minutes) or with `MARKET_CLOSE_EXIT` / `MARKET_CLOSE_MINUTES` (1 to 120) in `.env`; the sales show as "Market close" in the trades. It is the `market-close` plugin: `PLUGINS_DISABLED=market-close` removes it.
 
 ### Real money (per asset)
 
@@ -340,7 +340,7 @@ Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / C
 - `npm run build` → Build the React dashboard for production
 
 ## Plugins
-Extra features are being moved into plugins (`src/plugins/<name>/`) that you can switch off: in `plugins.json` in the bot folder (`{ "news": false }`, not in git) or with `PLUGINS_DISABLED=news,ibkr` in `.env`. A missing or broken plugin is skipped with one line in the log; the bot still starts. The **Plugins** tab lists every plugin with what it adds and an on/off switch (saved in `plugins.json`; restart the bot to apply; a choice in `.env` wins and is shown there). `GET /api/plugins` lists what is loaded. How to write one: [docs/plugins.md](docs/plugins.md).
+Extra features are being moved into plugins (`src/plugins/<name>/`) that you can switch off: in `plugins.json` in the bot folder (`{ "news": false }`, not in git) or with `PLUGINS_DISABLED=news,ibkr` in `.env`. A missing or broken plugin is skipped with one line in the log; the bot still starts. The **Plugins** tab lists every plugin with what it adds, a one-line recap of its settings, a **Settings** button that opens them in a dialog (they apply at once), and an on/off switch (saved in `plugins.json`; restart the bot to apply; a choice in `.env` wins and is shown there). `GET /api/plugins` lists what is loaded. How to write one: [docs/plugins.md](docs/plugins.md).
 
 ## Structure
 ```

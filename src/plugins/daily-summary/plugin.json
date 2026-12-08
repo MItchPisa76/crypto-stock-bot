@@ -1,7 +1,7 @@
 {
   "name": "daily-summary",
   "version": "1.0.0",
-  "description": "End-of-day summary (account value, the day's trades, open positions) sent by email and Telegram at a set time; the Settings tab's Daily summary section with preview and send now.",
+  "description": "End-of-day summary (account value, the day's trades, open positions) sent by email and Telegram at a set time; its settings dialog on the Plugins tab, with preview and send now.",
   "needs": [],
   "settings": {
     "time": "when to send it, HH:MM in DAILY_SUMMARY_TZ (DAILY_SUMMARY_TIME)"

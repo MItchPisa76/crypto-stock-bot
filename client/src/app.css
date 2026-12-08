@@ -483,3 +483,6 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .orbit__card .orbit__cardgain { fill: var(--gain); }
 .orbit__card .orbit__cardloss { fill: var(--loss); }
 .orbit__card .orbit__cardsmall { fill: var(--ink-2); font-size: 11px; }
+/* Plugins tab: one-line recap of a plugin's settings */
+.conn__recap { font-size: 13px; margin-top: 6px; }
+.conn__side .btn { margin-top: 4px; }
