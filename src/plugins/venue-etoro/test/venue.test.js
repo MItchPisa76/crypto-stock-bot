@@ -177,7 +177,11 @@ test('Test connection: profile, portfolio, a price and daily candles; reports wh
     assert.equal(r.ok, true, r.detail);
     assert.match(r.detail, /Demo: keys accepted, 0 open positions/);
     assert.match(r.detail, /AAPL 1\.5, 1 daily candles/);
+    assert.match(r.detail, /Candle sizes eToro accepts: 1d \(not: 1m, 5m, 15m, 30m, 1h, 4h; use an accepted size/);
     assert.ok(fake.calls.every(c => c.method === 'GET'), 'read-only');
+
+    routes['GET /api/v1/market-data/instruments/1001/history/candles/desc/OneHour/5'] = routes['GET /api/v1/market-data/instruments/1001/history/candles/desc/OneDay/5'];
+    assert.match((await testEtoro(venueWith(routes).venue)).detail, /accepts: 1d, 1h \(not: 1m, 5m, 15m, 30m, 4h/);
 
     routes['GET /api/v1/trading/info/demo/portfolio'] = { positions: [{ id: 1 }] };
     const bad = await testEtoro(venueWith(routes).venue);

@@ -1,10 +1,12 @@
 import { readCandles, readMe, readPortfolio, readRates, readSearch } from './replies.js';
 import { ROUTES } from './routes.js';
+import { INTERVALS } from './ids.js';
 
 /**
  * The Test connection button on the eToro card (read-only: nothing is bought or sold).
  * For each key pair that is filled in, it reads the profile and the portfolio, and with the data keys
  * a price and the daily candles of AAPL, so a reply eToro changed shows up here and not in a trade.
+ * It also asks for 5 candles of every other size and lists the sizes eToro accepts (only daily ones are documented).
  */
 export async function testEtoro(venue, { probe = 'AAPL' } = {}) {
   const parts = [];
@@ -35,6 +37,7 @@ export async function testEtoro(venue, { probe = 'AAPL' } = {}) {
     if (!candles.length) throw new Error(`eToro sent no daily candles for ${probe}`);
     checks.data = ['search', 'price', 'candles'];
     parts.push(`Prices: ${probe} ${rate.price}, ${candles.length} daily candles.`);
+    parts.push(await candleSizes(c, hit.instrumentId));
   } catch (err) {
     ok = false;
     parts.push(`Prices: ${err.message}.`);
@@ -44,4 +47,20 @@ export async function testEtoro(venue, { probe = 'AAPL' } = {}) {
   const locked = venue.checks.missing();
   if (venue.client('real').hasKeys() && locked) parts.push(locked);
   return { ok, detail: parts.join(' '), checks };
+}
+
+/** "Candle sizes eToro accepts: ...": one small read per size; a refusal (or an answer the bot cannot read) = not usable. */
+async function candleSizes(client, instrumentId) {
+  const ok = ['1d'];
+  const no = [];
+  for (const [tf, interval] of Object.entries(INTERVALS)) {
+    if (tf === '1d') continue;
+    try {
+      const bars = readCandles(await client.get(`/api/v1/market-data/instruments/${instrumentId}/history/candles/desc/${interval}/5`), instrumentId);
+      (bars.length ? ok : no).push(tf);
+    } catch {
+      no.push(tf);
+    }
+  }
+  return `Candle sizes eToro accepts: ${ok.join(', ')}${no.length ? ` (not: ${no.join(', ')}; use an accepted size for eToro assets)` : ''}.`;
 }
