@@ -48,12 +48,20 @@ function paperReset({ status }) {
   return r.statsSince ? `Statistics counted since ${new Date(r.statsSince).toLocaleString()}` : 'Statistics counted from the start'
 }
 
+function stopDisplay({ status }) {
+  const s = status?.stopDisplay
+  if (!s) return null
+  const where = [s.chart && 'chart', s.table && 'positions table', s.telegram && 'Telegram /info'].filter(Boolean)
+  return where.length ? `Current stop shown on: ${where.join(', ')}` : 'Shown nowhere (all three switched off)'
+}
+
 const RECAPS = {
   'market-close': marketClose,
   'notify-email': email,
   'notify-telegram': telegram,
   'daily-summary': daily,
   'paper-reset': paperReset,
+  'stop-display': stopDisplay,
 }
 
 /** The recap line of plugin `name`, or null. */

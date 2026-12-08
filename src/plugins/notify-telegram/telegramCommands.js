@@ -174,6 +174,9 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
         `Now ${priceIn(p.last, p.symbol)}: ${signedIn(pnl, p.symbol)} (${pct(p.last / p.entry - 1)}), value ${moneyIn(p.qty * p.last, p.symbol)}`,
         `Stop-loss ${p.stop ? priceIn(p.stop, p.symbol) : 'none'}${p.trailingStopPct ? `, trailing ${(p.trailingStopPct * 100).toFixed(1)}% below the high of ${priceIn(p.highest, p.symbol)}` : ''}${p.takeProfit ? `, take-profit ${priceIn(p.takeProfit, p.symbol)}${p.runHigh ? ` reached: letting it run, sells on a ${(p.takeProfitRunPct * 100).toFixed(1)}% drop from ${priceIn(p.runHigh, p.symbol)}` : p.takeProfitRunPct ? ` (then lets it run until a ${(p.takeProfitRunPct * 100).toFixed(1)}% drop)` : ''}` : ''}`,
       ];
+      for (const extra of ctx.infoLines || []) { // other plugins' lines (api.chatInfo); a failing one is skipped
+        try { const line = extra.fn(structuredClone(p)); if (line) lines.push(String(line)); } catch { /* skipped */ }
+      }
       if (st) lines.push(`Strategy: ${describeStrategy(getAssetParams(st.asset).strategy).label}, last signal ${st.lastSignal}, ${st.timeframe} candles`);
       const news = st ? trader.newsFor(st.asset) : null;
       if (news?.key && news.score !== null) lines.push(`News score ${news.score >= 0 ? '+' : ''}${news.score.toFixed(2)}${news.block ? ` (buys blocked: ${news.block})` : ''}`);
@@ -294,7 +297,7 @@ async function pluginCommand(c, arg, ctx, now) {
 export class TelegramCommands {
   // trader = the narrow handle (src/core/traderHandle.js); moveAlerts = the profit alerts whose buttons
   // this answers; extra = the plugins' commands (api.chatCommand), run with the same handle
-  constructor({ notifier, trader, moveAlerts = null, enabled = true, now = () => Date.now(), extra = [] }) {
+  constructor({ notifier, trader, moveAlerts = null, enabled = true, now = () => Date.now(), extra = [], infoLines = [] }) {
     this.notifier = notifier;
     this.trader = trader;
     this.moveAlerts = moveAlerts;
@@ -302,7 +305,7 @@ export class TelegramCommands {
     this.now = now;
     this.offset = null;
     this.running = false;
-    this.ctx = { pending: null, notify: (text) => this.notifier.reply(text).catch(() => {}), extra, handle: trader };
+    this.ctx = { pending: null, notify: (text) => this.notifier.reply(text).catch(() => {}), extra, infoLines, handle: trader };
     this.lastCommandAt = null;
     this.lastError = null;
     this.ignored = new Set(); // chats we ignored (logged once)

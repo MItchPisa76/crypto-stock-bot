@@ -164,6 +164,11 @@
     },
     "refreshSeconds": "null",
     "riskOverrides": {},
+    "stopDisplay": {
+      "chart": "boolean",
+      "table": "boolean",
+      "telegram": "boolean"
+    },
     "strategies": {},
     "telegram": {
       "chatId": "null",

@@ -20,7 +20,7 @@ export default function register(api) {
 
   api.onTrader((trader) => {
     moves = new MoveAlerts({ trader, telegram: notifier });
-    commands = new TelegramCommands({ notifier, trader, moveAlerts: moves, enabled: config.telegram.commands && !!notifier.opts.token, extra: api.chatCommands() });
+    commands = new TelegramCommands({ notifier, trader, moveAlerts: moves, enabled: config.telegram.commands && !!notifier.opts.token, extra: api.chatCommands(), infoLines: api.chatInfoLines() });
     // profit alerts are checked on every dashboard update
     const off = trader.onUpdate(() => { try { moves.check(); } catch (err) { api.logger.error(`profit alerts: ${err.message}`); } });
     commands.start(); // polled while the process runs, even with the bot stopped
