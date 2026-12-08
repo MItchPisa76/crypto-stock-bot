@@ -167,3 +167,21 @@ test('chatCommand: Telegram commands from plugins are checked, listed and shown 
   assert.equal(api.chatCommands().length, 1, 'a copy of the list');
   assert.deepEqual(registry.plugins[0].adds, ['Telegram command /reset_it']);
 });
+
+test('chatInfo: plugins add /info lines; a missing function is refused; the list is a copy', async () => {
+  const { makePluginApi } = await import('../src/core/pluginApi.js');
+  const { PluginRegistry } = await import('../src/core/plugins/registry.js');
+  const registry = new PluginRegistry();
+  registry.plugins.push({ name: 'y', adds: [] });
+  const api = makePluginApi({ plugin: { name: 'y' }, registry, bus: new Bus(), logger: {}, config: {}, registerVenue() {}, addStrategy() {} });
+  assert.throws(() => api.chatInfo('nope'), /plugin y/);
+  const fn = (p) => `line for ${p.symbol}`;
+  api.chatInfo(fn);
+  const list = api.chatInfoLines();
+  assert.deepEqual(list.map(l => [l.plugin, l.fn]), [['y', fn]]);
+  list.pop();
+  assert.equal(api.chatInfoLines().length, 1);
+  assert.deepEqual(registry.plugins[0].adds, ['Telegram /info line']);
+  registry.forget('y');
+  assert.equal(registry.chatInfo.length, 0, 'a plugin that fails to load leaves no /info line behind');
+});

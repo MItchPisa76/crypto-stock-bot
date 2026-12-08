@@ -198,3 +198,40 @@ test('rings: stop < buy < take-profit, with the buy ring nearer the stop than th
   assert.ok(RINGS.min < RINGS.stop && RINGS.stop < RINGS.buy && RINGS.buy < RINGS.target && RINGS.target < RINGS.max);
   assert.ok(RINGS.target - RINGS.buy > RINGS.buy - RINGS.stop, 'more room between buy and take-profit');
 });
+
+test('stop ring = the stop the bot really uses: a trailing stop below the buy price moves the scale', async () => {
+  const { activeStop, radiusFor, zoneOf, bounds } = await import('../client/src/orbit.js');
+  const p = { entry: 100, stop: 90, takeProfit: 120, trailingStopPct: 0.05, highest: 104 }; // trailing 98.8 > fixed 90
+  assert.deepEqual(activeStop(p), { price: 104 * 0.95, kind: 'trailing-stop' });
+  assert.equal(bounds(p).stop, 104 * 0.95);
+  assert.equal(radiusFor(p, 104 * 0.95), RINGS.stop, 'at the trailing stop = on the stop ring');
+  assert.equal(zoneOf(p, 98.8), 'at the stop-loss');
+  assert.equal(zoneOf(p, 99.4), '50% of the way to the stop-loss');
+  assert.equal(radiusFor({ ...p, trailingStopPct: 0 }, 95), (RINGS.buy + RINGS.stop) / 2, 'without a trailing stop the fixed stop is used, as before');
+});
+
+test('a stop raised above the buy price: a mark on the position line, the buy-to-stop scale falls back', async () => {
+  const { raisedStopRadius, radiusFor, bounds } = await import('../client/src/orbit.js');
+  const p = { entry: 100, stop: 95, takeProfit: 120, trailingStopPct: 0.05, highest: 110 }; // trailing 104.5 > buy
+  assert.equal(raisedStopRadius(p), radiusFor(p, 104.5));
+  assert.ok(raisedStopRadius(p) > RINGS.buy && raisedStopRadius(p) < RINGS.target, 'between the buy and take-profit rings');
+  assert.equal(bounds(p).stop, 80, 'below the buy price the scale mirrors the take-profit, as without a stop');
+  assert.equal(raisedStopRadius({ entry: 100, stop: 95 }), null, 'a stop below the buy price is the ring itself: no mark');
+  const run = { entry: 100, stop: 95, takeProfit: 120, takeProfitRunPct: 0.05, runHigh: 130 };
+  assert.equal(raisedStopRadius(run), radiusFor(run, 123.5), 'after the take-profit: the run level');
+});
+
+test('ETA to the stop counts to the stop the bot really uses', async () => {
+  const { etaTo } = await import('../client/src/orbit.js');
+  const p = { entry: 100, stop: 90, takeProfit: 120, trailingStopPct: 0.05, highest: 110 }; // stop 104.5
+  assert.deepEqual(etaTo(p, 106, -0.5), { target: 'stop-loss', minutes: 3 });
+  assert.deepEqual(etaTo({ ...p, trailingStopPct: 0 }, 106, -0.5), { target: 'stop-loss', minutes: 32 }, 'fixed stop as before');
+  assert.equal(etaTo(p, 104, -0.5), null, 'already at or below it: no ETA');
+});
+
+test('buy price ring is the small one (120) and the fee rings still sit just above it', async () => {
+  const { feeRings } = await import('../client/src/orbit.js');
+  assert.equal(RINGS.buy, 120);
+  const rings = feeRings([{ entry: 100, stop: 98, takeProfit: 104, breakEven: 100.4 }]);
+  assert.ok(rings[0].r > RINGS.buy && rings[0].r < RINGS.buy + 30, `fee ring at ${rings[0].r}`);
+});

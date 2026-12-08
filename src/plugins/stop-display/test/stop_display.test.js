@@ -81,3 +81,20 @@ test('Telegram /info: "Sells now at" when the stop moved, only while its switch 
   assert.equal(infoLine({ symbol: BTC, stop: 95 }, { price: 95, kind: 'stop-loss' }), null, '/info already shows the plain stop-loss');
   assert.equal(infoLine({ symbol: BTC }, null), null);
 });
+
+test('Telegram /info: a failing plugin line is skipped, the others and the answer stay', async () => {
+  const t = new Trader({ assets: parseAssets([BTC]), demo: true, plugins });
+  t.executor.open(BTC, 100, { qty: 1, stopLossPct: 0.05 });
+  const handle = traderHandle(t);
+  const seen = [];
+  const infoLines = [
+    { plugin: 'bad', fn: () => { throw new Error('boom'); } },
+    { plugin: 'good', fn: (p) => { seen.push(p); p.entry = 1; return 'Extra line'; } },
+    { plugin: 'quiet', fn: () => null },
+  ];
+  const text = await handleCommand('/info BTC', handle, { handle, infoLines });
+  assert.match(text, /Extra line/);
+  assert.match(text, /Close it with \/stop/);
+  assert.notEqual(t.executor.positions[BTC].entry, 1, 'plugins get a copy of the position');
+  assert.equal(seen.length, 1);
+});
