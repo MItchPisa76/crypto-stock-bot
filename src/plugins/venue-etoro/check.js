@@ -1,0 +1,44 @@
+import { readCandles, readMe, readPortfolio, readRates, readSearch } from './replies.js';
+
+/**
+ * The Test connection button on the eToro card (read-only: nothing is bought or sold).
+ * For each key pair that is filled in, it reads the profile and the portfolio, and with the data keys
+ * a price and the daily candles of AAPL, so a reply eToro changed shows up here and not in a trade.
+ */
+const PORTFOLIO = { demo: '/api/v1/trading/info/demo/portfolio', real: '/api/v1/trading/info/portfolio' };
+
+export async function testEtoro(venue, { probe = 'AAPL' } = {}) {
+  const parts = [];
+  const checks = {};
+  let ok = true;
+  for (const account of ['demo', 'real']) {
+    const c = venue.client(account);
+    if (!c.hasKeys()) continue;
+    const label = account === 'demo' ? 'Demo' : 'Real money';
+    try {
+      const me = readMe(await c.get('/api/v1/me'));
+      const { positions } = readPortfolio(await c.get(PORTFOLIO[account]));
+      checks[account] = ['profile', 'portfolio'];
+      parts.push(`${label}: keys accepted, ${positions.length} open position${positions.length === 1 ? '' : 's'}${me.scopes.length ? ` (permissions: ${me.scopes.join(', ')})` : ''}.`);
+    } catch (err) {
+      ok = false;
+      parts.push(`${label}: ${err.message}.`);
+    }
+  }
+  if (!parts.length) return { ok: false, detail: 'Add the demo API key and user key first.' };
+  try {
+    const c = venue.dataClient();
+    const hit = readSearch(await c.get('/api/v1/market-data/search', { internalSymbolFull: probe, fields: 'instrumentId,internalSymbolFull,displayname', pageSize: 5 })).find(r => r.symbol === probe);
+    if (!hit) throw new Error(`eToro search did not find ${probe}`);
+    const rate = readRates(await c.get('/api/v1/market-data/instruments/rates', { instrumentIds: hit.instrumentId })).get(hit.instrumentId);
+    if (!rate) throw new Error(`eToro sent no price for ${probe}`);
+    const candles = readCandles(await c.get(`/api/v1/market-data/instruments/${hit.instrumentId}/history/candles/desc/OneDay/5`), hit.instrumentId);
+    if (!candles.length) throw new Error(`eToro sent no daily candles for ${probe}`);
+    checks.data = ['search', 'price', 'candles'];
+    parts.push(`Prices: ${probe} ${rate.price}, ${candles.length} daily candles.`);
+  } catch (err) {
+    ok = false;
+    parts.push(`Prices: ${err.message}.`);
+  }
+  return { ok, detail: parts.join(' '), checks };
+}

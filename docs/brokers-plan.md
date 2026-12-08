@@ -233,3 +233,36 @@ https://developer.webull.com/apis/llms.txt):
   verified pages; the bot refuses instead).
 - Saxo streaming and Webull MQTT streaming (polling is within the documented limits).
 - Webull EU (not verifiable, see above).
+
+## 10. eToro (public API, plugin `venue-etoro`)
+
+Sources: eToro's developer guides (`llms-full.txt` from the eToro API portal, read December 2026) and the eToro
+API skill file (mcp.public-api.etoro.com/skill). The API reference pages themselves could not be opened from
+the build machine, so the points below marked **unverified** come from examples, not from a schema.
+
+Verified in the guides:
+- Base `https://public-api.etoro.com`; reads on `/api/v1`, order execution on `/api/v2`.
+- Headers `x-api-key`, `x-user-key`, `x-request-id` (a new UUID per request). Demo and real use separate key pairs.
+- Limits per user key over one minute: 60 reads, 20 writes; 429 with `Retry-After`.
+- `GET /api/v1/me` (profile, scopes, `realCid`, `demoCid`).
+- `GET /api/v1/market-data/search` with `internalSymbolFull` or `searchText`, a required `fields` list
+  (`instrumentId,internalSymbolFull,displayname`), `pageSize`; answer under `results`.
+- `GET /api/v1/market-data/instruments/rates?instrumentIds=`.
+- `GET /api/v1/market-data/instruments/{id}/history/candles/{asc|desc}/{interval}/{count ≤ 1000}`, e.g. `.../desc/OneDay/30`.
+- Portfolio: demo `/api/v1/trading/info/demo/portfolio`, real `/api/v1/trading/info/portfolio`;
+  P&L: demo `/api/v1/trading/info/demo/pnl`, real `/api/v1/trading/info/real/pnl`.
+- Orders: demo `POST /api/v2/trading/execution/demo/orders`, real `POST /api/v2/trading/execution/orders`, body
+  `{ action: 'open', transaction: 'buy', instrumentId, orderType: 'mkt', amount, leverage: 1, stopLossRate }`; the order runs
+  in the background and the answer carries `orderId` / `referenceId`.
+- Stop-loss of a position: `PATCH /api/v2/trading/[demo/]positions/{positionId}` with `stopLossRate`, answer 202.
+
+Unverified (the bot reads them carefully and stops when an answer does not fit, see `replies.js`):
+- The exact fields of the rates, candles and portfolio answers (examples disagree: `lastExecution` / `lastPrice`,
+  `data.candles` / grouped `candles[].candles`, `positions` / `clientPortfolio.positions`, `instrumentID` / `instrumentId`).
+- Candle intervals other than `OneDay` (`OneMinute` ... `FourHours` are tried; a refusal says to use `1d`).
+- The balance fields of the P&L answer (`availableBalance`, `credit`).
+- The close route (`POST /api/v1/trading/execution/[demo/]market-close-orders/positions/{positionId}`) and its answer.
+- Fees: no commission on US stocks and ETFs, 1% on crypto are eToro's published prices, used as a paper estimate.
+
+Not done: stocks on other exchanges (currency and calendar unknown), forex and CFDs (leverage, short), the WebSocket
+stream (message formats differ between guides), OAuth (keys only).

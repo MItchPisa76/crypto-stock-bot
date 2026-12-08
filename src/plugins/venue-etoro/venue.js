@@ -1,0 +1,137 @@
+import { TtlCache, sleep } from '../../brokers/util.js';
+import { marketState } from '../../calendar/exchanges.js';
+import { EtoroClient, KEYS } from './client.js';
+import { INTERVALS, parseEtoro } from './ids.js';
+import { readCandles, readSearch } from './replies.js';
+
+/**
+ * The eToro venue: prices, search and the market clock for etoro:AAPL and etoro:BTC/USD.
+ * Real orders are in broker.js (added by liveBroker); the Configuration card is in card.js.
+ *
+ * Prices come from the demo key pair when it is there, else from the real one (both read the same market data).
+ * Stocks follow the NYSE calendar (src/calendar/exchanges.js, holidays included); crypto never closes.
+ */
+const env = (k) => (process.env[k] || '').trim();
+const CANDLE_REFRESH_MS = 30_000; // eToro allows 60 reads a minute, shared by every asset
+const SEARCH_FIELDS = 'instrumentId,internalSymbolFull,displayname';
+
+export class EtoroVenue {
+  constructor({ fetchFn, now = () => Date.now(), wait = sleep, requestId, makeBroker = null } = {}) {
+    this.id = 'etoro';
+    this.name = 'eToro';
+    this.type = 'stock';
+    this.syntax = 'etoro:AAPL or etoro:BTC/USD';
+    this.note = 'US stocks and ETFs, and crypto written as BTC/USD, all in dollars. Prices come from the eToro public API with your demo keys.';
+    this.warning = 'eToro: the bot was built from eToro\'s public API documentation, and some answers could not be checked. Real money stays locked until a Test connection on the demo keys and one full demo trade have worked.';
+    this.confirmText = 'ETORO REAL MONEY';
+    this.presets = ['AAPL', 'SPY', 'BTC/USD', 'ETH/USD'];
+    this.demo = {
+      currency: 'USD',
+      search: [
+        { spec: 'etoro:AAPL', symbol: 'AAPL', exchange: '', currency: 'USD', name: 'Apple (demo)' },
+        { spec: 'etoro:BTC/USD', symbol: 'BTC/USD', exchange: '', currency: 'USD', name: 'Bitcoin (demo)' },
+      ],
+    };
+    Object.assign(this, { fetchFn, now, wait, requestId, makeBroker });
+    this.clients = {};
+    this.instruments = new TtlCache(12 * 3_600_000, now);
+    this.bars = new Map();
+  }
+
+  client(account) {
+    return (this.clients[account] ||= new EtoroClient({ account, now: this.now, wait: this.wait, ...(this.fetchFn ? { fetchFn: this.fetchFn } : {}), ...(this.requestId ? { requestId: this.requestId } : {}) }));
+  }
+
+  dataClient() {
+    if (this.client('demo').hasKeys()) return this.client('demo');
+    if (this.client('real').hasKeys()) return this.client('real');
+    throw new Error('Add the eToro demo API key and user key on the Configuration tab first');
+  }
+
+  parse(rest) {
+    const { etoroSymbol, ...p } = parseEtoro(rest);
+    return p;
+  }
+
+  /** etoro:AAPL -> { instrumentId, symbol, name, type } (looked up once, kept 12 hours). */
+  async resolve(assetOrKey, client = null) {
+    const key = typeof assetOrKey === 'string' ? assetOrKey : assetOrKey.id.slice(assetOrKey.venue.length + 1);
+    const p = parseEtoro(key);
+    return this.instruments.wrap(p.key, async () => {
+      const body = await (client || this.dataClient()).get('/api/v1/market-data/search', { internalSymbolFull: p.etoroSymbol, fields: SEARCH_FIELDS, pageSize: 5 });
+      const hit = readSearch(body).find(r => r.symbol === p.etoroSymbol);
+      if (!hit) throw new Error(`eToro does not know ${p.etoroSymbol}`);
+      return { instrumentId: hit.instrumentId, symbol: p.symbol, etoroSymbol: p.etoroSymbol, name: hit.name, type: p.type };
+    });
+  }
+
+  async instrument(asset) {
+    const d = await this.resolve(asset);
+    return { currency: 'USD', name: d.name, exchange: null, instrumentId: d.instrumentId };
+  }
+
+  async candles(asset, tf, { limit = 150 } = {}) {
+    const interval = INTERVALS[tf];
+    if (!interval) throw new Error(`eToro candle sizes: ${Object.keys(INTERVALS).join(', ')}`);
+    const want = Math.min(1000, Math.max(1, limit));
+    const key = `${asset.id}|${tf}`;
+    const hit = this.bars.get(key);
+    if (hit && this.now() - hit.at < CANDLE_REFRESH_MS && hit.asked >= want) return hit.candles.slice(-limit);
+    const d = await this.resolve(asset);
+    let body;
+    try {
+      body = await this.dataClient().get(`/api/v1/market-data/instruments/${d.instrumentId}/history/candles/desc/${interval}/${want}`);
+    } catch (err) {
+      if (err.status === 400 && tf !== '1d') throw new Error(`eToro refused ${tf} candles (only daily candles are documented): use 1d for this asset`);
+      throw err;
+    }
+    const candles = readCandles(body, d.instrumentId);
+    this.bars.set(key, { at: this.now(), candles, asked: want });
+    return candles.slice(-limit);
+  }
+
+  async clock(asset) {
+    if (asset?.type === 'crypto') return { isOpen: true, nextOpen: null };
+    const s = marketState('XNYS', this.now());
+    return { isOpen: s.open, nextOpen: s.open ? null : s.opensAt };
+  }
+
+  /** Name or ticker search. "BTC/USD" (or any X/USD) looks up the coin and offers its crypto id. */
+  async search(text) {
+    const t = String(text).trim();
+    const coin = /^([A-Za-z0-9]{2,10})\s*\/\s*USD$/i.exec(t);
+    const body = await this.dataClient().get('/api/v1/market-data/search', coin
+      ? { internalSymbolFull: coin[1].toUpperCase(), fields: SEARCH_FIELDS, pageSize: 5 }
+      : { searchText: t, fields: SEARCH_FIELDS, pageSize: 20 });
+    return readSearch(body)
+      .map(r => {
+        const id = coin ? `${r.symbol}/USD` : r.symbol;
+        return { spec: `etoro:${id}`, symbol: id, exchange: '', currency: 'USD', name: r.name };
+      })
+      .filter(r => { try { parseEtoro(r.symbol); return true; } catch { return false; } });
+  }
+
+  /**
+   * Paper fees (an estimate, from eToro's published fees): no commission on US stocks and ETFs (the spread is
+   * in the price), 1% each way on crypto. ETORO_FEE_PCT replaces both.
+   */
+  fees(asset) {
+    const set = env('ETORO_FEE_PCT');
+    if (set) {
+      const n = Number(set);
+      if (Number.isFinite(n) && n >= 0 && n < 0.1) return { pct: n, commission: null, fxPct: 0, source: 'config' };
+    }
+    return { pct: asset?.type === 'crypto' ? 0.01 : 0, commission: null, fxPct: 0, source: 'estimate' };
+  }
+
+  liveKeys(sandbox) {
+    const k = KEYS[sandbox ? 'demo' : 'real'];
+    const missing = [k.api, k.user].filter(n => !env(n));
+    return { ok: !missing.length, missing, names: { key: k.api, secret: k.user } };
+  }
+
+  liveBroker({ sandbox }) {
+    if (!this.makeBroker) throw new Error('eToro orders are not available');
+    return this.makeBroker({ venue: this, sandbox });
+  }
+}

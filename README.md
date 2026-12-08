@@ -312,6 +312,17 @@ Stocks through three more brokers, each working first with market data and the p
 - **Real money does not convert currencies**: an IBKR buy of a dollar stock needs dollars in the IBKR account. Saxo converts on its side.
 - **Limits**: IBKR history requests are spaced 10.5 s apart and cached; Saxo follows its rate-limit headers; Webull spaces each endpoint to its documented limit. Prices can be delayed (IBKR without a data subscription, the Saxo SIM and Webull sandbox).
 - **Webull** was built from Webull's US documentation; its European service was not verified. It uses the regular US session (9:30-16:00 New York) without the holiday calendar.
+
+### eToro (plugin `venue-etoro`)
+
+US stocks and ETFs (`etoro:AAPL`) and crypto against the dollar (`etoro:BTC/USD`) through the eToro public API. It is a plugin in the **Connections** section of the Plugins tab: switch it off and eToro disappears (saved `etoro:` assets are kept in the list but not watched).
+
+- **Keys**: on eToro, Settings, Trading, API Key Management. Create a key for the demo (virtual) account and put the API key and the user key on the eToro card of the Configuration tab (`ETORO_API_KEY`, `ETORO_USER_KEY`). Real money uses its own pair (`ETORO_LIVE_API_KEY`, `ETORO_LIVE_USER_KEY`). **Test connection** only reads: your profile, the portfolio, a price and the daily candles of AAPL.
+- **Prices**: from the demo keys (else the real ones). Daily candles are the only size shown in eToro's docs; the others are tried and, if eToro refuses them, the bot says to use `1d`. eToro allows 60 reads a minute, so candles are kept 30 s.
+- **Market hours**: stocks follow the NYSE calendar with its holidays; crypto never closes.
+- **Fees** (paper, an estimate): none on stocks and ETFs (the spread is in the price), 1% each way on crypto; `ETORO_FEE_PCT` replaces both.
+- **Not yet**: stocks on other exchanges (`BARC.L`, `BMW.DE`) are refused, because their currency and calendar are not known here.
+- What eToro's docs do not show in full is listed in [docs/brokers-plan.md](docs/brokers-plan.md), section 10.
 - Sources and what was verified: [docs/brokers-plan.md](docs/brokers-plan.md).
 
 ## Backtesting

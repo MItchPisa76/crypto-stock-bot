@@ -21,6 +21,7 @@ import { filterPresets, filterStudy, filterWalkForward, poolStudies, seasonality
 import { printFilterStudy, printFilterWalkForward, printPooled, printSeasonality } from './calendar/report.js';
 import { loadEventFile, loadEventFolder } from './events/index.js';
 import { STRATEGY_NAMES } from './strategy/index.js';
+import { startPlugins } from './core/plugins/boot.js';
 import path from 'path';
 
 const HELP = `
@@ -158,6 +159,7 @@ async function main() {
   if (args.help) return console.log(HELP);
   logger.silent = true; // we print our own output
   config.crypto.testnet = false; // history must come from the real market, not the Binance testnet
+  await startPlugins(); // platforms added by plugins (etoro:...) and their settings, as in the bot
   if (args.saved) useSavedStrategies();
   if (args.filters || args['filter-walkforward'] || args['calendar-report']) return calendarModes(args);
 

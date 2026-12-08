@@ -1,0 +1,8 @@
+{
+  "name": "venue-etoro",
+  "version": "1.0.0",
+  "description": "eToro as a platform: US stocks and ETFs (etoro:AAPL) and crypto (etoro:BTC/USD) with prices from the eToro public API and paper trading.",
+  "group": "connections",
+  "needs": [],
+  "enabledByDefault": true
+}

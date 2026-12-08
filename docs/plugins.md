@@ -85,6 +85,9 @@ api.addVenue({ id: 'mybroker', name: 'My broker', type: 'stock', parse: (rest) =
 ```
 Real orders always go through the core's live desk, with its caps, the exchange stop after every buy and
 the reconcile loop: a venue only supplies the broker adapter (`liveBroker`).
+`parse` may return `type: 'crypto'` for a coin (no market hours, crypto risk group); anything else is a stock.
+Put a venue plugin in the `connections` group. If the plugin is off, saved assets of that venue are kept in the
+asset list but not loaded, and the bot starts as usual. Example: `src/plugins/venue-etoro/`.
 
 ### addStrategy(id, strategy)
 A strategy, in a plugin with `"group": "strategies"` (the built-in ones: `strategy-crossover`, `strategy-breakout`,
@@ -164,6 +167,7 @@ api.onTrader((trader) => {
 ### configCard(service)
 A card on the Configuration tab for keys and passwords, in the service format of
 `src/secrets/catalog.js`. Values are stored encrypted by the core and hidden in logs and responses.
+The card joins the Configuration tab when the plugin loads (and is absent while the plugin is off).
 
 ### tab({ id, label, order }) / panel({ id, label, order })
 A dashboard tab or panel; the dashboard shows it only while the plugin is on.
@@ -242,10 +246,11 @@ own tests).
 | Call | Used by the core since |
 |---|---|
 | route, `GET /api/plugins` | now |
-| addVenue, addStrategy | now (addStrategy by the three strategy plugins; addVenue adds to the existing venue list) |
+| addVenue, addStrategy | now (addStrategy by the three strategy plugins; addVenue first by `venue-etoro`) |
+| configCard | now (first used by `venue-etoro`) |
 | beforeEntry, setting, onTrader | now (first used by `market-close`) |
 | notifier, setting `restore` | now (first used by `notify-email`) |
 | status, saved | now (first used by `daily-summary`) |
 | chatCommand | now (Telegram commands of plugins) |
 | chatInfo | now (first used by `stop-display`) |
-| afterExit, on/emit, configCard, tab/panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |
+| afterExit, on/emit, tab/panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |
