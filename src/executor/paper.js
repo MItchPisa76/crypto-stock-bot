@@ -23,7 +23,10 @@ class PaperExecutor {
     this.lastPrices = {};
     this.trades = [];
     this.fxOf = () => null; // symbol -> current rate (set by the trader for cross-currency assets)
-    this.statsSince = null; // after a statistics reset: getStats() counts only trades from this time (ms)
+    // after a statistics reset getStats() counts only the trades from position statsFrom in the list on
+    // (the list only grows); statsSince is when that was, for the dashboard
+    this.statsFrom = 0;
+    this.statsSince = null;
   }
 
   /** Rate in use now for a position: the latest known, else the one at entry. */
@@ -211,8 +214,9 @@ class PaperExecutor {
     return equity;
   }
 
-  /** Count the statistics (trades, win rate, realized profit, fees) from `time` on; the trades themselves stay. */
+  /** Count the statistics (trades, win rate, realized profit, fees) from now on; the trades themselves stay. */
   resetStats(time = Date.now()) {
+    this.statsFrom = this.trades.length;
     this.statsSince = time;
   }
 
@@ -221,6 +225,7 @@ class PaperExecutor {
     this.cash = this.startingEquity;
     this.positions = {};
     this.trades = [];
+    this.statsFrom = 0;
     this.statsSince = null;
   }
 
@@ -232,7 +237,7 @@ class PaperExecutor {
       positions: this.positions,
       lastPrices: this.lastPrices,
       trades: this.trades,
-      ...(this.statsSince ? { statsSince: this.statsSince } : {}), // only after a statistics reset
+      ...(this.statsSince ? { statsFrom: this.statsFrom, statsSince: this.statsSince } : {}), // only after a statistics reset
     };
   }
 
@@ -242,12 +247,13 @@ class PaperExecutor {
     if (s.positions && typeof s.positions === 'object') this.positions = s.positions;
     if (s.lastPrices && typeof s.lastPrices === 'object') this.lastPrices = s.lastPrices;
     if (Array.isArray(s.trades)) this.trades = s.trades;
-    this.statsSince = Number.isFinite(s.statsSince) ? s.statsSince : null;
+    const reset = Number.isInteger(s.statsFrom) && s.statsFrom >= 0 && s.statsFrom <= this.trades.length;
+    this.statsFrom = reset ? s.statsFrom : 0;
+    this.statsSince = reset && Number.isFinite(s.statsSince) ? s.statsSince : null;
   }
 
   getStats() {
-    // after a statistics reset only the trades since then count (clock time `at`, else the candle time)
-    const counted = this.statsSince ? this.trades.filter(t => (t.at ?? t.time ?? 0) >= this.statsSince) : this.trades;
+    const counted = this.trades.slice(this.statsFrom); // after a statistics reset only the later trades count
     const closed = counted.filter(t => t.side === 'sell');
     const wins = closed.filter(t => t.pnl > 0).length;
     return {

@@ -138,6 +138,8 @@ Once connected, you can also control the bot from the same chat (the commands ap
 | `/mode` | Shows the mode. `/mode automatic`, `/mode ask` or `/mode notify` changes it; automatic asks for `/confirm` |
 | `/settings` | Mode, leverage, risk limits, news filter, assets and their strategies |
 | `/reset` (or `/update`) | Updates and restarts the bot on the computer it runs on. Asks you to send `/confirm` within 60 seconds; 5 seconds later a bash command runs, in the bot's folder: `git pull`, `npm install`, `cd client`, `npm install`, `cd ..`, then stops the old bot and runs `npm start` (with `-- --demo` if it runs in demo). Stopping the old bot means its whole `npm start` (also a `npm run dev` with its auto-restart), forced after 30 seconds if needed; `npm start` runs only once the port is free again (a leftover copy of the bot from the same folder is stopped too; another program on the port is never touched, and if it keeps the port the update stops there and says so in `data/reset.log`). If a step before the restart fails, the bot keeps running the current version and sends you the end of the log. When the new bot is up it writes *Bot restarted after /reset* with its version. Output goes to `data/reset.log`. The restarted bot runs in the background (its output also goes to that log), not in the terminal it was first started from: to stop it, run `npm run stop` (then `npm start` brings it back in your terminal). Starting a second copy while one runs is refused with a message saying so (the port is taken); nothing is traded or changed by the second copy. Open positions and settings are saved on the way down and come back; real-money positions keep their stop on the exchange while it restarts. Needs bash and a git clone (Linux, macOS, WSL; not plain Windows). Only the connected chat can use it. |
+| `/reset_stats` | Resets the paper statistics (see *Reset the paper account* below). Asks for `/confirm` |
+| `/fresh_account` | Starts a fresh paper account (see below). Asks for `/confirm` |
 | `/help` | The list of commands |
 
 A position can be named by its coin or stock (`BTC`), its pair (`BTC/USDT`) or its full id (`binance:BTC/USDT`); if a name fits several, the bot lists them. Plain text in your private chat with the bot gets a pointer to `/help`. Only the connected chat is obeyed (commands from any other chat are ignored and logged), and commands sent while the bot was off are not replayed. In a group, anyone in the group can send commands. `TELEGRAM_COMMANDS=false` turns them off. Commands read messages with long polling, so no other program (or webhook) may use the same bot token.
@@ -252,6 +254,13 @@ npm run backtest -- --filters --assets binance:BTC/USDT,alpaca:AAPL,alpaca:MSFT 
 npm run backtest -- --filter-walkforward --assets alpaca:AAPL --only no-pre-holiday,no-macro
 npm run backtest -- --calendar-report --asset alpaca:SPY --tz Europe/Rome
 ```
+
+### Reset the paper account
+In the Settings tab, under **Paper account**, two buttons (each asks you to confirm first; also `/reset_stats` and `/fresh_account` in Telegram):
+- **Reset statistics**: trades, win rate, realized profit and fees count from now on, and the account-value chart starts again (the old chart file is backed up). Cash, open positions and the trades list stay.
+- **Start a fresh paper account**: the open paper positions are closed, cash goes back to the starting balance, the paper trades and the chart are cleared. The old `data/state.json` is backed up next to it first.
+
+Both change paper money only: real-money positions, orders and limits are never touched, and a halted bot stays halted until you press Resume. It is the `paper-reset` plugin: `PLUGINS_DISABLED=paper-reset` removes it.
 
 ### Market close (on by default)
 Shortly before a market closes, the bot sells the open **paper** positions on it: stocks before their exchange closes (New York, Milan and Xetra from the holiday calendar, half days included), forex before the weekend (Friday 17:00 New York time). In those last minutes it makes no new paper buys, so it does not buy something only to sell it again. Crypto never closes and is not affected; real-money positions are not touched (they keep their exchange stop). Stocks on an exchange the calendar does not cover are not closed. Change it in the Settings tab (on/off, 5 to 60 minutes) or with `MARKET_CLOSE_EXIT` / `MARKET_CLOSE_MINUTES` (1 to 120) in `.env`; the sales show as "Market close" in the trades. It is the `market-close` plugin: `PLUGINS_DISABLED=market-close` removes it.

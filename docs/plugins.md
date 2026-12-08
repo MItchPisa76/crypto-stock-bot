@@ -198,6 +198,7 @@ own tests).
 |---|---|---|
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; Settings tab section |
 | daily-summary | yes | end-of-day summary by email and Telegram, the Daily summary section in Settings, `/api/daily-summary` |
+| paper-reset | yes | Reset statistics / Start a fresh paper account (Settings tab, `/reset_stats`, `/fresh_account`); paper only |
 | notify-email | yes | email alerts (SMTP), the Email alerts section in Settings, `POST /api/email/test` |
 
 ## Which calls the core uses already

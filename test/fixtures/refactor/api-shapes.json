@@ -169,6 +169,9 @@
       "enabled": "boolean"
     },
     "openPositions": "number",
+    "paperReset": {
+      "statsSince": "null"
+    },
     "pending": [],
     "positions": [
       {

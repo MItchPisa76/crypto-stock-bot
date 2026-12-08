@@ -15,10 +15,10 @@ export function traderHandle(trader) {
     /** Close a paper position at the latest price with this reason (shown in the trades list). */
     closePaper: (id, reason) => trader.closePaper(id, reason),
 
-    /** The paper account, read only: { startingEquity, stats, trades, positions, lastPrices }. */
+    /** The paper account, read only: { startingEquity, stats, statsSince, trades, positions, lastPrices }. */
     paperAccount: () => {
       const ex = trader.executor;
-      return structuredClone({ startingEquity: ex.startingEquity, stats: ex.getStats(), trades: ex.trades, positions: Object.values(ex.positions), lastPrices: ex.lastPrices });
+      return structuredClone({ startingEquity: ex.startingEquity, stats: ex.getStats(), statsSince: ex.statsSince, trades: ex.trades, positions: Object.values(ex.positions), lastPrices: ex.lastPrices });
     },
     /** Account-value points { t, v, lo, hi } between two times (the long history). */
     equityPoints: (from, to) => structuredClone(trader.history.range(from, to, 100_000)),
