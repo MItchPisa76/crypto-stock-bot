@@ -100,7 +100,20 @@ class PaperExecutor {
     return pos;
   }
 
-  /** Close a long at `price` (slippage applied) or at an exact fill when `exact` is true. */
+  /** The fees of selling `pos` at fill price `fill`, in the account currency (same rules as close()). */
+  #sellFee(pos, fill, fx) {
+    return (pos.qty * fill * (pos.feePct ?? this.feePct)
+      + (pos.sellFees ? regulatorySellFee(pos.qty, fill, pos.sellFees) : 0)
+      + commissionFee(pos.qty, fill, pos.commission)) * fx;
+  }
+
+  /** What selling the position now at `price` would cost in fees (slippage applied, like close()). null without a position or price. */
+  sellFeeAt(symbol, price) {
+    const pos = this.positions[symbol];
+    if (!pos || !(price > 0)) return null;
+    return this.#sellFee(pos, price * (1 - this.slippagePct), this.#fx(symbol, pos));
+  }
+
   /**
    * The price at which selling now would cover the buy and sell fees (and slippage): profit 0 after costs.
    * Found by bisection with the same fee rules as close(). null without a position. Shown in the Orbit view.
@@ -111,9 +124,7 @@ class PaperExecutor {
     const fx = this.#fx(symbol, pos);
     const net = (price) => {
       const fill = price * (1 - this.slippagePct);
-      const fee = (pos.qty * fill * (pos.feePct ?? this.feePct)
-        + (pos.sellFees ? regulatorySellFee(pos.qty, fill, pos.sellFees) : 0)
-        + commissionFee(pos.qty, fill, pos.commission)) * fx;
+      const fee = this.#sellFee(pos, fill, fx);
       return pos.qty * (fill * fx - pos.entry * (pos.fx ?? 1)) - fee - pos.entryFee;
     };
     let lo = pos.entry * 0.5;
@@ -126,16 +137,14 @@ class PaperExecutor {
     return hi;
   }
 
+  /** Close a long at `price` (slippage applied) or at an exact fill when `exact` is true. */
   close(symbol, price, reason = 'signal', { exact = false, time = Date.now() } = {}) {
     const pos = this.positions[symbol];
     if (!pos) return null;
 
     const fill = exact ? price : price * (1 - this.slippagePct);
     const fx = this.#fx(symbol, pos);
-    const notional = pos.qty * fill;
-    const fee = (notional * (pos.feePct ?? this.feePct)
-      + (pos.sellFees ? regulatorySellFee(pos.qty, fill, pos.sellFees) : 0)
-      + commissionFee(pos.qty, fill, pos.commission)) * fx;
+    const fee = this.#sellFee(pos, fill, fx);
 
     let pnl;
     if (reason === 'liquidation') {

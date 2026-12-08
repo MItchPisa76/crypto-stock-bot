@@ -189,6 +189,7 @@
       "openedAt": "number",
       "qty": "number",
       "runHigh": "null",
+      "sellFee": "number",
       "sellFees": {
         "secPct": "number",
         "tafMax": "number",
