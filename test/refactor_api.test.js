@@ -63,3 +63,20 @@ test('refactor baseline: main API responses keep their structure', async () => {
   matchSnapshot('api-settings', settings);
   matchSnapshot('api-config-keys', Object.keys(config).sort());
 });
+
+test('plugins tab API: GET /api/plugins lists every plugin; bad switches are refused and write nothing', async () => {
+  const d = await get('/api/plugins');
+  assert.ok(Array.isArray(d.plugins) && Array.isArray(d.off));
+  for (const p of d.plugins) assert.equal(d.available.find(a => a.name === p.name)?.loaded, true, `${p.name} is listed as loaded`);
+  for (const a of d.available) assert.deepEqual(Object.keys(a).sort(), ['description', 'enabledByDefault', 'env', 'loaded', 'name', 'needs', 'next', 'nextReason', 'saved', 'version']);
+  // only refused requests here: a real switch would write the bot folder's plugins.json (tested in plugins_choices)
+  const file = path.join(ROOT, 'plugins.json');
+  const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;
+  const bad = await post('/api/plugins/paper-reset', { enabled: 'yes' });
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.message, /true or false/);
+  const unknown = await post('/api/plugins/nobody', { enabled: true });
+  assert.equal(unknown.status, 400);
+  assert.match(unknown.body.message, /no plugin called/);
+  assert.equal(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null, before);
+});
