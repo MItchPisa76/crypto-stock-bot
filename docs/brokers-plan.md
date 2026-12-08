@@ -263,6 +263,10 @@ Unverified (the bot reads them carefully and stops when an answer does not fit, 
 - The balance fields of the P&L answer (`availableBalance`, `credit`).
 - The close route (`POST /api/v1/trading/execution/[demo/]market-close-orders/positions/{positionId}`) and its answer.
 - Fees: no commission on US stocks and ETFs, 1% on crypto are eToro's published prices, used as a paper estimate.
+- Whether a new position appears in the portfolio within 30 s of a market order (the bot waits that long, then reports it
+  and does not assume a fill; a late fill would then need closing on eToro by hand).
+- How precisely eToro stores a stop-loss rate (the bot sends 8 significant digits and accepts a read-back within 0.01%).
+- The trade history route on the demo account (used for the close rate; else the stop rate or the current price).
 
 Not done: stocks on other exchanges (currency and calendar unknown), forex and CFDs (leverage, short), the WebSocket
 stream (message formats differ between guides), OAuth (keys only).

@@ -191,6 +191,6 @@ test('plugin: registers the eToro venue and its Configuration card', () => {
   register({ addVenue: (v) => added.venues.push(v), configCard: (c) => added.cards.push(c) });
   assert.equal(added.venues[0].id, 'etoro');
   assert.equal(typeof added.venues[0].test, 'function');
-  assert.deepEqual(added.cards[0].fields.map(f => f.env), ['ETORO_API_KEY', 'ETORO_USER_KEY', 'ETORO_FEE_PCT', 'ETORO_LIVE_API_KEY', 'ETORO_LIVE_USER_KEY']);
+  assert.deepEqual(added.cards[0].fields.map(f => f.env), ['ETORO_API_KEY', 'ETORO_USER_KEY', 'ETORO_FEE_PCT', 'ETORO_MIN_ORDER', 'ETORO_LIVE_API_KEY', 'ETORO_LIVE_USER_KEY']);
   assert.ok(added.cards[0].fields.filter(f => /KEY$/.test(f.env)).every(f => f.secret));
 });

@@ -87,7 +87,8 @@ Real orders always go through the core's live desk, with its caps, the exchange 
 the reconcile loop: a venue only supplies the broker adapter (`liveBroker`).
 `parse` may return `type: 'crypto'` for a coin (no market hours, crypto risk group); anything else is a stock.
 Put a venue plugin in the `connections` group. If the plugin is off, saved assets of that venue are kept in the
-asset list but not loaded, and the bot starts as usual. Example: `src/plugins/venue-etoro/`.
+asset list but not loaded, and the bot starts as usual. Example: `src/plugins/venue-etoro/` (its `broker.js` is the
+adapter `liveBroker` returns; the desk still decides every order).
 
 ### addStrategy(id, strategy)
 A strategy, in a plugin with `"group": "strategies"` (the built-in ones: `strategy-crossover`, `strategy-breakout`,
