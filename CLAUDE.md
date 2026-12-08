@@ -58,6 +58,9 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), stocks (Alpaca, 
 - `stop-display` – shows the stop the bot really sells at (`activeStop` in core `src/risk/stops.js`, dashboard copy `client/src/stops.js` with `stopSteps` for the chart): settings section `stopDisplay` `{ chart, table, telegram }` (all on), status field `stopDisplay` read by `PriceChart` (`stopLine`), `PositionsTable` / `PositionDialog` (`currentStop`); Telegram line via `api.chatInfo` (`info.js`). Display only
 - `notify-email` – email alerts (`email.js`: SMTP via nodemailer, Gmail default); registers the `email` notifier (the trader's `notifier`), settings section `email` `{ on, events, daily }` and route `POST /api/email/test`; off -> no email section in Plugins-tab dialog or status, daily summary by Telegram only
 
+## New strategies
+`npm run strategy:new -- <id>` scaffolds `src/plugins/strategy-<id>/` (rule file, `OPTIONS`, contract test + own tests); guide `docs/strategies.md`. Rules: closes only, buy/sell/hold, every default has an option, `register` calls only `api.addStrategy`, imports only the core. Run `npm test` and a backtest before committing.
+
 ## Conventions
 - Config priority: defaults/env < `bot.config.json` < per-asset overrides < runtime settings. Keys: `.env` < saved on the Configuration tab.
 - `ACCOUNT_CURRENCY` (USD|EUR): the paper account's currency; broker stocks carry `currency` and are converted with `fx.js`. Money formatting puts the symbol last (`client/src/format.js`, `src/utils/money.js`).

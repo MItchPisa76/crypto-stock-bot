@@ -93,7 +93,7 @@ A strategy, in a plugin with `"group": "strategies"` (the built-in ones: `strate
 key of `defaults`: `{ key, label, hint, type: 'int'|'number'|'choice'|'bool', min, max, step, choices }`, checked by
 `src/strategy/options.js`); `order` places it in lists (default 100). Strategy plugins are also loaded on their own
 by `src/strategy/index.js` for the backtester, with an `api` that has only `addStrategy`, so their `register()`
-must call nothing else. Each one's test calls `checkStrategyContract(id, STRATEGY)` from `src/strategy/contract.js`.
+must call nothing else. Each one's test calls `checkStrategyContract(id, STRATEGY)` from `src/strategy/contract.js`. Start a new one with `npm run strategy:new -- my-idea` ([docs/strategies.md](strategies.md)).
 ```js
 api.addStrategy('always-hold', {
   label: 'Always hold', description: 'Never buys.', defaults: { patience: 3 },
