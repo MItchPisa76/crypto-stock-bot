@@ -1,7 +1,7 @@
 import nodemailer from 'nodemailer';
-import config from '../config.js';
-import logger from '../logger.js';
-import { BatchNotifier, ALERT_EVENTS } from './base.js';
+import config from '../../config.js';
+import logger from '../../logger.js';
+import { BatchNotifier, ALERT_EVENTS } from '../../notify/base.js';
 
 export const EMAIL_EVENTS = ALERT_EVENTS;
 

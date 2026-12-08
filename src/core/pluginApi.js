@@ -52,9 +52,9 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
      * A section of the runtime settings (GET/POST /api/settings, saved with the other settings).
      * validate(patch, current) -> new value, or throws a readable error. Returns a function giving the current value.
      */
-    setting(section, { defaults, validate, view = (v) => v }) {
+    setting(section, { defaults, validate, view = (v) => v, restore = validate }) {
       if (!/^[a-z][a-zA-Z0-9]{0,39}$/.test(section)) fail(`bad settings section "${section}" (letters and digits, e.g. marketClose)`);
-      registry.settings.push({ plugin: name, section, defaults, validate: fn(validate, 'setting validate'), view });
+      registry.settings.push({ plugin: name, section, defaults, validate: fn(validate, 'setting validate'), view, restore: fn(restore, 'setting restore') });
       adds(`settings ${section}`);
       return () => getPluginSetting(section) ?? structuredClone(defaults);
     },

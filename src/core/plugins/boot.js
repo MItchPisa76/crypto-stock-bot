@@ -33,10 +33,14 @@ export function pluginsView({ registry, off }) {
   };
 }
 
-/** Mount the plugins' routes under /api; writes go through the dashboard token check. */
-export function mountPluginRoutes(app, registry, requireToken) {
+/**
+ * Mount the plugins' routes under /api; writes go through the dashboard token check. After a write
+ * (anything but GET) has answered, `afterWrite` runs (the server sends the dashboards the new status).
+ */
+export function mountPluginRoutes(app, registry, requireToken, afterWrite = () => {}) {
   for (const r of registry.routes) {
-    const chain = r.token ? [requireToken, r.handler] : [r.handler];
+    const after = (req, res, next) => { if (r.method !== 'get') res.on('finish', afterWrite); next(); };
+    const chain = r.token ? [requireToken, after, r.handler] : [after, r.handler];
     app[r.method](`/api${r.path}`, ...chain);
   }
 }

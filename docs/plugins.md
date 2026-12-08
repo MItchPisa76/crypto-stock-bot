@@ -109,17 +109,19 @@ api.on('trade', (t) => api.logger.info(`trade ${t.symbol} ${t.side}`));
 ```
 
 ### route(method, path, handler, { token })
-An Express route under `/api`. Writes (anything but GET) need the dashboard token unless `{ token: false }`.
+An Express route under `/api`. Writes (anything but GET) need the dashboard token unless `{ token: false }`;
+after a write the core sends the dashboard a fresh status.
 ```js
 api.route('get', '/hello', (req, res) => res.json({ hello: 'world' }));
 ```
 
-### setting(section, { defaults, validate, view })
+### setting(section, { defaults, validate, view, restore })
 A section of the runtime settings: it appears in `GET /api/settings`, is changed with
 `POST /api/settings { "<section>": {...} }` and is saved with the other settings. `validate(patch, current)`
 returns the new value or throws a readable error. The section name is letters and digits (`marketClose`).
 It returns a function that gives the current value. A saved section whose plugin is off stays in the saved
-file unchanged, so turning the plugin back on brings it back.
+file unchanged, so turning the plugin back on brings it back. `restore(saved, defaults)` (optional) rebuilds
+the value from the saved file; without it the saved value goes through `validate`.
 ```js
 const current = api.setting('hello', { defaults: { greeting: 'hi' }, validate: (patch, cur) => ({ ...cur, greeting: String(patch.greeting ?? cur.greeting) }) });
 current().greeting; // 'hi'
@@ -145,7 +147,8 @@ A card on the Configuration tab for keys and passwords, in the service format of
 A dashboard tab or panel; the dashboard shows it only while the plugin is on.
 
 ### notifier(id, { notify(event, text), status() })
-An alert channel next to email and Telegram.
+An alert channel. The `email` notifier (from `notify-email`) is the trader's email channel: trades,
+approvals, alerts-only signals and the daily summary go to it.
 
 ### connection(fn)
 Lines for the Connections view: `fn()` returns `[{ id, label, ok, detail }]`.
@@ -176,6 +179,7 @@ own tests).
 | Plugin | On by default | What it adds |
 |---|---|---|
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; Settings tab section |
+| notify-email | yes | email alerts (SMTP), the Email alerts section in Settings, `POST /api/email/test` |
 
 ## Which calls the core uses already
 
@@ -184,4 +188,5 @@ own tests).
 | route, `GET /api/plugins` | now |
 | addVenue, addStrategy | now (they add to the existing venue and strategy lists) |
 | beforeEntry, setting, onTrader | now (first used by `market-close`) |
-| afterExit, on/emit, configCard, tab/panel, notifier, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |
+| notifier, setting `restore` | now (first used by `notify-email`) |
+| afterExit, on/emit, configCard, tab/panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

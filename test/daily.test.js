@@ -11,6 +11,9 @@ const { startOfDay, dayKey, zonedParts, buildDailySummary, DailySummary } = awai
 const { updateSettings, getSettings, snapshotSettings, restoreSettings } = await import('../src/settings.js');
 const { default: Trader } = await import('../src/trader.js');
 const { parseAssets } = await import('../src/assets.js');
+// email settings and the email channel come from the notify-email plugin: load the plugins as the server does
+const { startPlugins } = await import('../src/core/plugins/boot.js');
+const { registry: plugins } = await startPlugins();
 
 const HOUR = 3_600_000;
 
@@ -42,7 +45,7 @@ test('settings: daily switch per channel and the time are validated, saved and r
 });
 
 function dayTrader() {
-  const t = new Trader({ assets: parseAssets(['binance:BTC/USDT', 'kraken:SOL/USD']), demo: true });
+  const t = new Trader({ assets: parseAssets(['binance:BTC/USDT', 'kraken:SOL/USD']), demo: true, plugins });
   const now = Date.UTC(2026, 11, 6, 22, 0); // 23:00 in Rome
   const from = startOfDay(now, 'Europe/Rome');
   t.history.record(10_000, from - HOUR); // yesterday evening
@@ -118,10 +121,10 @@ test('schedule: sends once at the set time, to channels with the daily summary o
 
 test('the last sent day is saved with the state, so a restart does not send it again', () => {
   const stateFile = path.join(os.tmpdir(), `state-daily-${process.pid}.json`);
-  const a = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, persist: true, stateFile });
+  const a = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, persist: true, stateFile, plugins });
   a.daily.lastDay = '2026-12-06';
   a.save();
-  const b = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, persist: true, stateFile });
+  const b = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, persist: true, stateFile, plugins });
   assert.equal(b.daily.lastDay, '2026-12-06');
   for (const f of [stateFile, stateFile.replace('.json', '.history.json')]) fs.rmSync(f, { force: true });
 });

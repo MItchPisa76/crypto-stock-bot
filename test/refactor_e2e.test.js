@@ -14,6 +14,9 @@ const { updateSettings } = await import('../src/settings.js');
 const { default: PaperExecutor } = await import('../src/executor/paper.js');
 const { RiskManager } = await import('../src/risk/riskManager.js');
 const { matchSnapshot, shapeOf } = await import('./refactor/snapshot.js');
+// load the plugins as the server does, so features moved into plugins are part of the run
+const { startPlugins } = await import('../src/core/plugins/boot.js');
+const { registry: plugins } = await startPlugins();
 
 const file = path.join(os.tmpdir(), `state-refactor-${process.pid}.json`);
 const IDS = ['binance:BTC/USDT', 'alpaca:AAPL'];
@@ -36,7 +39,7 @@ function candle(k, i) {
 }
 
 const make = () => new Trader({
-  assets: parseAssets(IDS), demo: true, persist: true, stateFile: file,
+  assets: parseAssets(IDS), demo: true, persist: true, stateFile: file, plugins,
   executor: new PaperExecutor(10_000, { feePct: 0.001, slippagePct: 0 }), risk: new RiskManager({ startingEquity: 10_000 }),
 });
 

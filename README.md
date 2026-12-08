@@ -112,7 +112,7 @@ Get an email when the bot buys or sells (including stop-loss, take-profit and tr
    ```
 3. In the dashboard (Settings → Email alerts) switch the emails on or off, pick the events and send a test email. The choice is saved across restarts.
 
-Each email ends with the latest account value, like Telegram messages. Alerts a few seconds apart arrive in one email (`EMAIL_BATCH_SECONDS`, default 10) and at most `EMAIL_MAX_PER_HOUR` (default 20) emails go out an hour; skipped alerts are counted in the next email. Other providers: set `SMTP_HOST` and `SMTP_PORT` (465 = SSL, 587 = STARTTLS). `EMAIL_ALERTS=false` starts with emails off, `EMAIL_EVENTS=trade,approval,signal` sets the default events, `DASHBOARD_URL` adds a link. A failed email never affects trading; the error is logged and shown in Settings.
+Each email ends with the latest account value, like Telegram messages. Alerts a few seconds apart arrive in one email (`EMAIL_BATCH_SECONDS`, default 10) and at most `EMAIL_MAX_PER_HOUR` (default 20) emails go out an hour; skipped alerts are counted in the next email. Other providers: set `SMTP_HOST` and `SMTP_PORT` (465 = SSL, 587 = STARTTLS). `EMAIL_ALERTS=false` starts with emails off, `EMAIL_EVENTS=trade,approval,signal` sets the default events, `DASHBOARD_URL` adds a link. A failed email never affects trading; the error is logged and shown in Settings. Email alerts are the `notify-email` plugin: `PLUGINS_DISABLED=notify-email` removes them.
 
 ### Telegram alerts
 The same alerts (buys and sells, orders waiting for approval, alerts-only signals) as Telegram messages, usually within a few seconds.

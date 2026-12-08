@@ -334,17 +334,6 @@ app.post('/api/calendar/reload', requireToken, (req, res) => {
   }
 });
 
-// Email alerts: send a test email to EMAIL_TO
-app.post('/api/email/test', requireToken, async (req, res) => {
-  try {
-    await trader.notifier.sendTest();
-    broadcastStatus();
-    res.json({ success: true, to: trader.notifier.opts.to });
-  } catch (err) {
-    broadcastStatus();
-    res.status(400).json({ success: false, message: err.message });
-  }
-});
 
 // Telegram alerts: find the chat of the latest message sent to the bot, and send a test message
 app.post('/api/telegram/connect', requireToken, async (req, res) => {
@@ -512,7 +501,7 @@ app.post('/api/resume', requireToken, (req, res) => {
 
 // What the plugins add: their routes, and the list the dashboard builds its plugin tabs from
 app.get('/api/plugins', (req, res) => res.json(pluginsView(plugins)));
-mountPluginRoutes(app, plugins.registry, requireToken);
+mountPluginRoutes(app, plugins.registry, requireToken, () => broadcastStatus());
 
 // Configuration tab: keys and passwords (write-only), connection tests, paper / real money per platform
 const secretsApi = secretsRouter({
@@ -522,7 +511,7 @@ const secretsApi = secretsRouter({
   allowedOrigins: ORIGINS,
   onApplied: () => {
     stocksExchange.reset(); // new Alpaca keys on the next call
-    trader.notifier.transport = null; // new mail login on the next email
+    if (trader.notifier) trader.notifier.transport = null; // new mail login on the next email
     if (trader.news?.scorers?.claude) trader.news.scorers.claude.client = null; // new Claude key on the next scoring
     broadcastStatus();
   },

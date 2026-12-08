@@ -378,8 +378,8 @@ function DailySummary({ daily, busy, onDaily, onDailyChannel, onDailyPreview, on
         One message at the end of each day: the account value and the day's change, today's trades with the best and worst, and the open positions.
         {any ? '' : ' Set up email or Telegram above to receive it.'}
       </p>
-      {row('email', 'By email')}
-      {row('telegram', 'In Telegram')}
+      {ch.email && row('email', 'By email')}
+      {ch.telegram && row('telegram', 'In Telegram')}
       <div className="daily__time">
         <label htmlFor="daily-time">Send at</label>
         <input
