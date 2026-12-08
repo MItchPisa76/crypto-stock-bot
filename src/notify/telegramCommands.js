@@ -1,5 +1,5 @@
 import logger from '../logger.js';
-import { getSettings, updateSettings } from '../settings.js';
+import { getSettings } from '../settings.js';
 import { getAssetParams } from '../assets.js';
 import { describeStrategy } from '../strategy/index.js';
 import { moneyIn, priceIn, signedIn } from '../utils/money.js';
@@ -67,22 +67,19 @@ function matchIds(ids, query) {
 
 /** A tappable command for one asset: /info_btc, or /info_kraken_sol_usd when the coin alone is ambiguous. */
 function infoLink(trader, id) {
-  const ids = trader.assets.map(a => a.id);
+  const ids = trader.assets().map(a => a.id);
   const unique = ids.filter(x => base(x).toUpperCase() === base(id).toUpperCase()).length === 1;
   const token = (unique ? base(id) : id).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
   return `/info_${token}`.slice(0, 33);
 }
 
 function fromLink(trader, token) {
-  return trader.assets.map(a => a.id).find(id => infoLink(trader, id) === `/info_${token}`) || token.replace(/_/g, ' ');
+  return trader.assets().map(a => a.id).find(id => infoLink(trader, id) === `/info_${token}`) || token.replace(/_/g, ' ');
 }
 
 /** Open positions (paper and real) with their latest price. */
 function positions(trader) {
-  const out = [];
-  for (const p of Object.values(trader.executor.positions)) out.push({ ...p, live: false, last: trader.state[p.symbol]?.lastPrice || trader.executor.lastPrices[p.symbol] || p.entry });
-  for (const p of Object.values(trader.live.positions)) out.push({ ...p, live: true, last: trader.state[p.symbol]?.lastPrice || p.entry });
-  return out;
+  return trader.openPositions();
 }
 
 /** Positions matching what the user typed: the full id, the pair, or the base coin / stock symbol. */
@@ -94,10 +91,10 @@ function find(trader, query) {
 
 /** One watched asset without a position, for /list. */
 function assetLine(trader, a) {
-  const st = trader.state[a.id];
+  const st = trader.assetState(a.id);
   const price = st?.lastPrice > 0 ? priceIn(st.lastPrice, a.id) : 'no price yet';
-  const waiting = [...(trader.pending?.values?.() || [])].find(p => p.symbol === a.id);
-  return `${pair(a.id)} (${a.venue}${trader.live.isLive(a.id) ? ', real money' : ''}): ${price}, signal ${st?.lastSignal || 'none yet'}${waiting ? `, ${waiting.side} waiting for your approval` : ''}  ${infoLink(trader, a.id)}`;
+  const waiting = trader.pendingApprovals().find(p => p.symbol === a.id);
+  return `${pair(a.id)} (${a.venue}${trader.isLive(a.id) ? ', real money' : ''}): ${price}, signal ${st?.lastSignal || 'none yet'}${waiting ? `, ${waiting.side} waiting for your approval` : ''}  ${infoLink(trader, a.id)}`;
 }
 
 function line(p) {
@@ -133,12 +130,12 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
     case '/list': {
       const all = positions(trader);
       const held = new Set(all.map(p => p.symbol));
-      const others = trader.assets.filter(a => !held.has(a.id));
-      const risk = trader.risk.getState();
+      const others = trader.assets().filter(a => !held.has(a.id));
+      const risk = trader.riskState();
       const out = [all.length ? `Open positions (${all.length}):` : 'No open positions.', ...all.map(p => `- ${line(p)}  ${infoLink(trader, p.symbol)}`)];
       if (others.length) out.push('', `${all.length ? 'Also watching' : 'Watching'} (${others.length}):`, ...others.map(a => `- ${assetLine(trader, a)}`));
       out.push('', trader.accountLine());
-      out.push(`Bot ${trader.running ? 'running' : 'stopped'}${risk.halted ? `, new buys halted (${REASON[risk.haltReason] || risk.haltReason})` : ''}, mode: ${MODE_TEXT[getSettings().behavior].split(':')[0]}.`);
+      out.push(`Bot ${trader.running() ? 'running' : 'stopped'}${risk.halted ? `, new buys halted (${REASON[risk.haltReason] || risk.haltReason})` : ''}, mode: ${MODE_TEXT[getSettings().behavior].split(':')[0]}.`);
       out.push('Tap /info_... for details. /stop BTC closes a position, /stop_all closes everything, /help lists every command.');
       return out.join('\n');
     }
@@ -146,31 +143,31 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
     case '/info': {
       if (!arg) {
         const all = positions(trader);
-        if (all.length !== 1) return `Which asset? For example: /info BTC, or tap one:\n${trader.assets.map(a => `- ${infoLink(trader, a.id)} ${pair(a.id)} (${a.venue})`).join('\n')}`;
+        if (all.length !== 1) return `Which asset? For example: /info BTC, or tap one:\n${trader.assets().map(a => `- ${infoLink(trader, a.id)} ${pair(a.id)} (${a.venue})`).join('\n')}`;
         arg = all[0].symbol; // only one position: show it
       }
       const found = find(trader, arg);
       if (!found.length) {
-        const ids = matchIds(trader.assets.map(a => a.id), arg);
+        const ids = matchIds(trader.assets().map(a => a.id), arg);
         if (!ids.length) return `"${arg}" is not one of the bot's assets. /list shows them.`;
         if (ids.length > 1) return `"${arg}" matches ${ids.length} assets; tap one:\n${ids.map(id => `- ${infoLink(trader, id)} ${id}`).join('\n')}`;
-        const st = trader.state[ids[0]];
+        const st = trader.assetState(ids[0]);
         const lines = [
-          `${pair(ids[0])} on ${st.asset.venue}${trader.live.isLive(ids[0]) ? ' (real money)' : ' (paper)'}: no open position`,
+          `${pair(ids[0])} on ${st.asset.venue}${trader.isLive(ids[0]) ? ' (real money)' : ' (paper)'}: no open position`,
           `Price ${st.lastPrice > 0 ? priceIn(st.lastPrice, ids[0]) : 'not known yet'}, last signal ${st.lastSignal}, ${st.timeframe} candles`,
           `Strategy: ${describeStrategy(getAssetParams(st.asset).strategy).label}`,
         ];
-        const waiting = [...(trader.pending?.values?.() || [])].find(p => p.symbol === ids[0]);
+        const waiting = trader.pendingApprovals().find(p => p.symbol === ids[0]);
         if (waiting) lines.push(`A ${waiting.side} at ${priceIn(waiting.price, ids[0])} is waiting for your approval in the dashboard.`);
         if (st.error) lines.push(`Problem: ${st.error}`);
-        const news = trader.news?.enabled ? trader.news.assess(st.asset) : null;
+        const news = trader.newsFor(st.asset);
         if (news?.key && news.score !== null) lines.push(`News score ${news.score >= 0 ? '+' : ''}${news.score.toFixed(2)}${news.block ? ` (buys blocked: ${news.block})` : ''}`);
         return lines.join('\n');
       }
       if (found.length > 1) return `"${arg}" matches ${found.length} positions; tap one:\n${found.map(p => `- ${infoLink(trader, p.symbol)} ${p.symbol}`).join('\n')}`;
       const p = found[0];
       const pnl = (p.last - p.entry) * p.qty;
-      const st = trader.state[p.symbol];
+      const st = trader.assetState(p.symbol);
       const lines = [
         `${pair(p.symbol)} on ${p.symbol.split(':')[0]}${p.live ? ' (real money)' : ' (paper)'}`,
         `Bought ${p.qty.toPrecision(6)} at ${priceIn(p.entry, p.symbol)} on ${when(p.openedAt)}${p.leverage > 1 ? `, ${p.leverage}x leverage` : ''}`,
@@ -178,7 +175,7 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
         `Stop-loss ${p.stop ? priceIn(p.stop, p.symbol) : 'none'}${p.trailingStopPct ? `, trailing ${(p.trailingStopPct * 100).toFixed(1)}% below the high of ${priceIn(p.highest, p.symbol)}` : ''}${p.takeProfit ? `, take-profit ${priceIn(p.takeProfit, p.symbol)}${p.runHigh ? ` reached: letting it run, sells on a ${(p.takeProfitRunPct * 100).toFixed(1)}% drop from ${priceIn(p.runHigh, p.symbol)}` : p.takeProfitRunPct ? ` (then lets it run until a ${(p.takeProfitRunPct * 100).toFixed(1)}% drop)` : ''}` : ''}`,
       ];
       if (st) lines.push(`Strategy: ${describeStrategy(getAssetParams(st.asset).strategy).label}, last signal ${st.lastSignal}, ${st.timeframe} candles`);
-      const news = st && trader.news?.enabled ? trader.news.assess(st.asset) : null;
+      const news = st ? trader.newsFor(st.asset) : null;
       if (news?.key && news.score !== null) lines.push(`News score ${news.score >= 0 ? '+' : ''}${news.score.toFixed(2)}${news.block ? ` (buys blocked: ${news.block})` : ''}`);
       lines.push(`Close it with /stop ${pair(p.symbol)}`);
       return lines.join('\n');
@@ -213,7 +210,7 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
           return (ctx.startReset || startReset)({ onFail: (t) => ctx.notify?.(t) });
         },
       };
-      const real = Object.keys(trader.live?.positions || {}).length;
+      const real = positions(trader).filter(p => p.live).length;
       return `This updates and restarts the bot on the computer it runs on, 5 seconds after you confirm: git pull, npm install, cd client, npm install, cd .., npm start. The bot stops for a minute or two while it restarts${real ? `; the ${real} real-money ${real === 1 ? 'position keeps its' : 'positions keep their'} stop-loss on the exchange meanwhile` : ''}. Open positions and settings are saved and come back. Send /confirm within 60 seconds to do it, or any other command to cancel.`;
     }
 
@@ -239,35 +236,34 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
       if (!next) return `Unknown mode "${arg}". Use /mode automatic, /mode ask or /mode notify.`;
       if (next === current) return `Already ${MODE_TEXT[current]}.`;
       const apply = () => {
-        updateSettings({ behavior: next });
-        trader.applySettings?.();
+        trader.setMode(next);
         logger.warn(`[TELEGRAM] mode changed to ${next}`);
         return `Mode is now ${MODE_TEXT[next]}.`;
       };
       if (next !== 'auto') return apply(); // safer modes need no confirmation
       ctx.pending = { expires: now + CONFIRM_MS, action: apply };
-      const live = trader.live.status().assets.length;
+      const live = trader.realMoneySummary().assets.length;
       return `In automatic mode the bot buys and sells on its own${live ? `, including real money on ${live} asset(s)` : ''}. Send /confirm within 60 seconds to switch.`;
     }
 
     case '/settings': {
       const s = getSettings();
-      const risk = trader.risk.getState();
-      const r = { ...trader.portfolioLimits?.() };
+      const risk = trader.riskState();
+      const r = trader.portfolioLimits();
       const p = (v, d = 1) => `${(v * 100).toFixed(d)}%`;
       const lines = [
-        `Bot ${trader.running ? 'running' : 'stopped'}${risk.halted ? `, trading halted (${REASON[risk.haltReason] || risk.haltReason})` : ''}`,
+        `Bot ${trader.running() ? 'running' : 'stopped'}${risk.halted ? `, trading halted (${REASON[risk.haltReason] || risk.haltReason})` : ''}`,
         `Mode: ${MODE_TEXT[s.behavior]}`,
         `Leverage ${s.leverage}x`,
         `Risk per trade ${p(r.riskPerTradePct, 2)}, stop-loss ${r.stopAtrMult > 0 ? `${r.stopAtrMult}x the usual move` : p(r.stopLossPct)}, take-profit ${r.takeProfitPct ? `${p(r.takeProfitPct)}${r.takeProfitRunPct ? `, then lets it run until a ${p(r.takeProfitRunPct)} drop` : ''}` : 'off'}, trailing ${r.trailingStopPct ? p(r.trailingStopPct) : 'off'}`,
         `Largest position ${p(r.maxPositionPct, 0)}, most in one market ${r.maxGroupExposurePct >= 1 ? 'off' : p(r.maxGroupExposurePct, 0)}, at most ${r.maxOpenPositions} open`,
         `Daily loss limit ${r.maxDailyLossPct ? p(r.maxDailyLossPct) : 'off'} (${risk.timezone}), drawdown limit ${r.maxDrawdownPct ? p(r.maxDrawdownPct, 0) : 'off'}`,
-        trader.news?.enabled ? `News filter ${s.news.filter ? `on: block buys below ${s.news.minScore} or ${s.news.highRiskHours}h around high-risk events` : 'off (news shown only)'}` : 'News filter: off',
+        trader.newsEnabled() ? `News filter ${s.news.filter ? `on: block buys below ${s.news.minScore} or ${s.news.highRiskHours}h around high-risk events` : 'off (news shown only)'}` : 'News filter: off',
         '',
-        `Assets (${trader.assets.length}):`,
-        ...trader.assets.map(a => {
-          const st = trader.state[a.id];
-          return `- ${a.id}: ${describeStrategy(getAssetParams(a).strategy).label}, ${st?.timeframe || '?'} candles${trader.live.isLive(a.id) ? ', real money' : ''}`;
+        `Assets (${trader.assets().length}):`,
+        ...trader.assets().map(a => {
+          const st = trader.assetState(a.id);
+          return `- ${a.id}: ${describeStrategy(getAssetParams(a).strategy).label}, ${st?.timeframe || '?'} candles${trader.isLive(a.id) ? ', real money' : ''}`;
         }),
       ];
       return lines.join('\n');
@@ -296,15 +292,17 @@ async function pluginCommand(c, arg, ctx, now) {
  * Runs only while Telegram is set up (token + chat) and TELEGRAM_COMMANDS is on.
  */
 export class TelegramCommands {
-  // extra = the plugins' commands (api.chatCommand); handle = the trader's narrow handle they run with
-  constructor({ notifier, trader, enabled = true, now = () => Date.now(), extra = [], handle = null }) {
+  // trader = the narrow handle (src/core/traderHandle.js); moveAlerts = the profit alerts whose buttons
+  // this answers; extra = the plugins' commands (api.chatCommand), run with the same handle
+  constructor({ notifier, trader, moveAlerts = null, enabled = true, now = () => Date.now(), extra = [] }) {
     this.notifier = notifier;
     this.trader = trader;
+    this.moveAlerts = moveAlerts;
     this.enabled = enabled;
     this.now = now;
     this.offset = null;
     this.running = false;
-    this.ctx = { pending: null, notify: (text) => this.notifier.reply(text).catch(() => {}), extra, handle };
+    this.ctx = { pending: null, notify: (text) => this.notifier.reply(text).catch(() => {}), extra, handle: trader };
     this.lastCommandAt = null;
     this.lastError = null;
     this.ignored = new Set(); // chats we ignored (logged once)
@@ -397,7 +395,7 @@ export class TelegramCommands {
     }
     let r;
     try {
-      r = this.trader.moveAlerts ? await this.trader.moveAlerts.onButton(cq.data, (text) => handleCommand(text, this.trader, this.ctx, this.now())) : { toast: 'Buttons are off', reply: null };
+      r = this.moveAlerts ? await this.moveAlerts.onButton(cq.data, (text) => handleCommand(text, this.trader, this.ctx, this.now())) : { toast: 'Buttons are off', reply: null };
     } catch (err) {
       r = { toast: 'Something went wrong', reply: `Something went wrong: ${err.message}` };
     }

@@ -102,9 +102,9 @@ export class Trader {
     if (this.notifier) this.notifier.footer = () => this.accountLine();
     this.telegram.footer = () => this.accountLine();
     // red / green profit alerts with a Close button (Telegram settings)
-    this.moveAlerts = new MoveAlerts({ trader: this, telegram: this.telegram });
+    this.moveAlerts = new MoveAlerts({ trader: traderHandle(this), telegram: this.telegram });
     // commands from the connected Telegram chat (/list, /stop, /mode...); polled while the process runs
-    this.telegramCommands = new TelegramCommands({ notifier: this.telegram, trader: this, enabled: config.telegram.commands && !!this.telegram.opts.token, extra: plugins?.chatCommands || [], handle: traderHandle(this) });
+    this.telegramCommands = new TelegramCommands({ notifier: this.telegram, trader: traderHandle(this), moveAlerts: this.moveAlerts, enabled: config.telegram.commands && !!this.telegram.opts.token, extra: plugins?.chatCommands || [] });
     this.news = news || new NewsDesk({
       opts: { ...config.news, alpacaKey: config.stocks.apiKey, alpacaSecret: config.stocks.secret },
       limits: () => getSettings().news,

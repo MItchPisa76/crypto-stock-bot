@@ -52,6 +52,7 @@ export function nextZone(prev, value, { mode, lossPct, gainPct }) {
 }
 
 export class MoveAlerts {
+  // trader = the narrow handle (src/core/traderHandle.js)
   constructor({ trader, telegram, now = () => Date.now() }) {
     this.trader = trader;
     this.telegram = telegram;
@@ -72,11 +73,7 @@ export class MoveAlerts {
 
   /** Open positions (paper and real money) with their latest price and profit. */
   positions() {
-    const t = this.trader;
-    const out = [];
-    for (const p of Object.values(t.executor.positions)) out.push({ ...p, live: false, last: t.state[p.symbol]?.lastPrice || t.executor.lastPrices[p.symbol] || p.entry });
-    for (const p of Object.values(t.live.positions)) out.push({ ...p, live: true, last: t.state[p.symbol]?.lastPrice || p.entry });
-    return out.filter(p => p.entry > 0 && p.last > 0).map(p => ({ ...p, pnlPct: (p.last / p.entry - 1) * (p.leverage || 1) }));
+    return this.trader.openPositions().filter(p => p.entry > 0 && p.last > 0).map(p => ({ ...p, pnlPct: (p.last / p.entry - 1) * (p.leverage || 1) }));
   }
 
   /** Look at every position (or the account) and send the alerts due. Called on every dashboard update. */
@@ -85,9 +82,9 @@ export class MoveAlerts {
     const m = this.prefs();
     const sent = [];
     if (m.mode === 'account') {
-      const risk = this.trader.risk.getState();
+      const risk = this.trader.riskState();
       const start = risk.dayStartEquity;
-      const equity = this.trader.executor.getEquity();
+      const equity = this.trader.equity();
       if (!(start > 0)) return sent;
       const key = `account|${risk.dayKey ?? ''}`;
       const value = equity / start - 1;
@@ -179,7 +176,7 @@ export class MoveAlerts {
     if (!entry) return { toast: 'This button has expired', reply: 'This button is from before the bot restarted (or too old). Use /list, then /stop BTC or /stop_all.' };
     if (m[1] === 'c' && entry.kind === 'close') {
       this.tokens.delete(m[2]);
-      const pos = this.trader.executor.positions[entry.symbol] || this.trader.live.positions[entry.symbol];
+      const pos = this.trader.openPositions().find(p => p.symbol === entry.symbol);
       if (!pos || pos.openedAt !== entry.openedAt) return { toast: 'Already closed', reply: `${pair(entry.symbol)}: that position is already closed.` };
       const reply = await handleCommand(`/stop ${entry.symbol}`);
       logger.warn(`[TELEGRAM] Close button: ${entry.symbol}`);

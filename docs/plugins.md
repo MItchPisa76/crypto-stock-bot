@@ -131,7 +131,11 @@ current().greeting; // 'hi'
 Called once the trader is built, with a narrow handle (`src/core/traderHandle.js`): `running()`,
 `demo()`, `paperPositions()`, `closePaper(id, reason)`, and read-only copies for reports: `paperAccount()`,
 `equityPoints(from, to)`, `realMoneySummary()` (no orders, keys or limits), `haltState()`, `alertChannels()`
-(send a message, no tokens) and `saveSoon()`. It never gives access to real-money positions, the live
+(send a message, no tokens) and `saveSoon()`. For chat commands: `assets()`, `assetState(id)`, `isLive(id)`,
+`openPositions()` (paper and real, read only), `pendingApprovals()`, `equity()`, `riskState()`,
+`portfolioLimits()`, `newsEnabled()`, `newsFor(asset)`, and three actions the connected Telegram chat could always
+do: `closePosition(id)`, `panic()` (close everything and halt) and `setMode(behavior)`. They only sell, halt or
+change how signals are handled; every real-money sale still goes through the core's live desk and its limits. It never gives access to real-money positions, the live
 desk, the risk limits or the secrets. `fn` may return a function the core calls on shutdown.
 ```js
 api.onTrader((trader) => {

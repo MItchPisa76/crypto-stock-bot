@@ -10,6 +10,7 @@ const { nextZone } = await import('../src/notify/moveAlerts.js');
 const { TelegramNotifier } = await import('../src/notify/telegram.js');
 const { TelegramCommands } = await import('../src/notify/telegramCommands.js');
 const { updateSettings, getSettings } = await import('../src/settings.js');
+const { traderHandle } = await import('../src/core/traderHandle.js');
 const { default: Trader } = await import('../src/trader.js');
 const { parseAssets } = await import('../src/assets.js');
 
@@ -116,7 +117,7 @@ test('off switch, Telegram off and the recover mode', async () => {
 
 test('the Close button closes that position only; old or unknown buttons do nothing', async () => {
   const { t, tg, ma, telegram } = setup();
-  const cmds = new TelegramCommands({ notifier: telegram, trader: t });
+  const cmds = new TelegramCommands({ notifier: telegram, trader: traderHandle(t), moveAlerts: ma });
   const e = entry(t);
   price(t, e); ma.check(); price(t, e * 0.99); await Promise.all(ma.check());
   const data = tg.messages()[0].reply_markup.inline_keyboard[0][0].callback_data;
@@ -152,7 +153,7 @@ test('account mode: one alert for the account; Close everything asks, then close
   let now = 1_000_000;
   const { t, tg, ma, telegram } = setup({ mode: 'account' });
   ma.now = () => now;
-  const cmds = new TelegramCommands({ notifier: telegram, trader: t });
+  const cmds = new TelegramCommands({ notifier: telegram, trader: traderHandle(t), moveAlerts: ma });
   const e = entry(t);
   t.risk.dayStartEquity = t.executor.getEquity();
   t.risk.dayKey = 'today';

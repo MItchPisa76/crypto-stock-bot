@@ -1,7 +1,13 @@
 /**
  * The narrow part of the trader a plugin may use (api.onTrader). Plugins get this, never the trader itself,
  * so they cannot reach the live desk, the risk limits or the secrets. Everything it returns is a copy.
+ *
+ * Actions: besides the paper ones, only what the connected Telegram chat could always do: close one position,
+ * close everything and halt (the panic button), and change the mode. They only sell or halt (or change how
+ * signals are handled); every real-money sale still goes through the live desk with its caps and limits.
  */
+import { updateSettings } from '../settings.js';
+
 export function traderHandle(trader) {
   return Object.freeze({
     /** True while the bot is trading. */
@@ -46,6 +52,42 @@ export function traderHandle(trader) {
     freshPaperAccount: () => trader.freshPaperAccount(),
     /** One line with the account value, as at the end of the alerts. */
     accountLine: () => trader.accountLine(),
+    /** The watched assets (copies of the asset objects). */
+    assets: () => structuredClone(trader.assets),
+    /** One asset's latest state: { asset, lastPrice, lastSignal, timeframe, error } or null. */
+    assetState: (id) => {
+      const st = trader.state[id];
+      return st ? structuredClone({ asset: st.asset, lastPrice: st.lastPrice, lastSignal: st.lastSignal, timeframe: st.timeframe, error: st.error ?? null }) : null;
+    },
+    /** True when this asset trades with real money. */
+    isLive: (id) => trader.live.isLive(id),
+    /** Open positions, paper and real money, each with `live` and its latest price `last` (copies). */
+    openPositions: () => {
+      const out = [];
+      for (const p of Object.values(trader.executor.positions)) out.push({ ...p, live: false, last: trader.state[p.symbol]?.lastPrice || trader.executor.lastPrices[p.symbol] || p.entry });
+      for (const p of Object.values(trader.live.positions)) out.push({ ...p, live: true, last: trader.state[p.symbol]?.lastPrice || p.entry });
+      return structuredClone(out);
+    },
+    /** Orders waiting for your approval: [{ symbol, side, price }]. */
+    pendingApprovals: () => [...trader.pending.values()].map(p => ({ symbol: p.symbol, side: p.side, price: p.price })),
+    /** The account value now (paper). */
+    equity: () => trader.executor.getEquity(),
+    /** The risk state, read only: { halted, haltReason, peakEquity, dayStartEquity, timezone }. */
+    riskState: () => structuredClone(trader.risk.getState()),
+    /** The account-wide limits in use, read only. */
+    portfolioLimits: () => structuredClone(trader.portfolioLimits()),
+    /** The news view of an asset ({ key, score, block }) when the news filter is on, else null. */
+    /** True when the news filter is switched on (NEWS_ENABLED). */
+    newsEnabled: () => !!trader.news?.enabled,
+    newsFor: (asset) => (trader.news?.enabled ? trader.news.assess(asset) : null), // a fresh object each call
+
+    /** Close one position now (paper, or a real-money sell through the live desk). */
+    closePosition: (id) => trader.closePosition(id),
+    /** Close everything and halt new buys (the dashboard's panic button). */
+    panic: () => trader.panic(),
+    /** Change the mode: 'auto' | 'approve' | 'signals' (checked by the settings). */
+    setMode: (behavior) => { updateSettings({ behavior }); trader.applySettings(); },
+
     /** Ask the core to save the state soon (after a value given to api.saved changed). */
     saveSoon: () => trader.saveSoon(),
   });

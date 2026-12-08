@@ -9,6 +9,7 @@ process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-tgc-${process.pid}.json
 const { TelegramNotifier } = await import('../src/notify/telegram.js');
 const { TelegramCommands, handleCommand } = await import('../src/notify/telegramCommands.js');
 const { updateSettings, getSettings } = await import('../src/settings.js');
+const { traderHandle } = await import('../src/core/traderHandle.js');
 const { default: Trader } = await import('../src/trader.js');
 const { parseAssets } = await import('../src/assets.js');
 
@@ -44,7 +45,7 @@ const msg = (id, text, chat = 222, date = Math.floor(Date.now() / 1000)) => ({ u
 
 test('/list and /info show positions; a position can be named by coin, pair or id', async () => {
   const { t } = setup();
-  const list = await handleCommand('/list', t);
+  const list = await handleCommand('/list', traderHandle(t));
   assert.match(list, /Open positions \(2\)/);
   assert.match(list, /BTC\/USDT \(binance\): \+19\.90 \$ \(\+9\.95%\), bought at 100\.05 \$, now 110\.00 \$/);
   assert.match(list, /ETH\/USDT .*-20\.10 \$/);
@@ -52,34 +53,34 @@ test('/list and /info show positions; a position can be named by coin, pair or i
   assert.match(list, /\/info_btc/);
   assert.match(list, /Also watching \(1\):\n- AAPL \(alpaca\): no price yet, signal hold  \/info_aapl/);
   assert.match(list, /mode: ask\./);
-  for (const q of ['BTC', 'btc/usdt', BTC]) assert.match(await handleCommand(`/info ${q}`, t), /BTC\/USDT on binance \(paper\)[\s\S]*Stop-loss 95/);
-  assert.match(await handleCommand('/info', t), /Which asset\?[\s\S]*\/info_aapl AAPL/);
-  assert.match(await handleCommand('/info DOGE', t), /"DOGE" is not one of the bot's assets/);
-  assert.match(await handleCommand('/info USDT', t), /matches 2 positions/);
-  assert.match(await handleCommand('/info_btc', t), /BTC\/USDT on binance \(paper\)/);
-  assert.match(await handleCommand('/list@MyBot', t), /Open positions/);
+  for (const q of ['BTC', 'btc/usdt', BTC]) assert.match(await handleCommand(`/info ${q}`, traderHandle(t)), /BTC\/USDT on binance \(paper\)[\s\S]*Stop-loss 95/);
+  assert.match(await handleCommand('/info', traderHandle(t)), /Which asset\?[\s\S]*\/info_aapl AAPL/);
+  assert.match(await handleCommand('/info DOGE', traderHandle(t)), /"DOGE" is not one of the bot's assets/);
+  assert.match(await handleCommand('/info USDT', traderHandle(t)), /matches 2 positions/);
+  assert.match(await handleCommand('/info_btc', traderHandle(t)), /BTC\/USDT on binance \(paper\)/);
+  assert.match(await handleCommand('/list@MyBot', traderHandle(t)), /Open positions/);
 });
 
 test('/stop closes one position; /stop-all needs /confirm, then closes everything and halts', async () => {
   const { t } = setup();
   const ctx = {};
-  assert.match(await handleCommand('/stop BTC', t, ctx), /Closed BTC\/USDT at 109\.95 \$: \+19\.37 \$ after fees/);
+  assert.match(await handleCommand('/stop BTC', traderHandle(t), ctx), /Closed BTC\/USDT at 109\.95 \$: \+19\.37 \$ after fees/);
   assert.equal(t.executor.getPosition(BTC), null);
   assert.ok(t.executor.getPosition(ETH));
-  assert.match(await handleCommand('/stop BTC', t, ctx), /No open position/);
+  assert.match(await handleCommand('/stop BTC', traderHandle(t), ctx), /No open position/);
 
   const now = 1_000_000;
-  assert.match(await handleCommand('/stop_all', t, ctx, now), /Send \/confirm within 60 seconds/);
+  assert.match(await handleCommand('/stop_all', traderHandle(t), ctx, now), /Send \/confirm within 60 seconds/);
   assert.ok(t.executor.getPosition(ETH), 'nothing happens before /confirm');
-  assert.match(await handleCommand('/confirm', t, ctx, now + 61_000), /Nothing to confirm/);
+  assert.match(await handleCommand('/confirm', traderHandle(t), ctx, now + 61_000), /Nothing to confirm/);
   assert.ok(t.executor.getPosition(ETH), 'an expired confirmation does nothing');
 
-  await handleCommand('/stop-all', t, ctx, now);
-  await handleCommand('/list', t, ctx, now); // another command cancels the confirmation
-  assert.match(await handleCommand('/confirm', t, ctx, now), /Nothing to confirm/);
+  await handleCommand('/stop-all', traderHandle(t), ctx, now);
+  await handleCommand('/list', traderHandle(t), ctx, now); // another command cancels the confirmation
+  assert.match(await handleCommand('/confirm', traderHandle(t), ctx, now), /Nothing to confirm/);
 
-  await handleCommand('/stop-all', t, ctx, now);
-  assert.match(await handleCommand('/confirm', t, ctx, now + 1000), /Closed 1 position\. Trading is halted/);
+  await handleCommand('/stop-all', traderHandle(t), ctx, now);
+  assert.match(await handleCommand('/confirm', traderHandle(t), ctx, now + 1000), /Closed 1 position\. Trading is halted/);
   assert.equal(t.executor.openCount(), 0);
   assert.equal(t.risk.halted, true);
 });
@@ -87,24 +88,24 @@ test('/stop closes one position; /stop-all needs /confirm, then closes everythin
 test('/mode shows and changes the mode; automatic needs /confirm', async () => {
   const { t } = setup();
   const ctx = {};
-  assert.match(await handleCommand('/mode', t, ctx), /Mode: ask/);
-  assert.match(await handleCommand('/mode notify', t, ctx), /now notify/);
+  assert.match(await handleCommand('/mode', traderHandle(t), ctx), /Mode: ask/);
+  assert.match(await handleCommand('/mode notify', traderHandle(t), ctx), /now notify/);
   assert.equal(getSettings().behavior, 'signals');
-  assert.match(await handleCommand('/mode automatic', t, ctx), /Send \/confirm/);
+  assert.match(await handleCommand('/mode automatic', traderHandle(t), ctx), /Send \/confirm/);
   assert.equal(getSettings().behavior, 'signals');
-  assert.match(await handleCommand('/confirm', t, ctx), /now automatic/);
+  assert.match(await handleCommand('/confirm', traderHandle(t), ctx), /now automatic/);
   assert.equal(getSettings().behavior, 'auto');
-  assert.match(await handleCommand('/mode ASK', t, ctx), /now ask/);
+  assert.match(await handleCommand('/mode ASK', traderHandle(t), ctx), /now ask/);
   assert.equal(getSettings().behavior, 'approve');
-  assert.match(await handleCommand('/mode fast', t, ctx), /Unknown mode/);
-  assert.match(await handleCommand('/settings', t, ctx), /Mode: ask[\s\S]*Risk per trade[\s\S]*Assets \(3\):[\s\S]*binance:BTC\/USDT/);
-  assert.match(await handleCommand('/nope', t, ctx), /Unknown command/);
-  assert.match(await handleCommand('/help', t, ctx), /\/stop_all/);
+  assert.match(await handleCommand('/mode fast', traderHandle(t), ctx), /Unknown mode/);
+  assert.match(await handleCommand('/settings', traderHandle(t), ctx), /Mode: ask[\s\S]*Risk per trade[\s\S]*Assets \(3\):[\s\S]*binance:BTC\/USDT/);
+  assert.match(await handleCommand('/nope', traderHandle(t), ctx), /Unknown command/);
+  assert.match(await handleCommand('/help', traderHandle(t), ctx), /\/stop_all/);
 });
 
 test('poller: answers only the connected chat, skips old messages, registers the menu and notes chats for Connect', async () => {
   const { t, tg, telegram } = setup();
-  const cmds = new TelegramCommands({ notifier: telegram, trader: t });
+  const cmds = new TelegramCommands({ notifier: telegram, trader: traderHandle(t) });
   cmds.startedAt = Math.floor(Date.now() / 1000);
   await cmds.register();
   assert.equal(tg.calls[0].method, 'setMyCommands');
@@ -148,23 +149,23 @@ test('/list shows every asset even with no positions; /info works without a posi
   const t = new Trader({ assets: parseAssets([BTC, 'coinbase:BTC/USD', 'alpaca:AAPL']), demo: true, telegram });
   t.state['alpaca:AAPL'].lastPrice = 231.5;
   t.state['alpaca:AAPL'].lastSignal = 'buy';
-  const list = await handleCommand('/list', t);
+  const list = await handleCommand('/list', traderHandle(t));
   assert.match(list, /^No open positions\.\n\nWatching \(3\):/);
   assert.match(list, /- BTC\/USDT \(binance\): no price yet, signal hold  \/info_binance_btc_usdt/);
   assert.match(list, /- BTC\/USD \(coinbase\): .*\/info_coinbase_btc_usd/);
   assert.match(list, /- AAPL \(alpaca\): 231\.50 \$, signal buy  \/info_aapl/);
-  assert.match(await handleCommand('/info_coinbase_btc_usd', t), /^BTC\/USD on coinbase \(paper\): no open position/);
-  assert.match(await handleCommand('/info BTC', t), /matches 2 assets; tap one:\n- \/info_binance_btc_usdt binance:BTC\/USDT/);
-  assert.match(await handleCommand('/info aapl', t), /AAPL on alpaca \(paper\): no open position\nPrice 231\.50 \$, last signal buy/);
-  assert.match(await handleCommand('/stop', t), /No open positions to close/);
+  assert.match(await handleCommand('/info_coinbase_btc_usd', traderHandle(t)), /^BTC\/USD on coinbase \(paper\): no open position/);
+  assert.match(await handleCommand('/info BTC', traderHandle(t)), /matches 2 assets; tap one:\n- \/info_binance_btc_usdt binance:BTC\/USDT/);
+  assert.match(await handleCommand('/info aapl', traderHandle(t)), /AAPL on alpaca \(paper\): no open position\nPrice 231\.50 \$, last signal buy/);
+  assert.match(await handleCommand('/stop', traderHandle(t)), /No open positions to close/);
 
   t.executor.open(BTC, 100, { qty: 1, stopLossPct: 0.05 });
   t.state[BTC].lastPrice = 100;
-  assert.match(await handleCommand('/stop', t), /Which position\? Send one of these:\n- \/stop BTC\n/);
-  assert.match(await handleCommand('/info', t), /^BTC\/USDT on binance \(paper\)\nBought/, 'one position: /info shows it');
+  assert.match(await handleCommand('/stop', traderHandle(t)), /Which position\? Send one of these:\n- \/stop BTC\n/);
+  assert.match(await handleCommand('/info', traderHandle(t)), /^BTC\/USDT on binance \(paper\)\nBought/, 'one position: /info shows it');
   const ctx = {};
-  assert.match(await handleCommand('/stop all', t, ctx), /closes your open position[\s\S]*Send \/confirm/);
-  assert.match(await handleCommand('/confirm', t, ctx), /Closed 1 position\./);
+  assert.match(await handleCommand('/stop all', traderHandle(t), ctx), /closes your open position[\s\S]*Send \/confirm/);
+  assert.match(await handleCommand('/confirm', traderHandle(t), ctx), /Closed 1 position\./);
   assert.equal(t.executor.openCount(), 0);
 });
 

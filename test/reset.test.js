@@ -22,13 +22,13 @@ function fakeSpawn() {
 test('/reset asks for /confirm, then starts the update', async () => {
   let started = 0;
   const ctx = { pending: null, startReset: () => { started++; return 'Updating in 5 seconds'; } };
-  const ask = await handleCommand('/reset', { live: { positions: { a: {} } } }, ctx);
+  const ask = await handleCommand('/reset', { openPositions: () => [{ live: true }] }, ctx); // one real-money position
   assert.match(ask, /git pull, npm install, cd client, npm install, cd \.\., npm start/);
   assert.match(ask, /real-money position keeps its stop-loss/);
   assert.equal(started, 0);
   assert.equal(await handleCommand('/confirm', {}, ctx), 'Updating in 5 seconds');
   assert.equal(started, 1);
-  await handleCommand('/update', {}, ctx);
+  await handleCommand('/update', { openPositions: () => [] }, ctx);
   await handleCommand('/list', { executor: { positions: {} }, live: { positions: {} }, symbols: [], state: {}, assets: [] }, ctx).catch(() => {});
   assert.match(await handleCommand('/confirm', {}, ctx), /Nothing to confirm/, 'another command cancels');
 });
