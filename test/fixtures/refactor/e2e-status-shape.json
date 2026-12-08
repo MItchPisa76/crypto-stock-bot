@@ -171,6 +171,7 @@
   "pending": [],
   "positions": [
     {
+      "breakEven": "number",
       "ccy": "null",
       "commission": "null",
       "entry": "number",

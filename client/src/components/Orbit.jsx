@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { LIGHTNING_DEFAULTS, RINGS, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces } from '../orbit.js'
+import { LIGHTNING_DEFAULTS, RINGS, SPEED_DEFAULTS, feeRings, SPEED_LIMITS, bodyRadius, normalizeSpeed, phaseOf, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces } from '../orbit.js'
 import { useLocalState } from '../hooks.js'
 import { pct, priceIn, splitId } from '../format.js'
 
-// One turn every 90 seconds, the same for every position.
-const TURN_MS = 90_000
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 function useClock(running) {
@@ -20,6 +18,17 @@ function useClock(running) {
     return () => cancelAnimationFrame(id)
   }, [running])
   return t
+}
+
+/**
+ * The angle all positions turn by, in turns. It grows with the time that passed at the current speed, so
+ * changing the speed changes the pace without making the planets jump.
+ */
+function useSpin(t, turnMs) {
+  const s = useRef({ t, turns: 0 })
+  const dt = Math.max(0, t - s.current.t)
+  s.current = { t, turns: s.current.turns + dt / turnMs }
+  return s.current.turns
 }
 
 /** Radii glide to their new value instead of jumping when the price moves. */
@@ -115,14 +124,30 @@ function useTrails(points, t, lengthMs) {
   return out
 }
 
-function TrailPanel({ prefs, onChange }) {
+function SpeedPanel({ prefs, onChange }) {
+  return (
+    <details className="orbit__custom">
+      <summary>Speed: one turn in {prefs.turnSeconds} s</summary>
+      <div className="orbit__customgrid">
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>Slower
+          <input type="range" min={-SPEED_LIMITS[1]} max={-SPEED_LIMITS[0]} step="15" value={-prefs.turnSeconds} onChange={(e) => onChange({ turnSeconds: -Number(e.target.value) })} aria-label="Speed of the orbit (seconds per turn)" style={{ accentColor: 'var(--ink)' }} />
+          Faster
+          <span>one turn in {prefs.turnSeconds >= 60 ? `${Math.floor(prefs.turnSeconds / 60)} min${prefs.turnSeconds % 60 ? ` ${prefs.turnSeconds % 60} s` : ''}` : `${prefs.turnSeconds} s`}</span>
+        </label>
+        <div><button type="button" className="btn btn--small btn--quiet" onClick={() => onChange(SPEED_DEFAULTS)}>Back to default</button></div>
+      </div>
+    </details>
+  )
+}
+
+function TrailPanel({ prefs, onChange, turnMs }) {
   return (
     <details className="orbit__custom">
       <summary>Trail: {prefs.length ? `${prefs.length}°` : 'off'}</summary>
       <div className="orbit__customgrid">
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>Length
           <input type="range" min="0" max={TRAIL_MAX} step="15" value={prefs.length} onChange={(e) => onChange({ length: Number(e.target.value) })} aria-label="Trail length in degrees of the orbit" />
-          <span>{prefs.length ? `${prefs.length}° of the orbit (${Math.round(trailMs(prefs.length, TURN_MS) / 1000)} s)` : 'Off'}</span>
+          <span>{prefs.length ? `${prefs.length}° of the orbit (${Math.round(trailMs(prefs.length, turnMs) / 1000)} s)` : 'Off'}</span>
         </label>
         <div><button type="button" className="btn btn--small btn--quiet" onClick={() => onChange({ length: 90 })}>Back to default</button></div>
       </div>
@@ -184,27 +209,31 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const idle = symbols.filter((s) => !openIds.has(s.symbol))
   const shownIdle = idle.slice(0, 24)
   const bySymbol = Object.fromEntries(symbols.map((s) => [s.symbol, s]))
-  const spin = t / TURN_MS
+  const [savedSpeed, saveSpeed] = useLocalState('bot-orbit-speed', '')
+  const speed = normalizeSpeed(savedSpeed)
+  const turnMs = speed.turnSeconds * 1000
+  const spin = useSpin(t, turnMs)
   const [savedTrail, saveTrail] = useLocalState('bot-orbit-trail', '')
   const trailPrefs = normalizeTrail(savedTrail)
   // while the mouse is on a position everything holds still (also against price moves), so the card stays put
   const frozen = useRef({})
-  const fresh = Object.fromEntries(open.map((p, i) => [p.symbol, point(radii[p.symbol] ?? RINGS.buy, i / open.length + spin)]))
+  const fresh = Object.fromEntries(open.map((p) => [p.symbol, point(radii[p.symbol] ?? RINGS.buy, phaseOf(p.symbol) + spin)]))
   const places = hover ? Object.fromEntries(open.map((p) => [p.symbol, frozen.current[p.symbol] || fresh[p.symbol]])) : fresh
   if (!hover) frozen.current = fresh
-  const trails = useTrails(places, t, trailMs(trailPrefs.length, TURN_MS))
+  const trails = useTrails(places, t, trailMs(trailPrefs.length, turnMs))
 
   return (
     <div className="orbit">
       <div className="orbit__bar">
         <p className="group__hint" style={{ margin: 0 }}>
-          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss, the same rings for every position. Point at one for the estimated time to its take-profit or stop-loss, its highest and lowest price since the buy and its trend. Assets you only watch are gray, on the buy price ring. Lightning and Trail below change the effects.
+          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss, the same rings for every position. Past the amber dashed ring the gain covers the buy and sell fees. Each position keeps its own place on the circle and all turn together. A bigger planet has a longer estimated time to its take-profit or stop-loss. Point at one for that time, its highest and lowest price since the buy and its trend. Assets you only watch are gray, on the buy price ring. Lightning, Trail and Speed below change the view.
         </p>
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
       <div className="orbit__panels">
         <LightningPanel prefs={lightning} onChange={setLightning} />
-        <TrailPanel prefs={trailPrefs} onChange={(v) => saveTrail(JSON.stringify(normalizeTrail(v)))} />
+        <TrailPanel prefs={trailPrefs} turnMs={turnMs} onChange={(v) => saveTrail(JSON.stringify(normalizeTrail(v)))} />
+        <SpeedPanel prefs={speed} onChange={(v) => saveSpeed(JSON.stringify(normalizeSpeed(v)))} />
       </div>
       <svg viewBox="0 0 600 600" className="orbit__svg" role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
         <circle cx="300" cy="300" r={RINGS.target} className="orbit__ring orbit__ring--target" />
@@ -213,6 +242,13 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         <text x="300" y={300 - RINGS.target - 6} className="orbit__ringlabel orbit__ringlabel--target">Take-profit</text>
         <text x="300" y={300 - RINGS.buy - 6} className="orbit__ringlabel">Buy price</text>
         <text x="300" y={300 - RINGS.stop - 6} className="orbit__ringlabel orbit__ringlabel--stop">Stop-loss</text>
+        {/* where the gain covers the buy and sell fees, per position (shared when the fees match) */}
+        {feeRings(open).map((ring, i) => (
+          <g key={`fees-${i}`} pointerEvents="none">
+            <circle cx="300" cy="300" r={ring.r} className="orbit__ring orbit__ring--fees" />
+            {i === 0 && <text x="300" y={300 + ring.r + 13} className="orbit__ringlabel orbit__ringlabel--fees">Fees covered</text>}
+          </g>
+        ))}
 
         <circle cx="300" cy="300" r={RINGS.core - 12} className="orbit__core" />
         <text x="300" y="297" className="orbit__corelabel">{open.length} open</text>
@@ -248,15 +284,18 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           const name = splitId(p.symbol).symbol
           const tone = change === null ? '' : change >= 0 ? 'orbit__planet--gain' : 'orbit__planet--loss'
           const right = q.x >= 300
+          const trend = bySymbol[p.symbol]?.trend
+          const eta = now ? etaTo(p, now, trend?.perMin) : null
+          const size = bodyRadius(eta?.minutes) + (p.symbol === selected ? 2 : 0)
           return (
             <g key={p.symbol} className={`orbit__planet ${tone} ${p.symbol === selected ? 'is-selected' : ''}`} onClick={() => onSelect?.(p.symbol)} style={{ cursor: 'pointer' }}
               onMouseEnter={() => setHover(p.symbol)} onMouseLeave={() => setHover((h) => (h === p.symbol ? null : h))}
               onFocus={() => setHover(p.symbol)} onBlur={() => setHover((h) => (h === p.symbol ? null : h))} tabIndex={0}
               aria-label={`${name}: ${pct(change, 2, true)}, ${zoneOf(p, now)}`}>
-              <circle cx={q.x} cy={q.y} r={p.symbol === selected ? 11 : 9} className={p.live ? 'orbit__body orbit__body--real' : 'orbit__body'} />
+              <circle cx={q.x} cy={q.y} r={size} className={p.live ? 'orbit__body orbit__body--real' : 'orbit__body'} />
               <Lightning x={q.x} y={q.y} flash={flashes[p.symbol]} still={paused} prefs={lightning} />
-              <text x={q.x + (right ? 15 : -15)} y={q.y - 2} textAnchor={right ? 'start' : 'end'} className="orbit__name">{name}</text>
-              <text x={q.x + (right ? 15 : -15)} y={q.y + 12} textAnchor={right ? 'start' : 'end'} className="orbit__pct">{pct(change, 2, true)}</text>
+              <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y - 2} textAnchor={right ? 'start' : 'end'} className="orbit__name">{name}</text>
+              <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y + 12} textAnchor={right ? 'start' : 'end'} className="orbit__pct">{pct(change, 2, true)}</text>
             </g>
           )
         })}

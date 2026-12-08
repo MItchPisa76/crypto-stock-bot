@@ -1404,7 +1404,8 @@ export class Trader {
       riskLimits: settings.riskLimits,
       risk: this.risk.getState(),
       pending: [...this.pending.values()],
-      positions: [...Object.values(this.executor.positions), ...Object.values(this.live.positions)],
+      // paper positions also carry the price where the gain covers the fees (Orbit view)
+      positions: [...Object.values(this.executor.positions).map(p => ({ ...p, breakEven: this.executor.breakEven(p.symbol) })), ...Object.values(this.live.positions)],
       live: { ...this.live.status(), open: this.live.openCount(), trades: this.live.trades.length, blocked: this.live.blockedReason(st.asset), on: this.live.isLive(primary) },
       symbols: this.symbols.map(id => {
         const s = this.state[id];
