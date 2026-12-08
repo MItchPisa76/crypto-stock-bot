@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
-import { matchSnapshot, shapeOf } from './refactor/snapshot.js';
+import { matchSnapshot, shapeOf, withoutOpenSessionFields } from './refactor/snapshot.js';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'refactor-api-'));
@@ -53,7 +53,7 @@ test('refactor baseline: main API responses keep their structure', async () => {
       // lists whose length depends on random demo prices: keep only their item structure when present
       for (const k of ['pending', 'signals', 'calendarLog']) if (Array.isArray(body[k])) body[k] = [];
     }
-    shapes[p] = shapeOf(body);
+    shapes[p] = shapeOf(withoutOpenSessionFields(body)); // same shape in and out of trading hours
   }
   matchSnapshot('api-shapes', shapes);
 

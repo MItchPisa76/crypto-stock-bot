@@ -41,3 +41,22 @@ export function matchSnapshot(name, value) {
   }
   assert.deepEqual(JSON.parse(text), JSON.parse(fs.readFileSync(file, 'utf8')), `output differs from the snapshot ${name}.json`);
 }
+
+/**
+ * A market's state has three more fields while it is open (closesAt, early, sessionOpen), so a snapshot
+ * taken outside trading hours would fail during them. Check those fields wherever a market is open, then
+ * take them out of `v` (a copy) so the comparison is the same at any time of day.
+ */
+export function withoutOpenSessionFields(v) {
+  if (Array.isArray(v)) return v.map(withoutOpenSessionFields);
+  if (!v || typeof v !== 'object') return v;
+  const out = {};
+  for (const [k, x] of Object.entries(v)) out[k] = withoutOpenSessionFields(x);
+  if (out.open === true && 'closesAt' in out) {
+    assert.equal(typeof out.closesAt, 'number', 'an open market has a closing time');
+    assert.equal(typeof out.early, 'boolean', 'an open market says if it closes early');
+    assert.equal(typeof out.sessionOpen, 'number', 'an open market has its opening time');
+    delete out.closesAt; delete out.early; delete out.sessionOpen;
+  }
+  return out;
+}
