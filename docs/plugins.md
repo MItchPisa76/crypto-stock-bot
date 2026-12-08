@@ -85,6 +85,8 @@ api.addVenue({ id: 'mybroker', name: 'My broker', type: 'stock', parse: (rest) =
 ```
 Real orders always go through the core's live desk, with its caps, the exchange stop after every buy and
 the reconcile loop: a venue only supplies the broker adapter (`liveBroker`).
+A venue may add `liveVeto(sandbox)` -> a reason text or null: the live desk shows it on the platform switch and
+refuses real money while it is set (a veto only: it never lifts the core's own checks).
 `parse` may return `type: 'crypto'` for a coin (no market hours, crypto risk group); anything else is a stock.
 Put a venue plugin in the `connections` group. If the plugin is off, saved assets of that venue are kept in the
 asset list but not loaded, and the bot starts as usual. Example: `src/plugins/venue-etoro/` (its `broker.js` is the

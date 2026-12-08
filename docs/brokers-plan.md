@@ -268,5 +268,8 @@ Unverified (the bot reads them carefully and stops when an answer does not fit, 
 - How precisely eToro stores a stop-loss rate (the bot sends 8 significant digits and accepts a read-back within 0.01%).
 - The trade history route on the demo account (used for the close rate; else the stop rate or the current price).
 
+Because of these, eToro real money is locked (`demoChecks.js`) until, on the user's own machine, a Test connection on
+the demo keys has recognised every answer and one demo trade has gone through buy, stop read back and close.
+
 Not done: stocks on other exchanges (currency and calendar unknown), forex and CFDs (leverage, short), the WebSocket
 stream (message formats differ between guides), OAuth (keys only).

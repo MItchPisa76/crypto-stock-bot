@@ -1,7 +1,7 @@
 {
   "name": "venue-etoro",
   "version": "1.0.0",
-  "description": "eToro as a platform: US stocks and ETFs (etoro:AAPL) and crypto (etoro:BTC/USD) with prices from the eToro public API, paper trading and orders on the eToro demo account.",
+  "description": "eToro as a platform: US stocks and ETFs (etoro:AAPL) and crypto (etoro:BTC/USD) with prices from the eToro public API, paper trading, orders on the eToro demo account, and real money only after the demo checks have passed.",
   "group": "connections",
   "needs": [],
   "enabledByDefault": true

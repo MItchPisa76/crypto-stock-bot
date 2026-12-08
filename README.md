@@ -275,7 +275,7 @@ Shortly before a market closes, the bot sells the open **paper** positions on it
 
 ### Real money (per asset)
 
-Real orders are off by default and need four things: `LIVE_TRADING=true` in `.env`, live API keys for that venue, the platform switched to **Real money** on the Configuration tab (type the confirmation it asks for: the platform name, or `WEBULL REAL MONEY` for Webull), and the asset switched on in the dashboard (Settings tab, **Switch to real money**, then type the asset name). Supported: spot crypto on any exchange (Binance, Bybit, Kraken, Coinbase, OKX...), Alpaca, Interactive Brokers, Saxo and Webull stocks, and the eToro demo account (eToro real money comes later). Not forex. Switching a platform back to paper stops new real buys on it at once; open real positions keep their stop order.
+Real orders are off by default and need four things: `LIVE_TRADING=true` in `.env`, live API keys for that venue, the platform switched to **Real money** on the Configuration tab (type the confirmation it asks for: the platform name, or `WEBULL REAL MONEY` for Webull), and the asset switched on in the dashboard (Settings tab, **Switch to real money**, then type the asset name). Supported: spot crypto on any exchange (Binance, Bybit, Kraken, Coinbase, OKX...), Alpaca, Interactive Brokers, Saxo and Webull stocks, and eToro (real money only after its demo checks, see the eToro section). Not forex. Switching a platform back to paper stops new real buys on it at once; open real positions keep their stop order.
 
 - **Keys** use their own names so paper or data keys can never place real orders: `LIVE_BINANCE_API_KEY` / `LIVE_BINANCE_SECRET` (any exchange: `LIVE_<EXCHANGE>_API_KEY`, `_SECRET`, and `_PASSWORD` where the exchange has a passphrase, e.g. OKX, KuCoin, Bitget), `ALPACA_LIVE_API_KEY` / `ALPACA_LIVE_SECRET_KEY`. Give the keys trading permission only, never withdrawals.
 - **Try it first with `LIVE_SANDBOX=true`**: real orders on the exchange's test account (Binance spot testnet with testnet keys, Bybit/OKX/Gate testnets, or your Alpaca paper account), no real money. Kraken, Coinbase, KuCoin and Bitget have no test account.
@@ -322,7 +322,11 @@ US stocks and ETFs (`etoro:AAPL`) and crypto against the dollar (`etoro:BTC/USD`
 - **Market hours**: stocks follow the NYSE calendar with its holidays; crypto never closes.
 - **Fees** (paper, an estimate): none on stocks and ETFs (the spread is in the price), 1% each way on crypto; `ETORO_FEE_PCT` replaces both.
 - **Orders on the eToro demo account**: with `LIVE_TRADING=true` and `LIVE_SANDBOX=true`, the usual real-money steps (switch eToro to real money on the Configuration tab, then the asset) send the bot's buys to your eToro demo account, with the same caps as any platform. eToro works with positions: a buy opens one (in dollars, leverage 1), the stop-loss is set on it and read back (no confirmation = the position is sold again), and a sell closes that position only. When the bot cannot tell its position from one you opened by hand with the same size (after a restart), it sells nothing and says so. Smallest order: `ETORO_MIN_ORDER` (default 10 dollars).
-- **Real money on eToro** is refused for now (next step).
+- **Real money on eToro** needs everything any platform needs (`LIVE_TRADING=true`, `LIVE_SANDBOX` off, the real-money keys `ETORO_LIVE_API_KEY` / `ETORO_LIVE_USER_KEY`, the platform switch with `ETORO REAL MONEY` typed, and the asset switch), plus two demo checks that only you can run, because parts of eToro's answers could not be checked when this was built:
+  1. **Test connection** on the eToro card with the demo keys, with every answer recognised;
+  2. **one full trade on the demo account** through the bot (`LIVE_SANDBOX=true`): a buy, its stop-loss set and read back, and the sell.
+
+  Until both have worked, the platform switch shows what is missing and real orders are refused. They are recorded in `data/etoro.checks.json`; delete that file to lock real money again. In demo mode (`npm run demo`) nothing is recorded.
 - **Not yet**: stocks on other exchanges (`BARC.L`, `BMW.DE`) are refused, because their currency and calendar are not known here.
 - What eToro's docs do not show in full is listed in [docs/brokers-plan.md](docs/brokers-plan.md), section 10.
 - Sources and what was verified: [docs/brokers-plan.md](docs/brokers-plan.md).

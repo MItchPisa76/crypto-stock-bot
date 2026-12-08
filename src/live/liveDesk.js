@@ -53,6 +53,9 @@ export class LiveDesk {
         ? 'Add ALPACA_API_KEY and ALPACA_SECRET_KEY (paper account) on the Configuration tab or in .env.'
         : `Add ${n.key} and ${n.secret} on the Configuration tab or in .env.`;
     }
+    // a venue may add its own veto (eToro: real money waits for the demo checks); it can never lift one of the above
+    const veto = getVenue(venue)?.liveVeto?.(this.opts.sandbox);
+    if (veto) return veto;
     return null;
   }
 

@@ -19,13 +19,13 @@ function setup(accountOpts) {
 }
 const keys = () => withKeys(DEMO_KEYS);
 
-test('the broker has every method the live desk uses; real money is refused for now', async () => {
+test('the broker has every method the live desk uses; real money is locked', async () => {
   const restore = keys();
   try {
     const { venue, broker } = setup();
     assertBroker(broker);
-    await assert.rejects(venue.liveBroker({ sandbox: false }).check(), /real money is not available yet/);
-    await assert.rejects(venue.liveBroker({ sandbox: false }).buy('AAPL', 50, 200), /real money is not available yet/);
+    await assert.rejects(venue.liveBroker({ sandbox: false }).check(), /real money stays locked/);
+    await assert.rejects(venue.liveBroker({ sandbox: false }).buy('AAPL', 50, 200), /real money stays locked/);
     assert.equal(await broker.check(), true);
   } finally { restore(); }
 });

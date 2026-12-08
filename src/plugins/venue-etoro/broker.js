@@ -16,7 +16,8 @@ import { ROUTES } from './routes.js';
  *   sell       closes the one position the bot opened (same instrument, same units); if that position cannot be
  *              told apart from others, nothing is sold and the error says why
  *
- * Real money is refused here until step 3 (the demo checks) is in place.
+ * Real money is refused until the demo checks have passed (demoChecks.js): a Test connection on the demo keys and
+ * one full demo trade (buy, stop read back, close), which this file records when it happens.
  */
 const env = (k) => (process.env[k] || '').trim();
 const same = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
@@ -37,8 +38,11 @@ export class EtoroBroker {
   }
 
   async check() {
-    if (!this.sandbox) throw new Error('eToro real money is not available yet: use the demo account (test mode)');
-    if (!this.api.hasKeys()) throw new Error('Add the eToro demo API key and user key on the Configuration tab first');
+    if (!this.sandbox) {
+      const locked = this.venue.checks.missing();
+      if (locked) throw new Error(locked);
+    }
+    if (!this.api.hasKeys()) throw new Error(`Add the eToro ${this.sandbox ? 'demo' : 'real-money'} API key and user key on the Configuration tab first`);
     return true;
   }
 
@@ -123,6 +127,8 @@ export class EtoroBroker {
     const price = (await this.#closeRate(pos.positionId)) ?? (await this.#price(market));
     if (!(price > 0)) throw new Error(`eToro closed the ${market} position but sent no rate`);
     this.mine.delete(pos.positionId);
+    // a demo position that went through buy, stop read back and close: one full round trip worked
+    if (this.sandbox && this.stops.has(pos.positionId)) this.venue.checks.markRoundTrip();
     return { orderId: `close:${pos.positionId}`, qty: pos.units, price, fee: 0 };
   }
 

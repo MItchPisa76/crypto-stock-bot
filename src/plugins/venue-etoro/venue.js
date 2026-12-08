@@ -3,6 +3,7 @@ import { marketState } from '../../calendar/exchanges.js';
 import { EtoroClient, KEYS } from './client.js';
 import { INTERVALS, parseEtoro } from './ids.js';
 import { readCandles, readSearch } from './replies.js';
+import { DemoChecks } from './demoChecks.js';
 
 /**
  * The eToro venue: prices, search and the market clock for etoro:AAPL and etoro:BTC/USD.
@@ -16,7 +17,7 @@ const CANDLE_REFRESH_MS = 30_000; // eToro allows 60 reads a minute, shared by e
 const SEARCH_FIELDS = 'instrumentId,internalSymbolFull,displayname';
 
 export class EtoroVenue {
-  constructor({ fetchFn, now = () => Date.now(), wait = sleep, requestId, makeBroker = null } = {}) {
+  constructor({ fetchFn, now = () => Date.now(), wait = sleep, requestId, makeBroker = null, checks = new DemoChecks({ file: null }) } = {}) {
     this.id = 'etoro';
     this.name = 'eToro';
     this.type = 'stock';
@@ -32,7 +33,7 @@ export class EtoroVenue {
         { spec: 'etoro:BTC/USD', symbol: 'BTC/USD', exchange: '', currency: 'USD', name: 'Bitcoin (demo)' },
       ],
     };
-    Object.assign(this, { fetchFn, now, wait, requestId, makeBroker });
+    Object.assign(this, { fetchFn, now, wait, requestId, makeBroker, checks });
     this.clients = {};
     this.instruments = new TtlCache(12 * 3_600_000, now);
     this.bars = new Map();
@@ -129,6 +130,9 @@ export class EtoroVenue {
     const missing = [k.api, k.user].filter(n => !env(n));
     return { ok: !missing.length, missing, names: { key: k.api, secret: k.user } };
   }
+
+  /** The core asks this before a platform switch to real money: the demo account needs no extra check. */
+  liveVeto(sandbox) { return sandbox ? null : this.checks.missing(); }
 
   liveBroker({ sandbox }) {
     if (!this.makeBroker) throw new Error('eToro orders are not available');

@@ -39,5 +39,9 @@ export async function testEtoro(venue, { probe = 'AAPL' } = {}) {
     ok = false;
     parts.push(`Prices: ${err.message}.`);
   }
+  // every answer of the demo account was recognised (prices read with the demo keys too): one of the two demo checks
+  if (ok && checks.demo && checks.data && venue.dataClient() === venue.client('demo')) venue.checks.markRead();
+  const locked = venue.checks.missing();
+  if (venue.client('real').hasKeys() && locked) parts.push(locked);
   return { ok, detail: parts.join(' '), checks };
 }
