@@ -282,6 +282,11 @@
   "smaFast": "number",
   "smaSlow": "number",
   "startingEquity": "number",
+  "stopDisplay": {
+    "chart": "boolean",
+    "table": "boolean",
+    "telegram": "boolean"
+  },
   "strategy": {
     "label": "string",
     "lines": [

@@ -30,3 +30,23 @@ export function stopDistance(risk, candles, price) {
   }
   return { pct: risk.stopLossPct, source: 'fixed', atr: null };
 }
+
+/**
+ * The stop a position really sells at now, by the same rule as the paper executor and the live desk:
+ * the highest of the fixed stop-loss, the trailing stop (highest price minus trailingStopPct) and, once
+ * the take-profit was reached, the run level (runHigh minus takeProfitRunPct, never below the take-profit).
+ * Returns { price, kind: 'stop-loss' | 'trailing-stop' | 'take-profit-run' } or null when there is none.
+ * Only for showing it (dashboard, Telegram): the executor and the live desk keep their own checks.
+ */
+export function activeStop(p) {
+  let best = p.stop > 0 ? { price: p.stop, kind: 'stop-loss' } : null;
+  if (p.trailingStopPct > 0 && p.highest > 0) {
+    const trail = p.highest * (1 - p.trailingStopPct);
+    if (!best || trail > best.price) best = { price: trail, kind: 'trailing-stop' };
+  }
+  if (p.runHigh > 0 && p.takeProfit > 0) {
+    const run = Math.max(p.takeProfit, p.runHigh * (1 - (p.takeProfitRunPct || 0)));
+    if (!best || run >= best.price) best = { price: run, kind: 'take-profit-run' };
+  }
+  return best;
+}

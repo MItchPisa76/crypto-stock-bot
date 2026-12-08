@@ -1,6 +1,15 @@
 import { dateTime, moneyIn, priceIn, pct, signedIn, splitId, tone, REASONS } from '../format.js'
+import { activeStop, STOP_KIND_SHORT } from '../stops.js'
 
-export function PositionsTable({ positions, symbols, onClose }) {
+/** The stop cell: the stop the bot really uses now, with its kind when it moved (stop-display plugin). */
+function StopCell({ p, current }) {
+  const s = current ? activeStop(p) : null
+  if (!s || s.kind === 'stop-loss') return <>{p.stop ? priceIn(p.stop, p.symbol) : 'Off'}</>
+  return <span title={p.stop ? `First stop-loss ${priceIn(p.stop, p.symbol)}` : undefined}>{priceIn(s.price, p.symbol)} <span className="chip chip--loss">{STOP_KIND_SHORT[s.kind]}</span></span>
+}
+
+/** currentStop: show the stop the bot really uses now, trailing included (stop-display plugin). */
+export function PositionsTable({ positions, symbols, onClose, currentStop = false }) {
   if (!positions.length) {
     return (
       <div className="empty">
@@ -30,7 +39,7 @@ export function PositionsTable({ positions, symbols, onClose }) {
                 <td className="num">{priceIn(p.entry, p.symbol)}</td>
                 <td className="num">{priceIn(now, p.symbol)}</td>
                 <td className={`num ${tone(pnl)}`}>{signedIn(pnl, p.symbol)} ({pct(now ? ((now - p.entry) / p.entry) * 100 * p.leverage : null, 1, true)})</td>
-                <td className="num">{p.stop ? priceIn(p.stop, p.symbol) : 'Off'}</td>
+                <td className="num"><StopCell p={p} current={currentStop} /></td>
                 <td className="num">{p.takeProfit ? priceIn(p.takeProfit, p.symbol) : 'Off'}</td>
                 <td className="num">{p.leverage}x{p.liquidation ? `, liquidated near ${priceIn(p.liquidation, p.symbol)}` : ''}</td>
                 <td className="num"><button className="btn btn--small" onClick={() => onClose(p)}>Close</button></td>

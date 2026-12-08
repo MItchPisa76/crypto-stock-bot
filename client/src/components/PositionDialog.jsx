@@ -1,9 +1,10 @@
 import { Fragment } from 'react'
 import { Dialog } from './Controls.jsx'
 import { dateTime, pct, priceIn, signedIn, splitId, tone } from '../format.js'
+import { activeStop, STOP_KIND_SHORT } from '../stops.js'
 
 /** The properties of one open position (from a click in the Orbit view), with Close and Show in chart. */
-export default function PositionDialog({ position: p, now, open, busy, onClose, onClosePosition, onShow }) {
+export default function PositionDialog({ position: p, now, open, busy, onClose, onClosePosition, onShow, currentStop = false }) {
   if (!p) return <Dialog open={false} onClose={onClose} title="" actions={null} />
   const { symbol, venue } = splitId(p.symbol)
   const pnl = now ? (now - p.entry) * p.qty : null
@@ -19,6 +20,7 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
     ['Fees covered at', p.breakEven ? priceIn(p.breakEven, p.symbol) : '–'],
     ['Stop-loss', price(p.stop)],
     ['Take-profit', price(p.takeProfit)],
+    ...(currentStop && activeStop(p) && activeStop(p).kind !== 'stop-loss' ? [['Sells now at', `${priceIn(activeStop(p).price, p.symbol)} (${STOP_KIND_SHORT[activeStop(p).kind]})`]] : []), // stop-display plugin
     ['Trailing stop', p.trailingStopPct ? pct(p.trailingStopPct * 100, 1) : 'Off'],
     ['Let the profit run', p.takeProfitRunPct ? `sell on a ${pct(p.takeProfitRunPct * 100, 1)} drop${p.runHigh ? `, high so far ${priceIn(p.runHigh, p.symbol)}` : ''}` : 'Off'],
     ['Highest since the buy', price(p.highest)],

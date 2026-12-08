@@ -1,0 +1,12 @@
+{
+  "name": "stop-display",
+  "version": "1.0.0",
+  "description": "Shows the stop the bot really sells at now (a trailing stop that followed the price up, or the raised stop after the take-profit): a rising line on the price chart, the current stop in the positions table and the position properties, and its price in Telegram /info. Each can be switched off in its settings. Display only: the stops themselves do not change.",
+  "needs": [],
+  "settings": {
+    "chart": "draw the stop as a rising step line on the price chart (default on)",
+    "table": "show the current stop in the positions table and the position properties (default on)",
+    "telegram": "add the current stop price to Telegram /info (default on)"
+  },
+  "enabledByDefault": true
+}

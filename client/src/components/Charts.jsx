@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { price as fmtPrice, clock, dateTime, money, day } from '../format.js'
+import { activeStop, stopMoves, stopSteps, STOP_KIND_NAMES } from '../stops.js'
 
 export function niceTicks(min, max, count = 5) {
   const span = max - min || 1
@@ -47,7 +48,18 @@ function seriesPath(data, key, x, y) {
  * The strip chart: price with its two averages on graph paper, trade markers, the open position's
  * stop and target, and an RSI strip underneath. Hover (or touch) to read any candle.
  */
-export function PriceChart({ data, position, markers, symbolKey, fastLabel, slowLabel }) {
+/** The moving stop as a step path: flat until a new high raises it, then a vertical step up. */
+function stepPath(values, x, y) {
+  let d = ''
+  values.forEach((v, i) => {
+    if (v === null) return
+    d += d ? ` H${x(i)} V${y(v)}` : `M${x(i)} ${y(v)}`
+  })
+  return d
+}
+
+/** stopLine: draw the stop the bot really uses as a rising line (stop-display plugin). */
+export function PriceChart({ data, position, markers, symbolKey, fastLabel, slowLabel, stopLine = false }) {
   const [ref, w] = useWidth()
   const [hover, setHover] = useState(null)
   const H = 330
@@ -61,6 +73,10 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
   const plotH = H - T - B
   const n = data.length
 
+  // the moving stop (trailing or raised), when asked for and the position has one
+  const steps = useMemo(() => (stopLine && position && stopMoves(position) ? stopSteps(data, position) : null), [stopLine, position, data])
+  const nowStop = steps ? activeStop(position) : null
+
   const calc = useMemo(() => {
     if (n < 2) return null
     const vals = []
@@ -73,6 +89,7 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
       vals.push(position.entry)
       if (position.stop) vals.push(position.stop)
       if (position.takeProfit) vals.push(position.takeProfit)
+      if (steps) for (const v of steps) if (v !== null) vals.push(v)
     }
     let min = Math.min(...vals)
     let max = Math.max(...vals)
@@ -80,7 +97,7 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
     min -= pad
     max += pad
     return { min, max }
-  }, [data, position, n])
+  }, [data, position, n, steps])
 
   if (!calc) return <div className="chart__empty">Waiting for the first candles to arrive.</div>
 
@@ -149,7 +166,7 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
           <g>
             {[
               [position.entry, 'In', 'var(--ink-2)', ''],
-              [position.stop, 'Stop', 'var(--loss)', '5 4'],
+              [position.stop, steps ? 'First stop' : 'Stop', 'var(--loss)', steps ? '2 5' : '5 4'],
               [position.takeProfit, 'Target', 'var(--gain)', '5 4'],
             ].filter(([v]) => v).map(([v, name, color, dash]) => (
               <g key={name}>
@@ -157,6 +174,15 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
                 <text x={L + 8} y={y(v) - 5} style={{ fill: color, fontWeight: 600, stroke: 'var(--panel)', strokeWidth: 4, paintOrder: 'stroke' }}>{name} {fmtPrice(v)}</text>
               </g>
             ))}
+          </g>
+        )}
+
+        {steps && nowStop && (
+          <g>
+            <path d={stepPath(steps, x, y)} style={{ stroke: 'var(--loss)', fill: 'none' }} strokeWidth="2" />
+            <text x={w - R - 8} y={y(nowStop.price) - 5} textAnchor="end" style={{ fill: 'var(--loss)', fontWeight: 600, stroke: 'var(--panel)', strokeWidth: 4, paintOrder: 'stroke' }}>
+              {STOP_KIND_NAMES[nowStop.kind]} {fmtPrice(nowStop.price)}
+            </text>
           </g>
         )}
 

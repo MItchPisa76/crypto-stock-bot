@@ -110,6 +110,12 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
     /** The Telegram commands every loaded plugin added (for the plugin that answers the chat). */
     chatCommands() { return registry.chatCommands.slice(); },
 
+    /** An extra line in Telegram's /info for one position: fn(position) -> text or null (a copy of the position). */
+    chatInfo(f) { registry.chatInfo.push({ plugin: name, fn: fn(f, 'chatInfo') }); adds('Telegram /info line'); },
+
+    /** The /info lines every loaded plugin added (for the plugin that answers the chat). */
+    chatInfoLines() { return registry.chatInfo.slice(); },
+
     /** A command line command: npm run plugin -- <name> [args]. run(args) may be async. */
     command(cmd, { description = '', run }) {
       if (!ID.test(cmd)) fail(`bad command name "${cmd}"`);

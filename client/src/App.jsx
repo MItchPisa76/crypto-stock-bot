@@ -255,7 +255,7 @@ export default function App() {
             {calendarText(selectedRow?.calendar) && (
               <p className={`calnote ${selectedRow.calendar.allow ? 'calnote--small' : ''}`} role="status">Last buy signal ({clock(selectedRow.calendar.at)}): {calendarText(selectedRow.calendar)}</p>
             )}
-            <PriceChart data={status.priceHistory} position={position} markers={markers} symbolKey={symbol} fastLabel={fastLabel} slowLabel={slowLabel} />
+            <PriceChart data={status.priceHistory} position={position} markers={markers} symbolKey={symbol} fastLabel={fastLabel} slowLabel={slowLabel} stopLine={!!status.stopDisplay?.chart} />
           </section>
 
           <section>
@@ -276,6 +276,7 @@ export default function App() {
                 <PositionsTable
                   positions={status.positions || []}
                   symbols={status.symbols}
+                  currentStop={!!status.stopDisplay?.table}
                   onClose={(p) => act(`Closed ${splitId(p.symbol).symbol}`, () => api.post('/api/close', { symbol: p.symbol }))}
                 />
               )}
@@ -364,6 +365,7 @@ export default function App() {
         position={(status.positions || []).find((p) => p.symbol === showPos)}
         now={status.symbols.find((s) => s.symbol === showPos)?.lastPrice}
         busy={busy}
+        currentStop={!!status.stopDisplay?.table}
         onClose={() => setShowPos(null)}
         onShow={() => { setSelected(showPos); setShowPos(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
         onClosePosition={() => { const id = showPos; setShowPos(null); act(`Closed ${splitId(id).symbol}`, () => api.post('/api/close', { symbol: id })) }}

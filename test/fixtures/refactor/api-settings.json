@@ -219,5 +219,10 @@
   "marketClose": {
     "on": true,
     "minutes": 10
+  },
+  "stopDisplay": {
+    "chart": true,
+    "table": true,
+    "telegram": true
   }
 }

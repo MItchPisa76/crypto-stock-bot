@@ -1,6 +1,7 @@
 import MarketClose from '../MarketClose.jsx'
 import PaperReset from '../PaperReset.jsx'
 import { DailySummary, EmailAlerts, TelegramAlerts } from './AlertSettings.jsx'
+import StopDisplay from './StopDisplay.jsx'
 
 /**
  * The settings form of one plugin, shown in its dialog on the Plugins tab.
@@ -17,6 +18,8 @@ export default function PluginSettings({ name, status, busy, onToast, actions })
       return <TelegramAlerts telegram={status.telegram} busy={busy} onTelegram={a.onTelegram} onTelegramConnect={a.onTelegramConnect} onTelegramTest={a.onTelegramTest} />
     case 'daily-summary':
       return <DailySummary daily={status.daily} busy={busy} onDaily={a.onDaily} onDailyChannel={a.onDailyChannel} onDailyPreview={a.onDailyPreview} onDailySend={a.onDailySend} />
+    case 'stop-display':
+      return <StopDisplay busy={busy} onToast={onToast} />
     case 'paper-reset':
       return <PaperReset status={status} busy={busy} onToast={onToast} />
     default:

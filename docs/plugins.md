@@ -183,6 +183,16 @@ api.chatCommand('hello', { description: 'say hello', run: (trader) => `Hello. ${
 ### chatCommands()
 The Telegram commands all loaded plugins added (used by `notify-telegram`, which answers the chat).
 
+### chatInfo(fn)
+An extra line in Telegram's `/info` for one position: `fn(position)` gets a copy of the position and returns
+a line of text, or null for none. A failing `fn` is skipped.
+```js
+api.chatInfo((p) => (p.trailingStopPct ? `Trailing ${p.trailingStopPct * 100}%` : null));
+```
+
+### chatInfoLines()
+The `/info` lines all loaded plugins added (used by `notify-telegram`).
+
 ### command(name, { description, run })
 A command line command.
 ```js
@@ -213,6 +223,7 @@ own tests).
 | paper-reset | yes | Reset statistics / Start a fresh paper account (its dialog on the Plugins tab, `/reset_stats`, `/fresh_account`); paper only |
 | notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset; its settings dialog on the Plugins tab |
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
+| stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the positions table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
 ## Which calls the core uses already
 
@@ -224,4 +235,5 @@ own tests).
 | notifier, setting `restore` | now (first used by `notify-email`) |
 | status, saved | now (first used by `daily-summary`) |
 | chatCommand | now (Telegram commands of plugins) |
+| chatInfo | now (first used by `stop-display`) |
 | afterExit, on/emit, configCard, tab/panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

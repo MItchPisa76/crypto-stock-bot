@@ -19,12 +19,13 @@ export class PluginRegistry {
     this.status = [];         // { plugin, key, fn }  a field of GET /api/status: fn() -> value
     this.saved = [];          // { plugin, key, get, set }  a field of data/state.json
     this.chatCommands = [];   // { plugin, name, description, confirm, run }  a Telegram command
+    this.chatInfo = [];       // { plugin, fn }  fn(position) -> extra line for Telegram /info, or null
   }
 
   /** Remove everything a plugin registered here (used when its register() fails half way). */
   forget(name) {
     this.plugins = this.plugins.filter(p => p.name !== name);
-    for (const k of ['beforeEntry', 'afterExit', 'routes', 'settings', 'configCards', 'tabs', 'notifiers', 'connections', 'commands', 'onTrader', 'status', 'saved', 'chatCommands']) {
+    for (const k of ['beforeEntry', 'afterExit', 'routes', 'settings', 'configCards', 'tabs', 'notifiers', 'connections', 'commands', 'onTrader', 'status', 'saved', 'chatCommands', 'chatInfo']) {
       this[k] = this[k].filter(x => x.plugin !== name);
     }
   }

@@ -1,4 +1,5 @@
 // Orbit view geometry (no React here, so the tests can import it).
+import { activeStop } from './stops.js'
 //
 // Every open position sits on the same scale, whatever its prices:
 //   inner ring  = its stop-loss
@@ -11,24 +12,8 @@
 
 export const RINGS = { core: 40, stop: 62, buy: 120, target: 270, max: 292, min: 48 } // buy ring small (requested twice): more room between buy and take-profit
 
-/**
- * The stop the bot really sells at now, with the same rule as the paper executor and the live desk: the
- * highest of the fixed stop-loss, the trailing stop (highest price minus trailingStopPct) and, once the
- * take-profit was reached, the run level (runHigh minus takeProfitRunPct, never below the take-profit).
- * Returns { price, kind: 'stop-loss' | 'trailing-stop' | 'take-profit-run' } or null when there is none.
- */
-export function activeStop(p) {
-  let best = p.stop > 0 ? { price: p.stop, kind: 'stop-loss' } : null
-  if (p.trailingStopPct > 0 && p.highest > 0) {
-    const trail = p.highest * (1 - p.trailingStopPct)
-    if (!best || trail > best.price) best = { price: trail, kind: 'trailing-stop' }
-  }
-  if (p.runHigh > 0 && p.takeProfit > 0) {
-    const run = Math.max(p.takeProfit, p.runHigh * (1 - (p.takeProfitRunPct || 0)))
-    if (!best || run >= best.price) best = { price: run, kind: 'take-profit-run' }
-  }
-  return best
-}
+// the stop the bot really sells at now: shared with the chart and the tables (client/src/stops.js)
+export { activeStop }
 
 /**
  * Where to draw a stop that has climbed to or above the buy price (profit protected): its radius on the
