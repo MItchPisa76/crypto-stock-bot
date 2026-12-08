@@ -17,7 +17,7 @@ const exactTime = (ts) => {
 }
 
 /** When a closed market opens next, in your time: 3:30 PM today, Tomorrow 3:30 PM, or Mon 3:30 PM. */
-const opensAt = (ts) => {
+export const opensAt = (ts) => {
   const d = new Date(ts)
   const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   const day = new Date(); day.setHours(0, 0, 0, 0)

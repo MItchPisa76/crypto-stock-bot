@@ -14,7 +14,8 @@ import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
 import AddAssetDialog from './components/AddAssetDialog.jsx'
 import OpenPositionDialog from './components/OpenPositionDialog.jsx'
 import PositionDialog from './components/PositionDialog.jsx'
-import Connections from './components/Connections.jsx'
+import Connections, { opensAt } from './components/Connections.jsx'
+import { assetHealth, connectionProblem } from './marketState.js'
 import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
 import { CalendarPanel, TodayStrip, calendarText } from './components/Calendar.jsx'
@@ -112,6 +113,8 @@ export default function App() {
   const symbol = status?.symbol
   const asset = config?.assets?.find((a) => a.id === symbol)
   const selectedRow = status?.symbols?.find((s) => s.symbol === symbol)
+  const health = assetHealth(status?.connections, symbol) // market closed / connection problem for the board
+  const problem = connectionProblem(health)
   const position = status?.positions?.find((p) => p.symbol === symbol) || null
   const markers = useMemo(
     () => rawTrades.filter((t) => t.symbol === symbol).slice(-60).map((t) => ({ side: t.side, price: t.price, time: t.time, pnl: t.pnl })),
@@ -219,6 +222,11 @@ export default function App() {
               <h2 className="board__title">{pair}</h2>
               {status.live?.on && <span className="chip chip--real">{status.live.sandbox ? 'Exchange test account' : 'Real money'}</span>}
               <span className="board__price">{priceIn(status.lastPrice, status.symbol)}</span>
+              {health?.state === 'closed' && (
+                <span className="chip chip--closed" title="The exchange is closed: the price is the last one before the close, and no new buys happen until it opens.">
+                  Market closed{health.nextOpen ? `, opens ${opensAt(health.nextOpen)}` : ''}
+                </span>
+              )}
               <span style={{ color: 'var(--ink-2)', fontSize: 13 }}>{venueName(venue)}, {status.timeframe} candles{strategyLabel ? `, ${strategyLabel.toLowerCase()}` : ''}</span>
               {status.timeframeOptions && (
                 <div className="seg seg--small" role="radiogroup" aria-label="Candle size">
@@ -239,6 +247,11 @@ export default function App() {
                 <span><i style={{ background: 'var(--slow)' }} />{slowLabel}</span>
               </div>
             </div>
+            {problem && (
+              <p className="calnote calnote--error" role="alert">
+                {problem} <button type="button" className="linklike" onClick={() => openTab('connections')}>See connections</button>
+              </p>
+            )}
             {calendarText(selectedRow?.calendar) && (
               <p className={`calnote ${selectedRow.calendar.allow ? 'calnote--small' : ''}`} role="status">Last buy signal ({clock(selectedRow.calendar.at)}): {calendarText(selectedRow.calendar)}</p>
             )}
