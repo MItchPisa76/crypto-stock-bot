@@ -426,6 +426,10 @@
     ],
     "leverage": "number",
     "leverageCeiling": "number",
+    "marketClose": {
+      "minutes": "number",
+      "on": "boolean"
+    },
     "moveModes": [
       "string"
     ],

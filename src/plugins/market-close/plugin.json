@@ -1,0 +1,11 @@
+{
+  "name": "market-close",
+  "version": "1.0.0",
+  "description": "Sells open paper positions shortly before their market closes (stocks: the exchange's close, half days included; forex: Friday evening, New York time) and blocks new paper buys in those last minutes. Crypto never closes and is not touched.",
+  "needs": [],
+  "settings": {
+    "on": "close positions before the market closes (MARKET_CLOSE_EXIT, default on)",
+    "minutes": "how many minutes before the close (MARKET_CLOSE_MINUTES, 1 to 120, default 10)"
+  },
+  "enabledByDefault": true
+}

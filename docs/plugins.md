@@ -168,6 +168,15 @@ export default function register(api) {
 ```
 `test/fixtures/plugins/hello/` is a working example used by the loader tests.
 
+A real one: `src/plugins/market-close/` (a settings section, an entry check, a timer through `onTrader`, its
+own tests).
+
+## Plugins in this repository
+
+| Plugin | On by default | What it adds |
+|---|---|---|
+| market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; Settings tab section |
+
 ## Which calls the core uses already
 
 | Call | Used by the core since |

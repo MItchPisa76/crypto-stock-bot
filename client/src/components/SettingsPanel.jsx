@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { currencySign, dateTime, money, pct, signedUsd, splitId, usd, venueName } from '../format.js'
 import { Dialog } from './Controls.jsx'
+import MarketClose from './MarketClose.jsx'
 
 const BEHAVIOR_CHOICES = [
   { value: 'auto', name: 'Trade automatically', desc: 'The bot places orders on its own as soon as a signal appears (real ones for assets switched to real money).' },
@@ -426,7 +427,7 @@ function EmailAlerts({ email, busy, onEmail, onTestEmail }) {
   )
 }
 
-export default function SettingsPanel({ status, config, asset, busy, onBehavior, onLeverage, onRisk, onLive, onStrategy, onEmail, onTestEmail, onTelegram, onTelegramConnect, onTelegramTest, onDaily, onDailyChannel, onDailyPreview, onDailySend }) {
+export default function SettingsPanel({ status, config, asset, busy, onToast, onBehavior, onLeverage, onRisk, onLive, onStrategy, onEmail, onTestEmail, onTelegram, onTelegramConnect, onTelegramTest, onDaily, onDailyChannel, onDailyPreview, onDailySend }) {
   const overrides = status.riskOverrides || {}
   const defaults = config?.riskDefaults || {}
   const limits = status.riskLimits || {}
@@ -513,6 +514,7 @@ export default function SettingsPanel({ status, config, asset, busy, onBehavior,
             />
           )
         })}
+        <MarketClose busy={busy} onToast={onToast} />
         {onEmail && <EmailAlerts email={status.email} busy={busy} onEmail={onEmail} onTestEmail={onTestEmail} />}
         {onTelegram && <TelegramAlerts telegram={status.telegram} busy={busy} onTelegram={onTelegram} onTelegramConnect={onTelegramConnect} onTelegramTest={onTelegramTest} />}
         {onDaily && <DailySummary daily={status.daily} busy={busy} onDaily={onDaily} onDailyChannel={onDailyChannel} onDailyPreview={onDailyPreview} onDailySend={onDailySend} />}

@@ -256,6 +256,7 @@ export default function App() {
                   config={config}
                   asset={asset}
                   busy={busy}
+                  onToast={setToast}
                   onBehavior={setBehavior}
                   onStrategy={setStrategy}
                   onEmail={(patch) => act(patch.on === false ? 'Email alerts off' : patch.on ? 'Email alerts on' : null, () => api.post('/api/settings', { email: patch }))}

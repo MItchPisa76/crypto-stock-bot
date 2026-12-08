@@ -215,5 +215,9 @@
       0,
       10
     ]
+  },
+  "marketClose": {
+    "on": true,
+    "minutes": 10
   }
 }

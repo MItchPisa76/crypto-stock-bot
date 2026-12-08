@@ -252,6 +252,9 @@ npm run backtest -- --filter-walkforward --assets alpaca:AAPL --only no-pre-holi
 npm run backtest -- --calendar-report --asset alpaca:SPY --tz Europe/Rome
 ```
 
+### Market close (on by default)
+Shortly before a market closes, the bot sells the open **paper** positions on it: stocks before their exchange closes (New York, Milan and Xetra from the holiday calendar, half days included), forex before the weekend (Friday 17:00 New York time). In those last minutes it makes no new paper buys, so it does not buy something only to sell it again. Crypto never closes and is not affected; real-money positions are not touched (they keep their exchange stop). Stocks on an exchange the calendar does not cover are not closed. Change it in the Settings tab (on/off, 5 to 60 minutes) or with `MARKET_CLOSE_EXIT` / `MARKET_CLOSE_MINUTES` (1 to 120) in `.env`; the sales show as "Market close" in the trades. It is the `market-close` plugin: `PLUGINS_DISABLED=market-close` removes it.
+
 ### Real money (per asset)
 
 Real orders are off by default and need four things: `LIVE_TRADING=true` in `.env`, live API keys for that venue, the platform switched to **Real money** on the Configuration tab (type the confirmation it asks for: the platform name, or `WEBULL REAL MONEY` for Webull), and the asset switched on in the dashboard (Settings tab, **Switch to real money**, then type the asset name). Supported: spot crypto on any exchange (Binance, Bybit, Kraken, Coinbase, OKX...), Alpaca, Interactive Brokers, Saxo and Webull stocks. Not forex. Switching a platform back to paper stops new real buys on it at once; open real positions keep their stop order.
