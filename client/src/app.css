@@ -452,6 +452,9 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .orbit__body { fill: var(--ink-3); stroke: var(--panel); stroke-width: 2; }
 .orbit__planet--gain .orbit__body { fill: var(--gain); }
 .orbit__planet--loss .orbit__body { fill: var(--loss); }
+/* in profit, fees not covered yet: a lighter green */
+.orbit__planet--fees .orbit__body { fill: color-mix(in srgb, var(--gain) 35%, #a6e3a1); }
+.orbit__planet--fees .orbit__pct { fill: var(--gain); }
 .orbit__body--real { stroke: var(--warn); stroke-width: 3; }
 .orbit__planet.is-selected .orbit__body { stroke: var(--ink); stroke-width: 2.5; }
 .orbit__name { font-size: 12px; font-weight: 600; fill: var(--ink); }

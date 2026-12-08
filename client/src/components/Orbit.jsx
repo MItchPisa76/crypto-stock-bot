@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LIGHTNING_DEFAULTS, RINGS, SPEED_DEFAULTS, feeRings, SPEED_LIMITS, bodyRadius, normalizeSpeed, phaseOf, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces } from '../orbit.js'
+import { LIGHTNING_DEFAULTS, RINGS, SPEED_DEFAULTS, feeRings, SPEED_LIMITS, bodyRadius, normalizeSpeed, spacedPhases, toneOf, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces } from '../orbit.js'
 import { useLocalState } from '../hooks.js'
 import { pct, priceIn, splitId } from '../format.js'
 
@@ -217,7 +217,8 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const trailPrefs = normalizeTrail(savedTrail)
   // while the mouse is on a position everything holds still (also against price moves), so the card stays put
   const frozen = useRef({})
-  const fresh = Object.fromEntries(open.map((p) => [p.symbol, point(radii[p.symbol] ?? RINGS.buy, phaseOf(p.symbol) + spin)]))
+  const phases = spacedPhases(open.map((p) => p.symbol)) // equal distances on the circle
+  const fresh = Object.fromEntries(open.map((p) => [p.symbol, point(radii[p.symbol] ?? RINGS.buy, phases[p.symbol] + spin)]))
   const places = hover ? Object.fromEntries(open.map((p) => [p.symbol, frozen.current[p.symbol] || fresh[p.symbol]])) : fresh
   if (!hover) frozen.current = fresh
   const trails = useTrails(places, t, trailMs(trailPrefs.length, turnMs))
@@ -226,7 +227,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     <div className="orbit">
       <div className="orbit__bar">
         <p className="group__hint" style={{ margin: 0 }}>
-          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss, the same rings for every position. Past the amber dashed ring the gain covers the buy and sell fees. Each position keeps its own place on the circle and all turn together. A bigger planet has a longer estimated time to its take-profit or stop-loss. Point at one for that time, its highest and lowest price since the buy and its trend; click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. Lightning, Trail and Speed below change the view.
+          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss, the same rings for every position. Past the amber dashed ring the gain covers the buy and sell fees. The positions share the circle at equal distances and all turn together. A light green planet is in profit, but the gain does not cover the fees yet. A bigger planet has a longer estimated time to its take-profit or stop-loss. Point at one for that time, its highest and lowest price since the buy and its trend; click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. Lightning, Trail and Speed below change the view.
         </p>
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
@@ -283,7 +284,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           const q = places[p.symbol]
           const change = now ? ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) : null
           const name = splitId(p.symbol).symbol
-          const tone = change === null ? '' : change >= 0 ? 'orbit__planet--gain' : 'orbit__planet--loss'
+          const tone = { gain: 'orbit__planet--gain', fees: 'orbit__planet--fees', loss: 'orbit__planet--loss' }[toneOf(p, now)] || ''
           const right = q.x >= 300
           const trend = bySymbol[p.symbol]?.trend
           const eta = now ? etaTo(p, now, trend?.perMin) : null

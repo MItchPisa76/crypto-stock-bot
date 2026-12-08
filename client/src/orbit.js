@@ -167,6 +167,25 @@ export function phaseOf(id) {
   return (h >>> 0) / 4294967296
 }
 
+/**
+ * Where each open position sits on the circle (0..1 turn): equal distances for all of them, in the order of
+ * their ids, so 3 positions are a third of a turn apart. All turn together with one shared spin.
+ */
+export function spacedPhases(ids) {
+  const sorted = [...ids].sort()
+  return Object.fromEntries(sorted.map((id, i) => [id, i / sorted.length]))
+}
+
+/**
+ * A planet's color: 'loss' below the buy price, 'fees' in profit but not yet past the break-even (the gain
+ * does not cover the buy and sell fees yet: light green), 'gain' past it. null without a price.
+ */
+export function toneOf(p, last) {
+  if (!(last > 0) || !(p.entry > 0)) return null
+  if (last < p.entry) return 'loss'
+  return p.breakEven > 0 && last < p.breakEven ? 'fees' : 'gain'
+}
+
 /** Planet size from its ETA: the longer to its take-profit or stop-loss, the bigger. No ETA = the usual size. */
 export const BODY = { normal: 9, min: 6, max: 16 }
 export function bodyRadius(etaMinutes) {
