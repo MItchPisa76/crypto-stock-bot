@@ -10,6 +10,8 @@ import { checkOptionList } from './options.js';
 
 export const STRATEGIES = {};
 export const STRATEGY_NAMES = [];
+/** Which plugin added each strategy: { id: pluginName }. */
+export const STRATEGY_PLUGINS = {};
 
 /** Used when no strategy plugin is on: the assets only watch prices (never a buy or a signal sale). */
 export const NO_STRATEGY = Object.freeze({
@@ -23,12 +25,13 @@ export const NO_STRATEGY = Object.freeze({
   lineLabels: () => [],
 });
 
-/** Add a strategy (from a plugin). A name already in use is refused. */
-export function registerStrategy(id, def) {
+/** Add a strategy (from plugin `plugin`). A name already in use is refused. */
+export function registerStrategy(id, def, plugin = null) {
   if (STRATEGIES[id]) throw new Error(`Strategy "${id}" already exists`);
   for (const k of ['label', 'defaults', 'signal', 'warmup', 'lines']) if (!def?.[k]) throw new Error(`Strategy "${id}" needs ${k}`);
   checkOptionList(id, def.options || [], def.defaults);
   STRATEGIES[id] = def;
+  if (plugin) STRATEGY_PLUGINS[id] = plugin;
   const at = STRATEGY_NAMES.findIndex((n) => (STRATEGIES[n].order ?? 100) > (def.order ?? 100));
   STRATEGY_NAMES.splice(at < 0 ? STRATEGY_NAMES.length : at, 0, id);
 }

@@ -33,11 +33,19 @@ export function buyAndHold(candles, { startingEquity = 10_000, feePct = 0, timef
  * (with the earlier candles as warm-up): a strategy that only worked long ago shows up there.
  * Note: settings are each strategy's own defaults/config, not tuned - use --walkforward for that.
  */
+/**
+ * The settings of strategy `name` in a comparison: the shared `strategy`, then that strategy's own values
+ * from `strategyParams` (the server passes each strategy's dashboard values there; workers don't see them).
+ */
+export function strategyOf(baseOpts, name) {
+  return { ...(baseOpts.strategy || {}), ...(baseOpts.strategyParams?.[name] || {}), name };
+}
+
 export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAMES } = {}) {
   const n = candles.length;
   const recentFrom = Math.floor((n * 2) / 3);
   const rows = names.map((name) => {
-    const strategy = { ...(baseOpts.strategy || {}), name };
+    const strategy = strategyOf(baseOpts, name);
     const full = runBacktest(candles, { ...baseOpts, strategy });
     const recent = runBacktest(candles, { ...baseOpts, strategy, tradeFrom: Math.max(recentFrom, Math.min(n - 1, warmupFor(strategy))) });
     const d = describeStrategy(strategy);

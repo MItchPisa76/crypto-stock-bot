@@ -1,5 +1,6 @@
 import { runBacktest } from '../backtest/engine.js';
 import { computeMetrics } from '../backtest/metrics.js';
+import { strategyOf } from '../backtest/compare.js';
 import { warmupFor, describeStrategy } from '../strategy/index.js';
 import { zonedParts } from '../utils/tz.js';
 import { EXCHANGES, addDays, calendarFor, dayInfo, isTradingDay, ymd } from './exchanges.js';
@@ -126,7 +127,7 @@ export function filterStudy({ candles, asset, baseOpts, strategies, filters, eve
   const runs = {}; // strategy -> filter id ('none' = plain) -> run, for the walk-forward
   const coverage = eventCoverage(candles, asset, events, filters);
   for (const name of strategies) {
-    const strategy = { ...(baseOpts.strategy || {}), name };
+    const strategy = strategyOf(baseOpts, name);
     const opts = { ...baseOpts, strategy, tradeFrom: Math.min(candles.length - 1, warmupFor(strategy)) };
     const plain = runBacktest(candles, opts);
     runs[name] = { none: plain };
@@ -361,7 +362,7 @@ export function filterReport({ candles, asset, baseOpts, strategies, events = nu
   const { trainBars, testBars } = walkWindows(candles.length);
   const walk = {};
   for (const name of strategies) {
-    walk[name] = filterWalkForward({ candles, asset, baseOpts: { ...baseOpts, strategy: { ...(baseOpts.strategy || {}), name } }, filters, events, tz, trainBars, testBars, runs: study.runs[name] });
+    walk[name] = filterWalkForward({ candles, asset, baseOpts: { ...baseOpts, strategy: strategyOf(baseOpts, name) }, filters, events, tz, trainBars, testBars, runs: study.runs[name] });
   }
   // the big per-trade arrays only serve the pooled test
   for (const row of study.rows) for (const v of row.variants) { delete v.affectedReturns; delete v.keptReturns; }

@@ -1,7 +1,10 @@
 import fs from 'fs';
 import config from './config.js';
 import logger from './logger.js';
-import { parseAsset, getAssetParams } from './assets.js';
+import { parseAsset, getAssetParams, strategyParamsAs } from './assets.js';
+import { setStrategyOverride } from './settings.js';
+import { loadState, STATE_FILE } from './stateStore.js';
+import { restoreStrategyOptions } from './strategy/userOptions.js';
 import { timeframeToMs } from './utils/time.js';
 import { runBacktest } from './backtest/engine.js';
 import { DEFAULT_GRIDS, applyParams, optimize, parseGrid, walkForward } from './backtest/optimize.js';
@@ -47,6 +50,7 @@ Overrides (also set per asset in bot.config.json)
   --breakout-entry --breakout-exit --breakout-trend                               (breakout)
   --dip-trend --dip-buy-below --dip-sell-above --dip-exit                         (dip)
   --stop --stop-atr --take-profit --trailing --risk-per-trade --max-position --leverage --fee --slippage --equity
+  --saved                  use the strategies and strategy options chosen in the dashboard (saved state file)
   --json <file>            save full results (metrics, trades, equity curve)
 
 News filter (runs with and without it, side by side; with --walkforward per test window):
@@ -116,11 +120,45 @@ async function loadData(args, asset, timeframe, days) {
   return candles;
 }
 
+/** The strategy settings given on the command line (--fast, --dip-trend, ...). */
+function strategyFlags(args) {
+  const out = {};
+  if (args['strategy-type']) out.type = args['strategy-type'];
+  if (args.fast) out.fastPeriod = numArg(args.fast);
+  if (args.slow) out.slowPeriod = numArg(args.slow);
+  if (args.trend !== undefined) out.trendPeriod = numArg(args.trend);
+  if (args['rsi-buy-max']) out.rsiBuyMax = numArg(args['rsi-buy-max']);
+  if (args['rsi-exit']) out.rsiExit = numArg(args['rsi-exit']);
+  if (args.cooldown !== undefined) out.cooldownCandles = numArg(args.cooldown);
+  for (const [flag, key] of [['entry-window', 'entryWindow'], ['min-gap', 'minGap'], ['breakout-entry', 'breakoutEntry'], ['breakout-exit', 'breakoutExit'], ['breakout-trend', 'breakoutTrend'],
+    ['dip-trend', 'dipTrend'], ['dip-buy-below', 'dipBuyBelow'], ['dip-sell-above', 'dipSellAbove'], ['dip-exit', 'dipExitPeriod']]) {
+    if (args[flag] !== undefined) out[key] = numArg(args[flag]);
+  }
+  return out;
+}
+
+/** --saved: each strategy's settings on this asset as chosen in the dashboard, with the command-line values on top. */
+function savedStrategyParams(args, asset) {
+  if (!args.saved) return undefined;
+  const flags = strategyFlags(args);
+  return Object.fromEntries(STRATEGY_NAMES.map((n) => [n, { ...strategyParamsAs(asset, n), ...flags }]));
+}
+
+/** --saved: use the strategy choices and strategy options saved by the dashboard (in the state file). */
+function useSavedStrategies() {
+  const s = loadState()?.settings;
+  if (!s) return console.log(`No dashboard settings saved in ${STATE_FILE}: using .env and bot.config.json.`);
+  for (const [id, name] of Object.entries(s.strategies || {})) { try { setStrategyOverride(id, name); } catch { /* strategy off */ } }
+  restoreStrategyOptions(s.strategyOptions);
+  console.log(`Using the strategies and options saved in the dashboard (${STATE_FILE}).`);
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) return console.log(HELP);
   logger.silent = true; // we print our own output
   config.crypto.testnet = false; // history must come from the real market, not the Binance testnet
+  if (args.saved) useSavedStrategies();
   if (args.filters || args['filter-walkforward'] || args['calendar-report']) return calendarModes(args);
 
   const asset = parseAsset(args.asset || config.assets[0]);
@@ -136,20 +174,10 @@ async function main() {
   const gaps = asset.type === 'crypto' ? countGaps(candles, timeframe) : 0;
   console.log(`\n${asset.id} ${timeframe} | ${candles.length} candles | ${new Date(candles[0].timestamp).toISOString().slice(0, 10)} -> ${new Date(candles[candles.length - 1].timestamp).toISOString().slice(0, 10)}${gaps > 0 ? ` | ${gaps} missing candles` : ''}`);
 
-  // parameters: asset defaults < CLI overrides
-  const strategy = { ...params.strategy };
-  if (args['strategy-type']) strategy.type = args['strategy-type'];
-  if (args.fast) strategy.fastPeriod = numArg(args.fast);
-  if (args.slow) strategy.slowPeriod = numArg(args.slow);
-  if (args.trend !== undefined) strategy.trendPeriod = numArg(args.trend);
-  if (args['rsi-buy-max']) strategy.rsiBuyMax = numArg(args['rsi-buy-max']);
-  if (args['rsi-exit']) strategy.rsiExit = numArg(args['rsi-exit']);
-  if (args.cooldown !== undefined) strategy.cooldownCandles = numArg(args.cooldown);
-  if (args.strategy) strategy.name = args.strategy;
-  for (const [flag, key] of [['entry-window', 'entryWindow'], ['min-gap', 'minGap'], ['breakout-entry', 'breakoutEntry'], ['breakout-exit', 'breakoutExit'], ['breakout-trend', 'breakoutTrend'],
-    ['dip-trend', 'dipTrend'], ['dip-buy-below', 'dipBuyBelow'], ['dip-sell-above', 'dipSellAbove'], ['dip-exit', 'dipExitPeriod']]) {
-    if (args[flag] !== undefined) strategy[key] = numArg(args[flag]);
-  }
+  // parameters: asset defaults (with --saved: the dashboard's choices) < CLI overrides
+  const flags = strategyFlags(args);
+  const base = args.saved && args.strategy ? strategyParamsAs(asset, args.strategy) : params.strategy;
+  const strategy = { ...base, ...flags, ...(args.strategy ? { name: args.strategy } : {}) };
   const risk = { ...params.risk };
   if (args.stop) risk.stopLossPct = numArg(args.stop);
   if (args['stop-atr'] !== undefined) risk.stopAtrMult = numArg(args['stop-atr']);
@@ -162,7 +190,7 @@ async function main() {
   if (args.slippage !== undefined) risk.slippagePct = numArg(args.slippage);
 
   const baseOpts = {
-    strategy, risk, timeframe, symbol: asset.symbol, assetType: asset.type,
+    strategy, strategyParams: savedStrategyParams(args, asset), risk, timeframe, symbol: asset.symbol, assetType: asset.type,
     leverage: numArg(args.leverage) || 1,
     startingEquity: numArg(args.equity) || 10_000,
   };
@@ -278,7 +306,7 @@ async function calendarModes(args) {
     if (args.fee !== undefined) risk.feePct = numArg(args.fee);
     if (args.slippage !== undefined) risk.slippagePct = numArg(args.slippage);
     console.log(`Fees ${(risk.feePct * 100).toFixed(3)}% + slippage ${(risk.slippagePct * 100).toFixed(3)}% per fill`);
-    const baseOpts = { strategy: params.strategy, risk, timeframe, symbol: asset.symbol, assetType: asset.type, leverage: 1, startingEquity: numArg(args.equity) || 10_000 };
+    const baseOpts = { strategy: params.strategy, strategyParams: savedStrategyParams(args, asset), risk, timeframe, symbol: asset.symbol, assetType: asset.type, leverage: 1, startingEquity: numArg(args.equity) || 10_000 };
     const strategies = !args.strategies ? [params.strategy.name] : args.strategies === 'all' ? STRATEGY_NAMES : String(args.strategies).split(',').map(x => x.trim());
     for (const n of strategies) if (!STRATEGY_NAMES.includes(n)) throw new Error(`Unknown strategy ${n}: use ${STRATEGY_NAMES.join(', ')} or all`);
     let filters = filterPresets(asset.type, { events });

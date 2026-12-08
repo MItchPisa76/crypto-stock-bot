@@ -6,13 +6,14 @@ import config from './config.js';
 import logger from './logger.js';
 import { getSettings, updateSettings } from './settings.js';
 import Trader from './trader.js';
-import { getAssetParams } from './assets.js';
+import { getAssetParams, strategyParamsAs } from './assets.js';
 import { VERSION } from './version.js';
 import { writePid, removePid, readPid, isAlive, portBusyText } from './pidFile.js';
 import fs from 'fs';
 import { compareInWorker } from './backtest/compare.js';
 import { filterReportInWorker } from './calendar/study.js';
 import { STRATEGY_NAMES } from './strategy/index.js';
+import { strategiesView } from './strategy/view.js';
 import { cachePath, loadCandles, saveCandles, downloadHistory, cleanCandles } from './backtest/data.js';
 import { DemoMarket } from './feeds/demoFeed.js';
 import { timeframeToMs } from './utils/time.js';
@@ -240,6 +241,26 @@ app.post('/api/assets/strategy', requireToken, async (req, res) => {
   }
 });
 
+// Each strategy's settings on this asset (dashboard defaults and the asset's own values), for the workers
+const strategyParamsByName = (asset) => Object.fromEntries(STRATEGY_NAMES.map((n) => [n, strategyParamsAs(asset, n)]));
+
+// Strategies tab: every strategy, its options and defaults, the assets using it
+app.get('/api/strategies', (req, res) => {
+  res.json(strategiesView({ assets: trader.assets, paramsOf: (a) => getAssetParams(a).strategy }));
+});
+
+// Strategy options: {"strategy": "crossover", "values": {"fastPeriod": 12}} sets that strategy's defaults;
+// with "id": "binance:BTC/USDT" they are that asset's own values. "values" is the complete set ({} = back to the defaults).
+app.post('/api/strategies/options', requireToken, async (req, res) => {
+  try {
+    const values = await trader.setStrategyOptions({ strategy: String(req.body?.strategy || ''), id: req.body?.id ? String(req.body.id) : null, values: req.body?.values ?? {} });
+    broadcastStatus();
+    res.json({ success: true, values });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+
 // Compare every strategy on one asset's history: {"id": "binance:BTC/USDT", "days": 365}
 const MAX_COMPARE_CANDLES = 20_000;
 let comparing = false;
@@ -281,7 +302,7 @@ app.post('/api/compare', requireToken, async (req, res) => {
   try {
     const { candles, params, timeframe } = await compareCandles(asset, days, warnings);
     const result = await compareInWorker(candles, {
-      strategy: params.strategy, risk: params.risk, timeframe, symbol: asset.symbol, assetType: asset.type,
+      strategy: params.strategy, strategyParams: strategyParamsByName(asset), risk: params.risk, timeframe, symbol: asset.symbol, assetType: asset.type,
       leverage: 1, startingEquity: 10_000,
     });
     result.notes.unshift(...warnings);
@@ -313,7 +334,7 @@ app.post('/api/compare/filters', requireToken, async (req, res) => {
     if (years < 1.9) warnings.push(`Only ${years.toFixed(1)} years of history: at least 2 years are recommended to judge a calendar filter.`);
     const result = await filterReportInWorker({
       candles, asset,
-      baseOpts: { strategy: params.strategy, risk: params.risk, timeframe, symbol: asset.symbol, assetType: asset.type, leverage: 1, startingEquity: 10_000 },
+      baseOpts: { strategy: params.strategy, strategyParams: strategyParamsByName(asset), risk: params.risk, timeframe, symbol: asset.symbol, assetType: asset.type, leverage: 1, startingEquity: 10_000 },
       strategies, events: trader.events.store.toJSON(), tz: config.timezone, timeframeMs: tf,
     });
     res.json({ success: true, asset: asset.id, timeframe, current: params.strategy.name, warnings, ...result });

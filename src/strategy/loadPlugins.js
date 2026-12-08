@@ -20,7 +20,7 @@ export async function loadStrategyPlugins({ dir = PLUGINS_DIR, file = CHOICES_FI
       const mod = await import(pathToFileURL(path.join(p.dir, 'index.js')).href);
       const api = Object.freeze({
         name: p.name,
-        addStrategy(id, def) { if (!ID.test(id)) throw new Error(`bad strategy id "${id}"`); registerStrategy(id, def); },
+        addStrategy(id, def) { if (!ID.test(id)) throw new Error(`bad strategy id "${id}"`); registerStrategy(id, def, p.name); },
       });
       await mod.default(api);
       loaded.push(p.name);

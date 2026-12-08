@@ -9,6 +9,7 @@ import { fetchClosedCandles } from './exchange/data.js';
 import { createFeed } from './feeds/index.js';
 import { DemoFeed, DemoMarket } from './feeds/demoFeed.js';
 import { strategySignal, warmupFor, indicatorLines, describeStrategy } from './strategy/index.js';
+import { setStrategyOptions, snapshotStrategyOptions, restoreStrategyOptions } from './strategy/userOptions.js';
 import PaperExecutor from './executor/paper.js';
 import { RiskManager } from './risk/riskManager.js';
 import { stopDistance } from './risk/stops.js';
@@ -1018,26 +1019,49 @@ export class Trader {
     if (!st) throw new Error('Unknown asset');
     const previous = getStrategyOverride(id);
     setStrategyOverride(id, name); // validates
+    await this.#restartStrategy(id, () => setStrategyOverride(id, previous));
+    logger.info(`[${id}] strategy is now ${describeStrategy(getAssetParams(st.asset).strategy).label}`);
+    this.saveSoon();
+    this.#emit();
+    return getAssetParams(st.asset).strategy.name;
+  }
+
+  /**
+   * Change strategy options: the defaults of one strategy (no `id`) or one asset's own values (`values` =
+   * the complete set, {} = back to the defaults). Every asset that now uses other values re-reads its
+   * history with them, like a strategy switch. Returns the checked values.
+   */
+  async setStrategyOptions({ strategy, id = null, values }) {
+    if (id && !this.state[id]) throw new Error('Unknown asset');
+    const before = Object.fromEntries(Object.keys(this.state).map((a) => [a, JSON.stringify(getAssetParams(this.state[a].asset).strategy)]));
+    const undo = snapshotStrategyOptions();
+    const checked = setStrategyOptions({ strategy, id, values }); // validates
+    const changed = Object.keys(this.state).filter((a) => JSON.stringify(getAssetParams(this.state[a].asset).strategy) !== before[a]);
+    for (const a of changed) await this.#restartStrategy(a, () => restoreStrategyOptions(undo));
+    if (changed.length) logger.info(`[STRATEGY] new ${strategy} options for ${id || 'every asset using it'}: ${changed.join(', ')}`);
+    this.saveSoon();
+    this.#emit();
+    return checked;
+  }
+
+  /** After a strategy or option change: drop what the old rules decided and re-read the history. `undo` runs if that fails. */
+  async #restartStrategy(id, undo) {
+    const st = this.state[id];
     for (const [pid, p] of this.pending) if (p.symbol === id) this.pending.delete(pid); // decided by the old strategy
     st.lastSignal = 'hold';
     st.notified = null;
     st.cooldownUntil = 0;
     const wasFeeding = !!st.feed;
-    if (this.running) {
-      if (st.feed) { st.feed.clearCallbacks(); st.feed.stop(); st.feed = null; }
-      try {
-        await this.#bootstrap(id);
-      } catch (err) {
-        setStrategyOverride(id, previous);
-        if (wasFeeding) this.#startFeed(st.asset);
-        throw new Error(`Could not switch ${id} to the new strategy: ${err.message}`);
-      }
-      this.#startFeed(st.asset);
+    if (!this.running) return;
+    if (st.feed) { st.feed.clearCallbacks(); st.feed.stop(); st.feed = null; }
+    try {
+      await this.#bootstrap(id);
+    } catch (err) {
+      undo();
+      if (wasFeeding) this.#startFeed(st.asset);
+      throw new Error(`Could not switch ${id} to the new strategy: ${err.message}`);
     }
-    logger.info(`[${id}] strategy is now ${describeStrategy(getAssetParams(st.asset).strategy).label}`);
-    this.saveSoon();
-    this.#emit();
-    return getAssetParams(st.asset).strategy.name;
+    this.#startFeed(st.asset);
   }
 
   removeAsset(id) {

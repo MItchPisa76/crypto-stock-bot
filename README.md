@@ -86,6 +86,8 @@ All three read closed candles only, are long only, and use the same stop-loss, t
 
 Each strategy is a plugin (`strategy-crossover`, `strategy-breakout`, `strategy-dip`, all on by default, in the Strategies section of the Plugins tab), so you can switch one off or add your own. An asset whose strategy is off uses `crossover` (or the first strategy that is on); its saved choice is kept and comes back when you switch the plugin on again. With every strategy plugin off, the assets only watch prices: no buys and no signal sales (stops and take-profits still work). The backtester loads the same strategy plugins.
 
+**Options.** Each strategy lists its options (periods, filters, levels). Change them for every asset using a strategy (its defaults) or for one asset only (`POST /api/strategies/options {"strategy": "crossover", "values": {"fastPeriod": 12}}`, add `"id": "binance:BTC/USDT"` for one asset; `"values": {}` goes back to the defaults; `GET /api/strategies` lists strategies, options, defaults and assets). A value is checked against the option's limits. Weakest first: the strategy's own default < `.env` / `"strategy"` in `bot.config.json` < the dashboard default < the asset's `"strategy"` in `bot.config.json` < the asset's own dashboard value. Saved across restarts (kept even while a strategy's plugin is off). After a change the assets concerned re-read their history with the new values (an open position is kept). Compare strategies and Test filters use each strategy's values on that asset; the command line does so with `--saved`.
+
 | Name | Buys | Sells | Good at | Weak at |
 |---|---|---|---|---|
 | `crossover` (follow the trend) | the fast average is above the slow one, within `ENTRY_WINDOW` (5) candles of the cross, with a gap of at least `MIN_GAP` (0.25) x the average candle move | the fast average is below the slow one (or RSI exit) | long trends | sideways markets: many small losses |
@@ -323,6 +325,7 @@ npm run backtest -- --asset bybit:ETH/USDT --tf 1h --optimize --grid "fastPeriod
 # compare every strategy on the same data (whole period and the most recent third, vs buy and hold)
 npm run compare -- --asset binance:BTC/USDT --tf 1h --days 730
 
+# use the strategies and options chosen in the dashboard: add --saved
 # test or tune one strategy (the walk-forward grid defaults to that strategy's settings)
 npm run backtest -- --asset binance:BTC/USDT --tf 1h --strategy breakout --breakout-entry 40
 npm run walkforward -- --asset binance:BTC/USDT --tf 1h --strategy dip

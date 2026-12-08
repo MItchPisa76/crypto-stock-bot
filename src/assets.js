@@ -1,6 +1,7 @@
 import ccxt from 'ccxt';
 import config from './config.js';
 import { getRiskOverrides, getRefreshOverride, getTimeframeOverride, getStrategyOverride } from './settings.js';
+import { savedDefaults, savedAssetValues } from './strategy/userOptions.js';
 import { feeFor, feeSource } from './fees.js';
 import { getVenue } from './brokers/index.js';
 import { registerCurrency } from './utils/money.js';
@@ -83,6 +84,21 @@ function resolveFee(asset, ov) {
 }
 
 /**
+ * One asset's strategy settings. The name: chosen in the dashboard > per-asset override > STRATEGY.
+ * Each option, weakest first: code default (added later by resolveStrategy) < .env / bot.config.json
+ * "strategy" < dashboard default for that strategy < per-asset "strategy" in bot.config.json < the asset's
+ * own dashboard value (src/strategy/userOptions.js).
+ */
+function strategyParams(id, ov, name = getStrategyOverride(id) || ov.strategy?.name || config.strategy.name) {
+  return { ...config.strategy, ...savedDefaults(name), ...(ov.strategy || {}), ...savedAssetValues(id, name), name };
+}
+
+/** The strategy settings this asset would use with strategy `name` (for comparing strategies on it). */
+export function strategyParamsAs(asset, name) {
+  return strategyParams(asset.id, config.overrides[asset.id] || config.overrides[asset.symbol] || {}, name);
+}
+
+/**
  * Effective parameters for one asset.
  * Priority (low -> high): defaults/env/file  <  per-asset overrides  <  runtime settings (risk only).
  * The trading fee follows the order described in fees.js.
@@ -94,8 +110,7 @@ export function getAssetParams(asset) {
   return {
     // runtime setting (dashboard) > per-asset override > default
     timeframe: getTimeframeOverride(asset.id) || ov.timeframe || defaultTf,
-    // strategy chosen in the dashboard > per-asset override > STRATEGY
-    strategy: { ...config.strategy, ...(ov.strategy || {}), ...(getStrategyOverride(asset.id) ? { name: getStrategyOverride(asset.id) } : {}) },
+    strategy: strategyParams(asset.id, ov),
     risk: {
       ...config.risk,
       ...(ov.risk || {}),
