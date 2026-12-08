@@ -35,7 +35,7 @@ the reason. Its `available` list has every plugin found, for the Plugins tab: `{
 needs, enabledByDefault, loaded, saved, env, next, nextReason }` (`loaded` = running now, `saved` = the
 `plugins.json` choice or null, `env` = `'enabled'`/`'disabled'` when `.env` decides, `next` = on after the
 next start). `POST /api/plugins/:name { "enabled": true|false }` (dashboard token) saves the choice in
-`plugins.json` (`src/core/plugins/choices.js`); it applies at the next start, and `.env` still wins.
+`plugins.json` (`src/core/plugins/choices.js`, tests in `test/plugins_choices.test.js`); it applies at the next start, and `.env` still wins.
 
 ## A plugin folder
 
