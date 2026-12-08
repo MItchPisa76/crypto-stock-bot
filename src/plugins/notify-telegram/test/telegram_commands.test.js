@@ -6,12 +6,15 @@ import path from 'node:path';
 process.env.DEMO = 'true';
 process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-tgc-${process.pid}.json`);
 
-const { TelegramNotifier } = await import('../src/notify/telegram.js');
-const { TelegramCommands, handleCommand } = await import('../src/notify/telegramCommands.js');
-const { updateSettings, getSettings } = await import('../src/settings.js');
-const { traderHandle } = await import('../src/core/traderHandle.js');
-const { default: Trader } = await import('../src/trader.js');
-const { parseAssets } = await import('../src/assets.js');
+const { TelegramNotifier } = await import('../telegram.js');
+const { TelegramCommands, handleCommand } = await import('../telegramCommands.js');
+const { updateSettings, getSettings } = await import('../../../settings.js');
+// the telegram settings section comes from the notify-telegram plugin: load the plugins as the server does
+const { startPlugins } = await import('../../../core/plugins/boot.js');
+await startPlugins();
+const { traderHandle } = await import('../../../core/traderHandle.js');
+const { default: Trader } = await import('../../../trader.js');
+const { parseAssets } = await import('../../../assets.js');
 
 const OPTS = { token: '123:SECRET', chatId: '', apiBase: 'https://tg.test', maxPerHour: 60, batchMs: 5, dashboardUrl: '' };
 const BTC = 'binance:BTC/USDT';

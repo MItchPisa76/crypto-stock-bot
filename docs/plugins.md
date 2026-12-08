@@ -133,7 +133,7 @@ Called once the trader is built, with a narrow handle (`src/core/traderHandle.js
 `equityPoints(from, to)`, `realMoneySummary()` (no orders, keys or limits), `haltState()`, `alertChannels()`
 (send a message, no tokens) and `saveSoon()`. For chat commands: `assets()`, `assetState(id)`, `isLive(id)`,
 `openPositions()` (paper and real, read only), `pendingApprovals()`, `equity()`, `riskState()`,
-`portfolioLimits()`, `newsEnabled()`, `newsFor(asset)`, and three actions the connected Telegram chat could always
+`portfolioLimits()`, `newsEnabled()`, `newsFor(asset)`, `onUpdate(fn)` (after every dashboard update), and three actions the connected Telegram chat could always
 do: `closePosition(id)`, `panic()` (close everything and halt) and `setMode(behavior)`. They only sell, halt or
 change how signals are handled; every real-money sale still goes through the core's live desk and its limits. It never gives access to real-money positions, the live
 desk, the risk limits or the secrets. `fn` may return a function the core calls on shutdown.
@@ -175,6 +175,9 @@ cannot replace /stop_all or the others.
 api.chatCommand('hello', { description: 'say hello', run: (trader) => `Hello. ${trader.accountLine()}` });
 ```
 
+### chatCommands()
+The Telegram commands all loaded plugins added (used by `notify-telegram`, which answers the chat).
+
 ### command(name, { description, run })
 A command line command.
 ```js
@@ -203,6 +206,7 @@ own tests).
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; Settings tab section |
 | daily-summary | yes | end-of-day summary by email and Telegram, the Daily summary section in Settings, `/api/daily-summary` |
 | paper-reset | yes | Reset statistics / Start a fresh paper account (Settings tab, `/reset_stats`, `/fresh_account`); paper only |
+| notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset; the Telegram section in Settings |
 | notify-email | yes | email alerts (SMTP), the Email alerts section in Settings, `POST /api/email/test` |
 
 ## Which calls the core uses already

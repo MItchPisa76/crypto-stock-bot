@@ -9,8 +9,8 @@ import { spawn, execFileSync } from 'node:child_process';
 process.env.DEMO = 'true';
 process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-reset-${process.pid}.json`);
 
-const { startReset, afterReset, SCRIPT, clean } = await import('../src/notify/update.js');
-const { handleCommand } = await import('../src/notify/telegramCommands.js');
+const { startReset, afterReset, SCRIPT, clean } = await import('../update.js');
+const { handleCommand } = await import('../telegramCommands.js');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'reset-'));
 function fakeSpawn() {

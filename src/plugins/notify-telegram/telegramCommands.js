@@ -1,10 +1,10 @@
-import logger from '../logger.js';
-import { getSettings } from '../settings.js';
-import { getAssetParams } from '../assets.js';
-import { describeStrategy } from '../strategy/index.js';
-import { moneyIn, priceIn, signedIn } from '../utils/money.js';
+import logger from '../../logger.js';
+import { getSettings } from '../../settings.js';
+import { getAssetParams } from '../../assets.js';
+import { describeStrategy } from '../../strategy/index.js';
+import { moneyIn, priceIn, signedIn } from '../../utils/money.js';
 import { startReset, afterReset } from './update.js';
-import { VERSION } from '../version.js';
+import { VERSION } from '../../version.js';
 
 /**
  * Telegram commands: control the bot from the chat it sends alerts to.

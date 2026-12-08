@@ -1,6 +1,6 @@
-import logger from '../logger.js';
-import { getSettings } from '../settings.js';
-import { priceIn, signedIn, usd, signedUsd } from '../utils/money.js';
+import logger from '../../logger.js';
+import { getSettings } from '../../settings.js';
+import { priceIn, signedIn, usd, signedUsd } from '../../utils/money.js';
 
 /**
  * Telegram profit alerts with a Close button.

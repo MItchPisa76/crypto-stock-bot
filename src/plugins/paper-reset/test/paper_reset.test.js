@@ -9,7 +9,7 @@ process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-paper-reset-${process.p
 
 const { default: Trader } = await import('../../../trader.js');
 const { parseAssets } = await import('../../../assets.js');
-const { handleCommand } = await import('../../../notify/telegramCommands.js');
+const { handleCommand } = await import('../../notify-telegram/telegramCommands.js'); // test only: how the Telegram plugin runs these commands
 const { traderHandle } = await import('../../../core/traderHandle.js');
 const { startPlugins } = await import('../../../core/plugins/boot.js');
 const { registry: plugins } = await startPlugins();

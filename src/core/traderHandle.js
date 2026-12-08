@@ -88,6 +88,8 @@ export function traderHandle(trader) {
     /** Change the mode: 'auto' | 'approve' | 'signals' (checked by the settings). */
     setMode: (behavior) => { updateSettings({ behavior }); trader.applySettings(); },
 
+    /** Call fn after every dashboard update (prices, trades...). Returns a function that stops it. */
+    onUpdate: (fn) => trader.onUpdate(fn),
     /** Ask the core to save the state soon (after a value given to api.saved changed). */
     saveSoon: () => trader.saveSoon(),
   });
