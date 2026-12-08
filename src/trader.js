@@ -13,7 +13,6 @@ import PaperExecutor from './executor/paper.js';
 import { RiskManager } from './risk/riskManager.js';
 import { stopDistance } from './risk/stops.js';
 import { LiveDesk } from './live/liveDesk.js';
-import { EmailNotifier } from './notify/email.js';
 import { TelegramNotifier } from './notify/telegram.js';
 import { TelegramCommands } from './notify/telegramCommands.js';
 import { MoveAlerts } from './notify/moveAlerts.js';
@@ -21,7 +20,6 @@ import { timeframeToMs } from './utils/time.js';
 import { recentTrend } from './utils/trend.js';
 import { summarizeConnections } from './connections.js';
 import { EquityHistory } from './equityHistory.js';
-import { DailySummary } from './notify/daily.js';
 import { NewsDesk } from './news/index.js';
 import { EventsDesk } from './events/desk.js';
 import { checkEntry, anyRuleOn, describeCheck } from './calendar/rules.js';
@@ -70,7 +68,7 @@ export class Trader {
     risk = new RiskManager(),
     live = new LiveDesk(),
     demo = config.demo,
-    notifier = new EmailNotifier({ demo }),
+    notifier = null, // email alerts: from the notify-email plugin unless given (tests)
     telegram = new TelegramNotifier({ demo }),
     persist = !demo, // save and restore the account in data/state.json (never for demo data)
     stateFile = STATE_FILE,
@@ -97,17 +95,16 @@ export class Trader {
     this.risk = risk;
     this.live = live; // real-money positions (assets switched on in the dashboard)
     this.live.onChange = () => { this.saveSoon(); this.#emitSoon(true); };
-    this.notifier = notifier; // email alerts (off unless SMTP is set up)
+    // email alerts (off unless SMTP is set up); null when the notify-email plugin is off
+    this.notifier = notifier || plugins?.notifiers.find(n => n.id === 'email')?.notifier || null;
     this.telegram = telegram; // Telegram alerts (off unless a bot token and chat are set up)
     // every email and Telegram message ends with the latest account value
-    this.notifier.footer = () => this.accountLine();
+    if (this.notifier) this.notifier.footer = () => this.accountLine();
     this.telegram.footer = () => this.accountLine();
     // red / green profit alerts with a Close button (Telegram settings)
     this.moveAlerts = new MoveAlerts({ trader: this, telegram: this.telegram });
     // commands from the connected Telegram chat (/list, /stop, /mode...); polled while the process runs
-    this.telegramCommands = new TelegramCommands({ notifier: this.telegram, trader: this, enabled: config.telegram.commands && !!this.telegram.opts.token });
-    // end-of-day summary; the server / terminal bot start its clock with startDailySummary()
-    this.daily = new DailySummary({ trader: this, channels: [this.notifier, this.telegram], tz: config.daily.tz });
+    this.telegramCommands = new TelegramCommands({ notifier: this.telegram, trader: this, enabled: config.telegram.commands && !!this.telegram.opts.token, extra: plugins?.chatCommands || [], handle: traderHandle(this) });
     this.news = news || new NewsDesk({
       opts: { ...config.news, alpacaKey: config.stocks.apiKey, alpacaSecret: config.stocks.secret },
       limits: () => getSettings().news,
@@ -135,6 +132,7 @@ export class Trader {
     this.restored = null; // { savedAt, wasRunning, positions, trades } after a restart
     this.resumeFrom = {}; // asset id -> last candle handled before the restart
 
+    this.plugins = plugins; // set before #restore: plugins may keep values in the state file (api.saved)
     if (persist) this.#restore(assets);
     if (this.restored?.newAccount) { this.history.backup(); this.history.reset(); } // fresh paper account: fresh chart
     else this.history.importPoints(this.equityHistory);
@@ -142,7 +140,6 @@ export class Trader {
     for (const asset of this.assets) this.#initState(asset);
 
     // plugins that act on the trader get a narrow handle; what they return is called on shutdown
-    this.plugins = plugins;
     this.pluginStops = [];
     for (const h of plugins?.onTrader || []) {
       try {
@@ -188,7 +185,7 @@ export class Trader {
       restoreSettings(s.settings);
       if (Array.isArray(s.equityHistory)) this.equityHistory = s.equityHistory.slice(-MAX_HISTORY);
       this.resumeFrom = s.lastTs || {};
-      if (s.dailySummaryDay) this.daily.lastDay = s.dailySummaryDay;
+      this.#restorePluginValues(s);
       // an open position keeps its asset in the list, even if the list changed meanwhile
       for (const id of Object.keys(this.executor.positions)) {
         if (assets.some(a => a.id === id)) continue;
@@ -216,6 +213,7 @@ export class Trader {
     this.saveTimer = null;
     try {
       saveState({
+        ...this.#pluginValues(), // first, so a plugin value can never replace a core field
         running,
         executor: this.executor.snapshot(),
         risk: this.risk.snapshot(),
@@ -223,7 +221,6 @@ export class Trader {
         settings: snapshotSettings(),
         equityHistory: this.equityHistory,
         lastTs: Object.fromEntries(Object.entries(this.state).filter(([, st]) => st.lastTs).map(([id, st]) => [id, st.lastTs])),
-        dailySummaryDay: this.daily.lastDay,
       }, this.stateFile);
       this.history.saveIfDue();
     } catch (err) {
@@ -241,7 +238,6 @@ export class Trader {
   /** Process exit: save with the current running flag so the next start resumes trading, then stop. */
   shutdown() {
     for (const stop of this.pluginStops) { try { stop(); } catch { /* already stopped */ } }
-    this.daily.stop();
     this.telegramCommands.stop();
     this.news.stop();
     this.events.stop();
@@ -389,7 +385,7 @@ export class Trader {
       }
     }
     clearTimeout(this.emitTimer);
-    this.notifier.stop?.();
+    this.notifier?.stop?.();
     this.telegram.stop?.();
     clearInterval(this.liveTimer);
     this.liveTimer = null;
@@ -565,7 +561,7 @@ export class Trader {
 
   /** Send an alert to every channel that wants this event (email, Telegram). */
   #alert(event, msg) {
-    this.notifier.notify(event, msg);
+    this.notifier?.notify(event, msg);
     this.telegram.notify(event, msg);
   }
 
@@ -785,6 +781,37 @@ export class Trader {
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
     });
+  }
+
+  /** The plugins' values kept in the state file (api.saved): { key: value }. */
+  #pluginValues() {
+    const out = {};
+    for (const v of this.plugins?.saved || []) {
+      try { out[v.key] = v.get(); } catch (err) { logger.error(`[PLUGINS] ${v.plugin} could not give ${v.key}: ${err.message}`); }
+    }
+    return out;
+  }
+
+  /** Give each plugin its saved value back (only the keys present in the file, as before the plugins). */
+  #restorePluginValues(s) {
+    for (const v of this.plugins?.saved || []) {
+      if (!s[v.key]) continue;
+      try { v.set(s[v.key]); } catch (err) { logger.error(`[PLUGINS] ${v.plugin} could not restore ${v.key}: ${err.message}`); }
+    }
+  }
+
+  /** The plugins' fields of the dashboard status (api.status); a failing one is left out. */
+  #pluginStatus() {
+    const out = {};
+    for (const f of this.plugins?.status || []) {
+      try { out[f.key] = f.fn(); } catch (err) { logger.error(`[PLUGINS] ${f.plugin} status ${f.key} failed: ${err.message}`); }
+    }
+    return out;
+  }
+
+  /** The alert channels that are loaded (email from its plugin, Telegram): used by the daily summary. */
+  alertChannels() {
+    return [this.notifier, this.telegram].filter(Boolean);
   }
 
   /** The plugins' beforeEntry checks for a buy of `id` now: { allow, scale, reasons, notes }. */
@@ -1106,6 +1133,51 @@ export class Trader {
   }
 
   /**
+   * Reset the paper statistics: trades, win rate, realized profit and fees count from now on, and the
+   * account-value chart starts again (the old chart file is backed up). Cash, positions and the trades list
+   * stay. Real money is not touched. Returns the new statistics.
+   */
+  resetPaperStats() {
+    this.executor.resetStats(Date.now());
+    this.history.backup();
+    this.history.reset();
+    this.equityHistory = [];
+    logger.warn('[PAPER] statistics reset: they count from now on');
+    this.save();
+    this.#emit();
+    return this.executor.getStats();
+  }
+
+  /**
+   * Start a fresh paper account: the starting cash, no open paper positions, no paper trades, a new chart.
+   * The saved state and the chart are backed up first. Waiting paper approvals are dropped. Real-money
+   * positions, orders and limits are not touched, and a halt stays (only Resume clears it).
+   * Returns { closed: number of paper positions dropped, backup: backup file or null }.
+   */
+  freshPaperAccount() {
+    let backup = null;
+    if (this.persist) {
+      this.save(); // back up what is there right now
+      try { backup = backupState(this.stateFile); } catch (err) { logger.error(`Could not back up ${this.stateFile}: ${err.message}`); }
+    }
+    this.history.backup();
+    const closed = this.executor.openCount();
+    this.executor.startFresh();
+    this.risk.rebase(this.executor.getEquity());
+    for (const [pid, p] of this.pending) if (!p.live) this.pending.delete(pid);
+    for (const st of Object.values(this.state)) {
+      if (st.seenTrades) st.seenTrades.paper = 0; // the paper trades list starts again from empty
+      if (!this.live.isLive(st.asset.id)) st.reentryBlocked = false;
+    }
+    this.history.reset();
+    this.equityHistory = [];
+    logger.warn(`[PAPER] fresh paper account: ${closed} paper position(s) dropped, cash ${this.executor.cash.toFixed(2)}${backup ? `, old state backed up to ${backup}` : ''}`);
+    this.save();
+    this.#emit();
+    return { closed, backup };
+  }
+
+  /**
    * What a manual buy of `id` would start from (the form's defaults): the price, the size the bot would
    * pick, the cash, and the asset's stop-loss, take-profit and trailing stop. Paper only.
    */
@@ -1239,9 +1311,8 @@ export class Trader {
     return `${line}.`;
   }
 
-  /** Start the end-of-day summary clock (runs while the process runs, even with the bot stopped). */
+  /** Start the clocks that run while the process runs, even with the bot stopped (Telegram commands, news, events). */
   startDailySummary() {
-    this.daily.start();
     this.telegramCommands.start();
     this.news.start(() => this.assets); // headlines refresh while the process runs (only when NEWS_ENABLED)
     this.events.start(() => this.assets); // earnings dates from Finnhub (only with FINNHUB_API_KEY)
@@ -1280,7 +1351,7 @@ export class Trader {
       demo: this.demo,
       checks: this.connChecks,
       live,
-      alerts: { email: this.notifier.status(), telegram: { ...this.telegram.status(), commands: this.telegramCommands.status() } },
+      alerts: { email: this.notifier?.status(), telegram: { ...this.telegram.status(), commands: this.telegramCommands.status() } },
       binanceTestnet: !!config.crypto.testnet,
     });
   }
@@ -1381,10 +1452,10 @@ export class Trader {
       equityHistory: this.equityHistory.slice(-150),
       historyBounds: this.history.bounds(),
       demo: this.demo,
-      email: this.notifier.status(),
+      ...this.#pluginStatus(),
+      email: this.notifier?.status(),
       telegram: { ...this.telegram.status(), commands: this.telegramCommands.status(), moves: this.moveAlerts.status() },
       connections: this.getConnections(),
-      daily: this.daily.status(),
       news: this.news.summary(this.assets),
       calendar: this.calendarStatus(),
       refreshSeconds: settings.refreshSeconds,

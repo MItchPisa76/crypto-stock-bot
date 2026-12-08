@@ -117,6 +117,15 @@ export class RiskManager {
     return { peakEquity: this.peakEquity, dayKey: this.dayKey, dayStartEquity: this.dayStartEquity, halted: this.halted, haltReason: this.haltReason };
   }
 
+  /**
+   * The paper account was replaced (a fresh account): measure the daily loss and the drawdown from `equity`
+   * from now on. A halt stays as it is (it also blocks real buys); only Resume clears it.
+   */
+  rebase(equity) {
+    this.peakEquity = equity;
+    this.dayStartEquity = equity;
+  }
+
   restore(s = {}) {
     if (Number.isFinite(s.peakEquity)) this.peakEquity = s.peakEquity;
     if (Number.isFinite(s.dayStartEquity)) this.dayStartEquity = s.dayStartEquity;

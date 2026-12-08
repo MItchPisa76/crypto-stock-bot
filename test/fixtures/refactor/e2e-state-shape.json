@@ -152,6 +152,10 @@
       "on": "boolean"
     },
     "leverage": "number",
+    "marketClose": {
+      "minutes": "number",
+      "on": "boolean"
+    },
     "news": {
       "filter": "boolean",
       "highRiskHours": "number",

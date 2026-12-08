@@ -6,10 +6,13 @@ import path from 'node:path';
 process.env.DEMO = 'true';
 process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-email-${process.pid}.json`);
 
-const { EmailNotifier } = await import('../src/notify/email.js');
-const { updateSettings, snapshotSettings, restoreSettings, getSettings, setStrategyOverride } = await import('../src/settings.js');
-const { default: Trader } = await import('../src/trader.js');
-const { parseAssets } = await import('../src/assets.js');
+const { EmailNotifier } = await import('../email.js');
+const { updateSettings, snapshotSettings, restoreSettings, getSettings, setStrategyOverride } = await import('../../../settings.js');
+const { default: Trader } = await import('../../../trader.js');
+const { parseAssets } = await import('../../../assets.js');
+// the email settings section belongs to this plugin: load the plugins as the server does
+const { startPlugins } = await import('../../../core/plugins/boot.js');
+await startPlugins();
 
 const OPTS = { host: 'smtp.gmail.com', port: 465, user: 'me@example.com', pass: 'app-pass', from: 'me@example.com', to: 'me@example.com', maxPerHour: 2, batchMs: 5, dashboardUrl: '' };
 

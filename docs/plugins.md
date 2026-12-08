@@ -109,17 +109,19 @@ api.on('trade', (t) => api.logger.info(`trade ${t.symbol} ${t.side}`));
 ```
 
 ### route(method, path, handler, { token })
-An Express route under `/api`. Writes (anything but GET) need the dashboard token unless `{ token: false }`.
+An Express route under `/api`. Writes (anything but GET) need the dashboard token unless `{ token: false }`;
+after a write the core sends the dashboard a fresh status.
 ```js
 api.route('get', '/hello', (req, res) => res.json({ hello: 'world' }));
 ```
 
-### setting(section, { defaults, validate, view })
+### setting(section, { defaults, validate, view, restore })
 A section of the runtime settings: it appears in `GET /api/settings`, is changed with
 `POST /api/settings { "<section>": {...} }` and is saved with the other settings. `validate(patch, current)`
 returns the new value or throws a readable error. The section name is letters and digits (`marketClose`).
 It returns a function that gives the current value. A saved section whose plugin is off stays in the saved
-file unchanged, so turning the plugin back on brings it back.
+file unchanged, so turning the plugin back on brings it back. `restore(saved, defaults)` (optional) rebuilds
+the value from the saved file; without it the saved value goes through `validate`.
 ```js
 const current = api.setting('hello', { defaults: { greeting: 'hi' }, validate: (patch, cur) => ({ ...cur, greeting: String(patch.greeting ?? cur.greeting) }) });
 current().greeting; // 'hi'
@@ -127,7 +129,9 @@ current().greeting; // 'hi'
 
 ### onTrader(fn)
 Called once the trader is built, with a narrow handle (`src/core/traderHandle.js`): `running()`,
-`paperPositions()` and `closePaper(id, reason)`. It never gives access to real-money positions, the live
+`demo()`, `paperPositions()`, `closePaper(id, reason)`, and read-only copies for reports: `paperAccount()`,
+`equityPoints(from, to)`, `realMoneySummary()` (no orders, keys or limits), `haltState()`, `alertChannels()`
+(send a message, no tokens) and `saveSoon()`. It never gives access to real-money positions, the live
 desk, the risk limits or the secrets. `fn` may return a function the core calls on shutdown.
 ```js
 api.onTrader((trader) => {
@@ -145,10 +149,27 @@ A card on the Configuration tab for keys and passwords, in the service format of
 A dashboard tab or panel; the dashboard shows it only while the plugin is on.
 
 ### notifier(id, { notify(event, text), status() })
-An alert channel next to email and Telegram.
+An alert channel. The `email` notifier (from `notify-email`) is the trader's email channel: trades,
+approvals, alerts-only signals and the daily summary go to it.
 
 ### connection(fn)
 Lines for the Connections view: `fn()` returns `[{ id, label, ok, detail }]`.
+
+### status(key, fn)
+A field of `GET /api/status` (and the live updates): `fn()` returns a JSON value. A failing one is left out.
+
+### saved(key, { get, set })
+A small value kept in `data/state.json` under its own top-level key; `set(value)` is called at start when the
+file has one. Core fields always win over a plugin value with the same key.
+
+### chatCommand(name, { description, confirm, run })
+A Telegram command from the connected chat (`'reset_stats'` = `/reset_stats`), listed in /help and the "/" menu.
+`run(trader, arg)` returns the reply text, with the narrow trader handle. With `confirm(trader, arg)` returning
+a question, the command runs only after /confirm within 60 seconds. Built-in commands always win: a plugin
+cannot replace /stop_all or the others.
+```js
+api.chatCommand('hello', { description: 'say hello', run: (trader) => `Hello. ${trader.accountLine()}` });
+```
 
 ### command(name, { description, run })
 A command line command.
@@ -176,6 +197,9 @@ own tests).
 | Plugin | On by default | What it adds |
 |---|---|---|
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; Settings tab section |
+| daily-summary | yes | end-of-day summary by email and Telegram, the Daily summary section in Settings, `/api/daily-summary` |
+| paper-reset | yes | Reset statistics / Start a fresh paper account (Settings tab, `/reset_stats`, `/fresh_account`); paper only |
+| notify-email | yes | email alerts (SMTP), the Email alerts section in Settings, `POST /api/email/test` |
 
 ## Which calls the core uses already
 
@@ -184,4 +208,7 @@ own tests).
 | route, `GET /api/plugins` | now |
 | addVenue, addStrategy | now (they add to the existing venue and strategy lists) |
 | beforeEntry, setting, onTrader | now (first used by `market-close`) |
-| afterExit, on/emit, configCard, tab/panel, notifier, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |
+| notifier, setting `restore` | now (first used by `notify-email`) |
+| status, saved | now (first used by `daily-summary`) |
+| chatCommand | now (Telegram commands of plugins) |
+| afterExit, on/emit, configCard, tab/panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

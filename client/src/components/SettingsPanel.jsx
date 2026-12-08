@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { currencySign, dateTime, money, pct, signedUsd, splitId, usd, venueName } from '../format.js'
 import { Dialog } from './Controls.jsx'
 import MarketClose from './MarketClose.jsx'
+import PaperReset from './PaperReset.jsx'
 
 const BEHAVIOR_CHOICES = [
   { value: 'auto', name: 'Trade automatically', desc: 'The bot places orders on its own as soon as a signal appears (real ones for assets switched to real money).' },
@@ -378,8 +379,8 @@ function DailySummary({ daily, busy, onDaily, onDailyChannel, onDailyPreview, on
         One message at the end of each day: the account value and the day's change, today's trades with the best and worst, and the open positions.
         {any ? '' : ' Set up email or Telegram above to receive it.'}
       </p>
-      {row('email', 'By email')}
-      {row('telegram', 'In Telegram')}
+      {ch.email && row('email', 'By email')}
+      {ch.telegram && row('telegram', 'In Telegram')}
       <div className="daily__time">
         <label htmlFor="daily-time">Send at</label>
         <input
@@ -518,6 +519,7 @@ export default function SettingsPanel({ status, config, asset, busy, onToast, on
         {onEmail && <EmailAlerts email={status.email} busy={busy} onEmail={onEmail} onTestEmail={onTestEmail} />}
         {onTelegram && <TelegramAlerts telegram={status.telegram} busy={busy} onTelegram={onTelegram} onTelegramConnect={onTelegramConnect} onTelegramTest={onTelegramTest} />}
         {onDaily && <DailySummary daily={status.daily} busy={busy} onDaily={onDaily} onDailyChannel={onDailyChannel} onDailyPreview={onDailyPreview} onDailySend={onDailySend} />}
+        <PaperReset status={status} busy={busy} onToast={onToast} />
       </div>
     </div>
   )

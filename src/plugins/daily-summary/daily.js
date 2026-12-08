@@ -1,12 +1,12 @@
-import logger from '../logger.js';
-import { getSettings } from '../settings.js';
+import logger from '../../logger.js';
+import { getSettings } from '../../settings.js';
 
 const MIN = 60_000;
 const DAY = 86_400_000;
 
 // time zones live in utils/tz.js (also used by the daily loss limit)
-import { validTimeZone, zonedParts, dayKey, startOfDay } from '../utils/tz.js';
-import { priceIn, signedIn, signedUsd, usdAbs } from '../utils/money.js';
+import { validTimeZone, zonedParts, dayKey, startOfDay } from '../../utils/tz.js';
+import { priceIn, signedIn, signedUsd, usdAbs } from '../../utils/money.js';
 export { validTimeZone, zonedParts, dayKey, startOfDay };
 
 // ---------- the summary text ----------
@@ -19,20 +19,20 @@ const REASON = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit':
 
 /**
  * Build the end-of-day summary for the day containing `now` (in `tz`).
- * Reads the trader's paper account, history, risk state and real-money desk; changes nothing.
- * Returns { day, title, lines }.
+ * `trader` is the plugin handle (src/core/traderHandle.js): it reads the paper account, the account-value
+ * history, the halt state and a real-money summary; it changes nothing. Returns { day, title, lines }.
  */
 export function buildDailySummary(trader, { now = Date.now(), tz }) {
   const from = startOfDay(now, tz);
   const day = dayKey(now, tz);
   const label = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(now));
-  const ex = trader.executor;
-  const stats = ex.getStats();
+  const ex = trader.paperAccount();
+  const stats = ex.stats;
   const equity = stats.equity;
   const start = ex.startingEquity;
 
   // value at the start of the day: last recorded point before midnight, else the first one today, else the starting balance
-  const pts = trader.history.range(from - 7 * DAY, now, 100_000);
+  const pts = trader.equityPoints(from - 7 * DAY, now);
   const before = pts.filter(p => p.t < from);
   const today = pts.filter(p => p.t >= from);
   const open = before.length ? before[before.length - 1].v : today.length ? today[0].v : start;
@@ -66,7 +66,7 @@ export function buildDailySummary(trader, { now = Date.now(), tz }) {
     }
   }
 
-  const positions = Object.values(ex.positions);
+  const positions = ex.positions;
   lines.push('');
   if (!positions.length) lines.push(`No open positions. Cash ${usd(stats.cash)}`);
   else {
@@ -78,17 +78,17 @@ export function buildDailySummary(trader, { now = Date.now(), tz }) {
     }
   }
 
-  const live = trader.live.status();
+  const live = trader.realMoneySummary();
   if (live.assets.length) {
-    lines.push('', `Real money${live.sandbox ? ' (exchange test account)' : ''} today: ${signed(live.todayRealized || 0)}, ${trader.live.openCount()} open, on ${live.assets.map(pair).join(', ')}`);
+    lines.push('', `Real money${live.sandbox ? ' (exchange test account)' : ''} today: ${signed(live.todayRealized)}, ${live.open} open, on ${live.assets.map(pair).join(', ')}`);
   }
 
-  const risk = trader.risk.getState();
+  const risk = trader.haltState();
   const s = getSettings();
   const mode = { auto: 'trades automatically', approve: 'asks before each trade', signals: 'alerts only' }[s.behavior] || s.behavior;
-  lines.push('', `Bot: ${trader.running ? 'running' : 'stopped'}, ${mode}${risk.halted ? `. Trading is halted (${risk.haltReason === 'daily-loss' ? 'daily loss limit' : risk.haltReason === 'max-drawdown' ? 'drawdown limit' : 'stopped by you'})` : ''}.`);
+  lines.push('', `Bot: ${trader.running() ? 'running' : 'stopped'}, ${mode}${risk.halted ? `. Trading is halted (${risk.haltReason === 'daily-loss' ? 'daily loss limit' : risk.haltReason === 'max-drawdown' ? 'drawdown limit' : 'stopped by you'})` : ''}.`);
 
-  const tag = trader.demo ? '[Bot demo]' : '[Bot]';
+  const tag = trader.demo() ? '[Bot demo]' : '[Bot]';
   const title = `${tag} Daily summary ${new Intl.DateTimeFormat('en-US', { timeZone: tz, month: 'short', day: 'numeric' }).format(new Date(now))}: ${signed(change)} (${pctOf(change, open)})`;
   return { day, title, lines };
 }
@@ -104,7 +104,7 @@ export function buildDailySummary(trader, { now = Date.now(), tz }) {
 export class DailySummary {
   constructor({ trader, channels, tz, now = () => Date.now() }) {
     this.trader = trader;
-    this.channels = channels; // [EmailNotifier, TelegramNotifier]
+    this.channels = channels; // alert channels { channel, label, configured, prefs(), sendNow() }: email, Telegram
     this.tz = tz;
     this.now = now;
     this.lastDay = null;

@@ -55,9 +55,7 @@ const settings = {
   refreshSeconds: null, // null = use REFRESH_SECONDS / per-asset value
   timeframes: {}, // asset id -> candle size chosen in the dashboard
   strategies: {}, // asset id -> strategy name chosen in the dashboard
-  email: { on: config.email.on, events: EMAIL_EVENTS.filter(e => config.email.events.includes(e)), daily: config.daily.on },
   telegram: { on: config.telegram.on, events: EMAIL_EVENTS.filter(e => config.telegram.events.includes(e)), chatId: null, daily: config.daily.on, moves: { ...MOVE_DEFAULTS } },
-  daily: { time: config.daily.time }, // end-of-day summary time (HH:MM in DAILY_SUMMARY_TZ)
   news: { filter: config.news.filter, minScore: config.news.minScore, highRiskHours: config.news.highRiskHours, scorer: config.news.scorer },
   calendar: { global: normalizeRules({}), assets: {} }, // calendar and event rules (all off by default)
 };
@@ -68,9 +66,9 @@ const pluginSections = new Map();
 let savedPluginValues = {};
 
 /** Add a plugin's settings section (called at start-up for each api.setting). */
-export function registerSettingsSection(section, { defaults, validate, view = (v) => v }) {
+export function registerSettingsSection(section, { defaults, validate, view = (v) => v, restore = validate }) {
   if (section in settings || pluginSections.has(section)) throw new Error(`Settings section "${section}" already exists`);
-  pluginSections.set(section, { value: structuredClone(defaults), defaults, validate, view });
+  pluginSections.set(section, { value: structuredClone(defaults), defaults, validate, view, restore });
   if (savedPluginValues[section] !== undefined) tryRestoreSection(section, savedPluginValues[section]);
 }
 
@@ -82,7 +80,7 @@ export function getPluginSetting(section) {
 
 function tryRestoreSection(section, saved) {
   const s = pluginSections.get(section);
-  try { s.value = s.validate(saved, structuredClone(s.value)); } catch { /* stale value: keep the defaults */ }
+  try { s.value = s.restore(saved, structuredClone(s.value)); } catch { /* stale value: keep the defaults */ }
 }
 
 // news filter values that can be changed in the dashboard
@@ -99,10 +97,8 @@ export function getSettings() {
     timeframes: { ...settings.timeframes },
     strategies: { ...settings.strategies },
     strategyNames: STRATEGY_NAMES,
-    email: { on: settings.email.on, events: [...settings.email.events], daily: settings.email.daily },
     telegram: { on: settings.telegram.on, events: [...settings.telegram.events], chatId: settings.telegram.chatId, daily: settings.telegram.daily, moves: { ...settings.telegram.moves } },
     moveModes: MOVE_MODES,
-    daily: { ...settings.daily },
     news: { ...settings.news },
     newsLimits: NEWS_LIMITS,
     calendar: copyCalendar(),
@@ -174,7 +170,7 @@ export function updateSettings(patch = {}) {
       settings.refreshSeconds = n;
     }
   }
-  for (const ch of ['email', 'telegram']) {
+  for (const ch of ['telegram']) { // email: the notify-email plugin's own section
     const e = patch[ch];
     if (e === undefined) continue;
     if (e === null || typeof e !== 'object') throw new Error(`${ch} must be an object`);
@@ -204,14 +200,6 @@ export function updateSettings(patch = {}) {
         next[k] = v;
       }
       settings.telegram.moves = next;
-    }
-  }
-  if (patch.daily !== undefined) {
-    const d = patch.daily;
-    if (d === null || typeof d !== 'object') throw new Error('daily must be an object');
-    if (d.time !== undefined) {
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(d.time))) throw new Error('daily.time must be HH:MM (00:00 to 23:59)');
-      settings.daily.time = String(d.time);
     }
   }
   if (patch.news !== undefined) {
@@ -270,7 +258,7 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, email: { ...settings.email, events: [...settings.email.events] }, telegram: { ...settings.telegram, events: [...settings.telegram.events], moves: { ...settings.telegram.moves } }, daily: { ...settings.daily }, news: { ...settings.news }, calendar: copyCalendar(), ...pluginSnapshot() };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, telegram: { ...settings.telegram, events: [...settings.telegram.events], moves: { ...settings.telegram.moves } }, news: { ...settings.news }, calendar: copyCalendar(), ...pluginSnapshot() };
 }
 
 /** Plugin sections to save: the loaded ones, plus saved ones whose plugin is off now (kept unchanged). */
@@ -289,18 +277,17 @@ export function restoreSettings(s = {}) {
   for (const [k, v] of Object.entries(s.riskOverrides || {})) tryApply({ risk: { [k]: v } });
   for (const [id, tf] of Object.entries(s.timeframes || {})) if (typeof tf === 'string') settings.timeframes[id] = tf;
   for (const [id, n] of Object.entries(s.strategies || {})) if (STRATEGY_NAMES.includes(n)) settings.strategies[id] = n;
-  for (const ch of ['email', 'telegram']) {
+  for (const ch of ['telegram']) {
     const e = s[ch];
     if (!e) continue;
     tryApply({ [ch]: { on: e.on, daily: e.daily, events: Array.isArray(e.events) ? e.events.filter(x => EMAIL_EVENTS.includes(x)) : undefined } });
     if (ch === 'telegram' && e.chatId) tryApply({ telegram: { chatId: e.chatId } });
     if (ch === 'telegram' && e.moves) tryApply({ telegram: { moves: e.moves } });
   }
-  if (s.daily?.time) tryApply({ daily: { time: s.daily.time } });
   if (s.calendar?.global) tryApply({ calendar: { global: s.calendar.global } });
   for (const [id, r] of Object.entries(s.calendar?.assets || {})) tryApply({ calendar: { assets: { [id]: r } } });
   // anything else is a plugin's section: applied if its plugin is loaded, otherwise kept for later
-  const core = new Set(['behavior', 'leverage', 'riskOverrides', 'refreshSeconds', 'timeframes', 'strategies', 'email', 'telegram', 'daily', 'news', 'calendar']);
+  const core = new Set(['behavior', 'leverage', 'riskOverrides', 'refreshSeconds', 'timeframes', 'strategies', 'telegram', 'news', 'calendar']);
   savedPluginValues = Object.fromEntries(Object.entries(s).filter(([k, v]) => !core.has(k) && v && typeof v === 'object'));
   for (const k of Object.keys(savedPluginValues)) if (pluginSections.has(k)) tryRestoreSection(k, savedPluginValues[k]);
   if (s.news) tryApply({ news: { filter: s.news.filter, minScore: s.news.minScore, highRiskHours: s.news.highRiskHours, ...(s.news.scorer ? { scorer: s.news.scorer } : {}) } });
