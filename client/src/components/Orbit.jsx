@@ -227,7 +227,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     <div className="orbit">
       <div className="orbit__bar">
         <p className="group__hint" style={{ margin: 0 }}>
-          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss, the same rings for every position. Past the amber dashed ring the gain covers the buy and sell fees. The positions share the circle at equal distances and all turn together. A light green planet is in profit, but the gain does not cover the fees yet. A bigger planet has a longer estimated time to its take-profit or stop-loss. Point at one for that time, its highest and lowest price since the buy and its trend; click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. Lightning, Trail and Speed below change the view.
+          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss, the same rings for every position. Past the amber dashed ring the gain covers the buy and sell fees. The positions share the circle at equal distances and all turn together. A light green planet is in profit, but the gain does not cover the fees yet. A bigger planet has a longer estimated time to its take-profit or stop-loss. Point at one for that time, its highest and lowest price since the buy and its trend (only its trail stays visible meanwhile); click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. Lightning, Trail and Speed below change the view.
         </p>
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
@@ -270,7 +270,8 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         })}
         {idle.length > shownIdle.length && <text x="300" y={300 + RINGS.core + 6} className="orbit__corelabel orbit__corelabel--small">+{idle.length - shownIdle.length} more not shown</text>}
 
-        {open.map((p) => {
+        {/* pointing at a position shows only its own trail */}
+        {open.filter((p) => !hover || p.symbol === hover).map((p) => {
           const now = last[p.symbol]
           const up = now ? now >= p.entry : null
           return (
