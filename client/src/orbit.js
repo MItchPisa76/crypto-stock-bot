@@ -9,7 +9,7 @@
 // the profit run) it moves out into the band beyond the outer ring; below the stop-loss, into the band
 // inside the inner ring.
 
-export const RINGS = { core: 40, stop: 62, buy: 195, target: 270, max: 292, min: 48 }
+export const RINGS = { core: 40, stop: 62, buy: 150, target: 270, max: 292, min: 48 } // buy ring smaller (requested): more room between buy and take-profit
 
 /** Stop-loss and take-profit used for the scale; missing ones are made symmetric around the buy price. */
 export function bounds(p) {
