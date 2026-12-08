@@ -1,0 +1,181 @@
+{
+  "dailySummaryDay": "null",
+  "equityHistory": [
+    {
+      "equity": "number",
+      "time": "number"
+    }
+  ],
+  "executor": {
+    "cash": "number",
+    "lastPrices": {
+      "alpaca:AAPL": "number",
+      "binance:BTC/USDT": "number"
+    },
+    "positions": {
+      "alpaca:AAPL": {
+        "ccy": "null",
+        "commission": "null",
+        "entry": "number",
+        "entryFee": "number",
+        "feePct": "number",
+        "fx": "number",
+        "highest": "number",
+        "leverage": "number",
+        "liquidation": "null",
+        "lowest": "number",
+        "margin": "number",
+        "openedAt": "number",
+        "qty": "number",
+        "runHigh": "null",
+        "sellFees": {
+          "secPct": "number",
+          "tafMax": "number",
+          "tafPerShare": "number"
+        },
+        "stop": "number",
+        "symbol": "string",
+        "takeProfit": "number",
+        "takeProfitRunPct": "number",
+        "trailingStopPct": "number"
+      }
+    },
+    "startingEquity": "number",
+    "trades": [
+      {
+        "at": "number",
+        "fee": "number",
+        "leverage": "number",
+        "pnl": "number",
+        "price": "number",
+        "qty": "number",
+        "reason": "string",
+        "side": "string",
+        "symbol": "string",
+        "time": "number"
+      }
+    ]
+  },
+  "lastTs": {
+    "alpaca:AAPL": "number",
+    "binance:BTC/USDT": "number"
+  },
+  "live": {
+    "assets": [],
+    "daily": {
+      "day": "string",
+      "realized": "number"
+    },
+    "positions": {},
+    "trades": [],
+    "venues": []
+  },
+  "risk": {
+    "dayKey": "string",
+    "dayStartEquity": "number",
+    "haltReason": "null",
+    "halted": "boolean",
+    "peakEquity": "number"
+  },
+  "running": "boolean",
+  "savedAt": "number",
+  "settings": {
+    "behavior": "string",
+    "calendar": {
+      "assets": {},
+      "global": {
+        "afterEvent": {
+          "breakoutOnly": "boolean",
+          "hours": "number"
+        },
+        "earnings": {
+          "daysBefore": "number",
+          "mode": "string",
+          "scale": "number"
+        },
+        "firstMinutes": {
+          "minutes": "number",
+          "mode": "string",
+          "scale": "number"
+        },
+        "halfDays": {
+          "mode": "string",
+          "scale": "number"
+        },
+        "hours": {
+          "act": "string",
+          "from": "string",
+          "mode": "string",
+          "scale": "number",
+          "to": "string",
+          "zone": "string"
+        },
+        "macro": {
+          "after": "number",
+          "before": "number",
+          "mode": "string",
+          "scale": "number",
+          "types": [
+            "string"
+          ]
+        },
+        "preHoliday": {
+          "days": "number",
+          "mode": "string",
+          "scale": "number"
+        },
+        "turnOfMonth": {
+          "act": "string",
+          "after": "number",
+          "before": "number",
+          "mode": "string",
+          "scale": "number"
+        },
+        "weekdays": {
+          "days": [
+            "number"
+          ],
+          "mode": "string",
+          "scale": "number",
+          "zone": "string"
+        }
+      }
+    },
+    "daily": {
+      "time": "string"
+    },
+    "email": {
+      "daily": "boolean",
+      "events": [
+        "string"
+      ],
+      "on": "boolean"
+    },
+    "leverage": "number",
+    "news": {
+      "filter": "boolean",
+      "highRiskHours": "number",
+      "minScore": "number",
+      "scorer": "string"
+    },
+    "refreshSeconds": "null",
+    "riskOverrides": {},
+    "strategies": {},
+    "telegram": {
+      "chatId": "null",
+      "daily": "boolean",
+      "events": [
+        "string"
+      ],
+      "moves": {
+        "gainPct": "number",
+        "lossPct": "number",
+        "mode": "string",
+        "on": "boolean"
+      },
+      "on": "boolean"
+    },
+    "timeframes": {}
+  },
+  "version": "number"
+}

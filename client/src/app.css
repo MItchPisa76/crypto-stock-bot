@@ -441,6 +441,8 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .orbit__ringlabel { font-size: 11px; fill: var(--ink-3); text-anchor: middle; }
 .orbit__ringlabel--target { fill: var(--gain); }
 .orbit__ringlabel--stop { fill: var(--loss); }
+.orbit__ring--fees { stroke: var(--warn); stroke-dasharray: 6 4; stroke-width: 1; }
+.orbit__ringlabel--fees { fill: var(--warn); }
 .orbit__core { fill: var(--panel-2); stroke: var(--rule); }
 .orbit__corelabel { font-size: 12px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
 .orbit__corelabel--small { font-size: 10px; font-weight: 400; fill: var(--ink-2); }

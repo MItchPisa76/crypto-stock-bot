@@ -1,0 +1,871 @@
+{
+  "/api/status": {
+    "behavior": "string",
+    "calendar": {
+      "events": {
+        "demo": "boolean",
+        "earnings": {
+          "AAPL": {
+            "count": "number",
+            "from": "string",
+            "to": "string"
+          }
+        },
+        "earningsMissing": [],
+        "finnhub": {
+          "keySet": "boolean",
+          "loadedAt": "null"
+        },
+        "folder": "null",
+        "macroCount": "number",
+        "macroCovered": "boolean",
+        "macroCovers": [
+          {
+            "from": "string",
+            "to": "string"
+          }
+        ],
+        "problems": [],
+        "sources": [
+          "string"
+        ]
+      },
+      "log": [],
+      "rulesOn": [],
+      "timezone": "string",
+      "today": {
+        "at": "number",
+        "crypto": "boolean",
+        "events": [
+          {
+            "currency": "string",
+            "dateOnly": "boolean",
+            "name": "string",
+            "symbol": "string",
+            "time": "number",
+            "type": "string"
+          }
+        ],
+        "eventsLoaded": "boolean",
+        "markets": [
+          {
+            "mic": "string",
+            "name": "string",
+            "nextHoliday": {
+              "close": "string",
+              "date": "string",
+              "name": "string",
+              "status": "string",
+              "verified": "boolean"
+            },
+            "open": "boolean",
+            "opensAt": "number",
+            "todayClose": "null",
+            "tz": "string",
+            "verifiedTo": "string"
+          }
+        ]
+      }
+    },
+    "cash": "number",
+    "connected": "boolean",
+    "connections": {
+      "checkedAt": "null",
+      "overall": "string",
+      "problems": "number",
+      "services": [
+        {
+          "assets": [],
+          "check": "null",
+          "detail": "null",
+          "error": "null",
+          "group": "string",
+          "how": "string",
+          "id": "string",
+          "lastAt": "null",
+          "name": "string",
+          "nextOpen": "null",
+          "state": "string",
+          "stateText": "null",
+          "what": "string"
+        }
+      ]
+    },
+    "daily": {
+      "channels": {
+        "email": {
+          "configured": "boolean",
+          "daily": "boolean",
+          "on": "boolean"
+        },
+        "telegram": {
+          "configured": "boolean",
+          "daily": "boolean",
+          "on": "boolean"
+        }
+      },
+      "lastDay": "null",
+      "lastError": "null",
+      "lastSentAt": "null",
+      "time": "string",
+      "tz": "string"
+    },
+    "demo": "boolean",
+    "email": {
+      "configured": "boolean",
+      "daily": "boolean",
+      "events": [
+        "string"
+      ],
+      "lastError": "null",
+      "lastSentAt": "null",
+      "maxPerHour": "number",
+      "on": "boolean",
+      "sentLastHour": "number",
+      "to": "null"
+    },
+    "equity": "number",
+    "equityHistory": [
+      {
+        "equity": "number",
+        "time": "number"
+      }
+    ],
+    "feesPaid": "number",
+    "historyBounds": {
+      "count": "number",
+      "first": "number",
+      "last": "number"
+    },
+    "lastCandleTime": "null",
+    "lastPrice": "number",
+    "lastSignal": "string",
+    "leverage": "number",
+    "leverageCeiling": "number",
+    "limits": {
+      "maxDailyLossPct": "number",
+      "maxDrawdownPct": "number",
+      "maxGroupExposurePct": "number",
+      "maxOpenPositions": "number"
+    },
+    "live": {
+      "assets": [],
+      "blocked": "string",
+      "busy": [],
+      "enabled": "boolean",
+      "errors": {},
+      "maxDailyLoss": "number",
+      "maxOrder": "number",
+      "maxPositions": "number",
+      "on": "boolean",
+      "open": "number",
+      "sandbox": "boolean",
+      "todayRealized": "number",
+      "trades": "number",
+      "venues": []
+    },
+    "mode": "string",
+    "news": {
+      "enabled": "boolean"
+    },
+    "openPositions": "number",
+    "pending": [],
+    "positions": [
+      {
+        "breakEven": "number",
+        "ccy": "null",
+        "commission": "null",
+        "entry": "number",
+        "entryFee": "number",
+        "feePct": "number",
+        "fx": "number",
+        "highest": "number",
+        "leverage": "number",
+        "liquidation": "null",
+        "lowest": "number",
+        "manual": "boolean",
+        "margin": "number",
+        "openedAt": "number",
+        "qty": "number",
+        "runHigh": "null",
+        "sellFees": {
+          "secPct": "number",
+          "tafMax": "number",
+          "tafPerShare": "number"
+        },
+        "stop": "number",
+        "symbol": "string",
+        "takeProfit": "number",
+        "takeProfitRunPct": "number",
+        "trailingStopPct": "number"
+      }
+    ],
+    "priceHistory": [
+      {
+        "price": "number",
+        "rsi": "number",
+        "smaFast": "number",
+        "smaSlow": "number",
+        "time": "number"
+      }
+    ],
+    "realizedPnl": "number",
+    "refreshOptions": [
+      "number"
+    ],
+    "refreshSeconds": "number",
+    "restored": "null",
+    "risk": {
+      "dayStartEquity": "number",
+      "haltReason": "null",
+      "halted": "boolean",
+      "peakEquity": "number",
+      "timezone": "string"
+    },
+    "riskLimits": {
+      "maxDailyLossPct": [
+        "number"
+      ],
+      "maxDrawdownPct": [
+        "number"
+      ],
+      "maxGroupExposurePct": [
+        "number"
+      ],
+      "maxOpenPositions": [
+        "number"
+      ],
+      "maxPositionPct": [
+        "number"
+      ],
+      "riskPerTradePct": [
+        "number"
+      ],
+      "stopAtrMult": [
+        "number"
+      ],
+      "stopLossPct": [
+        "number"
+      ],
+      "takeProfitPct": [
+        "number"
+      ],
+      "takeProfitRunPct": [
+        "number"
+      ],
+      "trailingStopPct": [
+        "number"
+      ]
+    },
+    "riskOverrides": {},
+    "rsi": "number",
+    "running": "boolean",
+    "sizing": {
+      "group": {
+        "limit": "number",
+        "used": "number"
+      },
+      "intendedRiskPct": "number",
+      "leverage": "number",
+      "limitedBy": "string",
+      "price": "number",
+      "qty": "number",
+      "riskPct": "number",
+      "stopPct": "number",
+      "stopSource": "string",
+      "symbol": "string",
+      "type": "string",
+      "value": "number",
+      "valuePct": "number"
+    },
+    "smaFast": "number",
+    "smaSlow": "number",
+    "startingEquity": "number",
+    "strategy": {
+      "label": "string",
+      "lines": [
+        "string"
+      ],
+      "name": "string"
+    },
+    "symbol": "string",
+    "symbols": [
+      {
+        "calendar": "null",
+        "connected": "boolean",
+        "error": "null",
+        "lastPrice": "number",
+        "lastSignal": "string",
+        "live": "boolean",
+        "symbol": "string",
+        "timeframe": "string",
+        "trend": {
+          "dir": "string",
+          "minutes": "number",
+          "pct": "number",
+          "perMin": "number"
+        },
+        "type": "string",
+        "updatedAt": "null"
+      }
+    ],
+    "telegram": {
+      "chatFromEnv": "boolean",
+      "chatId": "null",
+      "commands": {
+        "enabled": "boolean",
+        "lastCommandAt": "null",
+        "lastError": "null",
+        "running": "boolean"
+      },
+      "configured": "boolean",
+      "daily": "boolean",
+      "events": [
+        "string"
+      ],
+      "hasToken": "boolean",
+      "lastError": "null",
+      "lastSentAt": "null",
+      "maxPerHour": "number",
+      "moves": {
+        "active": "boolean",
+        "gainPct": "number",
+        "last": "null",
+        "lossPct": "number",
+        "mode": "string",
+        "on": "boolean"
+      },
+      "on": "boolean",
+      "sentLastHour": "number"
+    },
+    "timeframe": "string",
+    "timeframeOptions": [
+      "string"
+    ],
+    "totalTrades": "number",
+    "updatedAt": "null",
+    "uptime": "number",
+    "winRatePct": "number"
+  },
+  "/api/settings": {
+    "behavior": "string",
+    "behaviors": [
+      "string"
+    ],
+    "calendar": {
+      "assets": {},
+      "global": {
+        "afterEvent": {
+          "breakoutOnly": "boolean",
+          "hours": "number"
+        },
+        "earnings": {
+          "daysBefore": "number",
+          "mode": "string",
+          "scale": "number"
+        },
+        "firstMinutes": {
+          "minutes": "number",
+          "mode": "string",
+          "scale": "number"
+        },
+        "halfDays": {
+          "mode": "string",
+          "scale": "number"
+        },
+        "hours": {
+          "act": "string",
+          "from": "string",
+          "mode": "string",
+          "scale": "number",
+          "to": "string",
+          "zone": "string"
+        },
+        "macro": {
+          "after": "number",
+          "before": "number",
+          "mode": "string",
+          "scale": "number",
+          "types": [
+            "string"
+          ]
+        },
+        "preHoliday": {
+          "days": "number",
+          "mode": "string",
+          "scale": "number"
+        },
+        "turnOfMonth": {
+          "act": "string",
+          "after": "number",
+          "before": "number",
+          "mode": "string",
+          "scale": "number"
+        },
+        "weekdays": {
+          "days": [
+            "number"
+          ],
+          "mode": "string",
+          "scale": "number",
+          "zone": "string"
+        }
+      }
+    },
+    "daily": {
+      "time": "string"
+    },
+    "email": {
+      "daily": "boolean",
+      "events": [
+        "string"
+      ],
+      "on": "boolean"
+    },
+    "emailEvents": [
+      "string"
+    ],
+    "leverage": "number",
+    "leverageCeiling": "number",
+    "marketClose": {
+      "minutes": "number",
+      "on": "boolean"
+    },
+    "moveModes": [
+      "string"
+    ],
+    "news": {
+      "filter": "boolean",
+      "highRiskHours": "number",
+      "minScore": "number",
+      "scorer": "string"
+    },
+    "newsLimits": {
+      "highRiskHours": [
+        "number"
+      ],
+      "minScore": [
+        "number"
+      ]
+    },
+    "refreshOptions": [
+      "number"
+    ],
+    "refreshSeconds": "number",
+    "riskLimits": {
+      "maxDailyLossPct": [
+        "number"
+      ],
+      "maxDrawdownPct": [
+        "number"
+      ],
+      "maxGroupExposurePct": [
+        "number"
+      ],
+      "maxOpenPositions": [
+        "number"
+      ],
+      "maxPositionPct": [
+        "number"
+      ],
+      "riskPerTradePct": [
+        "number"
+      ],
+      "stopAtrMult": [
+        "number"
+      ],
+      "stopLossPct": [
+        "number"
+      ],
+      "takeProfitPct": [
+        "number"
+      ],
+      "takeProfitRunPct": [
+        "number"
+      ],
+      "trailingStopPct": [
+        "number"
+      ]
+    },
+    "riskOverrides": {},
+    "strategies": {},
+    "strategyNames": [
+      "string"
+    ],
+    "telegram": {
+      "chatId": "null",
+      "daily": "boolean",
+      "events": [
+        "string"
+      ],
+      "moves": {
+        "gainPct": "number",
+        "lossPct": "number",
+        "mode": "string",
+        "on": "boolean"
+      },
+      "on": "boolean"
+    },
+    "timeframeOptions": {
+      "crypto": [
+        "string"
+      ],
+      "forex": [
+        "string"
+      ],
+      "stock": [
+        "string"
+      ]
+    },
+    "timeframes": {}
+  },
+  "/api/config": {
+    "accountCurrency": "string",
+    "assets": [
+      {
+        "feeSource": "string",
+        "fxFeePct": "number",
+        "id": "string",
+        "risk": {
+          "commission": "null",
+          "feePct": "number",
+          "maxPositionPct": "number",
+          "riskPerTradePct": "number",
+          "sellFees": {
+            "secPct": "number",
+            "tafMax": "number",
+            "tafPerShare": "number"
+          },
+          "slippagePct": "number",
+          "stopLossPct": "number",
+          "takeProfitPct": "number",
+          "takeProfitRunPct": "number",
+          "trailingStopPct": "number"
+        },
+        "strategy": {
+          "breakoutEntry": "number",
+          "breakoutExit": "number",
+          "breakoutTrend": "number",
+          "cooldownCandles": "number",
+          "dipBuyBelow": "number",
+          "dipExitPeriod": "number",
+          "dipRsiPeriod": "number",
+          "dipSellAbove": "number",
+          "dipTrend": "number",
+          "entryWindow": "number",
+          "exitOnCross": "boolean",
+          "fastPeriod": "number",
+          "gapPeriod": "number",
+          "minGap": "number",
+          "name": "string",
+          "rsiBuyMax": "number",
+          "rsiExit": "number",
+          "rsiPeriod": "number",
+          "slowPeriod": "number",
+          "trendPeriod": "number",
+          "type": "string"
+        },
+        "symbol": "string",
+        "timeframe": "string",
+        "type": "string",
+        "venue": "string"
+      }
+    ],
+    "authRequired": "boolean",
+    "demo": "boolean",
+    "mode": "string",
+    "riskDefaults": {
+      "maxDailyLossPct": "number",
+      "maxDrawdownPct": "number",
+      "maxGroupExposurePct": "number",
+      "maxOpenPositions": "number",
+      "maxPositionPct": "number",
+      "riskPerTradePct": "number",
+      "stopAtrMult": "number",
+      "stopLossPct": "number",
+      "takeProfitPct": "number",
+      "takeProfitRunPct": "number",
+      "trailingStopPct": "number"
+    },
+    "version": "string"
+  },
+  "/api/connections": {
+    "checkedAt": "null",
+    "overall": "string",
+    "problems": "number",
+    "services": [
+      {
+        "assets": [],
+        "check": "null",
+        "detail": "null",
+        "error": "null",
+        "group": "string",
+        "how": "string",
+        "id": "string",
+        "lastAt": "null",
+        "name": "string",
+        "nextOpen": "null",
+        "state": "string",
+        "stateText": "null",
+        "what": "string"
+      }
+    ]
+  },
+  "/api/trades": [
+    {
+      "at": "number",
+      "fee": "number",
+      "leverage": "number",
+      "manual": "boolean",
+      "pnl": "number",
+      "price": "number",
+      "qty": "number",
+      "reason": "string",
+      "side": "string",
+      "symbol": "string",
+      "time": "number"
+    }
+  ],
+  "/api/secrets": {
+    "canSave": "boolean",
+    "demo": "boolean",
+    "memoryOnly": "boolean",
+    "minPassword": "number",
+    "remote": "boolean",
+    "restartNeeded": [],
+    "services": [
+      {
+        "about": "string",
+        "actions": [
+          {
+            "id": "string",
+            "label": "string"
+          }
+        ],
+        "fields": [
+          {
+            "apply": "string",
+            "choices": "null",
+            "env": "string",
+            "hint": "string",
+            "kind": "string",
+            "label": "string",
+            "link": "string",
+            "required": "boolean",
+            "secret": "boolean",
+            "set": "boolean",
+            "source": "string"
+          }
+        ],
+        "group": "null",
+        "id": "string",
+        "name": "string",
+        "oauth": "null",
+        "platform": {
+          "blocked": "string",
+          "confirm": "string",
+          "liveTrading": "boolean",
+          "mode": "string",
+          "openReal": "number",
+          "sandbox": "boolean",
+          "venue": "string"
+        },
+        "test": "boolean",
+        "warning": "string"
+      }
+    ],
+    "state": "string"
+  },
+  "/api/equity": {
+    "count": "number",
+    "first": "number",
+    "last": "number",
+    "points": [
+      {
+        "hi": "number",
+        "lo": "number",
+        "t": "number",
+        "v": "number"
+      }
+    ]
+  },
+  "/api/news": {
+    "assets": [
+      {
+        "block": "null",
+        "count": "number",
+        "highRisk": "null",
+        "id": "string",
+        "key": "string",
+        "score": "null",
+        "weight": "number"
+      }
+    ],
+    "blocked": [],
+    "demo": "boolean",
+    "enabled": "boolean",
+    "headlines": [],
+    "lastRefreshAt": "null",
+    "scorer": {
+      "choice": "string",
+      "claudeConfigured": "boolean",
+      "configured": "boolean",
+      "error": "null",
+      "lastError": "null",
+      "model": "string",
+      "name": "string",
+      "pending": "number",
+      "usage": {
+        "requests": "number",
+        "scored": "number"
+      }
+    },
+    "sources": {
+      "alpaca": {
+        "configured": "boolean",
+        "error": "null"
+      },
+      "alpacaCrypto": {
+        "configured": "boolean",
+        "error": "null"
+      }
+    },
+    "thresholds": {
+      "filter": "boolean",
+      "halfLifeHours": "number",
+      "highRiskEvents": [
+        "string"
+      ],
+      "highRiskHours": "number",
+      "lookbackHours": "number",
+      "minRelevance": "number",
+      "minScore": "number",
+      "minWeight": "number"
+    }
+  },
+  "/api/calendar": {
+    "events": {
+      "demo": "boolean",
+      "earnings": {
+        "AAPL": {
+          "count": "number",
+          "from": "string",
+          "to": "string"
+        }
+      },
+      "earningsMissing": [],
+      "finnhub": {
+        "keySet": "boolean",
+        "loadedAt": "null"
+      },
+      "folder": "null",
+      "macroCount": "number",
+      "macroCovered": "boolean",
+      "macroCovers": [
+        {
+          "from": "string",
+          "to": "string"
+        }
+      ],
+      "problems": [],
+      "sources": [
+        "string"
+      ]
+    },
+    "log": [],
+    "rulesOn": [],
+    "timezone": "string",
+    "today": {
+      "at": "number",
+      "crypto": "boolean",
+      "events": [
+        {
+          "currency": "string",
+          "dateOnly": "boolean",
+          "name": "string",
+          "symbol": "string",
+          "time": "number",
+          "type": "string"
+        }
+      ],
+      "eventsLoaded": "boolean",
+      "markets": [
+        {
+          "mic": "string",
+          "name": "string",
+          "nextHoliday": {
+            "close": "string",
+            "date": "string",
+            "name": "string",
+            "status": "string",
+            "verified": "boolean"
+          },
+          "open": "boolean",
+          "opensAt": "number",
+          "todayClose": "null",
+          "tz": "string",
+          "verifiedTo": "string"
+        }
+      ]
+    }
+  },
+  "/api/pending": [],
+  "/api/daily-summary": {
+    "channels": {
+      "email": {
+        "configured": "boolean",
+        "daily": "boolean",
+        "on": "boolean"
+      },
+      "telegram": {
+        "configured": "boolean",
+        "daily": "boolean",
+        "on": "boolean"
+      }
+    },
+    "lastDay": "null",
+    "lastError": "null",
+    "lastSentAt": "null",
+    "text": "string",
+    "time": "string",
+    "title": "string",
+    "tz": "string"
+  },
+  "/api/markets": {
+    "brokers": [
+      {
+        "id": "string",
+        "name": "string",
+        "note": "string",
+        "presets": [
+          "string"
+        ],
+        "syntax": "string",
+        "warning": "string"
+      }
+    ],
+    "exchanges": [
+      "string"
+    ],
+    "forex": "boolean",
+    "max": "number",
+    "parkedForex": [],
+    "presets": {
+      "crypto": [
+        "string"
+      ],
+      "cryptoUsd": [
+        "string"
+      ],
+      "forex": [
+        "string"
+      ],
+      "stocks": [
+        "string"
+      ]
+    },
+    "usdExchanges": [
+      "string"
+    ]
+  }
+}

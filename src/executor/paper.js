@@ -97,6 +97,31 @@ class PaperExecutor {
   }
 
   /** Close a long at `price` (slippage applied) or at an exact fill when `exact` is true. */
+  /**
+   * The price at which selling now would cover the buy and sell fees (and slippage): profit 0 after costs.
+   * Found by bisection with the same fee rules as close(). null without a position. Shown in the Orbit view.
+   */
+  breakEven(symbol) {
+    const pos = this.positions[symbol];
+    if (!pos) return null;
+    const fx = this.#fx(symbol, pos);
+    const net = (price) => {
+      const fill = price * (1 - this.slippagePct);
+      const fee = (pos.qty * fill * (pos.feePct ?? this.feePct)
+        + (pos.sellFees ? regulatorySellFee(pos.qty, fill, pos.sellFees) : 0)
+        + commissionFee(pos.qty, fill, pos.commission)) * fx;
+      return pos.qty * (fill * fx - pos.entry * (pos.fx ?? 1)) - fee - pos.entryFee;
+    };
+    let lo = pos.entry * 0.5;
+    let hi = pos.entry * 3;
+    if (net(hi) < 0) return null; // fees larger than any sensible gain
+    for (let i = 0; i < 60; i++) {
+      const mid = (lo + hi) / 2;
+      if (net(mid) >= 0) hi = mid; else lo = mid;
+    }
+    return hi;
+  }
+
   close(symbol, price, reason = 'signal', { exact = false, time = Date.now() } = {}) {
     const pos = this.positions[symbol];
     if (!pos) return null;

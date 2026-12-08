@@ -1,0 +1,187 @@
+# Plugins
+
+The bot is moving to a small core plus plugins: the core does the essential work (assets and feeds,
+strategies, paper executor, risk, settings and state, the server shell, secrets, logging) and every extra
+feature is a plugin you can switch off. This page explains how plugins are found and switched on, what a
+plugin folder holds, and every call of the plugin API with an example.
+
+> **Status.** The loader, the API, `GET /api/plugins` and plugin routes work now. The features (alerts,
+> news, calendar, venues, ...) still live in the core and move into plugins one pull request at a time; the
+> table at the end says which API calls the core already uses.
+
+## Switching plugins on and off
+
+Each plugin says in its `plugin.json` whether it is on by default. You can change that, from weakest to
+strongest:
+
+1. `enabledByDefault` in the plugin's own `plugin.json`
+2. `plugins.json` in the bot folder (optional, not in git, so `/reset` and `git pull` never clash with it):
+   ```json
+   { "news": false, "my-plugin": true }
+   ```
+3. `.env`: `PLUGINS_DISABLED=news,ibkr` and `PLUGINS_ENABLED=my-plugin`
+
+Restart the bot after a change. A plugin that is off is not even imported. These never stop the bot,
+each gives one line in the log instead:
+
+- a name in `plugins.json` or `.env` without a folder in `src/plugins/`
+- a plugin whose `needs` are not on
+- a `plugin.json` that is not valid JSON
+- a plugin whose `register()` throws (what it registered before throwing is removed again)
+
+`GET /api/plugins` lists what is loaded, what each plugin adds and its dashboard tabs, and what is off with
+the reason.
+
+## A plugin folder
+
+```
+src/plugins/hello/
+  plugin.json        name, version, description, needs, settings, enabledByDefault
+  index.js           export default function register(api) { ... }
+  ...                its own code
+  test/*.test.js     its own tests (npm test runs them; no network, no real keys)
+```
+
+`plugin.json`:
+
+```json
+{
+  "name": "hello",
+  "version": "1.0.0",
+  "description": "Says hello on /api/hello",
+  "needs": [],
+  "settings": { "greeting": "the text /api/hello answers" },
+  "enabledByDefault": true
+}
+```
+
+- `name` must equal the folder name (lowercase letters, digits and `-`).
+- `needs` lists other plugins that must be on; they load first.
+- `settings` describes the plugin's settings in words, for people (the values come from `api.setting`).
+
+Rules for plugin code: a plugin imports only the core (`src/...` outside `src/plugins/`) and its own folder,
+never another plugin; plugins talk through `api.on` / `api.emit`. The core never imports a plugin (a test
+checks this).
+
+Run one plugin's tests: `node --test src/plugins/hello/test/*.test.js`.
+
+## The plugin API
+
+`register(api)` receives one frozen object. `api.name`, `api.config` (read-only) and `api.logger` (hides
+secrets in every line) are there too.
+
+### addVenue(venue)
+An exchange, broker or data source. The venue object is the one documented at the top of
+`src/brokers/registry.js` (parse, candles, clock, search, instrument, fees, liveKeys, liveBroker, demo...).
+```js
+api.addVenue({ id: 'mybroker', name: 'My broker', type: 'stock', parse: (rest) => ({ symbol: rest, key: rest }), candles: async () => [], clock: async () => ({ isOpen: true, nextOpen: null }) });
+```
+Real orders always go through the core's live desk, with its caps, the exchange stop after every buy and
+the reconcile loop: a venue only supplies the broker adapter (`liveBroker`).
+
+### addStrategy(id, strategy)
+```js
+api.addStrategy('always-hold', {
+  label: 'Always hold', defaults: {}, signal: () => 'hold', warmup: () => 1,
+  lines: () => ({}), lineLabels: () => [],
+});
+```
+
+### beforeEntry(fn, { order })
+Called before each buy, after the risk, news and calendar checks (also when you approve a buy, and again
+when the paper size is computed). `ctx` is `{ id, asset, price, time, realMoney, backtest }`. Return nothing
+(no opinion) or
+`{ allow, scale, reasons, notes }`. Any `allow: false` blocks the buy; otherwise the smallest `scale` wins.
+A hook can only refuse or shrink a buy (scale is kept between 0 and 1) and exits never pass through it.
+A hook that throws does nothing for that buy and leaves a note. Lower `order` runs first (default 100).
+```js
+api.beforeEntry(({ asset }) => (asset.endsWith('DOGE/USDT') ? { allow: false, reasons: ['no memecoins'] } : undefined), { order: 50 });
+```
+
+### afterExit(fn)
+Told about each sell; it cannot change it.
+
+### on(event, fn) / emit(event, data)
+Events: `candle`, `signal`, `order`, `trade`, `position`, `alert`. `on` returns a function that stops
+listening. A listener that throws is logged and skipped.
+```js
+api.on('trade', (t) => api.logger.info(`trade ${t.symbol} ${t.side}`));
+```
+
+### route(method, path, handler, { token })
+An Express route under `/api`. Writes (anything but GET) need the dashboard token unless `{ token: false }`.
+```js
+api.route('get', '/hello', (req, res) => res.json({ hello: 'world' }));
+```
+
+### setting(section, { defaults, validate, view })
+A section of the runtime settings: it appears in `GET /api/settings`, is changed with
+`POST /api/settings { "<section>": {...} }` and is saved with the other settings. `validate(patch, current)`
+returns the new value or throws a readable error. The section name is letters and digits (`marketClose`).
+It returns a function that gives the current value. A saved section whose plugin is off stays in the saved
+file unchanged, so turning the plugin back on brings it back.
+```js
+const current = api.setting('hello', { defaults: { greeting: 'hi' }, validate: (patch, cur) => ({ ...cur, greeting: String(patch.greeting ?? cur.greeting) }) });
+current().greeting; // 'hi'
+```
+
+### onTrader(fn)
+Called once the trader is built, with a narrow handle (`src/core/traderHandle.js`): `running()`,
+`paperPositions()` and `closePaper(id, reason)`. It never gives access to real-money positions, the live
+desk, the risk limits or the secrets. `fn` may return a function the core calls on shutdown.
+```js
+api.onTrader((trader) => {
+  const timer = setInterval(() => { if (trader.running()) { /* ... */ } }, 30_000);
+  timer.unref();
+  return () => clearInterval(timer);
+});
+```
+
+### configCard(service)
+A card on the Configuration tab for keys and passwords, in the service format of
+`src/secrets/catalog.js`. Values are stored encrypted by the core and hidden in logs and responses.
+
+### tab({ id, label, order }) / panel({ id, label, order })
+A dashboard tab or panel; the dashboard shows it only while the plugin is on.
+
+### notifier(id, { notify(event, text), status() })
+An alert channel next to email and Telegram.
+
+### connection(fn)
+Lines for the Connections view: `fn()` returns `[{ id, label, ok, detail }]`.
+
+### command(name, { description, run })
+A command line command.
+```js
+api.command('hello', { description: 'say hello', run: () => console.log('hello') });
+```
+
+## Example: a whole plugin
+
+`src/plugins/hello/index.js`:
+```js
+export default function register(api) {
+  let trades = 0;
+  api.on('trade', () => { trades += 1; });
+  api.route('get', '/hello', (req, res) => res.json({ hello: api.name, trades }));
+}
+```
+`test/fixtures/plugins/hello/` is a working example used by the loader tests.
+
+A real one: `src/plugins/market-close/` (a settings section, an entry check, a timer through `onTrader`, its
+own tests).
+
+## Plugins in this repository
+
+| Plugin | On by default | What it adds |
+|---|---|---|
+| market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; Settings tab section |
+
+## Which calls the core uses already
+
+| Call | Used by the core since |
+|---|---|
+| route, `GET /api/plugins` | now |
+| addVenue, addStrategy | now (they add to the existing venue and strategy lists) |
+| beforeEntry, setting, onTrader | now (first used by `market-close`) |
+| afterExit, on/emit, configCard, tab/panel, notifier, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

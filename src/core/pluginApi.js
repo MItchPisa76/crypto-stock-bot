@@ -1,0 +1,88 @@
+/**
+ * The object every plugin's register(api) receives. It is the only way a plugin adds something to the bot;
+ * see docs/plugins.md for each call with an example. Plugins never import each other: they talk through
+ * api.on / api.emit.
+ *
+ * Safety (stays in the core, a plugin cannot change it): live-order caps, the exchange stop after each buy,
+ * risk limits and secret handling. beforeEntry can only refuse or shrink a buy.
+ */
+import { insertByOrder } from './plugins/hooks.js';
+import { getPluginSetting } from '../settings.js';
+
+const METHODS = ['get', 'post', 'put', 'delete'];
+const ID = /^[a-z][a-z0-9-]{0,39}$/;
+
+export function makePluginApi({ plugin, registry, bus, logger, config, registerVenue, addStrategy }) {
+  const name = plugin.name;
+  const adds = (what) => registry.plugins.find(p => p.name === name)?.adds.push(what);
+  const fail = (msg) => { throw new Error(`plugin ${name}: ${msg}`); };
+  const fn = (f, call) => { if (typeof f !== 'function') fail(`${call} needs a function`); return f; };
+
+  return Object.freeze({
+    name,
+    config,
+    logger,
+
+    /** An exchange, broker or data source, with the venue interface of src/brokers/registry.js. */
+    addVenue(venue) { registerVenue(venue); adds(`venue ${venue.id}`); },
+
+    /** A strategy: { label, defaults, signal(closes, p, ctx), warmup(p), lines(closes, p), lineLabels(p) }. */
+    addStrategy(id, strategy) { if (!ID.test(id)) fail(`bad strategy id "${id}"`); addStrategy(id, strategy); adds(`strategy ${id}`); },
+
+    /** Before each buy: fn(ctx) -> undefined | { allow, scale, reasons, notes }. Lower order runs first. */
+    beforeEntry(f, { order = 100 } = {}) { insertByOrder(registry.beforeEntry, { plugin: name, order, fn: fn(f, 'beforeEntry') }); adds('entry check'); },
+
+    /** After each exit (sell), to observe it; it cannot change the exit. */
+    afterExit(f) { registry.afterExit.push({ plugin: name, fn: fn(f, 'afterExit') }); adds('exit hook'); },
+
+    /** Listen to or send an event: candle, signal, order, trade, position, alert. */
+    on(event, f) { return bus.on(event, fn(f, 'on')); },
+    emit(event, data) { bus.emit(event, data); },
+
+    /** An HTTP route under /api. Writes (not GET) need the dashboard token unless { token: false }. */
+    route(method, path, handler, { token = method !== 'get' } = {}) {
+      const m = String(method).toLowerCase();
+      if (!METHODS.includes(m)) fail(`route method must be one of ${METHODS.join(', ')}`);
+      if (!/^\/[a-z0-9/:_-]*$/i.test(path)) fail(`route path "${path}" must start with / (it is mounted under /api)`);
+      registry.routes.push({ plugin: name, method: m, path, handler: fn(handler, 'route'), token });
+      adds(`route ${m.toUpperCase()} /api${path}`);
+    },
+
+    /**
+     * A section of the runtime settings (GET/POST /api/settings, saved with the other settings).
+     * validate(patch, current) -> new value, or throws a readable error. Returns a function giving the current value.
+     */
+    setting(section, { defaults, validate, view = (v) => v }) {
+      if (!/^[a-z][a-zA-Z0-9]{0,39}$/.test(section)) fail(`bad settings section "${section}" (letters and digits, e.g. marketClose)`);
+      registry.settings.push({ plugin: name, section, defaults, validate: fn(validate, 'setting validate'), view });
+      adds(`settings ${section}`);
+      return () => getPluginSetting(section) ?? structuredClone(defaults);
+    },
+
+    /** A card on the Configuration tab (keys, passwords): the service format of src/secrets/catalog.js. */
+    configCard(service) { registry.configCards.push({ plugin: name, service }); adds(`configuration card ${service.id}`); },
+
+    /** A dashboard tab or panel; the client shows it only while the plugin is enabled. */
+    tab({ id, label, order = 100 }) { registry.tabs.push({ plugin: name, id, label, order, kind: 'tab' }); adds(`tab ${id}`); },
+    panel({ id, label, order = 100 }) { registry.tabs.push({ plugin: name, id, label, order, kind: 'panel' }); adds(`panel ${id}`); },
+
+    /** A notifier channel: { notify(event, text), status() }. */
+    notifier(id, notifier) { registry.notifiers.push({ plugin: name, id, notifier }); adds(`notifier ${id}`); },
+
+    /** A line in the Connections view: fn() -> [{ id, label, ok, detail }]. */
+    connection(f) { registry.connections.push({ plugin: name, fn: fn(f, 'connection') }); adds('connection status'); },
+
+    /**
+     * Once the trader is ready: fn(trader) with a narrow handle (see src/core/traderHandle.js). fn may return
+     * a function the core calls when the bot shuts down (to clear timers).
+     */
+    onTrader(f) { registry.onTrader.push({ plugin: name, fn: fn(f, 'onTrader') }); adds('trader hook'); },
+
+    /** A command line command: npm run plugin -- <name> [args]. run(args) may be async. */
+    command(cmd, { description = '', run }) {
+      if (!ID.test(cmd)) fail(`bad command name "${cmd}"`);
+      registry.commands.push({ plugin: name, name: cmd, description, run: fn(run, 'command') });
+      adds(`command ${cmd}`);
+    },
+  });
+}

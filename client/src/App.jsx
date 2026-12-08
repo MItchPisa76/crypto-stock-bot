@@ -28,7 +28,6 @@ const NEXT_THEME = { light: 'warm', warm: 'dark', dark: 'light' }
 
 const TABS = [
   { id: 'positions', label: 'Positions' },
-  { id: 'orbit', label: 'Orbit' },
   { id: 'account', label: 'Account value' },
   { id: 'trades', label: 'Trades' },
   { id: 'settings', label: 'Settings' },
@@ -37,6 +36,7 @@ const TABS = [
   { id: 'connections', label: 'Connections' },
   { id: 'configuration', label: 'Configuration' },
   { id: 'backtest', label: 'Backtest results' },
+  { id: 'orbit', label: 'Orbit' },
 ]
 
 export default function App() {
@@ -256,6 +256,7 @@ export default function App() {
                   config={config}
                   asset={asset}
                   busy={busy}
+                  onToast={setToast}
                   onBehavior={setBehavior}
                   onStrategy={setStrategy}
                   onEmail={(patch) => act(patch.on === false ? 'Email alerts off' : patch.on ? 'Email alerts on' : null, () => api.post('/api/settings', { email: patch }))}

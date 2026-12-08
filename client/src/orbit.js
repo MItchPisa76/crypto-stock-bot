@@ -9,7 +9,7 @@
 // the profit run) it moves out into the band beyond the outer ring; below the stop-loss, into the band
 // inside the inner ring.
 
-export const RINGS = { core: 40, stop: 85, buy: 195, target: 270, max: 292, min: 64 }
+export const RINGS = { core: 40, stop: 62, buy: 195, target: 270, max: 292, min: 48 }
 
 /** Stop-loss and take-profit used for the scale; missing ones are made symmetric around the buy price. */
 export function bounds(p) {
@@ -92,7 +92,7 @@ export function normalizeLightning(raw) {
 }
 
 // Trail: the path each position really travelled (angle and distance), as long as you choose.
-// Length in degrees of the orbit: 0 = no trail, 360 = one full turn (90 seconds of path).
+// Length in degrees of the orbit: 0 = no trail, 360 = one full turn (as long as one turn takes at the chosen speed).
 export const TRAIL_DEFAULTS = { length: 90 }
 export const TRAIL_MAX = 360
 export function normalizeTrail(raw) {
@@ -155,4 +155,50 @@ export function durationText(minutes) {
   if (minutes < 60) return `about ${Math.round(minutes)} min`
   if (minutes < 48 * 60) { const h = Math.floor(minutes / 60); const m = Math.round(minutes % 60); return `about ${h} h${m ? ` ${m} min` : ''}` }
   return `about ${Math.round(minutes / 1440)} days`
+}
+
+/**
+ * Fixed angle (0..1 turn) of a position, from its id: the same every time, so a position keeps its place
+ * when others open or close. All positions turn together, so their phases never change.
+ */
+export function phaseOf(id) {
+  let h = 2166136261
+  for (const ch of String(id)) { h ^= ch.charCodeAt(0); h = Math.imul(h, 16777619) }
+  return (h >>> 0) / 4294967296
+}
+
+/** Planet size from its ETA: the longer to its take-profit or stop-loss, the bigger. No ETA = the usual size. */
+export const BODY = { normal: 9, min: 6, max: 16 }
+export function bodyRadius(etaMinutes) {
+  if (typeof etaMinutes !== 'number' || !(etaMinutes >= 0)) return BODY.normal
+  // 1 min -> about 6.6, 1 h -> about 10.5, 1 day -> about 15, then capped
+  return Math.min(BODY.max, Math.max(BODY.min, BODY.min + 2.8 * Math.log10(1 + etaMinutes)))
+}
+
+// Speed: how long one full turn takes, in seconds (Orbit tab, "Speed" panel, kept in the browser).
+export const SPEED_DEFAULTS = { turnSeconds: 180 }
+export const SPEED_LIMITS = [30, 900]
+export function normalizeSpeed(raw) {
+  let o = raw
+  if (typeof raw === 'string') { try { o = JSON.parse(raw) } catch { o = {} } }
+  if (!o || typeof o !== 'object') o = {}
+  const n = Number(o.turnSeconds)
+  const ok = Number.isFinite(n) && o.turnSeconds !== null && o.turnSeconds !== ''
+  return { turnSeconds: ok ? Math.round(Math.min(SPEED_LIMITS[1], Math.max(SPEED_LIMITS[0], n))) : SPEED_DEFAULTS.turnSeconds }
+}
+
+/**
+ * "Fees covered" rings: where each position's break-even price (gain = buy + sell fees) sits on the shared
+ * scale. Positions with the same fees and targets share one ring; radii closer than 3 px are merged.
+ */
+export function feeRings(positions) {
+  const out = []
+  for (const p of positions) {
+    if (!(p.breakEven > p.entry)) continue
+    const r = radiusFor(p, p.breakEven)
+    const near = out.find(x => Math.abs(x.r - r) < 3)
+    if (near) near.symbols.push(p.symbol)
+    else out.push({ r, symbols: [p.symbol] })
+  }
+  return out.sort((a, b) => a.r - b.r)
 }

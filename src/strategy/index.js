@@ -86,6 +86,14 @@ export const STRATEGIES = {
 
 export const STRATEGY_NAMES = Object.keys(STRATEGIES);
 
+/** Add a strategy from a plugin (api.addStrategy). A name already in use is refused. */
+export function registerStrategy(id, def) {
+  if (STRATEGIES[id]) throw new Error(`Strategy "${id}" already exists`);
+  for (const k of ['label', 'defaults', 'signal', 'warmup', 'lines']) if (!def?.[k]) throw new Error(`Strategy "${id}" needs ${k}`);
+  STRATEGIES[id] = def;
+  STRATEGY_NAMES.push(id);
+}
+
 /** { name, def, p }: the chosen strategy and its settings with defaults filled in. */
 export function resolveStrategy(strategy = {}) {
   const name = STRATEGIES[strategy.name] ? strategy.name : 'crossover';

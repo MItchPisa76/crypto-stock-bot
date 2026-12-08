@@ -102,3 +102,63 @@ test('orbit card: ETA to the take-profit or stop-loss at the current pace, durat
   assert.equal(durationText(3 * 1440), 'about 3 days');
   assert.ok(RINGS.stop < 100 && RINGS.min < RINGS.stop && RINGS.core < RINGS.min, 'smaller stop-loss ring');
 });
+
+test('each position keeps a fixed phase from its id, spread over the circle', async () => {
+  const { phaseOf } = await import('../client/src/orbit.js');
+  const ids = ['binance:BTC/USDT', 'binance:ETH/USDT', 'alpaca:AAPL', 'kraken:SOL/USD', 'oanda:EUR/USD'];
+  for (const id of ids) {
+    const p = phaseOf(id);
+    assert.ok(p >= 0 && p < 1);
+    assert.equal(phaseOf(id), p); // the same every time, whatever else is open
+  }
+  assert.equal(new Set(ids.map(phaseOf)).size, ids.length);
+});
+
+test('planet size grows with the ETA, within limits; no ETA keeps the usual size', async () => {
+  const { bodyRadius, BODY } = await import('../client/src/orbit.js');
+  assert.equal(bodyRadius(null), BODY.normal);
+  assert.equal(bodyRadius(undefined), BODY.normal);
+  const sizes = [0, 1, 10, 60, 600, 1440, 10_080].map(bodyRadius);
+  for (let i = 1; i < sizes.length; i++) assert.ok(sizes[i] >= sizes[i - 1]);
+  assert.equal(sizes[0], BODY.min);
+  assert.ok(sizes[sizes.length - 1] <= BODY.max);
+  assert.ok(bodyRadius(600) > bodyRadius(5));
+});
+
+test('speed: one turn in 180 s by default, kept between 30 s and 15 min, broken values fall back', async () => {
+  const { normalizeSpeed, SPEED_DEFAULTS } = await import('../client/src/orbit.js');
+  assert.deepEqual(normalizeSpeed(''), SPEED_DEFAULTS);
+  assert.deepEqual(normalizeSpeed('{bad'), SPEED_DEFAULTS);
+  assert.deepEqual(normalizeSpeed({ turnSeconds: null }), SPEED_DEFAULTS);
+  assert.deepEqual(normalizeSpeed('{"turnSeconds":60}'), { turnSeconds: 60 });
+  assert.deepEqual(normalizeSpeed({ turnSeconds: 5 }), { turnSeconds: 30 });
+  assert.deepEqual(normalizeSpeed({ turnSeconds: 5000 }), { turnSeconds: 900 });
+  assert.equal(SPEED_DEFAULTS.turnSeconds, 180);
+});
+
+test('fees covered: break-even rings sit just above the buy ring, shared when fees match; stop ring is smaller', async () => {
+  const { feeRings, RINGS, radiusFor } = await import('../client/src/orbit.js');
+  assert.ok(RINGS.stop < 85 && RINGS.min < RINGS.stop && RINGS.core < RINGS.min);
+  const a = { symbol: 'a', entry: 100, stop: 90, takeProfit: 120, breakEven: 100.2 };
+  const b = { symbol: 'b', entry: 50, stop: 45, takeProfit: 60, breakEven: 50.1 };
+  const c = { symbol: 'c', entry: 10, stop: 9, takeProfit: 12, breakEven: 10.5 };
+  const rings = feeRings([a, b, c, { symbol: 'live', entry: 5 }]);
+  assert.equal(rings.length, 2);
+  assert.deepEqual(rings[0].symbols, ['a', 'b']);
+  assert.ok(rings[0].r > RINGS.buy && rings[0].r < RINGS.target);
+  assert.equal(rings[1].r, radiusFor(c, 10.5));
+});
+
+test('paper break-even: the price where selling covers both fees and slippage', async () => {
+  const { default: PaperExecutor } = await import('../src/executor/paper.js');
+  const ex = new PaperExecutor(10_000, { feePct: 0.001, slippagePct: 0 });
+  ex.open('x', 100, { qty: 10 });
+  const be = ex.breakEven('x');
+  // gross gain = fees: 10 * (P - 100) = 10 * 100 * 0.001 + 10 * P * 0.001  ->  P = 100.1 / 0.999
+  assert.ok(Math.abs(be - 100.1 / 0.999) < 1e-6);
+  const before = ex.cash;
+  const t = ex.close('x', be, 'signal', { exact: true });
+  assert.ok(Math.abs(t.pnl) < 1e-6);
+  assert.ok(ex.cash > before);
+  assert.equal(ex.breakEven('x'), null);
+});

@@ -29,6 +29,8 @@ import { todayStrip } from './calendar/today.js';
 import { priceIn, signedIn, signedUsd, usd, registerCurrency } from './utils/money.js';
 import { getVenue } from './brokers/index.js';
 import { fxForAsset, setFxRate, accountCurrency } from './brokers/fx.js';
+import { runBeforeEntry } from './core/plugins/hooks.js';
+import { traderHandle } from './core/traderHandle.js';
 
 const MAX_HISTORY = 200;
 const GROUP_NAME = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex' };
@@ -75,6 +77,7 @@ export class Trader {
     history = null, // long account-value history (data/state.history.json next to the state file)
     news = null, // headlines and the news filter (data/state.news.json; off unless NEWS_ENABLED)
     events = null, // economic and earnings calendars for the calendar rules (data/events/*.csv|ics, Finnhub)
+    plugins = null, // what the loaded plugins registered (src/core/plugins/registry.js); null = no plugins
   } = {}) {
     this.demo = demo;
     this.persist = persist;
@@ -137,6 +140,18 @@ export class Trader {
     else this.history.importPoints(this.equityHistory);
     for (const t of this.getTrades()) this.seenTrades.add(t);
     for (const asset of this.assets) this.#initState(asset);
+
+    // plugins that act on the trader get a narrow handle; what they return is called on shutdown
+    this.plugins = plugins;
+    this.pluginStops = [];
+    for (const h of plugins?.onTrader || []) {
+      try {
+        const stop = h.fn(traderHandle(this));
+        if (typeof stop === 'function') this.pluginStops.push(stop);
+      } catch (err) {
+        logger.error(`[PLUGINS] ${h.plugin} could not start: ${err.message}`);
+      }
+    }
   }
 
   // ---------- saving / restoring ----------
@@ -225,6 +240,7 @@ export class Trader {
 
   /** Process exit: save with the current running flag so the next start resumes trading, then stop. */
   shutdown() {
+    for (const stop of this.pluginStops) { try { stop(); } catch { /* already stopped */ } }
     this.daily.stop();
     this.telegramCommands.stop();
     this.news.stop();
@@ -602,6 +618,16 @@ export class Trader {
         return;
       }
       st.calendarBlocked = null;
+      const plug = this.#pluginCheck(id, price);
+      if (!plug.allow) {
+        const why = plug.reasons.join('; ') || 'blocked by a plugin';
+        if (st.pluginBlocked !== why) { // log once per reason while the signal lasts
+          st.pluginBlocked = why;
+          logger.warn(`[PLUGINS] BUY ${id} blocked: ${why}`);
+        }
+        return;
+      }
+      st.pluginBlocked = null;
       if (st.reentryBlocked) {
         logger.info(`[RE-ENTRY] BUY ${id} skipped: just exited, waiting for a new buy signal`);
         return;
@@ -733,6 +759,15 @@ export class Trader {
         this.#recordCalendar(id, price, describeCheck(cal), 'reduced');
       }
     }
+    // plugins can make a paper entry smaller too, never bigger
+    const plug = this.#pluginCheck(id, price);
+    if (plug.allow && plug.scale < 1 && qty > 0) {
+      const { extras } = this.#paperExtras(st.asset, params);
+      qty *= plug.scale;
+      if (extras.wholeShares) qty = Math.floor(qty + 1e-9);
+      if (qty <= 0) limitedBy = `a plugin (${plug.reasons.join('; ') || 'smaller size'}) leaves less than one share`;
+      else logger.info(`[PLUGINS] BUY ${id} size x${plug.scale}${plug.reasons.length ? `: ${plug.reasons.join('; ')}` : ''}`);
+    }
     if (qty <= 0) {
       logger.warn(`[RISK] BUY ${id}: computed size is 0 (${limitedBy})`);
       return null;
@@ -750,6 +785,13 @@ export class Trader {
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
     });
+  }
+
+  /** The plugins' beforeEntry checks for a buy of `id` now: { allow, scale, reasons, notes }. */
+  #pluginCheck(id, price) {
+    const st = this.state[id];
+    const ctx = { id, asset: st.asset, price, time: Date.now(), realMoney: this.live.isLive(id), backtest: false };
+    return runBeforeEntry(this.plugins?.beforeEntry || [], ctx, { onError: (plugin, err) => logger.error(`[PLUGINS] ${plugin} entry check failed: ${err.message}`) });
   }
 
   /**
@@ -861,6 +903,8 @@ export class Trader {
       if (newsBlock) throw new Error(`Blocked by the news filter: ${newsBlock}`);
       const cal = this.calendarCheck(p.symbol);
       if (cal && !cal.allow) throw new Error(`Blocked by a calendar rule: ${describeCheck(cal).replace(/^blocked: /, '')}`);
+      const plug = this.#pluginCheck(p.symbol, price);
+      if (!plug.allow) throw new Error(`Blocked: ${plug.reasons.join('; ') || 'by a plugin'}`);
     } else if (!pos) {
       throw new Error('No open position to sell');
     }
@@ -1046,6 +1090,17 @@ export class Trader {
     if (st && this.live.getPosition(id)) return this.live.sell(id, st.lastPrice, 'manual'); // a promise
     if (!st || !this.executor.getPosition(id)) throw new Error('No open position for this asset');
     const trade = this.executor.close(id, st.lastPrice, 'manual', { time: st.lastCandleTime ?? Date.now() });
+    this.#emit();
+    return trade;
+  }
+
+  /** Close a paper position for a plugin (e.g. before the market closes). Real-money positions are never touched. */
+  closePaper(id, reason) {
+    if (!/^[a-z][a-z-]{1,30}$/.test(String(reason))) throw new Error('closePaper: the reason must be a short lowercase word, e.g. market-close');
+    const st = this.state[id];
+    if (!st || !this.executor.getPosition(id)) return null;
+    const trade = this.executor.close(id, st.lastPrice, reason, { time: st.lastCandleTime ?? Date.now() });
+    this.save();
     this.#emit();
     return trade;
   }
@@ -1349,7 +1404,8 @@ export class Trader {
       riskLimits: settings.riskLimits,
       risk: this.risk.getState(),
       pending: [...this.pending.values()],
-      positions: [...Object.values(this.executor.positions), ...Object.values(this.live.positions)],
+      // paper positions also carry the price where the gain covers the fees (Orbit view)
+      positions: [...Object.values(this.executor.positions).map(p => ({ ...p, breakEven: this.executor.breakEven(p.symbol) })), ...Object.values(this.live.positions)],
       live: { ...this.live.status(), open: this.live.openCount(), trades: this.live.trades.length, blocked: this.live.blockedReason(st.asset), on: this.live.isLive(primary) },
       symbols: this.symbols.map(id => {
         const s = this.state[id];

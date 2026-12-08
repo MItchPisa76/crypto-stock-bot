@@ -1,0 +1,223 @@
+{
+  "behavior": "signals",
+  "leverage": 1,
+  "riskOverrides": {},
+  "refreshSeconds": 5,
+  "refreshOptions": [
+    1,
+    2,
+    5,
+    15,
+    30,
+    60
+  ],
+  "timeframeOptions": {
+    "crypto": [
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h",
+      "4h",
+      "1d"
+    ],
+    "stock": [
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h",
+      "1d"
+    ],
+    "forex": [
+      "1m",
+      "5m",
+      "15m",
+      "30m",
+      "1h",
+      "4h",
+      "1d"
+    ]
+  },
+  "timeframes": {},
+  "strategies": {},
+  "strategyNames": [
+    "crossover",
+    "breakout",
+    "dip"
+  ],
+  "email": {
+    "on": true,
+    "events": [
+      "signal",
+      "approval",
+      "trade"
+    ],
+    "daily": true
+  },
+  "telegram": {
+    "on": true,
+    "events": [
+      "signal",
+      "approval",
+      "trade"
+    ],
+    "chatId": null,
+    "daily": true,
+    "moves": {
+      "on": true,
+      "mode": "gainLoss",
+      "lossPct": 0.001,
+      "gainPct": 0.001
+    }
+  },
+  "moveModes": [
+    "gainLoss",
+    "recover",
+    "account"
+  ],
+  "daily": {
+    "time": "23:55"
+  },
+  "news": {
+    "filter": false,
+    "minScore": -0.3,
+    "highRiskHours": 24,
+    "scorer": "auto"
+  },
+  "newsLimits": {
+    "minScore": [
+      -1,
+      1
+    ],
+    "highRiskHours": [
+      0,
+      168
+    ]
+  },
+  "calendar": {
+    "global": {
+      "weekdays": {
+        "mode": "off",
+        "scale": 0.5,
+        "days": [
+          6,
+          0
+        ],
+        "zone": "local"
+      },
+      "hours": {
+        "mode": "off",
+        "scale": 0.5,
+        "from": "22:00",
+        "to": "07:00",
+        "act": "inside",
+        "zone": "local"
+      },
+      "firstMinutes": {
+        "mode": "off",
+        "scale": 0.5,
+        "minutes": 120
+      },
+      "turnOfMonth": {
+        "mode": "off",
+        "scale": 0.5,
+        "before": 1,
+        "after": 3,
+        "act": "outside"
+      },
+      "preHoliday": {
+        "mode": "off",
+        "scale": 0.5,
+        "days": 1
+      },
+      "halfDays": {
+        "mode": "off",
+        "scale": 0.5
+      },
+      "macro": {
+        "mode": "off",
+        "scale": 0.5,
+        "before": 60,
+        "after": 60,
+        "types": [
+          "FOMC",
+          "ECB",
+          "CPI",
+          "NFP"
+        ]
+      },
+      "earnings": {
+        "mode": "off",
+        "scale": 0.5,
+        "daysBefore": 2
+      },
+      "afterEvent": {
+        "breakoutOnly": false,
+        "hours": 24
+      }
+    },
+    "assets": {}
+  },
+  "emailEvents": [
+    "signal",
+    "approval",
+    "trade"
+  ],
+  "leverageCeiling": 5,
+  "behaviors": [
+    "auto",
+    "approve",
+    "signals"
+  ],
+  "riskLimits": {
+    "stopLossPct": [
+      0.002,
+      0.5
+    ],
+    "takeProfitPct": [
+      0,
+      2
+    ],
+    "trailingStopPct": [
+      0,
+      0.5
+    ],
+    "takeProfitRunPct": [
+      0,
+      0.2
+    ],
+    "riskPerTradePct": [
+      0.0005,
+      0.05
+    ],
+    "maxPositionPct": [
+      0.01,
+      1
+    ],
+    "maxOpenPositions": [
+      1,
+      50
+    ],
+    "maxDailyLossPct": [
+      0,
+      0.5
+    ],
+    "maxDrawdownPct": [
+      0,
+      0.9
+    ],
+    "maxGroupExposurePct": [
+      0.05,
+      1
+    ],
+    "stopAtrMult": [
+      0,
+      10
+    ]
+  },
+  "marketClose": {
+    "on": true,
+    "minutes": 10
+  }
+}
