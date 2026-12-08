@@ -342,7 +342,7 @@ Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / C
 - `npm run build` → Build the React dashboard for production
 
 ## Plugins
-Extra features are being moved into plugins (`src/plugins/<name>/`) that you can switch off: in `plugins.json` in the bot folder (`{ "news": false }`, not in git) or with `PLUGINS_DISABLED=news,ibkr` in `.env`. A missing or broken plugin is skipped with one line in the log; the bot still starts. The **Plugins** tab lists every plugin with what it adds, a one-line recap of its settings, a **Settings** button that opens them in a dialog (they apply at once), and an on/off switch (saved in `plugins.json`; restart the bot to apply; a choice in `.env` wins and is shown there). `GET /api/plugins` lists what is loaded. How to write one: [docs/plugins.md](docs/plugins.md).
+Extra features are being moved into plugins (`src/plugins/<name>/`) that you can switch off: in `plugins.json` in the bot folder (`{ "news": false }`, not in git) or with `PLUGINS_DISABLED=news,ibkr` in `.env`. A missing or broken plugin is skipped with one line in the log; the bot still starts. The **Plugins** tab lists every plugin, grouped in sections (Strategies, Connections, Alerts and messages, Display, Trading), with what it adds, a one-line recap of its settings, a **Settings** button that opens them in a dialog (they apply at once), and an on/off switch (saved in `plugins.json`; restart the bot to apply; a choice in `.env` wins and is shown there). `GET /api/plugins` lists what is loaded. How to write one: [docs/plugins.md](docs/plugins.md).
 
 ## Structure
 ```

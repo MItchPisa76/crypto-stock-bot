@@ -19,7 +19,7 @@ strongest:
    ```json
    { "news": false, "my-plugin": true }
    ```
-   The dashboard's **Plugins** tab writes this file for you: one switch per plugin. Each row also has a recap of the plugin's settings and a **Settings** button with its form in a dialog: add the form to `client/src/components/plugins/PluginSettings.jsx` and the recap to `plugins/recaps.js`.
+   The dashboard's **Plugins** tab writes this file for you: one switch per plugin, grouped in sections by the plugin's `group` (Strategies, Connections, Alerts and messages, Display, Trading, Other). Each row also has a recap of the plugin's settings and a **Settings** button with its form in a dialog: add the form to `client/src/components/plugins/PluginSettings.jsx` and the recap to `plugins/recaps.js`.
 3. `.env`: `PLUGINS_DISABLED=news,ibkr` and `PLUGINS_ENABLED=my-plugin`
 
 Restart the bot after a change. A plugin that is off is not even imported. These never stop the bot,
@@ -32,7 +32,7 @@ each gives one line in the log instead:
 
 `GET /api/plugins` lists what is loaded, what each plugin adds and its dashboard tabs, and what is off with
 the reason. Its `available` list has every plugin found, for the Plugins tab: `{ name, version, description,
-needs, enabledByDefault, loaded, saved, env, next, nextReason }` (`loaded` = running now, `saved` = the
+needs, enabledByDefault, group, loaded, saved, env, next, nextReason }` (`loaded` = running now, `saved` = the
 `plugins.json` choice or null, `env` = `'enabled'`/`'disabled'` when `.env` decides, `next` = on after the
 next start). `POST /api/plugins/:name { "enabled": true|false }` (dashboard token) saves the choice in
 `plugins.json` (`src/core/plugins/choices.js`, tests in `test/plugins_choices.test.js`); it applies at the next start, and `.env` still wins.
@@ -41,7 +41,7 @@ next start). `POST /api/plugins/:name { "enabled": true|false }` (dashboard toke
 
 ```
 src/plugins/hello/
-  plugin.json        name, version, description, needs, settings, enabledByDefault
+  plugin.json        name, version, description, group, needs, settings, enabledByDefault
   index.js           export default function register(api) { ... }
   ...                its own code
   test/*.test.js     its own tests (npm test runs them; no network, no real keys)
@@ -54,6 +54,7 @@ src/plugins/hello/
   "name": "hello",
   "version": "1.0.0",
   "description": "Says hello on /api/hello",
+  "group": "other",
   "needs": [],
   "settings": { "greeting": "the text /api/hello answers" },
   "enabledByDefault": true
@@ -61,6 +62,7 @@ src/plugins/hello/
 ```
 
 - `name` must equal the folder name (lowercase letters, digits and `-`).
+- `group` is the section of the Plugins tab: `strategies`, `connections`, `alerts`, `display`, `trading` or `other` (`GROUPS` in `src/core/plugins/loader.js`; missing or unknown = `other`).
 - `needs` lists other plugins that must be on; they load first.
 - `settings` describes the plugin's settings in words, for people (the values come from `api.setting`).
 

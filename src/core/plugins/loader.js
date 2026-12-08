@@ -20,9 +20,11 @@ export const PLUGINS_DIR = path.join(ROOT, 'src', 'plugins');
 export const CHOICES_FILE = path.join(ROOT, 'plugins.json');
 
 const NAME = /^[a-z][a-z0-9-]{0,39}$/;
+/** The sections of the Plugins tab, in this order. A plugin.json without a known "group" goes under "other". */
+export const GROUPS = ['strategies', 'connections', 'alerts', 'display', 'trading', 'other'];
 const list = (text) => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
 
-/** Every plugin folder with a readable plugin.json: [{ name, version, description, needs, settings, enabledByDefault, dir }]. */
+/** Every plugin folder with a readable plugin.json: [{ name, version, description, needs, settings, enabledByDefault, group, dir }]. */
 export function discoverPlugins(dir = PLUGINS_DIR, { warn = () => {} } = {}) {
   if (!fs.existsSync(dir)) return [];
   const out = [];
@@ -39,6 +41,7 @@ export function discoverPlugins(dir = PLUGINS_DIR, { warn = () => {} } = {}) {
       needs: Array.isArray(m.needs) ? m.needs.map(String) : [],
       settings: m.settings && typeof m.settings === 'object' ? m.settings : {},
       enabledByDefault: m.enabledByDefault !== false,
+      group: GROUPS.includes(m.group) ? m.group : 'other',
       dir: path.join(dir, entry.name),
     });
   }

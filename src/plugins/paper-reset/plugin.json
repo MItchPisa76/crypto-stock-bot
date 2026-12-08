@@ -2,6 +2,7 @@
   "name": "paper-reset",
   "version": "1.0.0",
   "description": "Reset the paper statistics, or start a fresh paper account, from its dialog on the Plugins tab or Telegram (/reset_stats, /fresh_account). Paper only: real money is never touched.",
+  "group": "trading",
   "needs": [],
   "settings": {},
   "enabledByDefault": true

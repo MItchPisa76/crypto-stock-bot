@@ -19,7 +19,7 @@ test('plugins tab list: every plugin found, loaded now, saved choice, .env choic
   assert.deepEqual(list.map(p => p.name), ['broken', 'hello', 'lonely', 'sleepy'], 'badjson is not listed');
   assert.deepEqual(row(list, 'hello'), {
     name: 'hello', version: row(list, 'hello').version, description: row(list, 'hello').description, needs: [],
-    enabledByDefault: true, loaded: true, saved: null, env: null, next: true, nextReason: null,
+    enabledByDefault: true, group: 'other', loaded: true, saved: null, env: null, next: true, nextReason: null,
   });
   assert.equal(row(list, 'sleepy').next, false);
   assert.equal(row(list, 'sleepy').nextReason, 'disabled');
@@ -75,4 +75,11 @@ test('GET /api/plugins keeps its fields: plugins and off', async () => {
   const view = pluginsView(loaded);
   assert.deepEqual(Object.keys(view).sort(), ['off', 'plugins']);
   assert.deepEqual(Object.keys(view.plugins[0]).sort(), ['adds', 'description', 'name', 'tabs', 'version']);
+});
+
+test('groups: from plugin.json, an unknown or missing group is "other"; every bundled plugin has a known group', async () => {
+  const { discoverPlugins, GROUPS } = await import('../src/core/plugins/loader.js');
+  assert.deepEqual(GROUPS, ['strategies', 'connections', 'alerts', 'display', 'trading', 'other']);
+  for (const p of discoverPlugins(DIR)) assert.equal(p.group, 'other', `${p.name}: fixture without a group`);
+  for (const p of discoverPlugins()) assert.notEqual(p.group, 'other', `${p.name} needs a "group" in its plugin.json`);
 });
