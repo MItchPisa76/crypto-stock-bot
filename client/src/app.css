@@ -489,3 +489,16 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 /* Plugins tab: one-line recap of a plugin's settings */
 .conn__recap { font-size: 13px; margin-top: 6px; }
 .conn__side .btn { margin-top: 4px; }
+
+/* Strategies tab */
+.strats { display: grid; gap: 18px; }
+.strats__asset, .strats__card { padding: 14px; border: 1px solid var(--rule); border-radius: 10px; }
+.strats__card .chip { margin-right: 6px; }
+.strats__sub { margin: 6px 0 0; font-size: 15px; }
+.stratopts { display: grid; gap: 12px; }
+.stratopts__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; }
+.stratopts .field { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); align-content: start; }
+.stratopts .field input[type='number'], .stratopts .field select { padding: 6px 8px; border-radius: 8px; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); font: inherit; }
+.stratopts .field small { font-size: 12px; }
+.stratopts__was { color: var(--warn); }
+.stratopts__actions { display: flex; gap: 8px; flex-wrap: wrap; }
