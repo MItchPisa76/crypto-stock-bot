@@ -161,6 +161,7 @@ At the end of each day (default 23:55) the bot sends one summary by email and/or
 - The day and the time follow `DAILY_SUMMARY_TZ` (default: `TIMEZONE`, then `TZ`, else the computer's time zone), e.g. `DAILY_SUMMARY_TZ=Europe/Rome`. `DAILY_SUMMARY_TIME=23:55` sets the default time, `DAILY_SUMMARY=false` starts with it off.
 - It is sent once per day: the day is saved with the state, so a restart does not send it again. If the bot (or computer) was off at that time, it is sent when it starts later the same day; a missed day is not sent the next morning.
 - It runs while the dashboard server or terminal bot runs, even with trading stopped. It does not count toward the hourly message limits.
+- It is the `daily-summary` plugin: `PLUGINS_DISABLED=daily-summary` removes it (and its Settings section).
 
 ### News filter (optional, off by default)
 The bot can read headlines for each asset, score them (with built-in keyword rules, or optionally with Claude), and block **buys** (never sells) when the news is bad. No Anthropic key is needed.

@@ -129,7 +129,9 @@ current().greeting; // 'hi'
 
 ### onTrader(fn)
 Called once the trader is built, with a narrow handle (`src/core/traderHandle.js`): `running()`,
-`paperPositions()` and `closePaper(id, reason)`. It never gives access to real-money positions, the live
+`demo()`, `paperPositions()`, `closePaper(id, reason)`, and read-only copies for reports: `paperAccount()`,
+`equityPoints(from, to)`, `realMoneySummary()` (no orders, keys or limits), `haltState()`, `alertChannels()`
+(send a message, no tokens) and `saveSoon()`. It never gives access to real-money positions, the live
 desk, the risk limits or the secrets. `fn` may return a function the core calls on shutdown.
 ```js
 api.onTrader((trader) => {
@@ -152,6 +154,13 @@ approvals, alerts-only signals and the daily summary go to it.
 
 ### connection(fn)
 Lines for the Connections view: `fn()` returns `[{ id, label, ok, detail }]`.
+
+### status(key, fn)
+A field of `GET /api/status` (and the live updates): `fn()` returns a JSON value. A failing one is left out.
+
+### saved(key, { get, set })
+A small value kept in `data/state.json` under its own top-level key; `set(value)` is called at start when the
+file has one. Core fields always win over a plugin value with the same key.
 
 ### command(name, { description, run })
 A command line command.
@@ -179,6 +188,7 @@ own tests).
 | Plugin | On by default | What it adds |
 |---|---|---|
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; Settings tab section |
+| daily-summary | yes | end-of-day summary by email and Telegram, the Daily summary section in Settings, `/api/daily-summary` |
 | notify-email | yes | email alerts (SMTP), the Email alerts section in Settings, `POST /api/email/test` |
 
 ## Which calls the core uses already
@@ -189,4 +199,5 @@ own tests).
 | addVenue, addStrategy | now (they add to the existing venue and strategy lists) |
 | beforeEntry, setting, onTrader | now (first used by `market-close`) |
 | notifier, setting `restore` | now (first used by `notify-email`) |
+| status, saved | now (first used by `daily-summary`) |
 | afterExit, on/emit, configCard, tab/panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

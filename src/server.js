@@ -16,7 +16,6 @@ import { STRATEGY_NAMES } from './strategy/index.js';
 import { cachePath, loadCandles, saveCandles, downloadHistory, cleanCandles } from './backtest/data.js';
 import { DemoMarket } from './feeds/demoFeed.js';
 import { timeframeToMs } from './utils/time.js';
-import { buildDailySummary } from './notify/daily.js';
 import { initSecrets, getStore, unlockSecrets } from './secrets/index.js';
 import { secretsRouter, requireToken } from './secrets/routes.js';
 import { makeTesters } from './secrets/testers.js';
@@ -387,21 +386,6 @@ app.post('/api/news/refresh', requireToken, async (req, res) => {
     broadcastStatus();
     res.json({ success: true, ...r, news: trader.newsStatus() });
   } catch (err) {
-    res.status(400).json({ success: false, message: err.message });
-  }
-});
-
-app.get('/api/daily-summary', (req, res) => {
-  const { title, lines } = buildDailySummary(trader, { tz: trader.daily.tz });
-  res.json({ title, text: lines.join('\n'), ...trader.daily.status() });
-});
-app.post('/api/daily-summary/send', requireToken, async (req, res) => {
-  try {
-    const sent = await trader.daily.send();
-    broadcastStatus();
-    res.json({ success: true, sent });
-  } catch (err) {
-    broadcastStatus();
     res.status(400).json({ success: false, message: err.message });
   }
 });

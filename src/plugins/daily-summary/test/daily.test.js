@@ -7,12 +7,13 @@ import path from 'node:path';
 process.env.DEMO = 'true';
 process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-daily-${process.pid}.json`);
 
-const { startOfDay, dayKey, zonedParts, buildDailySummary, DailySummary } = await import('../src/notify/daily.js');
-const { updateSettings, getSettings, snapshotSettings, restoreSettings } = await import('../src/settings.js');
-const { default: Trader } = await import('../src/trader.js');
-const { parseAssets } = await import('../src/assets.js');
-// email settings and the email channel come from the notify-email plugin: load the plugins as the server does
-const { startPlugins } = await import('../src/core/plugins/boot.js');
+const { startOfDay, dayKey, zonedParts, buildDailySummary, DailySummary } = await import('../daily.js');
+const { updateSettings, getSettings, snapshotSettings, restoreSettings } = await import('../../../settings.js');
+const { default: Trader } = await import('../../../trader.js');
+const { parseAssets } = await import('../../../assets.js');
+const { traderHandle } = await import('../../../core/traderHandle.js');
+// the daily settings, the email settings and the email channel come from plugins: load them as the server does
+const { startPlugins } = await import('../../../core/plugins/boot.js');
 const { registry: plugins } = await startPlugins();
 
 const HOUR = 3_600_000;
@@ -65,7 +66,7 @@ function dayTrader() {
 
 test('summary text: day change from the last value before midnight, today\'s trades only, open positions', () => {
   const { t, now } = dayTrader();
-  const { day, title, lines } = buildDailySummary(t, { now, tz: 'Europe/Rome' });
+  const { day, title, lines } = buildDailySummary(traderHandle(t), { now, tz: 'Europe/Rome' });
   const text = lines.join('\n');
   assert.equal(day, '2026-12-06');
   assert.ok(title.startsWith('[Bot demo] Daily summary Dec 6: '), title);
@@ -95,7 +96,7 @@ test('schedule: sends once at the set time, to channels with the daily summary o
   const email = fakeChannel('email');
   const telegram = fakeChannel('telegram');
   let now = Date.UTC(2026, 11, 6, 22, 50); // 23:50 in Rome
-  const d = new DailySummary({ trader: t, channels: [email, telegram], tz: 'Europe/Rome', now: () => now });
+  const d = new DailySummary({ trader: traderHandle(t), channels: [email, telegram], tz: 'Europe/Rome', now: () => now });
   assert.equal(await d.tick(), null, 'too early');
   now = Date.UTC(2026, 11, 6, 22, 55); // 23:55
   assert.deepEqual(await d.tick(), ['email']);
@@ -111,7 +112,7 @@ test('schedule: sends once at the set time, to channels with the daily summary o
   updateSettings({ telegram: { daily: true } });
   assert.deepEqual(await d.tick(), ['email', 'telegram']);
 
-  const broken = new DailySummary({ trader: t, channels: [fakeChannel('email', { fail: 'smtp down' })], tz: 'Europe/Rome', now: () => now });
+  const broken = new DailySummary({ trader: traderHandle(t), channels: [fakeChannel('email', { fail: 'smtp down' })], tz: 'Europe/Rome', now: () => now });
   await assert.rejects(() => broken.send(), /smtp down/);
   assert.match(broken.status().lastError.message, /smtp down/);
   updateSettings({ email: { daily: false }, telegram: { daily: false } });
@@ -121,10 +122,15 @@ test('schedule: sends once at the set time, to channels with the daily summary o
 
 test('the last sent day is saved with the state, so a restart does not send it again', () => {
   const stateFile = path.join(os.tmpdir(), `state-daily-${process.pid}.json`);
+  // the plugin keeps the day through api.saved, under the same key of data/state.json as before
+  const day = plugins.saved.find(v => v.key === 'dailySummaryDay');
   const a = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, persist: true, stateFile, plugins });
-  a.daily.lastDay = '2026-12-06';
+  day.set('2026-12-06');
   a.save();
+  assert.equal(JSON.parse(fs.readFileSync(stateFile, 'utf8')).dailySummaryDay, '2026-12-06');
+  day.set(null); // forget it, so only the restart can bring it back
   const b = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, persist: true, stateFile, plugins });
-  assert.equal(b.daily.lastDay, '2026-12-06');
+  assert.equal(day.get(), '2026-12-06');
+  assert.equal(b.getStatus().daily.lastDay, '2026-12-06');
   for (const f of [stateFile, stateFile.replace('.json', '.history.json')]) fs.rmSync(f, { force: true });
 });

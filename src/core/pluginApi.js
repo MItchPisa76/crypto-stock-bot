@@ -78,6 +78,23 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
      */
     onTrader(f) { registry.onTrader.push({ plugin: name, fn: fn(f, 'onTrader') }); adds('trader hook'); },
 
+    /** A field of the dashboard status (GET /api/status and the live updates): fn() -> a JSON value. */
+    status(key, f) {
+      if (!/^[a-z][a-zA-Z0-9]{0,39}$/.test(key)) fail(`bad status key "${key}"`);
+      registry.status.push({ plugin: name, key, fn: fn(f, 'status') });
+      adds(`status ${key}`);
+    },
+
+    /**
+     * A small value kept in data/state.json across restarts, under its own top-level key.
+     * get() -> the value to save; set(value) is called at start with the saved value (only when there is one).
+     */
+    saved(key, { get, set }) {
+      if (!/^[a-z][a-zA-Z0-9]{0,39}$/.test(key)) fail(`bad saved key "${key}"`);
+      registry.saved.push({ plugin: name, key, get: fn(get, 'saved get'), set: fn(set, 'saved set') });
+      adds(`saved ${key}`);
+    },
+
     /** A command line command: npm run plugin -- <name> [args]. run(args) may be async. */
     command(cmd, { description = '', run }) {
       if (!ID.test(cmd)) fail(`bad command name "${cmd}"`);

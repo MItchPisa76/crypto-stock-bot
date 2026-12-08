@@ -20,7 +20,6 @@ import { timeframeToMs } from './utils/time.js';
 import { recentTrend } from './utils/trend.js';
 import { summarizeConnections } from './connections.js';
 import { EquityHistory } from './equityHistory.js';
-import { DailySummary } from './notify/daily.js';
 import { NewsDesk } from './news/index.js';
 import { EventsDesk } from './events/desk.js';
 import { checkEntry, anyRuleOn, describeCheck } from './calendar/rules.js';
@@ -106,8 +105,6 @@ export class Trader {
     this.moveAlerts = new MoveAlerts({ trader: this, telegram: this.telegram });
     // commands from the connected Telegram chat (/list, /stop, /mode...); polled while the process runs
     this.telegramCommands = new TelegramCommands({ notifier: this.telegram, trader: this, enabled: config.telegram.commands && !!this.telegram.opts.token });
-    // end-of-day summary; the server / terminal bot start its clock with startDailySummary()
-    this.daily = new DailySummary({ trader: this, channels: [this.notifier, this.telegram].filter(Boolean), tz: config.daily.tz });
     this.news = news || new NewsDesk({
       opts: { ...config.news, alpacaKey: config.stocks.apiKey, alpacaSecret: config.stocks.secret },
       limits: () => getSettings().news,
@@ -135,6 +132,7 @@ export class Trader {
     this.restored = null; // { savedAt, wasRunning, positions, trades } after a restart
     this.resumeFrom = {}; // asset id -> last candle handled before the restart
 
+    this.plugins = plugins; // set before #restore: plugins may keep values in the state file (api.saved)
     if (persist) this.#restore(assets);
     if (this.restored?.newAccount) { this.history.backup(); this.history.reset(); } // fresh paper account: fresh chart
     else this.history.importPoints(this.equityHistory);
@@ -142,7 +140,6 @@ export class Trader {
     for (const asset of this.assets) this.#initState(asset);
 
     // plugins that act on the trader get a narrow handle; what they return is called on shutdown
-    this.plugins = plugins;
     this.pluginStops = [];
     for (const h of plugins?.onTrader || []) {
       try {
@@ -188,7 +185,7 @@ export class Trader {
       restoreSettings(s.settings);
       if (Array.isArray(s.equityHistory)) this.equityHistory = s.equityHistory.slice(-MAX_HISTORY);
       this.resumeFrom = s.lastTs || {};
-      if (s.dailySummaryDay) this.daily.lastDay = s.dailySummaryDay;
+      this.#restorePluginValues(s);
       // an open position keeps its asset in the list, even if the list changed meanwhile
       for (const id of Object.keys(this.executor.positions)) {
         if (assets.some(a => a.id === id)) continue;
@@ -216,6 +213,7 @@ export class Trader {
     this.saveTimer = null;
     try {
       saveState({
+        ...this.#pluginValues(), // first, so a plugin value can never replace a core field
         running,
         executor: this.executor.snapshot(),
         risk: this.risk.snapshot(),
@@ -223,7 +221,6 @@ export class Trader {
         settings: snapshotSettings(),
         equityHistory: this.equityHistory,
         lastTs: Object.fromEntries(Object.entries(this.state).filter(([, st]) => st.lastTs).map(([id, st]) => [id, st.lastTs])),
-        dailySummaryDay: this.daily.lastDay,
       }, this.stateFile);
       this.history.saveIfDue();
     } catch (err) {
@@ -241,7 +238,6 @@ export class Trader {
   /** Process exit: save with the current running flag so the next start resumes trading, then stop. */
   shutdown() {
     for (const stop of this.pluginStops) { try { stop(); } catch { /* already stopped */ } }
-    this.daily.stop();
     this.telegramCommands.stop();
     this.news.stop();
     this.events.stop();
@@ -787,6 +783,37 @@ export class Trader {
     });
   }
 
+  /** The plugins' values kept in the state file (api.saved): { key: value }. */
+  #pluginValues() {
+    const out = {};
+    for (const v of this.plugins?.saved || []) {
+      try { out[v.key] = v.get(); } catch (err) { logger.error(`[PLUGINS] ${v.plugin} could not give ${v.key}: ${err.message}`); }
+    }
+    return out;
+  }
+
+  /** Give each plugin its saved value back (only the keys present in the file, as before the plugins). */
+  #restorePluginValues(s) {
+    for (const v of this.plugins?.saved || []) {
+      if (!s[v.key]) continue;
+      try { v.set(s[v.key]); } catch (err) { logger.error(`[PLUGINS] ${v.plugin} could not restore ${v.key}: ${err.message}`); }
+    }
+  }
+
+  /** The plugins' fields of the dashboard status (api.status); a failing one is left out. */
+  #pluginStatus() {
+    const out = {};
+    for (const f of this.plugins?.status || []) {
+      try { out[f.key] = f.fn(); } catch (err) { logger.error(`[PLUGINS] ${f.plugin} status ${f.key} failed: ${err.message}`); }
+    }
+    return out;
+  }
+
+  /** The alert channels that are loaded (email from its plugin, Telegram): used by the daily summary. */
+  alertChannels() {
+    return [this.notifier, this.telegram].filter(Boolean);
+  }
+
   /** The plugins' beforeEntry checks for a buy of `id` now: { allow, scale, reasons, notes }. */
   #pluginCheck(id, price) {
     const st = this.state[id];
@@ -1239,9 +1266,8 @@ export class Trader {
     return `${line}.`;
   }
 
-  /** Start the end-of-day summary clock (runs while the process runs, even with the bot stopped). */
+  /** Start the clocks that run while the process runs, even with the bot stopped (Telegram commands, news, events). */
   startDailySummary() {
-    this.daily.start();
     this.telegramCommands.start();
     this.news.start(() => this.assets); // headlines refresh while the process runs (only when NEWS_ENABLED)
     this.events.start(() => this.assets); // earnings dates from Finnhub (only with FINNHUB_API_KEY)
@@ -1381,10 +1407,10 @@ export class Trader {
       equityHistory: this.equityHistory.slice(-150),
       historyBounds: this.history.bounds(),
       demo: this.demo,
+      ...this.#pluginStatus(),
       email: this.notifier?.status(),
       telegram: { ...this.telegram.status(), commands: this.telegramCommands.status(), moves: this.moveAlerts.status() },
       connections: this.getConnections(),
-      daily: this.daily.status(),
       news: this.news.summary(this.assets),
       calendar: this.calendarStatus(),
       refreshSeconds: settings.refreshSeconds,

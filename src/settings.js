@@ -56,7 +56,6 @@ const settings = {
   timeframes: {}, // asset id -> candle size chosen in the dashboard
   strategies: {}, // asset id -> strategy name chosen in the dashboard
   telegram: { on: config.telegram.on, events: EMAIL_EVENTS.filter(e => config.telegram.events.includes(e)), chatId: null, daily: config.daily.on, moves: { ...MOVE_DEFAULTS } },
-  daily: { time: config.daily.time }, // end-of-day summary time (HH:MM in DAILY_SUMMARY_TZ)
   news: { filter: config.news.filter, minScore: config.news.minScore, highRiskHours: config.news.highRiskHours, scorer: config.news.scorer },
   calendar: { global: normalizeRules({}), assets: {} }, // calendar and event rules (all off by default)
 };
@@ -100,7 +99,6 @@ export function getSettings() {
     strategyNames: STRATEGY_NAMES,
     telegram: { on: settings.telegram.on, events: [...settings.telegram.events], chatId: settings.telegram.chatId, daily: settings.telegram.daily, moves: { ...settings.telegram.moves } },
     moveModes: MOVE_MODES,
-    daily: { ...settings.daily },
     news: { ...settings.news },
     newsLimits: NEWS_LIMITS,
     calendar: copyCalendar(),
@@ -204,14 +202,6 @@ export function updateSettings(patch = {}) {
       settings.telegram.moves = next;
     }
   }
-  if (patch.daily !== undefined) {
-    const d = patch.daily;
-    if (d === null || typeof d !== 'object') throw new Error('daily must be an object');
-    if (d.time !== undefined) {
-      if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(d.time))) throw new Error('daily.time must be HH:MM (00:00 to 23:59)');
-      settings.daily.time = String(d.time);
-    }
-  }
   if (patch.news !== undefined) {
     const n = patch.news;
     if (n === null || typeof n !== 'object') throw new Error('news must be an object');
@@ -268,7 +258,7 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, telegram: { ...settings.telegram, events: [...settings.telegram.events], moves: { ...settings.telegram.moves } }, daily: { ...settings.daily }, news: { ...settings.news }, calendar: copyCalendar(), ...pluginSnapshot() };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, telegram: { ...settings.telegram, events: [...settings.telegram.events], moves: { ...settings.telegram.moves } }, news: { ...settings.news }, calendar: copyCalendar(), ...pluginSnapshot() };
 }
 
 /** Plugin sections to save: the loaded ones, plus saved ones whose plugin is off now (kept unchanged). */
@@ -294,11 +284,10 @@ export function restoreSettings(s = {}) {
     if (ch === 'telegram' && e.chatId) tryApply({ telegram: { chatId: e.chatId } });
     if (ch === 'telegram' && e.moves) tryApply({ telegram: { moves: e.moves } });
   }
-  if (s.daily?.time) tryApply({ daily: { time: s.daily.time } });
   if (s.calendar?.global) tryApply({ calendar: { global: s.calendar.global } });
   for (const [id, r] of Object.entries(s.calendar?.assets || {})) tryApply({ calendar: { assets: { [id]: r } } });
   // anything else is a plugin's section: applied if its plugin is loaded, otherwise kept for later
-  const core = new Set(['behavior', 'leverage', 'riskOverrides', 'refreshSeconds', 'timeframes', 'strategies', 'telegram', 'daily', 'news', 'calendar']);
+  const core = new Set(['behavior', 'leverage', 'riskOverrides', 'refreshSeconds', 'timeframes', 'strategies', 'telegram', 'news', 'calendar']);
   savedPluginValues = Object.fromEntries(Object.entries(s).filter(([k, v]) => !core.has(k) && v && typeof v === 'object'));
   for (const k of Object.keys(savedPluginValues)) if (pluginSections.has(k)) tryRestoreSection(k, savedPluginValues[k]);
   if (s.news) tryApply({ news: { filter: s.news.filter, minScore: s.news.minScore, highRiskHours: s.news.highRiskHours, ...(s.news.scorer ? { scorer: s.news.scorer } : {}) } });
