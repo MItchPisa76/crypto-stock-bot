@@ -29,6 +29,7 @@
 .btn--gain { background: var(--gain); color: #fff; border-color: var(--gain); }
 .btn--gain:hover { background: var(--gain); opacity: 0.9; }
 .btn--small { padding: 4px 10px; font-size: 13px; }
+.btn--loss { color: var(--loss); border-color: var(--loss); }
 .btn--quiet { border-color: transparent; background: transparent; color: var(--ink-2); }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .iconbtn { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; }

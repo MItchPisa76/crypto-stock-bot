@@ -1,0 +1,46 @@
+import { Fragment } from 'react'
+import { Dialog } from './Controls.jsx'
+import { dateTime, pct, priceIn, signedIn, splitId, tone } from '../format.js'
+
+/** The properties of one open position (from a click in the Orbit view), with Close and Show in chart. */
+export default function PositionDialog({ position: p, now, open, busy, onClose, onClosePosition, onShow }) {
+  if (!p) return <Dialog open={false} onClose={onClose} title="" actions={null} />
+  const { symbol, venue } = splitId(p.symbol)
+  const pnl = now ? (now - p.entry) * p.qty : null
+  const change = now ? ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) : null
+  const price = (v) => (v ? priceIn(v, p.symbol) : 'Off')
+  const rows = [
+    ['Money', p.live ? 'Real money' : 'Paper'],
+    ['Opened', p.openedAt ? dateTime(p.openedAt) : '–'],
+    ['Size', p.qty.toFixed(p.qty < 1 ? 5 : 3)],
+    ['Bought at', priceIn(p.entry, p.symbol)],
+    ['Now', price(now)],
+    ['Profit', <span key="pnl" className={tone(pnl)}>{signedIn(pnl, p.symbol)} ({pct(change, 2, true)})</span>],
+    ['Fees covered at', p.breakEven ? priceIn(p.breakEven, p.symbol) : '–'],
+    ['Stop-loss', price(p.stop)],
+    ['Take-profit', price(p.takeProfit)],
+    ['Trailing stop', p.trailingStopPct ? pct(p.trailingStopPct * 100, 1) : 'Off'],
+    ['Let the profit run', p.takeProfitRunPct ? `sell on a ${pct(p.takeProfitRunPct * 100, 1)} drop${p.runHigh ? `, high so far ${priceIn(p.runHigh, p.symbol)}` : ''}` : 'Off'],
+    ['Highest since the buy', price(p.highest)],
+    ['Lowest since the buy', price(p.lowest)],
+    ['Leverage', `${p.leverage || 1}x${p.liquidation ? `, liquidated near ${priceIn(p.liquidation, p.symbol)}` : ''}`],
+  ]
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={`${symbol} on ${venue}`}
+      actions={
+        <>
+          <button className="btn btn--quiet" onClick={onClose}>Done</button>
+          <button className="btn" onClick={onShow}>Show in chart</button>
+          <button className="btn btn--loss" disabled={busy} onClick={onClosePosition}>Close position</button>
+        </>
+      }
+    >
+      <dl className="params">
+        {rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
+      </dl>
+    </Dialog>
+  )
+}
