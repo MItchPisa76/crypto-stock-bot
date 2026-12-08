@@ -4,7 +4,8 @@
  *
  * Trading (used by LiveDesk)
  *   check()                          keys present, connection ready
- *   buy(symbol, cost, refPrice)      -> { orderId, qty, price, fee }   market buy of at most `cost` (instrument currency)
+ *   buy(symbol, cost, refPrice, { stop }) -> { orderId, qty, price, fee }   market buy of at most `cost` (instrument currency);
+ *                                    `stop` = the planned stop, for brokers that can attach it to the order (others ignore it)
  *   sell(symbol, qty, refPrice)      -> { orderId, qty, price, fee }
  *   placeStop(symbol, qty, stop)     -> { orderId, expires }           protective stop kept at the broker
  *   cancel(symbol, orderId)

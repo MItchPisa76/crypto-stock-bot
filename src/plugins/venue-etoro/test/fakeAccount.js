@@ -32,7 +32,7 @@ export function fakeAccount({ instruments = { AAPL: 1001, BTC: 100000 }, rates =
       const b = c.body;
       if (b.action !== 'open' || b.transaction !== 'buy' || b.leverage !== 1 || b.orderType !== 'mkt') return { status: 400, body: { title: 'unexpected order' } };
       const rate = state.rates[b.instrumentId];
-      const pos = { positionID: state.nextId++, instrumentID: b.instrumentId, isBuy: true, units: b.amount / rate, openRate: rate, amount: b.amount, stopLossRate: 0, openDateTime: '2026-12-08T15:00:00Z' };
+      const pos = { positionID: state.nextId++, instrumentID: b.instrumentId, isBuy: true, units: b.amount / rate, openRate: rate, amount: b.amount, stopLossRate: !state.ignoreStops && b.stopLossRate > 0 ? b.stopLossRate : 0, openDateTime: '2026-12-08T15:00:00Z' };
       state.cash -= b.amount;
       state.pendingOpen.push({ pos, lag: lagPolls });
       return { orderId: `o${pos.positionID}`, referenceId: 'ref' };
@@ -49,6 +49,11 @@ export function fakeAccount({ instruments = { AAPL: 1001, BTC: 100000 }, rates =
       fake.calls.push({ method: 'POST', path: u.pathname });
       state.pendingClose.push({ id: Number(close[1]), lag: lagPolls });
       return { ok: true, status: 200, headers: { get: () => null }, text: async () => JSON.stringify({ orderId: 'c1' }) };
+    }
+    const cancel = /^\/api\/v2\/trading\/execution\/demo\/orders\/([\w-]+)$/.exec(u.pathname);
+    if (cancel && opts.method === 'DELETE') {
+      fake.calls.push({ method: 'DELETE', path: u.pathname });
+      return { ok: true, status: 200, headers: { get: () => null }, text: async () => '' };
     }
     if (edit && opts.method === 'PATCH') {
       const body = JSON.parse(opts.body);

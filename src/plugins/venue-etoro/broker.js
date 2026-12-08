@@ -9,12 +9,13 @@ import { ROUTES } from './routes.js';
  *
  * eToro works with positions, not orders: a buy opens a position, a sell closes it, and the stop-loss
  * is a rate set on the position. So:
- *   buy        opens a position with an amount in dollars (leverage 1, long only) and waits until it shows in the portfolio
+ *   buy        opens a position with an amount in dollars (leverage 1, long only) with the planned stop-loss already on it,
+ *              and waits until it shows in the portfolio; if it does not show in time, it asks eToro to cancel the order
  *   placeStop  sets the position's stop-loss rate and waits until the portfolio shows it; id "sl:<positionId>"
  *   cancel     lets go of the stop without removing it at eToro: the next placeStop replaces the rate and closing
  *              removes it, so the position is never left without a stop between the two
- *   sell       closes the one position the bot opened (same instrument, same units); if that position cannot be
- *              told apart from others, nothing is sold and the error says why
+ *   sell       closes the one position the bot opened (same instrument, same units); after a restart the bot knows its
+ *              own from the stop id the desk saved ("sl:<positionId>"); if it still cannot tell, nothing is sold
  *
  * Real money is refused until the demo checks have passed (demoChecks.js): a Test connection on the demo keys and
  * one full demo trade (buy, stop read back, close), which this file records when it happens.
@@ -105,16 +106,26 @@ export class EtoroBroker {
 
   // ---------------------------------------------------------------- orders
 
-  async buy(market, cost) {
+  async buy(market, cost, refPrice, { stop } = {}) {
     await this.check();
     const { d, list } = await this.#held(market);
     const before = new Set(list.map(p => p.positionId));
     const amount = Math.floor(cost * 100) / 100; // never more than allowed
-    const reply = readOrder(await this.api.post(this.routes.open, { action: 'open', transaction: 'buy', instrumentId: d.instrumentId, orderType: 'mkt', amount, leverage: 1 }));
-    const pos = await this.#until(async () => {
-      const now = (await this.#held(market)).list.filter(p => !before.has(p.positionId));
-      return (reply.positionId && now.find(p => p.positionId === reply.positionId)) || now.sort((a, b) => b.positionId - a.positionId)[0] || null;
-    }, `the ${d.etoroSymbol} buy (order ${reply.orderId || reply.referenceId})`);
+    const order = { action: 'open', transaction: 'buy', instrumentId: d.instrumentId, orderType: 'mkt', amount, leverage: 1 };
+    // the stop rides on the order, so even a position eToro fills late is never without one (placeStop then sets the exact rate)
+    const stopRate = stop > 0 && stop < refPrice ? Number(stop.toPrecision(8)) : null;
+    if (stopRate) Object.assign(order, { stopLossRate: stopRate, stopLossType: 'fixed' });
+    const reply = readOrder(await this.api.post(this.routes.open, order));
+    let pos;
+    try {
+      pos = await this.#until(async () => {
+        const now = (await this.#held(market)).list.filter(p => !before.has(p.positionId));
+        return (reply.positionId && now.find(p => p.positionId === reply.positionId)) || now.sort((a, b) => b.positionId - a.positionId)[0] || null;
+      }, `the ${d.etoroSymbol} buy (order ${reply.orderId || reply.referenceId})`);
+    } catch (err) {
+      const asked = reply.orderId ? await this.api.request('DELETE', this.routes.cancel(encodeURIComponent(reply.orderId))).then(() => true, () => false) : false;
+      throw new Error(`${err.message}. ${asked ? 'The bot asked eToro to cancel the order. ' : ''}If it fills anyway, the position${stopRate ? ` has its stop-loss at ${stopRate}, but` : ''} is not followed by the bot: close it on eToro`);
+    }
     this.mine.add(pos.positionId);
     return { orderId: String(pos.positionId), qty: pos.units, price: pos.openRate, fee: 0 };
   }
@@ -150,6 +161,7 @@ export class EtoroBroker {
   async cancel(market, orderId) {
     const m = STOP_ID.exec(String(orderId));
     if (!m) throw new Error('bad eToro stop id');
+    this.mine.add(Number(m[1])); // the desk saved this id: after a restart, it tells the bot's position apart
     this.released.add(Number(m[1]));
   }
 
@@ -159,6 +171,7 @@ export class EtoroBroker {
     if (!Number.isSafeInteger(id) || id <= 0) throw new Error('bad eToro order id');
     const { list } = await this.#held(market);
     const p = list.find(x => x.positionId === id);
+    if (m && p) this.mine.add(id); // see cancel
     if (!m) return p ? { status: 'filled', price: p.openRate, qty: p.units, fee: 0 } : { status: 'canceled', price: null, qty: 0, fee: 0 };
     if (p) return { status: !this.released.has(id) && p.stopLossRate > 0 ? 'open' : 'canceled', price: null, qty: p.units, fee: 0 };
     // the position is gone: closed by its stop (or by hand on eToro)

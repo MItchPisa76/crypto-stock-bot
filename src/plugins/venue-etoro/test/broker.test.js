@@ -44,11 +44,26 @@ test('buy: a dollar amount at leverage 1, waits until the position shows, return
   } finally { restore(); }
 });
 
-test('buy: a position that never shows is reported, not assumed', async () => {
+test('buy: the planned stop rides on the order, so the position is protected from the start', async () => {
   const restore = keys();
   try {
-    const { broker } = setup({ lagPolls: 1000 });
-    await assert.rejects(broker.buy('AAPL', 50, 200), /did not confirm the AAPL buy/);
+    const { acct, broker } = setup();
+    await broker.buy('AAPL', 50, 200, { stop: 190.000000001 });
+    const order = acct.calls.find(c => c.method === 'POST');
+    assert.equal(order.body.stopLossRate, 190);
+    assert.equal(order.body.stopLossType, 'fixed');
+    assert.equal(acct.state.positions[0].stopLossRate, 190);
+    await broker.buy('AAPL', 50, 200, { stop: 250 });
+    assert.equal(acct.calls.filter(c => c.method === 'POST')[1].body.stopLossRate, undefined, 'a stop above the price is not sent');
+  } finally { restore(); }
+});
+
+test('buy: a position that never shows is reported, not assumed; the order is cancelled and keeps its stop', async () => {
+  const restore = keys();
+  try {
+    const { acct, broker } = setup({ lagPolls: 1000 });
+    await assert.rejects(broker.buy('AAPL', 50, 200, { stop: 190 }), /did not confirm the AAPL buy.*asked eToro to cancel.*stop-loss at 190/);
+    assert.ok(acct.calls.some(c => c.method === 'DELETE' && c.path === '/api/v2/trading/execution/demo/orders/o500'));
   } finally { restore(); }
 });
 
@@ -99,6 +114,14 @@ test('sell closes only the bot\'s own position; when it cannot tell, it sells no
     acct.state.positions.push({ positionID: 8, instrumentID: 1001, isBuy: true, units: 0.25, openRate: 190, stopLossRate: 0 });
     const fresh = new EtoroBroker({ venue: broker.venue, sandbox: true, wait: broker.wait, now: broker.now });
     await assert.rejects(fresh.sell('AAPL', 0.25, 210), /several positions/);
+    // ... until the desk names its stop id (it saves it), as reconcile and every sell do first
+    acct.state.positions.find(p => p.positionID === 8).stopLossRate = 180;
+    assert.equal((await fresh.order('AAPL', 'sl:8')).status, 'open');
+    await fresh.cancel('AAPL', 'sl:8');
+    const own = await fresh.sell('AAPL', 0.25, 210);
+    assert.equal(own.orderId, 'close:8');
+    assert.deepEqual(acct.state.positions.map(p => p.positionID), [7], 'only the bot\'s own closed');
+    acct.state.positions.push({ positionID: 9, instrumentID: 1001, isBuy: true, units: 0.25, openRate: 190, stopLossRate: 0 });
     await assert.rejects(fresh.sell('AAPL', 3, 210), /no position of 3 AAPL/);
     assert.equal(acct.state.positions.length, 2, 'nothing closed');
   } finally { restore(); }

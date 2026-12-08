@@ -264,8 +264,11 @@ Unverified (the bot reads them carefully and stops when an answer does not fit, 
 - The close route (`POST /api/v1/trading/execution/[demo/]market-close-orders/positions/{positionId}`) and its answer.
 - Fees: no commission on US stocks and ETFs, 1% on crypto are eToro's published prices, used as a paper estimate.
 - Whether a new position appears in the portfolio within 30 s of a market order (the bot waits that long, then reports it
-  and does not assume a fill; a late fill would then need closing on eToro by hand).
+  and does not assume a fill; the stop-loss is sent with the order, so a late fill still has it, but the bot does not follow
+  that position: it must be closed on eToro by hand).
 - How precisely eToro stores a stop-loss rate (the bot sends 8 significant digits and accepts a read-back within 0.01%).
+- The demo route to cancel an order (`DELETE /api/v2/trading/execution/demo/orders/{orderId}`, the documented real route with
+  `/demo`); a refusal is ignored, and the error still says to check eToro.
 - The trade history route on the demo account (used for the close rate; else the stop rate or the current price).
 
 Because of these, eToro real money is locked (`demoChecks.js`) until, on the user's own machine, a Test connection on

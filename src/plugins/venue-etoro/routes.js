@@ -7,6 +7,7 @@ export const ROUTES = {
     portfolio: '/api/v1/trading/info/demo/portfolio',
     pnl: '/api/v1/trading/info/demo/pnl',
     open: '/api/v2/trading/execution/demo/orders',
+    cancel: (id) => `/api/v2/trading/execution/demo/orders/${id}`, // unverified: the real route with /demo, as the others
     close: (id) => `/api/v1/trading/execution/demo/market-close-orders/positions/${id}`,
     position: (id) => `/api/v2/trading/demo/positions/${id}`,
   },
@@ -14,6 +15,7 @@ export const ROUTES = {
     portfolio: '/api/v1/trading/info/portfolio',
     pnl: '/api/v1/trading/info/real/pnl',
     open: '/api/v2/trading/execution/orders',
+    cancel: (id) => `/api/v2/trading/execution/orders/${id}`,
     close: (id) => `/api/v1/trading/execution/market-close-orders/positions/${id}`,
     position: (id) => `/api/v2/trading/positions/${id}`,
   },
