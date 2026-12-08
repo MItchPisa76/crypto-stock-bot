@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
+import { Dialog } from './Controls.jsx'
+import PluginSettings from './plugins/PluginSettings.jsx'
+import { hasSettings, pluginRecap } from './plugins/recaps.js'
 
 /** A plugin's state now and after the next start, in plain words. */
 function stateOf(p) {
@@ -9,14 +12,21 @@ function stateOf(p) {
 }
 
 /**
- * The Plugins tab: every plugin found in src/plugins, what it adds, and an on/off switch saved in
- * plugins.json. Plugins load only at start-up, so a change applies after a restart.
+ * The Plugins tab: every plugin found in src/plugins, what it adds, a recap of its settings, a Settings
+ * button that opens its settings in a dialog, and an on/off switch saved in plugins.json. Plugins load
+ * only at start-up, so switching one on or off applies after a restart; its settings apply at once.
  */
-export default function PluginsPanel({ busy, onToast }) {
+export default function PluginsPanel({ status, busy, onToast, actions }) {
   const [data, setData] = useState(null)
+  const [settings, setSettings] = useState(null) // GET /api/settings, for the recaps not in the status
   const [saving, setSaving] = useState('')
-  const load = useCallback(() => api.get('/api/plugins').then(setData).catch((e) => onToast?.({ text: e.message, error: true })), [onToast])
+  const [open, setOpen] = useState(null) // plugin whose settings dialog is open
+  const load = useCallback(() => Promise.all([
+    api.get('/api/plugins').then(setData),
+    api.get('/api/settings').then(setSettings),
+  ]).catch((e) => onToast?.({ text: e.message, error: true })), [onToast])
   useEffect(() => { load() }, [load])
+  const close = () => { setOpen(null); load() }
   if (!data) return <p className="group__hint">Loading the plugins…</p>
 
   const available = data.available || []
@@ -64,6 +74,9 @@ export default function PluginsPanel({ busy, onToast }) {
                 <div className="conn__main">
                   <div className="conn__title"><strong>{p.name}</strong><span>v{p.version}</span></div>
                   <div className="conn__how">{p.description}</div>
+                  {p.loaded && pluginRecap(p.name, { status, settings }) && (
+                    <div className="conn__recap"><strong>Now:</strong> {pluginRecap(p.name, { status, settings })}</div>
+                  )}
                   {p.loaded && adds[p.name]?.length > 0 && (
                     <div className="conn__assets">
                       {adds[p.name].map((a) => <span key={a} className="chip">{a}</span>)}
@@ -79,6 +92,9 @@ export default function PluginsPanel({ busy, onToast }) {
                 </div>
                 <div className="conn__side">
                   <span className="conn__state">{s.text}</span>
+                  {p.loaded && hasSettings(p.name) && (
+                    <button type="button" className="btn btn--small" onClick={() => setOpen(p)}>Settings</button>
+                  )}
                   <label className="check">
                     <input
                       type="checkbox"
@@ -95,6 +111,19 @@ export default function PluginsPanel({ busy, onToast }) {
           })}
         </ul>
       )}
+      <Dialog
+        open={!!open}
+        onClose={close}
+        wide
+        title={open ? `${open.name} settings` : ''}
+        actions={<button type="button" className="btn btn--solid" onClick={close}>Done</button>}
+      >
+        {open && (
+          <div className="group">
+            <PluginSettings name={open.name} status={status} busy={busy} onToast={onToast} actions={actions} />
+          </div>
+        )}
+      </Dialog>
     </div>
   )
 }

@@ -14,7 +14,8 @@ import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
 import AddAssetDialog from './components/AddAssetDialog.jsx'
 import OpenPositionDialog from './components/OpenPositionDialog.jsx'
 import PositionDialog from './components/PositionDialog.jsx'
-import Connections from './components/Connections.jsx'
+import Connections, { opensAt } from './components/Connections.jsx'
+import { assetHealth, connectionProblem } from './marketState.js'
 import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
 import { CalendarPanel, TodayStrip, calendarText } from './components/Calendar.jsx'
@@ -112,11 +113,26 @@ export default function App() {
   const symbol = status?.symbol
   const asset = config?.assets?.find((a) => a.id === symbol)
   const selectedRow = status?.symbols?.find((s) => s.symbol === symbol)
+  const health = assetHealth(status?.connections, symbol) // market closed / connection problem for the board
+  const problem = connectionProblem(health)
   const position = status?.positions?.find((p) => p.symbol === symbol) || null
   const markers = useMemo(
     () => rawTrades.filter((t) => t.symbol === symbol).slice(-60).map((t) => ({ side: t.side, price: t.price, time: t.time, pnl: t.pnl })),
     [rawTrades, symbol],
   )
+
+  // the plugins' settings dialogs (Plugins tab) save through these
+  const pluginActions = {
+    onEmail: (patch) => act(patch.on === false ? 'Email alerts off' : patch.on ? 'Email alerts on' : null, () => api.post('/api/settings', { email: patch })),
+    onTestEmail: () => act(`Test email sent to ${status.email?.to}`, () => api.post('/api/email/test')),
+    onTelegram: (patch) => act(patch.chatId === null ? 'Telegram chat disconnected' : patch.on === false ? 'Telegram alerts off' : patch.on ? 'Telegram alerts on' : null, () => api.post('/api/settings', { telegram: patch })),
+    onTelegramConnect: () => act(null, async () => { const r = await api.post('/api/telegram/connect'); setToast({ text: `Connected to ${r.name} in Telegram` }) }),
+    onTelegramTest: () => act('Test message sent to Telegram', () => api.post('/api/telegram/test')),
+    onDaily: (patch) => act(`Daily summary at ${patch.time}`, () => api.post('/api/settings', { daily: patch })),
+    onDailyChannel: (ch, on) => act(`Daily summary ${on ? 'on' : 'off'} ${ch === 'email' ? 'by email' : 'in Telegram'}`, () => api.post('/api/settings', { [ch]: { daily: on } })),
+    onDailyPreview: async () => { try { return (await api.get('/api/daily-summary')).text } catch (e) { setToast({ text: e.message, error: true }); return null } },
+    onDailySend: () => act(null, async () => { const r = await api.post('/api/daily-summary/send'); setToast({ text: `Daily summary sent ${r.sent.map((c) => (c === 'email' ? 'by email' : 'to Telegram')).join(' and ')}` }) }),
+  }
 
   if (!status) {
     return (
@@ -206,6 +222,11 @@ export default function App() {
               <h2 className="board__title">{pair}</h2>
               {status.live?.on && <span className="chip chip--real">{status.live.sandbox ? 'Exchange test account' : 'Real money'}</span>}
               <span className="board__price">{priceIn(status.lastPrice, status.symbol)}</span>
+              {health?.state === 'closed' && (
+                <span className="chip chip--closed" title="The exchange is closed: the price is the last one before the close, and no new buys happen until it opens.">
+                  Market closed{health.nextOpen ? `, opens ${opensAt(health.nextOpen)}` : ''}
+                </span>
+              )}
               <span style={{ color: 'var(--ink-2)', fontSize: 13 }}>{venueName(venue)}, {status.timeframe} candles{strategyLabel ? `, ${strategyLabel.toLowerCase()}` : ''}</span>
               {status.timeframeOptions && (
                 <div className="seg seg--small" role="radiogroup" aria-label="Candle size">
@@ -226,6 +247,11 @@ export default function App() {
                 <span><i style={{ background: 'var(--slow)' }} />{slowLabel}</span>
               </div>
             </div>
+            {problem && (
+              <p className="calnote calnote--error" role="alert">
+                {problem} <button type="button" className="linklike" onClick={() => openTab('connections')}>See connections</button>
+              </p>
+            )}
             {calendarText(selectedRow?.calendar) && (
               <p className={`calnote ${selectedRow.calendar.allow ? 'calnote--small' : ''}`} role="status">Last buy signal ({clock(selectedRow.calendar.at)}): {calendarText(selectedRow.calendar)}</p>
             )}
@@ -270,15 +296,7 @@ export default function App() {
                   onToast={setToast}
                   onBehavior={setBehavior}
                   onStrategy={setStrategy}
-                  onEmail={(patch) => act(patch.on === false ? 'Email alerts off' : patch.on ? 'Email alerts on' : null, () => api.post('/api/settings', { email: patch }))}
-                  onTestEmail={() => act(`Test email sent to ${status.email?.to}`, () => api.post('/api/email/test'))}
-                  onTelegram={(patch) => act(patch.chatId === null ? 'Telegram chat disconnected' : patch.on === false ? 'Telegram alerts off' : patch.on ? 'Telegram alerts on' : null, () => api.post('/api/settings', { telegram: patch }))}
-                  onTelegramConnect={() => act(null, async () => { const r = await api.post('/api/telegram/connect'); setToast({ text: `Connected to ${r.name} in Telegram` }) })}
-                  onTelegramTest={() => act('Test message sent to Telegram', () => api.post('/api/telegram/test'))}
-                  onDaily={(patch) => act(`Daily summary at ${patch.time}`, () => api.post('/api/settings', { daily: patch }))}
-                  onDailyChannel={(ch, on) => act(`Daily summary ${on ? 'on' : 'off'} ${ch === 'email' ? 'by email' : 'in Telegram'}`, () => api.post('/api/settings', { [ch]: { daily: on } }))}
-                  onDailyPreview={async () => { try { return (await api.get('/api/daily-summary')).text } catch (e) { setToast({ text: e.message, error: true }); return null } }}
-                  onDailySend={() => act(null, async () => { const r = await api.post('/api/daily-summary/send'); setToast({ text: `Daily summary sent ${r.sent.map((c) => (c === 'email' ? 'by email' : 'to Telegram')).join(' and ')}` }) })}
+                  onPlugins={() => setTab('plugins')}
                   onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
                   onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
@@ -307,7 +325,7 @@ export default function App() {
               )}
               {tab === 'calendar' && <CalendarPanel status={status} symbol={symbol} pair={pair} busy={busy} onToast={setToast} />}
               {tab === 'configuration' && <Configuration onToast={setToast} />}
-              {tab === 'plugins' && <PluginsPanel busy={busy} onToast={setToast} />}
+              {tab === 'plugins' && <PluginsPanel status={status} busy={busy} onToast={setToast} actions={pluginActions} />}
               {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={(name) => { setStrategy(name); setTab('settings') }} />}
             </div>
           </section>

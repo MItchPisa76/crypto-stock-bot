@@ -10,7 +10,7 @@ export default function register(api) {
   const notifier = new EmailNotifier();
   api.notifier('email', notifier);
 
-  // Settings tab: "Send a test email"
+  // Plugins tab, notify-email settings: "Send a test email"
   api.route('post', '/email/test', async (req, res) => {
     try {
       await notifier.sendTest();

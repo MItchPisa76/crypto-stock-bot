@@ -1,0 +1,25 @@
+import MarketClose from '../MarketClose.jsx'
+import PaperReset from '../PaperReset.jsx'
+import { DailySummary, EmailAlerts, TelegramAlerts } from './AlertSettings.jsx'
+
+/**
+ * The settings form of one plugin, shown in its dialog on the Plugins tab.
+ * `actions` are the save functions App.jsx builds (onEmail, onTelegram, onDaily...).
+ */
+export default function PluginSettings({ name, status, busy, onToast, actions }) {
+  const a = actions || {}
+  switch (name) {
+    case 'market-close':
+      return <MarketClose busy={busy} onToast={onToast} />
+    case 'notify-email':
+      return <EmailAlerts email={status.email} busy={busy} onEmail={a.onEmail} onTestEmail={a.onTestEmail} />
+    case 'notify-telegram':
+      return <TelegramAlerts telegram={status.telegram} busy={busy} onTelegram={a.onTelegram} onTelegramConnect={a.onTelegramConnect} onTelegramTest={a.onTelegramTest} />
+    case 'daily-summary':
+      return <DailySummary daily={status.daily} busy={busy} onDaily={a.onDaily} onDailyChannel={a.onDailyChannel} onDailyPreview={a.onDailyPreview} onDailySend={a.onDailySend} />
+    case 'paper-reset':
+      return <PaperReset status={status} busy={busy} onToast={onToast} />
+    default:
+      return <p className="group__hint">This plugin has no settings.</p>
+  }
+}

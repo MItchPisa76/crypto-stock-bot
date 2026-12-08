@@ -1,7 +1,7 @@
 {
   "name": "notify-email",
   "version": "1.0.0",
-  "description": "Email alerts for trades, approvals and signals over SMTP (Gmail by default), batched with an hourly cap; the Settings tab's Email alerts section and the test email button.",
+  "description": "Email alerts for trades, approvals and signals over SMTP (Gmail by default), batched with an hourly cap; its settings dialog on the Plugins tab, with the test email button.",
   "needs": [],
   "settings": {
     "on": "send email alerts (EMAIL_ALERTS; only works with SMTP_USER, SMTP_PASS and EMAIL_TO set)",
