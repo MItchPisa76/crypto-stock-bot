@@ -120,7 +120,7 @@ export default function App() {
     return (
       <div className="splash" role="status">
         <div>
-          <strong>Bot desk</strong>
+          <strong>MitchMoneyMaker</strong>
           {online === false ? 'Looking for the bot on this computer. Start it with npm start.' : 'Loading the latest numbers.'}
         </div>
       </div>
