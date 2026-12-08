@@ -128,7 +128,7 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
   switch (cmd) {
     case '/start':
     case '/help':
-      return HELP;
+      return [HELP, ...(ctx.extra || []).map(c => `/${c.name} - ${c.description}${c.confirm ? ' (asks for /confirm)' : ''}`)].join('\n');
 
     case '/list': {
       const all = positions(trader);
@@ -273,9 +273,22 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
       return lines.join('\n');
     }
 
-    default:
+    default: {
+      const plugin = (ctx.extra || []).find(c => `/${c.name.replace(/_/g, '-')}` === cmd);
+      if (plugin) return pluginCommand(plugin, arg, ctx, now);
       return `Unknown command ${rawCmd}. /help lists the commands.`;
+    }
   }
+}
+
+/** A command added by a plugin (api.chatCommand): asks for /confirm first when it has a question. */
+async function pluginCommand(c, arg, ctx, now) {
+  const run = async () => {
+    try { return await c.run(ctx.handle, arg); } catch (err) { return `Could not run /${c.name}: ${err.message}`; }
+  };
+  if (!c.confirm) return run();
+  ctx.pending = { expires: now + CONFIRM_MS, action: run };
+  return `${c.confirm(ctx.handle, arg)} Send /confirm within 60 seconds to do it, or any other command to cancel.`;
 }
 
 /**
@@ -283,14 +296,15 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
  * Runs only while Telegram is set up (token + chat) and TELEGRAM_COMMANDS is on.
  */
 export class TelegramCommands {
-  constructor({ notifier, trader, enabled = true, now = () => Date.now() }) {
+  // extra = the plugins' commands (api.chatCommand); handle = the trader's narrow handle they run with
+  constructor({ notifier, trader, enabled = true, now = () => Date.now(), extra = [], handle = null }) {
     this.notifier = notifier;
     this.trader = trader;
     this.enabled = enabled;
     this.now = now;
     this.offset = null;
     this.running = false;
-    this.ctx = { pending: null, notify: (text) => this.notifier.reply(text).catch(() => {}) };
+    this.ctx = { pending: null, notify: (text) => this.notifier.reply(text).catch(() => {}), extra, handle };
     this.lastCommandAt = null;
     this.lastError = null;
     this.ignored = new Set(); // chats we ignored (logged once)
@@ -334,7 +348,8 @@ export class TelegramCommands {
   async register() {
     this.registered = true;
     try {
-      await this.notifier.call('setMyCommands', { commands: MENU });
+      const added = this.ctx.extra.filter(c => !MENU.some(m => m.command === c.name)).map(c => ({ command: c.name, description: c.description.slice(0, 256) || c.name }));
+      await this.notifier.call('setMyCommands', { commands: [...MENU.slice(0, -1), ...added, MENU.at(-1)] }); // help stays last
     } catch (err) {
       logger.warn(`[TELEGRAM] could not set the command menu: ${err.message}`);
     }

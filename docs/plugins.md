@@ -162,6 +162,15 @@ A field of `GET /api/status` (and the live updates): `fn()` returns a JSON value
 A small value kept in `data/state.json` under its own top-level key; `set(value)` is called at start when the
 file has one. Core fields always win over a plugin value with the same key.
 
+### chatCommand(name, { description, confirm, run })
+A Telegram command from the connected chat (`'reset_stats'` = `/reset_stats`), listed in /help and the "/" menu.
+`run(trader, arg)` returns the reply text, with the narrow trader handle. With `confirm(trader, arg)` returning
+a question, the command runs only after /confirm within 60 seconds. Built-in commands always win: a plugin
+cannot replace /stop_all or the others.
+```js
+api.chatCommand('hello', { description: 'say hello', run: (trader) => `Hello. ${trader.accountLine()}` });
+```
+
 ### command(name, { description, run })
 A command line command.
 ```js
@@ -200,4 +209,5 @@ own tests).
 | beforeEntry, setting, onTrader | now (first used by `market-close`) |
 | notifier, setting `restore` | now (first used by `notify-email`) |
 | status, saved | now (first used by `daily-summary`) |
+| chatCommand | now (Telegram commands of plugins) |
 | afterExit, on/emit, configCard, tab/panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

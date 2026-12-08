@@ -95,6 +95,18 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
       adds(`saved ${key}`);
     },
 
+    /**
+     * A Telegram command from the connected chat, e.g. 'reset_stats' for /reset_stats. run(trader, arg) -> the
+     * reply text (trader = the narrow handle). With confirm(trader, arg) -> a question, the command asks first
+     * and runs only after /confirm within 60 seconds. The built-in commands always win over a plugin's.
+     */
+    chatCommand(cmd, { description = '', confirm = null, run }) {
+      if (!/^[a-z][a-z0-9_]{1,31}$/.test(cmd)) fail(`bad chat command "${cmd}" (lowercase letters, digits and _)`);
+      if (confirm !== null) fn(confirm, 'chatCommand confirm');
+      registry.chatCommands.push({ plugin: name, name: cmd, description, confirm, run: fn(run, 'chatCommand') });
+      adds(`Telegram command /${cmd}`);
+    },
+
     /** A command line command: npm run plugin -- <name> [args]. run(args) may be async. */
     command(cmd, { description = '', run }) {
       if (!ID.test(cmd)) fail(`bad command name "${cmd}"`);
