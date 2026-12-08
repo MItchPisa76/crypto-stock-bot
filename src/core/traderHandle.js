@@ -40,6 +40,12 @@ export function traderHandle(trader) {
       prefs: () => c.prefs(),
       sendNow: (title, lines) => c.sendNow(title, lines),
     })),
+    /** Reset the paper statistics (they count from now on); cash, positions and trades stay. Paper only. */
+    resetPaperStats: () => trader.resetPaperStats(),
+    /** Start a fresh paper account (backed up first). Real money and a halt are not touched. */
+    freshPaperAccount: () => trader.freshPaperAccount(),
+    /** One line with the account value, as at the end of the alerts. */
+    accountLine: () => trader.accountLine(),
     /** Ask the core to save the state soon (after a value given to api.saved changed). */
     saveSoon: () => trader.saveSoon(),
   });

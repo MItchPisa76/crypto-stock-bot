@@ -1133,6 +1133,51 @@ export class Trader {
   }
 
   /**
+   * Reset the paper statistics: trades, win rate, realized profit and fees count from now on, and the
+   * account-value chart starts again (the old chart file is backed up). Cash, positions and the trades list
+   * stay. Real money is not touched. Returns the new statistics.
+   */
+  resetPaperStats() {
+    this.executor.resetStats(Date.now());
+    this.history.backup();
+    this.history.reset();
+    this.equityHistory = [];
+    logger.warn('[PAPER] statistics reset: they count from now on');
+    this.save();
+    this.#emit();
+    return this.executor.getStats();
+  }
+
+  /**
+   * Start a fresh paper account: the starting cash, no open paper positions, no paper trades, a new chart.
+   * The saved state and the chart are backed up first. Waiting paper approvals are dropped. Real-money
+   * positions, orders and limits are not touched, and a halt stays (only Resume clears it).
+   * Returns { closed: number of paper positions dropped, backup: backup file or null }.
+   */
+  freshPaperAccount() {
+    let backup = null;
+    if (this.persist) {
+      this.save(); // back up what is there right now
+      try { backup = backupState(this.stateFile); } catch (err) { logger.error(`Could not back up ${this.stateFile}: ${err.message}`); }
+    }
+    this.history.backup();
+    const closed = this.executor.openCount();
+    this.executor.startFresh();
+    this.risk.rebase(this.executor.getEquity());
+    for (const [pid, p] of this.pending) if (!p.live) this.pending.delete(pid);
+    for (const st of Object.values(this.state)) {
+      if (st.seenTrades) st.seenTrades.paper = 0; // the paper trades list starts again from empty
+      if (!this.live.isLive(st.asset.id)) st.reentryBlocked = false;
+    }
+    this.history.reset();
+    this.equityHistory = [];
+    logger.warn(`[PAPER] fresh paper account: ${closed} paper position(s) dropped, cash ${this.executor.cash.toFixed(2)}${backup ? `, old state backed up to ${backup}` : ''}`);
+    this.save();
+    this.#emit();
+    return { closed, backup };
+  }
+
+  /**
    * What a manual buy of `id` would start from (the form's defaults): the price, the size the bot would
    * pick, the cash, and the asset's stop-loss, take-profit and trailing stop. Paper only.
    */

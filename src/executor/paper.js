@@ -23,6 +23,7 @@ class PaperExecutor {
     this.lastPrices = {};
     this.trades = [];
     this.fxOf = () => null; // symbol -> current rate (set by the trader for cross-currency assets)
+    this.statsSince = null; // after a statistics reset: getStats() counts only trades from this time (ms)
   }
 
   /** Rate in use now for a position: the latest known, else the one at entry. */
@@ -210,6 +211,19 @@ class PaperExecutor {
     return equity;
   }
 
+  /** Count the statistics (trades, win rate, realized profit, fees) from `time` on; the trades themselves stay. */
+  resetStats(time = Date.now()) {
+    this.statsSince = time;
+  }
+
+  /** Start the paper account again: the starting cash, no positions, no trades. Last prices are kept. */
+  startFresh() {
+    this.cash = this.startingEquity;
+    this.positions = {};
+    this.trades = [];
+    this.statsSince = null;
+  }
+
   /** Everything needed to rebuild the account after a restart. */
   snapshot() {
     return {
@@ -218,6 +232,7 @@ class PaperExecutor {
       positions: this.positions,
       lastPrices: this.lastPrices,
       trades: this.trades,
+      ...(this.statsSince ? { statsSince: this.statsSince } : {}), // only after a statistics reset
     };
   }
 
@@ -227,20 +242,23 @@ class PaperExecutor {
     if (s.positions && typeof s.positions === 'object') this.positions = s.positions;
     if (s.lastPrices && typeof s.lastPrices === 'object') this.lastPrices = s.lastPrices;
     if (Array.isArray(s.trades)) this.trades = s.trades;
+    this.statsSince = Number.isFinite(s.statsSince) ? s.statsSince : null;
   }
 
   getStats() {
-    const closed = this.trades.filter(t => t.side === 'sell');
+    // after a statistics reset only the trades since then count (clock time `at`, else the candle time)
+    const counted = this.statsSince ? this.trades.filter(t => (t.at ?? t.time ?? 0) >= this.statsSince) : this.trades;
+    const closed = counted.filter(t => t.side === 'sell');
     const wins = closed.filter(t => t.pnl > 0).length;
     return {
       equity: this.getEquity(),
       cash: this.cash,
       openPositions: this.openCount(),
-      totalTrades: this.trades.length,
+      totalTrades: counted.length,
       closedTrades: closed.length,
       winRatePct: closed.length ? (wins / closed.length) * 100 : 0,
       realizedPnl: closed.reduce((s, t) => s + t.pnl, 0),
-      feesPaid: this.trades.reduce((s, t) => s + (t.fee || 0), 0),
+      feesPaid: counted.reduce((s, t) => s + (t.fee || 0), 0),
     };
   }
 }
