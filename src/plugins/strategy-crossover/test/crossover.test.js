@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { crossoverSignal, warmupCandles } from '../src/strategy/crossover.js';
+import { crossoverSignal, warmupCandles } from '../crossover.js';
 
 // 40 falling then rising closes -> bullish cross somewhere in the rise
 const series = () => {

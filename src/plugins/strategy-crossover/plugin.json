@@ -1,0 +1,8 @@
+{
+  "name": "strategy-crossover",
+  "version": "1.0.0",
+  "description": "Follow the trend: buy when a fast moving average crosses above a slow one, sell when it falls back below",
+  "group": "strategies",
+  "needs": [],
+  "enabledByDefault": true
+}

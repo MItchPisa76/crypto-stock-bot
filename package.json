@@ -18,7 +18,8 @@
     "test": "node --test \"test/*.test.js\" \"src/plugins/*/test/*.test.js\"",
     "client": "cd client && npm run dev",
     "build": "cd client && npm run build",
-    "calendars:check": "node scripts/calendars-check.mjs"
+    "calendars:check": "node scripts/calendars-check.mjs",
+    "strategy:new": "node scripts/strategy-new.mjs"
   },
   "keywords": [
     "trading",

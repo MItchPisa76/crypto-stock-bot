@@ -148,6 +148,9 @@ export const STRATEGY_CHOICES = [
   { value: 'dip', name: 'Buy dips', desc: 'In an uptrend, buys after a sharp short drop and sells on the bounce. Wins often with small gains, but a crash can hurt.' },
 ]
 
+/** The strategy's plain name (the built-ins), or its id for a strategy added by another plugin. */
+const strategyLabel = (name) => STRATEGY_CHOICES.find((c) => c.value === name)?.name || name
+
 const LIMITED_BY = {
   risk: null,
   cap: 'the largest position setting is reached first',
@@ -201,6 +204,7 @@ function StrategyRows({ name, s }) {
       </>
     )
   }
+  if (name !== 'crossover') return null // a strategy from another plugin: its options are on the Strategies tab
   return (
     <>
       <dt>Averages</dt><dd>{(s.type || 'sma').toUpperCase()}, fast {s.fastPeriod} and slow {s.slowPeriod}</dd>
@@ -214,7 +218,7 @@ function StrategyRows({ name, s }) {
   )
 }
 
-export default function SettingsPanel({ status, config, asset, busy, onToast, onBehavior, onLeverage, onRisk, onLive, onStrategy, onPlugins }) {
+export default function SettingsPanel({ status, config, asset, busy, onToast, onBehavior, onLeverage, onRisk, onLive, onStrategies, onPlugins }) {
   const overrides = status.riskOverrides || {}
   const defaults = config?.riskDefaults || {}
   const limits = status.riskLimits || {}
@@ -255,19 +259,10 @@ export default function SettingsPanel({ status, config, asset, busy, onToast, on
         {asset && (
           <>
             <h3 className="group__title">{symbol} strategy</h3>
-            <p className="group__hint">Applies to {symbol} only. An open position stays and is closed by the new strategy's rules or its stops. Compare them on past prices in the Backtest results tab.</p>
-            {onStrategy && (
-              <div className="choice" role="radiogroup" aria-label={`${symbol} strategy`}>
-                {STRATEGY_CHOICES.map((c) => (
-                  <label key={c.value}>
-                    <input type="radio" name="strategy" disabled={busy} checked={stratName === c.value} onChange={() => onStrategy(c.value)} />
-                    <span className="choice__name">{c.name}</span>
-                    <span className="choice__desc">{c.desc}</span>
-                  </label>
-                ))}
-              </div>
-            )}
-            <p className="group__hint">{venueName(venue)}, {status.timeframe || asset.timeframe} candles (change the size above the chart). Change the numbers below in bot.config.json or your .env file, then restart.</p>
+            <p className="group__hint">
+              {strategyLabel(stratName)}, on {venueName(venue)} {status.timeframe || asset.timeframe} candles (change the size above the chart).
+              {onStrategies && <> Choose the strategy and change its options on the <button type="button" className="linkbtn" onClick={onStrategies}>Strategies tab</button>.</>}
+            </p>
             <dl className="params">
               <StrategyRows name={stratName} s={strat} />
               <dt>Trading fee</dt><dd>{feeText(asset)}</dd>

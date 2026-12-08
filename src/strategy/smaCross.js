@@ -1,10 +1,10 @@
 import config from '../config.js';
-import { crossoverSignal } from './crossover.js';
+import { strategySignal } from './index.js';
 
 /**
- * Backward-compatible entry point (used by the backtester).
- * Uses the configured strategy parameters; see strategy/crossover.js.
+ * Backward-compatible entry point: the crossover strategy (plugin strategy-crossover) with the
+ * configured parameters.
  */
 export function smaCrossSignal(closes, params = config.strategy, ctx = {}) {
-  return crossoverSignal(closes, params, ctx);
+  return strategySignal(closes, { ...params, name: 'crossover' }, ctx);
 }

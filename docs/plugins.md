@@ -19,7 +19,7 @@ strongest:
    ```json
    { "news": false, "my-plugin": true }
    ```
-   The dashboard's **Plugins** tab writes this file for you: one switch per plugin. Each row also has a recap of the plugin's settings and a **Settings** button with its form in a dialog: add the form to `client/src/components/plugins/PluginSettings.jsx` and the recap to `plugins/recaps.js`.
+   The dashboard's **Plugins** tab writes this file for you: one switch per plugin, grouped in sections by the plugin's `group` (Strategies, Connections, Alerts and messages, Display, Trading, Other). Each row also has a recap of the plugin's settings and a **Settings** button with its form in a dialog: add the form to `client/src/components/plugins/PluginSettings.jsx` and the recap to `plugins/recaps.js`.
 3. `.env`: `PLUGINS_DISABLED=news,ibkr` and `PLUGINS_ENABLED=my-plugin`
 
 Restart the bot after a change. A plugin that is off is not even imported. These never stop the bot,
@@ -32,7 +32,7 @@ each gives one line in the log instead:
 
 `GET /api/plugins` lists what is loaded, what each plugin adds and its dashboard tabs, and what is off with
 the reason. Its `available` list has every plugin found, for the Plugins tab: `{ name, version, description,
-needs, enabledByDefault, loaded, saved, env, next, nextReason }` (`loaded` = running now, `saved` = the
+needs, enabledByDefault, group, loaded, saved, env, next, nextReason }` (`loaded` = running now, `saved` = the
 `plugins.json` choice or null, `env` = `'enabled'`/`'disabled'` when `.env` decides, `next` = on after the
 next start). `POST /api/plugins/:name { "enabled": true|false }` (dashboard token) saves the choice in
 `plugins.json` (`src/core/plugins/choices.js`, tests in `test/plugins_choices.test.js`); it applies at the next start, and `.env` still wins.
@@ -41,7 +41,7 @@ next start). `POST /api/plugins/:name { "enabled": true|false }` (dashboard toke
 
 ```
 src/plugins/hello/
-  plugin.json        name, version, description, needs, settings, enabledByDefault
+  plugin.json        name, version, description, group, needs, settings, enabledByDefault
   index.js           export default function register(api) { ... }
   ...                its own code
   test/*.test.js     its own tests (npm test runs them; no network, no real keys)
@@ -54,6 +54,7 @@ src/plugins/hello/
   "name": "hello",
   "version": "1.0.0",
   "description": "Says hello on /api/hello",
+  "group": "other",
   "needs": [],
   "settings": { "greeting": "the text /api/hello answers" },
   "enabledByDefault": true
@@ -61,6 +62,7 @@ src/plugins/hello/
 ```
 
 - `name` must equal the folder name (lowercase letters, digits and `-`).
+- `group` is the section of the Plugins tab: `strategies`, `connections`, `alerts`, `display`, `trading` or `other` (`GROUPS` in `src/core/plugins/loader.js`; missing or unknown = `other`).
 - `needs` lists other plugins that must be on; they load first.
 - `settings` describes the plugin's settings in words, for people (the values come from `api.setting`).
 
@@ -85,10 +87,19 @@ Real orders always go through the core's live desk, with its caps, the exchange 
 the reconcile loop: a venue only supplies the broker adapter (`liveBroker`).
 
 ### addStrategy(id, strategy)
+A strategy, in a plugin with `"group": "strategies"` (the built-in ones: `strategy-crossover`, `strategy-breakout`,
+`strategy-dip`). `signal(closes, p, { inPosition })` reads closing prices only and returns `'buy'`, `'sell'` or
+`'hold'`; `p` is `defaults` with the user's values on top. `options` lists what people may change (one entry per
+key of `defaults`: `{ key, label, hint, type: 'int'|'number'|'choice'|'bool', min, max, step, choices }`, checked by
+`src/strategy/options.js`); `order` places it in lists (default 100). Strategy plugins are also loaded on their own
+by `src/strategy/index.js` for the backtester, with an `api` that has only `addStrategy`, so their `register()`
+must call nothing else. Each one's test calls `checkStrategyContract(id, STRATEGY)` from `src/strategy/contract.js`. Start a new one with `npm run strategy:new -- my-idea` ([docs/strategies.md](strategies.md)).
 ```js
 api.addStrategy('always-hold', {
-  label: 'Always hold', defaults: {}, signal: () => 'hold', warmup: () => 1,
-  lines: () => ({}), lineLabels: () => [],
+  label: 'Always hold', description: 'Never buys.', defaults: { patience: 3 },
+  options: [{ key: 'patience', label: 'Patience', type: 'int', min: 1, max: 10 }],
+  signal: () => 'hold', warmup: () => 1,
+  lines: () => ({ smaFast: null, smaSlow: null, rsi: null }), lineLabels: () => [],
 });
 ```
 
@@ -218,6 +229,7 @@ own tests).
 
 | Plugin | On by default | What it adds |
 |---|---|---|
+| strategy-crossover, strategy-breakout, strategy-dip | yes | the three strategies (Strategies section); with all three off the assets only watch prices |
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; settings dialog on the Plugins tab |
 | daily-summary | yes | end-of-day summary by email and Telegram, its settings dialog on the Plugins tab, `/api/daily-summary` |
 | paper-reset | yes | Reset statistics / Start a fresh paper account (its dialog on the Plugins tab, `/reset_stats`, `/fresh_account`); paper only |
@@ -230,7 +242,7 @@ own tests).
 | Call | Used by the core since |
 |---|---|
 | route, `GET /api/plugins` | now |
-| addVenue, addStrategy | now (they add to the existing venue and strategy lists) |
+| addVenue, addStrategy | now (addStrategy by the three strategy plugins; addVenue adds to the existing venue list) |
 | beforeEntry, setting, onTrader | now (first used by `market-close`) |
 | notifier, setting `restore` | now (first used by `notify-email`) |
 | status, saved | now (first used by `daily-summary`) |

@@ -22,7 +22,7 @@ function savedChoices(file) {
 
 /**
  * Every plugin found, for the Plugins tab:
- * [{ name, version, description, needs, enabledByDefault, loaded, saved, env, next, nextReason }]
+ * [{ name, version, description, needs, enabledByDefault, group, loaded, saved, env, next, nextReason }]
  *   loaded      running now
  *   saved       true | false from plugins.json, or null (the plugin's default)
  *   env         'enabled' | 'disabled' | null: PLUGINS_ENABLED / PLUGINS_DISABLED, which win over plugins.json
@@ -39,6 +39,7 @@ export function pluginList({ loaded = [], dir = PLUGINS_DIR, file = CHOICES_FILE
     description: p.description,
     needs: p.needs,
     enabledByDefault: p.enabledByDefault,
+    group: p.group,
     loaded: loaded.includes(p.name),
     saved: typeof saved[p.name] === 'boolean' ? saved[p.name] : null,
     env: envChoice(p.name, env),

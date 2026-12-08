@@ -10,6 +10,7 @@ import { PriceChart } from './components/Charts.jsx'
 import { PositionsTable, TradesTable } from './components/Tables.jsx'
 import SettingsPanel, { STRATEGY_CHOICES } from './components/SettingsPanel.jsx'
 import BacktestPanel from './components/BacktestPanel.jsx'
+import StrategiesPanel from './components/StrategiesPanel.jsx'
 import { Dialog, Toast, TokenDialog } from './components/Controls.jsx'
 import AddAssetDialog from './components/AddAssetDialog.jsx'
 import OpenPositionDialog from './components/OpenPositionDialog.jsx'
@@ -34,6 +35,7 @@ const TABS = [
   { id: 'account', label: 'Account value' },
   { id: 'trades', label: 'Trades' },
   { id: 'settings', label: 'Settings' },
+  { id: 'strategies', label: 'Strategies' },
   { id: 'news', label: 'News' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'connections', label: 'Connections' },
@@ -296,7 +298,7 @@ export default function App() {
                   busy={busy}
                   onToast={setToast}
                   onBehavior={setBehavior}
-                  onStrategy={setStrategy}
+                  onStrategies={() => setTab('strategies')}
                   onPlugins={() => setTab('plugins')}
                   onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
                   onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
@@ -326,8 +328,9 @@ export default function App() {
               )}
               {tab === 'calendar' && <CalendarPanel status={status} symbol={symbol} pair={pair} busy={busy} onToast={setToast} />}
               {tab === 'configuration' && <Configuration onToast={setToast} />}
+              {tab === 'strategies' && <StrategiesPanel assetId={symbol} pair={pair} busy={busy} onToast={setToast} onPlugins={() => setTab('plugins')} onBacktest={() => openTab('backtest')} />}
               {tab === 'plugins' && <PluginsPanel status={status} busy={busy} onToast={setToast} actions={pluginActions} />}
-              {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={(name) => { setStrategy(name); setTab('settings') }} />}
+              {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={(name) => { setStrategy(name); setTab('strategies') }} />}
             </div>
           </section>
         </main>

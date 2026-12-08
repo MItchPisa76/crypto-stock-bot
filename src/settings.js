@@ -1,5 +1,6 @@
 import config from './config.js';
 import { STRATEGY_NAMES } from './strategy/index.js';
+import { snapshotStrategyOptions, restoreStrategyOptions } from './strategy/userOptions.js';
 import { normalizeRules, rulesFor, RULE_NAMES } from './calendar/rules.js';
 
 const BEHAVIORS = ['auto', 'approve', 'signals'];
@@ -122,12 +123,18 @@ export function setTimeframeOverride(asset, tf) {
   return tf;
 }
 
+// Saved per-asset choices of strategies that are not loaded (their plugin is off): not used, but saved
+// again unchanged, so they come back when the plugin is switched on.
+const STRATEGY_ID = /^[a-z][a-z0-9-]{0,39}$/;
+let parkedStrategies = {};
+
 /** Strategy chosen in the dashboard for one asset, or null. */
 export function getStrategyOverride(id) {
   return settings.strategies[id] ?? null;
 }
 
 export function setStrategyOverride(id, name) {
+  delete parkedStrategies[id]; // a new choice replaces a parked one
   if (name === null || name === undefined) { delete settings.strategies[id]; return null; }
   if (!STRATEGY_NAMES.includes(name)) throw new Error(`Strategy must be one of: ${STRATEGY_NAMES.join(', ')}`);
   settings.strategies[id] = name;
@@ -219,7 +226,9 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, news: { ...settings.news }, calendar: copyCalendar(), ...pluginSnapshot() };
+  const options = snapshotStrategyOptions(); // saved only once someone changed a strategy option
+  const strategyOptions = Object.keys(options.defaults).length || Object.keys(options.assets).length ? { strategyOptions: options } : {};
+  return { ...strategyOptions, behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...parkedStrategies, ...settings.strategies }, news: { ...settings.news }, calendar: copyCalendar(), ...pluginSnapshot() };
 }
 
 /** Plugin sections to save: the loaded ones, plus saved ones whose plugin is off now (kept unchanged). */
@@ -237,11 +246,16 @@ export function restoreSettings(s = {}) {
   if (s.refreshSeconds !== undefined) tryApply({ refreshSeconds: s.refreshSeconds });
   for (const [k, v] of Object.entries(s.riskOverrides || {})) tryApply({ risk: { [k]: v } });
   for (const [id, tf] of Object.entries(s.timeframes || {})) if (typeof tf === 'string') settings.timeframes[id] = tf;
-  for (const [id, n] of Object.entries(s.strategies || {})) if (STRATEGY_NAMES.includes(n)) settings.strategies[id] = n;
+  parkedStrategies = {};
+  for (const [id, n] of Object.entries(s.strategies || {})) {
+    if (STRATEGY_NAMES.includes(n)) settings.strategies[id] = n;
+    else if (typeof n === 'string' && STRATEGY_ID.test(n)) parkedStrategies[id] = n; // its plugin may be off now
+  }
+  restoreStrategyOptions(s.strategyOptions);
   if (s.calendar?.global) tryApply({ calendar: { global: s.calendar.global } });
   for (const [id, r] of Object.entries(s.calendar?.assets || {})) tryApply({ calendar: { assets: { [id]: r } } });
   // anything else is a plugin's section: applied if its plugin is loaded, otherwise kept for later
-  const core = new Set(['behavior', 'leverage', 'riskOverrides', 'refreshSeconds', 'timeframes', 'strategies', 'news', 'calendar']);
+  const core = new Set(['behavior', 'leverage', 'riskOverrides', 'refreshSeconds', 'timeframes', 'strategies', 'strategyOptions', 'news', 'calendar']);
   savedPluginValues = Object.fromEntries(Object.entries(s).filter(([k, v]) => !core.has(k) && v && typeof v === 'object'));
   for (const k of Object.keys(savedPluginValues)) if (pluginSections.has(k)) tryRestoreSection(k, savedPluginValues[k]);
   if (s.news) tryApply({ news: { filter: s.news.filter, minScore: s.news.minScore, highRiskHours: s.news.highRiskHours, ...(s.news.scorer ? { scorer: s.news.scorer } : {}) } });

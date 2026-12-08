@@ -14,7 +14,7 @@ export const STRATEGY_DEFAULTS = {
   gapPeriod: 14,
 };
 
-const last = (a, n = 1) => a[a.length - n];
+import { last } from '../../strategy/tools.js';
 
 /** How many closes are needed before the strategy can produce a signal. */
 export function warmupCandles(p) {

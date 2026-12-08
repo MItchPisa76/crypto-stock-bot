@@ -1,4 +1,4 @@
-import { dateTime, moneyIn, priceIn, pct, signedIn, splitId, tone, REASONS } from '../format.js'
+import { dateTime, moneyIn, usd, priceIn, pct, signedIn, splitId, tone, REASONS } from '../format.js'
 import { activeStop, STOP_KIND_SHORT } from '../stops.js'
 
 /** The stop cell: the stop the bot really uses now, with its kind when it moved (stop-display plugin). */
@@ -9,6 +9,17 @@ function StopCell({ p, current }) {
 }
 
 /** currentStop: show the stop the bot really uses now, trailing included (stop-display plugin). */
+/** Fees of one position: paid on the buy, and about what selling now would cost (paper only). In the account currency. */
+function FeeCell({ p }) {
+  if (p.entryFee === undefined) return '–'
+  return (
+    <>
+      {usd(p.entryFee)} paid
+      {p.sellFee > 0 && <div className="cell__sub">+ about {usd(p.sellFee)} to sell</div>}
+    </>
+  )
+}
+
 export function PositionsTable({ positions, symbols, onClose, currentStop = false }) {
   if (!positions.length) {
     return (
@@ -25,7 +36,7 @@ export function PositionsTable({ positions, symbols, onClose, currentStop = fals
         <thead>
           <tr>
             <th>Asset</th><th className="num">Size</th><th className="num">Bought at</th><th className="num">Now</th>
-            <th className="num">Profit</th><th className="num">Stop-loss</th><th className="num">Target</th><th className="num">Leverage</th><th />
+            <th className="num">Profit</th><th className="num" title="Paid when buying, and about what selling now would cost">Fees</th><th className="num">Stop-loss</th><th className="num">Target</th><th className="num">Leverage</th><th />
           </tr>
         </thead>
         <tbody>
@@ -39,6 +50,7 @@ export function PositionsTable({ positions, symbols, onClose, currentStop = fals
                 <td className="num">{priceIn(p.entry, p.symbol)}</td>
                 <td className="num">{priceIn(now, p.symbol)}</td>
                 <td className={`num ${tone(pnl)}`}>{signedIn(pnl, p.symbol)} ({pct(now ? ((now - p.entry) / p.entry) * 100 * p.leverage : null, 1, true)})</td>
+                <td className="num"><FeeCell p={p} /></td>
                 <td className="num"><StopCell p={p} current={currentStop} /></td>
                 <td className="num">{p.takeProfit ? priceIn(p.takeProfit, p.symbol) : 'Off'}</td>
                 <td className="num">{p.leverage}x{p.liquidation ? `, liquidated near ${priceIn(p.liquidation, p.symbol)}` : ''}</td>

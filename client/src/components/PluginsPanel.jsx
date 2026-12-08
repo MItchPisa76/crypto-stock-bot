@@ -4,6 +4,16 @@ import { Dialog } from './Controls.jsx'
 import PluginSettings from './plugins/PluginSettings.jsx'
 import { hasSettings, pluginRecap } from './plugins/recaps.js'
 
+/** The sections of the tab, in the order of GROUPS in src/core/plugins/loader.js ("group" in plugin.json). */
+const GROUPS = [
+  { id: 'strategies', title: 'Strategies', hint: 'When to buy and sell. Choose one per asset and set its options on the Strategies tab.' },
+  { id: 'connections', title: 'Connections', hint: 'Exchanges, brokers and data sources.' },
+  { id: 'alerts', title: 'Alerts and messages', hint: 'Emails, Telegram messages and the daily summary.' },
+  { id: 'display', title: 'Display', hint: 'What the dashboard and the messages show. They never change a trade.' },
+  { id: 'trading', title: 'Trading', hint: 'Rules and tools for the paper account.' },
+  { id: 'other', title: 'Other', hint: 'Plugins without a group in their plugin.json.' },
+]
+
 /** A plugin's state now and after the next start, in plain words. */
 function stateOf(p) {
   if (p.loaded && p.next) return { text: 'On', dot: 'dot--on' }
@@ -63,9 +73,12 @@ export default function PluginsPanel({ status, busy, onToast, actions }) {
       )}
       {available.length === 0 ? (
         <p className="group__hint">No plugins found in src/plugins.</p>
-      ) : (
+      ) : GROUPS.filter((g) => available.some((p) => (p.group || 'other') === g.id)).map((g) => (
+        <section key={g.id} className="conns__group">
+          <h3 className="group__title">{g.title}</h3>
+          <p className="group__hint">{g.hint}</p>
         <ul className="conn__list">
-          {available.map((p) => {
+          {available.filter((p) => (p.group || 'other') === g.id).map((p) => {
             const s = stateOf(p)
             const wanted = p.env ? p.env === 'enabled' : (p.saved ?? p.enabledByDefault)
             return (
@@ -110,7 +123,8 @@ export default function PluginsPanel({ status, busy, onToast, actions }) {
             )
           })}
         </ul>
-      )}
+        </section>
+      ))}
       <Dialog
         open={!!open}
         onClose={close}
