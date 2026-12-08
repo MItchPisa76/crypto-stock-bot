@@ -13,9 +13,6 @@ import PaperExecutor from './executor/paper.js';
 import { RiskManager } from './risk/riskManager.js';
 import { stopDistance } from './risk/stops.js';
 import { LiveDesk } from './live/liveDesk.js';
-import { TelegramNotifier } from './notify/telegram.js';
-import { TelegramCommands } from './notify/telegramCommands.js';
-import { MoveAlerts } from './notify/moveAlerts.js';
 import { timeframeToMs } from './utils/time.js';
 import { recentTrend } from './utils/trend.js';
 import { summarizeConnections } from './connections.js';
@@ -69,7 +66,7 @@ export class Trader {
     live = new LiveDesk(),
     demo = config.demo,
     notifier = null, // email alerts: from the notify-email plugin unless given (tests)
-    telegram = new TelegramNotifier({ demo }),
+    telegram = null, // Telegram alerts: from the notify-telegram plugin unless given (tests)
     persist = !demo, // save and restore the account in data/state.json (never for demo data)
     stateFile = STATE_FILE,
     history = null, // long account-value history (data/state.history.json next to the state file)
@@ -97,14 +94,11 @@ export class Trader {
     this.live.onChange = () => { this.saveSoon(); this.#emitSoon(true); };
     // email alerts (off unless SMTP is set up); null when the notify-email plugin is off
     this.notifier = notifier || plugins?.notifiers.find(n => n.id === 'email')?.notifier || null;
-    this.telegram = telegram; // Telegram alerts (off unless a bot token and chat are set up)
+    // Telegram alerts; null when the notify-telegram plugin is off (its commands and profit alerts live there)
+    this.telegram = telegram || plugins?.notifiers.find(n => n.id === 'telegram')?.notifier || null;
     // every email and Telegram message ends with the latest account value
     if (this.notifier) this.notifier.footer = () => this.accountLine();
-    this.telegram.footer = () => this.accountLine();
-    // red / green profit alerts with a Close button (Telegram settings)
-    this.moveAlerts = new MoveAlerts({ trader: this, telegram: this.telegram });
-    // commands from the connected Telegram chat (/list, /stop, /mode...); polled while the process runs
-    this.telegramCommands = new TelegramCommands({ notifier: this.telegram, trader: this, enabled: config.telegram.commands && !!this.telegram.opts.token, extra: plugins?.chatCommands || [], handle: traderHandle(this) });
+    if (this.telegram) this.telegram.footer = () => this.accountLine();
     this.news = news || new NewsDesk({
       opts: { ...config.news, alpacaKey: config.stocks.apiKey, alpacaSecret: config.stocks.secret },
       limits: () => getSettings().news,
@@ -238,7 +232,6 @@ export class Trader {
   /** Process exit: save with the current running flag so the next start resumes trading, then stop. */
   shutdown() {
     for (const stop of this.pluginStops) { try { stop(); } catch { /* already stopped */ } }
-    this.telegramCommands.stop();
     this.news.stop();
     this.events.stop();
     this.save();
@@ -281,7 +274,6 @@ export class Trader {
   #emit() {
     this.lastEmitAt = Date.now();
     this.#alertNewTrades();
-    try { this.moveAlerts.check(); } catch (err) { logger.error(`profit alerts: ${err.message}`); }
     this.saveSoon();
     for (const cb of this.listeners) {
       try { cb(); } catch (err) { logger.error(`listener error: ${err.message}`); }
@@ -386,7 +378,7 @@ export class Trader {
     }
     clearTimeout(this.emitTimer);
     this.notifier?.stop?.();
-    this.telegram.stop?.();
+    this.telegram?.stop?.();
     clearInterval(this.liveTimer);
     this.liveTimer = null;
     clearInterval(this.fxTimer);
@@ -562,7 +554,7 @@ export class Trader {
   /** Send an alert to every channel that wants this event (email, Telegram). */
   #alert(event, msg) {
     this.notifier?.notify(event, msg);
-    this.telegram.notify(event, msg);
+    this.telegram?.notify(event, msg);
   }
 
   /** Alert every buy and sell (paper or real, signal or stop) that happened since the last check. */
@@ -1311,9 +1303,8 @@ export class Trader {
     return `${line}.`;
   }
 
-  /** Start the clocks that run while the process runs, even with the bot stopped (Telegram commands, news, events). */
+  /** Start the clocks that run while the process runs, even with the bot stopped (news, events). */
   startDailySummary() {
-    this.telegramCommands.start();
     this.news.start(() => this.assets); // headlines refresh while the process runs (only when NEWS_ENABLED)
     this.events.start(() => this.assets); // earnings dates from Finnhub (only with FINNHUB_API_KEY)
   }
@@ -1351,7 +1342,7 @@ export class Trader {
       demo: this.demo,
       checks: this.connChecks,
       live,
-      alerts: { email: this.notifier?.status(), telegram: { ...this.telegram.status(), commands: this.telegramCommands.status() } },
+      alerts: { email: this.notifier?.status(), telegram: this.telegram?.status() },
       binanceTestnet: !!config.crypto.testnet,
     });
   }
@@ -1454,7 +1445,6 @@ export class Trader {
       demo: this.demo,
       ...this.#pluginStatus(),
       email: this.notifier?.status(),
-      telegram: { ...this.telegram.status(), commands: this.telegramCommands.status(), moves: this.moveAlerts.status() },
       connections: this.getConnections(),
       news: this.news.summary(this.assets),
       calendar: this.calendarStatus(),

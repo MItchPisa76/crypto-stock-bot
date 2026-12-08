@@ -16,8 +16,11 @@ export default function TopBar({ version, serverVersion, status, online, config,
 
   return (
     <header className="topbar">
-      <span className="brand">Bot desk</span>
-      <span className="version" title={`Dashboard version ${version}, built with React`}>v{version}</span>
+      {/* the name, with the version on a small line under it */}
+      <span className="brand-block">
+        <span className="brand">MitchMoneyMaker</span>
+        <span className="version" title={`Dashboard version ${version}, built with React`}>v{version}</span>
+      </span>
       {serverVersion && serverVersion !== version && (
         <span className="pill pill--demo" title={`The bot is v${serverVersion} but this dashboard was built for v${version}. Run npm run build.`}>
           Rebuild needed

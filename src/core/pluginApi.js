@@ -107,6 +107,9 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
       adds(`Telegram command /${cmd}`);
     },
 
+    /** The Telegram commands every loaded plugin added (for the plugin that answers the chat). */
+    chatCommands() { return registry.chatCommands.slice(); },
+
     /** A command line command: npm run plugin -- <name> [args]. run(args) may be async. */
     command(cmd, { description = '', run }) {
       if (!ID.test(cmd)) fail(`bad command name "${cmd}"`);

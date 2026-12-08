@@ -2,9 +2,9 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import logger from '../logger.js';
-import { redact } from '../secrets/redact.js';
-import config from '../config.js';
+import logger from '../../logger.js';
+import { redact } from '../../secrets/redact.js';
+import config from '../../config.js';
 
 /**
  * Update and restart the bot from Telegram (/reset). After /confirm, a bash command starts 5 seconds later
@@ -19,7 +19,7 @@ import config from '../config.js';
  * Fixed commands only: nothing from the message reaches the shell. Needs bash (Linux, macOS, WSL).
  */
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'); // the bot's folder
 export const DELAY_S = 5;
 const LOG = (root) => path.join(root, 'data', 'reset.log');
 const MARK = (root) => path.join(root, 'data', 'reset.json');

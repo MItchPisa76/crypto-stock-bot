@@ -1,7 +1,7 @@
-import config from '../config.js';
-import logger from '../logger.js';
-import { getSettings, updateSettings } from '../settings.js';
-import { BatchNotifier } from './base.js';
+import config from '../../config.js';
+import logger from '../../logger.js';
+import { getSettings, updateSettings } from '../../settings.js';
+import { BatchNotifier } from '../../notify/base.js';
 
 const MAX_TEXT = 4000; // Telegram allows 4096 characters per message
 

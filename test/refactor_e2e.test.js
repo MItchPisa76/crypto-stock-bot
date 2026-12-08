@@ -13,7 +13,7 @@ const { parseAssets } = await import('../src/assets.js');
 const { updateSettings } = await import('../src/settings.js');
 const { default: PaperExecutor } = await import('../src/executor/paper.js');
 const { RiskManager } = await import('../src/risk/riskManager.js');
-const { matchSnapshot, shapeOf } = await import('./refactor/snapshot.js');
+const { matchSnapshot, shapeOf, withoutOpenSessionFields } = await import('./refactor/snapshot.js');
 // load the plugins as the server does, so features moved into plugins are part of the run
 const { startPlugins } = await import('../src/core/plugins/boot.js');
 const { registry: plugins } = await startPlugins();
@@ -60,7 +60,7 @@ test('refactor baseline: fixed candles give the same trades, account, status and
     signals: IDS.map(id => a.state[id].lastSignal),
     risk: { halted: a.risk.halted, reason: a.risk.haltReason ?? null },
   });
-  matchSnapshot('e2e-status-shape', shapeOf(status));
+  matchSnapshot('e2e-status-shape', shapeOf(withoutOpenSessionFields(status))); // same shape in and out of trading hours
 
   a.save({ running: true });
   const saved = JSON.parse(fs.readFileSync(file, 'utf8'));

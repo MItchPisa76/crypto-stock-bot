@@ -35,13 +35,8 @@ function clampLeverage(v) {
   return Math.min(Math.max(1, n), config.risk.leverageCeiling);
 }
 
-// Telegram profit alerts with a Close button (src/notify/moveAlerts.js):
-//  gainLoss: red when a position falls below -lossPct, green when it rises above +gainPct
-//  recover:  red below -lossPct, green when it is back above -lossPct
-//  account:  the account value since the start of the day, red / green as gainLoss; the button closes everything
+// the modes of the Telegram profit alerts (notify-telegram plugin); listed in GET /api/settings as moveModes
 export const MOVE_MODES = ['gainLoss', 'recover', 'account'];
-export const MOVE_LIMITS = [0.0001, 0.5]; // 0.01% to 50%
-const MOVE_DEFAULTS = { on: true, mode: 'gainLoss', lossPct: 0.001, gainPct: 0.001 };
 
 /**
  * Runtime-changeable settings (from the dashboard / API).
@@ -55,7 +50,6 @@ const settings = {
   refreshSeconds: null, // null = use REFRESH_SECONDS / per-asset value
   timeframes: {}, // asset id -> candle size chosen in the dashboard
   strategies: {}, // asset id -> strategy name chosen in the dashboard
-  telegram: { on: config.telegram.on, events: EMAIL_EVENTS.filter(e => config.telegram.events.includes(e)), chatId: null, daily: config.daily.on, moves: { ...MOVE_DEFAULTS } },
   news: { filter: config.news.filter, minScore: config.news.minScore, highRiskHours: config.news.highRiskHours, scorer: config.news.scorer },
   calendar: { global: normalizeRules({}), assets: {} }, // calendar and event rules (all off by default)
 };
@@ -97,7 +91,6 @@ export function getSettings() {
     timeframes: { ...settings.timeframes },
     strategies: { ...settings.strategies },
     strategyNames: STRATEGY_NAMES,
-    telegram: { on: settings.telegram.on, events: [...settings.telegram.events], chatId: settings.telegram.chatId, daily: settings.telegram.daily, moves: { ...settings.telegram.moves } },
     moveModes: MOVE_MODES,
     news: { ...settings.news },
     newsLimits: NEWS_LIMITS,
@@ -170,38 +163,6 @@ export function updateSettings(patch = {}) {
       settings.refreshSeconds = n;
     }
   }
-  for (const ch of ['telegram']) { // email: the notify-email plugin's own section
-    const e = patch[ch];
-    if (e === undefined) continue;
-    if (e === null || typeof e !== 'object') throw new Error(`${ch} must be an object`);
-    if (e.on !== undefined) settings[ch].on = !!e.on;
-    if (e.daily !== undefined) settings[ch].daily = !!e.daily;
-    if (e.events !== undefined) {
-      if (!Array.isArray(e.events) || e.events.some(x => !EMAIL_EVENTS.includes(x))) throw new Error(`${ch}.events must be a list of: ${EMAIL_EVENTS.join(', ')}`);
-      settings[ch].events = EMAIL_EVENTS.filter(x => e.events.includes(x));
-    }
-    if (ch === 'telegram' && e.chatId !== undefined) {
-      if (e.chatId !== null && !/^(-?\d{1,20}|@\w{4,64})$/.test(String(e.chatId))) throw new Error('telegram.chatId must be a chat number or @channel');
-      settings.telegram.chatId = e.chatId === null ? null : String(e.chatId);
-    }
-    if (ch === 'telegram' && e.moves !== undefined) {
-      const m = e.moves;
-      if (m === null || typeof m !== 'object') throw new Error('telegram.moves must be an object');
-      const next = { ...settings.telegram.moves };
-      if (m.on !== undefined) next.on = !!m.on;
-      if (m.mode !== undefined) {
-        if (!MOVE_MODES.includes(m.mode)) throw new Error(`telegram.moves.mode must be one of: ${MOVE_MODES.join(', ')}`);
-        next.mode = m.mode;
-      }
-      for (const k of ['lossPct', 'gainPct']) {
-        if (m[k] === undefined) continue;
-        const v = m[k] === null ? MOVE_DEFAULTS[k] : Number(m[k]);
-        if (!Number.isFinite(v) || v < MOVE_LIMITS[0] || v > MOVE_LIMITS[1]) throw new Error(`telegram.moves.${k} must be between ${MOVE_LIMITS[0] * 100}% and ${MOVE_LIMITS[1] * 100}% (as a fraction, e.g. 0.001 = 0.1%)`);
-        next[k] = v;
-      }
-      settings.telegram.moves = next;
-    }
-  }
   if (patch.news !== undefined) {
     const n = patch.news;
     if (n === null || typeof n !== 'object') throw new Error('news must be an object');
@@ -258,7 +219,7 @@ export function updateSettings(patch = {}) {
 
 /** The values the user changed, for saving across restarts. */
 export function snapshotSettings() {
-  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, telegram: { ...settings.telegram, events: [...settings.telegram.events], moves: { ...settings.telegram.moves } }, news: { ...settings.news }, calendar: copyCalendar(), ...pluginSnapshot() };
+  return { behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...settings.strategies }, news: { ...settings.news }, calendar: copyCalendar(), ...pluginSnapshot() };
 }
 
 /** Plugin sections to save: the loaded ones, plus saved ones whose plugin is off now (kept unchanged). */
@@ -277,17 +238,10 @@ export function restoreSettings(s = {}) {
   for (const [k, v] of Object.entries(s.riskOverrides || {})) tryApply({ risk: { [k]: v } });
   for (const [id, tf] of Object.entries(s.timeframes || {})) if (typeof tf === 'string') settings.timeframes[id] = tf;
   for (const [id, n] of Object.entries(s.strategies || {})) if (STRATEGY_NAMES.includes(n)) settings.strategies[id] = n;
-  for (const ch of ['telegram']) {
-    const e = s[ch];
-    if (!e) continue;
-    tryApply({ [ch]: { on: e.on, daily: e.daily, events: Array.isArray(e.events) ? e.events.filter(x => EMAIL_EVENTS.includes(x)) : undefined } });
-    if (ch === 'telegram' && e.chatId) tryApply({ telegram: { chatId: e.chatId } });
-    if (ch === 'telegram' && e.moves) tryApply({ telegram: { moves: e.moves } });
-  }
   if (s.calendar?.global) tryApply({ calendar: { global: s.calendar.global } });
   for (const [id, r] of Object.entries(s.calendar?.assets || {})) tryApply({ calendar: { assets: { [id]: r } } });
   // anything else is a plugin's section: applied if its plugin is loaded, otherwise kept for later
-  const core = new Set(['behavior', 'leverage', 'riskOverrides', 'refreshSeconds', 'timeframes', 'strategies', 'telegram', 'news', 'calendar']);
+  const core = new Set(['behavior', 'leverage', 'riskOverrides', 'refreshSeconds', 'timeframes', 'strategies', 'news', 'calendar']);
   savedPluginValues = Object.fromEntries(Object.entries(s).filter(([k, v]) => !core.has(k) && v && typeof v === 'object'));
   for (const k of Object.keys(savedPluginValues)) if (pluginSections.has(k)) tryRestoreSection(k, savedPluginValues[k]);
   if (s.news) tryApply({ news: { filter: s.news.filter, minScore: s.news.minScore, highRiskHours: s.news.highRiskHours, ...(s.news.scorer ? { scorer: s.news.scorer } : {}) } });

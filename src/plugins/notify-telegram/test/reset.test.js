@@ -9,8 +9,8 @@ import { spawn, execFileSync } from 'node:child_process';
 process.env.DEMO = 'true';
 process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-reset-${process.pid}.json`);
 
-const { startReset, afterReset, SCRIPT, clean } = await import('../src/notify/update.js');
-const { handleCommand } = await import('../src/notify/telegramCommands.js');
+const { startReset, afterReset, SCRIPT, clean } = await import('../update.js');
+const { handleCommand } = await import('../telegramCommands.js');
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'reset-'));
 function fakeSpawn() {
@@ -22,13 +22,13 @@ function fakeSpawn() {
 test('/reset asks for /confirm, then starts the update', async () => {
   let started = 0;
   const ctx = { pending: null, startReset: () => { started++; return 'Updating in 5 seconds'; } };
-  const ask = await handleCommand('/reset', { live: { positions: { a: {} } } }, ctx);
+  const ask = await handleCommand('/reset', { openPositions: () => [{ live: true }] }, ctx); // one real-money position
   assert.match(ask, /git pull, npm install, cd client, npm install, cd \.\., npm start/);
   assert.match(ask, /real-money position keeps its stop-loss/);
   assert.equal(started, 0);
   assert.equal(await handleCommand('/confirm', {}, ctx), 'Updating in 5 seconds');
   assert.equal(started, 1);
-  await handleCommand('/update', {}, ctx);
+  await handleCommand('/update', { openPositions: () => [] }, ctx);
   await handleCommand('/list', { executor: { positions: {} }, live: { positions: {} }, symbols: [], state: {}, assets: [] }, ctx).catch(() => {});
   assert.match(await handleCommand('/confirm', {}, ctx), /Nothing to confirm/, 'another command cancels');
 });

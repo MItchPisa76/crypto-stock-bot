@@ -1,0 +1,14 @@
+{
+  "name": "notify-telegram",
+  "version": "1.0.0",
+  "description": "Telegram alerts for trades, approvals and signals, profit alerts with a Close button, and commands from the connected chat (/list, /info, /stop, /stop_all, /mode, /settings, /reset); the Settings tab's Telegram section.",
+  "needs": [],
+  "settings": {
+    "on": "send Telegram alerts (TELEGRAM_ALERTS; needs TELEGRAM_BOT_TOKEN)",
+    "events": "which alerts: signal, approval, trade (TELEGRAM_EVENTS)",
+    "chatId": "the connected chat (found by Connect, or TELEGRAM_CHAT_ID)",
+    "daily": "also send the daily summary to Telegram (DAILY_SUMMARY)",
+    "moves": "profit alerts with a Close button: { on, mode: gainLoss | recover | account, lossPct, gainPct }"
+  },
+  "enabledByDefault": true
+}

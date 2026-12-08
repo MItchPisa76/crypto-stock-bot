@@ -6,10 +6,13 @@ import path from 'node:path';
 process.env.DEMO = 'true';
 process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-tg-${process.pid}.json`);
 
-const { TelegramNotifier } = await import('../src/notify/telegram.js');
-const { updateSettings, snapshotSettings, restoreSettings, getSettings } = await import('../src/settings.js');
-const { default: Trader } = await import('../src/trader.js');
-const { parseAssets } = await import('../src/assets.js');
+const { TelegramNotifier } = await import('../telegram.js');
+const { updateSettings, snapshotSettings, restoreSettings, getSettings } = await import('../../../settings.js');
+// the telegram settings section comes from the notify-telegram plugin: load the plugins as the server does
+const { startPlugins } = await import('../../../core/plugins/boot.js');
+const { registry: plugins } = await startPlugins();
+const { default: Trader } = await import('../../../trader.js');
+const { parseAssets } = await import('../../../assets.js');
 
 const OPTS = { token: '123:SECRET', chatId: '', apiBase: 'https://tg.test', maxPerHour: 60, batchMs: 5, dashboardUrl: '' };
 
@@ -101,8 +104,10 @@ test('trader: the same alerts go to Telegram and email', () => {
   reset();
   updateSettings({ telegram: { chatId: '222' } });
   const tg = fakeTelegram();
-  const telegram = new TelegramNotifier({ opts: { ...OPTS, batchMs: 60_000 }, fetchImpl: tg.fetchImpl, demo: true });
-  const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, telegram });
+  // the plugin's own notifier, with the fake transport: the trader and the status both use it
+  const telegram = plugins.notifiers.find(n => n.id === 'telegram').notifier;
+  Object.assign(telegram, { opts: { ...OPTS, batchMs: 60_000 }, fetch: tg.fetchImpl, demo: true });
+  const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, plugins });
   const id = 'binance:BTC/USDT';
   t.executor.open(id, 100, { qty: 1, stopLossPct: 0.02 });
   t.executor.close(id, 97, 'stop-loss');

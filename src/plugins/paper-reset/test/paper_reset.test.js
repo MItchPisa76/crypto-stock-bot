@@ -9,7 +9,7 @@ process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-paper-reset-${process.p
 
 const { default: Trader } = await import('../../../trader.js');
 const { parseAssets } = await import('../../../assets.js');
-const { handleCommand } = await import('../../../notify/telegramCommands.js');
+const { handleCommand } = await import('../../notify-telegram/telegramCommands.js'); // test only: how the Telegram plugin runs these commands
 const { traderHandle } = await import('../../../core/traderHandle.js');
 const { startPlugins } = await import('../../../core/plugins/boot.js');
 const { registry: plugins } = await startPlugins();
@@ -75,17 +75,17 @@ test('fresh paper account: starting cash, no positions or trades, backed up, hal
 test('Telegram: /reset_stats and /fresh_account ask for /confirm first, other commands cancel', async () => {
   const t = traderWithTrades();
   const ctx = { pending: null, extra: plugins.chatCommands, handle: traderHandle(t) };
-  assert.match(await handleCommand('/help', t, ctx), /\/reset_stats - Reset the paper statistics \(asks for \/confirm\)/);
-  assert.match(await handleCommand('/reset_stats', t, ctx), /Send \/confirm/);
+  assert.match(await handleCommand('/help', traderHandle(t), ctx), /\/reset_stats - Reset the paper statistics \(asks for \/confirm\)/);
+  assert.match(await handleCommand('/reset_stats', traderHandle(t), ctx), /Send \/confirm/);
   assert.equal(t.executor.getStats().totalTrades, 3, 'nothing happens before /confirm');
-  assert.match(await handleCommand('/confirm', t, ctx), /Paper statistics reset/);
+  assert.match(await handleCommand('/confirm', traderHandle(t), ctx), /Paper statistics reset/);
   assert.equal(t.executor.getStats().totalTrades, 0);
 
-  assert.match(await handleCommand('/fresh_account', t, ctx), /the 1 open paper position is closed/);
-  await handleCommand('/list', t, ctx); // cancels
-  assert.match(await handleCommand('/confirm', t, ctx), /Nothing to confirm/);
+  assert.match(await handleCommand('/fresh_account', traderHandle(t), ctx), /the 1 open paper position is closed/);
+  await handleCommand('/list', traderHandle(t), ctx); // cancels
+  assert.match(await handleCommand('/confirm', traderHandle(t), ctx), /Nothing to confirm/);
   assert.equal(t.executor.openCount(), 1);
-  await handleCommand('/fresh_account', t, ctx);
-  assert.match(await handleCommand('/confirm', t, ctx), /Fresh paper account started \(1 paper position closed\)/);
+  await handleCommand('/fresh_account', traderHandle(t), ctx);
+  assert.match(await handleCommand('/confirm', traderHandle(t), ctx), /Fresh paper account started \(1 paper position closed\)/);
   assert.equal(t.executor.openCount(), 0);
 });

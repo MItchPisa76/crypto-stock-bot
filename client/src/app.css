@@ -7,6 +7,10 @@
 }
 .brand { font-family: 'Instrument Serif', Georgia, serif; font-size: 24px; letter-spacing: 0.1px; margin-right: 4px; }
 .version { margin-left: -10px; font-size: 13px; color: var(--ink-3); font-weight: 600; }
+/* the name with the version on a small line under it */
+.brand-block { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.05; margin-right: 4px; }
+.brand-block .brand { margin-right: 0; }
+.brand-block .version { margin-left: 1px; font-size: 11px; }
 .pill {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
   font-size: 13px; font-weight: 600; background: var(--panel-2); border: 1px solid var(--rule); color: var(--ink-2);
@@ -452,6 +456,9 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .orbit__body { fill: var(--ink-3); stroke: var(--panel); stroke-width: 2; }
 .orbit__planet--gain .orbit__body { fill: var(--gain); }
 .orbit__planet--loss .orbit__body { fill: var(--loss); }
+/* in profit, fees not covered yet: a lighter green */
+.orbit__planet--fees .orbit__body { fill: color-mix(in srgb, var(--gain) 35%, #a6e3a1); }
+.orbit__planet--fees .orbit__pct { fill: var(--gain); }
 .orbit__body--real { stroke: var(--warn); stroke-width: 3; }
 .orbit__planet.is-selected .orbit__body { stroke: var(--ink); stroke-width: 2.5; }
 .orbit__name { font-size: 12px; font-weight: 600; fill: var(--ink); }

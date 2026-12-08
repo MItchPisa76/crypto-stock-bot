@@ -334,29 +334,6 @@ app.post('/api/calendar/reload', requireToken, (req, res) => {
 });
 
 
-// Telegram alerts: find the chat of the latest message sent to the bot, and send a test message
-app.post('/api/telegram/connect', requireToken, async (req, res) => {
-  try {
-    const chat = await trader.telegram.connect();
-    trader.saveSoon();
-    broadcastStatus();
-    res.json({ success: true, ...chat });
-  } catch (err) {
-    broadcastStatus();
-    res.status(400).json({ success: false, message: err.message });
-  }
-});
-app.post('/api/telegram/test', requireToken, async (req, res) => {
-  try {
-    await trader.telegram.sendTest();
-    broadcastStatus();
-    res.json({ success: true });
-  } catch (err) {
-    broadcastStatus();
-    res.status(400).json({ success: false, message: err.message });
-  }
-});
-
 // Connection status per server (exchanges, brokers, alerts); POST /check pings each venue now
 app.get('/api/connections', (req, res) => res.json(trader.getConnections()));
 app.post('/api/connections/check', requireToken, async (req, res) => {
