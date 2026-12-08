@@ -9,12 +9,44 @@
 // the profit run) it moves out into the band beyond the outer ring; below the stop-loss, into the band
 // inside the inner ring.
 
-export const RINGS = { core: 40, stop: 62, buy: 150, target: 270, max: 292, min: 48 } // buy ring smaller (requested): more room between buy and take-profit
+export const RINGS = { core: 40, stop: 62, buy: 120, target: 270, max: 292, min: 48 } // buy ring small (requested twice): more room between buy and take-profit
 
-/** Stop-loss and take-profit used for the scale; missing ones are made symmetric around the buy price. */
+/**
+ * The stop the bot really sells at now, with the same rule as the paper executor and the live desk: the
+ * highest of the fixed stop-loss, the trailing stop (highest price minus trailingStopPct) and, once the
+ * take-profit was reached, the run level (runHigh minus takeProfitRunPct, never below the take-profit).
+ * Returns { price, kind: 'stop-loss' | 'trailing-stop' | 'take-profit-run' } or null when there is none.
+ */
+export function activeStop(p) {
+  let best = p.stop > 0 ? { price: p.stop, kind: 'stop-loss' } : null
+  if (p.trailingStopPct > 0 && p.highest > 0) {
+    const trail = p.highest * (1 - p.trailingStopPct)
+    if (!best || trail > best.price) best = { price: trail, kind: 'trailing-stop' }
+  }
+  if (p.runHigh > 0 && p.takeProfit > 0) {
+    const run = Math.max(p.takeProfit, p.runHigh * (1 - (p.takeProfitRunPct || 0)))
+    if (!best || run >= best.price) best = { price: run, kind: 'take-profit-run' }
+  }
+  return best
+}
+
+/**
+ * Where to draw a stop that has climbed to or above the buy price (profit protected): its radius on the
+ * position's spoke, or null while the stop is below the buy price (then it is the inner ring itself).
+ */
+export function raisedStopRadius(p) {
+  const s = activeStop(p)
+  return s && p.entry > 0 && s.price >= p.entry ? radiusFor(p, s.price) : null
+}
+
+/**
+ * Stop-loss and take-profit used for the scale; missing ones are made symmetric around the buy price.
+ * The inner ring is the stop the bot really uses now (activeStop) while it is below the buy price.
+ */
 export function bounds(p) {
   const entry = p.entry
-  const stop = p.stop > 0 && p.stop < entry ? p.stop : null
+  const s = activeStop(p)
+  const stop = s && s.price < entry ? s.price : null
   const target = p.takeProfit > entry ? p.takeProfit : null
   const below = stop ? entry - stop : target ? target - entry : entry * 0.02
   const above = target ? target - entry : below
@@ -36,7 +68,8 @@ export function zoneOf(p, last) {
   if (!(last > 0)) return 'no price yet'
   const { stop, target, hasStop, hasTarget } = bounds(p)
   if (hasTarget && last >= target) return 'past the take-profit'
-  if (hasStop && last <= stop) return 'at the stop-loss'
+  const s = activeStop(p)
+  if (s && last <= s.price) return 'at the stop-loss'
   const share = last >= p.entry ? (last - p.entry) / (target - p.entry) : (p.entry - last) / (p.entry - stop)
   const pctTxt = `${Math.round(Math.min(1, share) * 100)}%`
   return last >= p.entry ? `${pctTxt} of the way to the take-profit` : `${pctTxt} of the way to the stop-loss`
@@ -142,7 +175,10 @@ export function etaTo(p, last, perMin) {
   let target = null
   let gap = 0
   if (perMin > 0 && p.takeProfit > last && !p.runHigh) { target = 'take-profit'; gap = p.takeProfit - last }
-  else if (perMin < 0 && p.stop > 0 && p.stop < last) { target = 'stop-loss'; gap = last - p.stop }
+  else if (perMin < 0) {
+    const s = activeStop(p) // the stop the bot really sells at, trailing or raised included
+    if (s && s.price < last) { target = 'stop-loss'; gap = last - s.price }
+  }
   if (!target) return null
   const minutes = gap / Math.abs(perMin)
   return minutes <= 7 * 24 * 60 ? { target, minutes } : null

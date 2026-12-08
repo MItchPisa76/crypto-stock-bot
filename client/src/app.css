@@ -443,6 +443,7 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .orbit__ring { fill: none; stroke: var(--grid-major); stroke-width: 1.2; }
 .orbit__ring--target { stroke: var(--gain); stroke-dasharray: 2 5; }
 .orbit__ring--stop { stroke: var(--loss); stroke-dasharray: 2 5; }
+.orbit__stopmark { stroke: var(--loss); stroke-width: 3; stroke-linecap: round; }
 .orbit__ringlabel { font-size: 11px; fill: var(--ink-3); text-anchor: middle; }
 .orbit__ringlabel--target { fill: var(--gain); }
 .orbit__ringlabel--stop { fill: var(--loss); }
