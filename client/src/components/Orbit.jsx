@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { LIGHTNING_DEFAULTS, RINGS, SPEED_DEFAULTS, feeRings, SPEED_LIMITS, bodyRadius, normalizeSpeed, spacedPhases, toneOf, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces } from '../orbit.js'
+import { LIGHTNING_DEFAULTS, RINGS, SPEED_DEFAULTS, feeRings, SPEED_LIMITS, bodyRadius, normalizeSpeed, spacedPhases, toneOf, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces, trailsShown } from '../orbit.js'
 import { useLocalState } from '../hooks.js'
 import { pct, priceIn, splitId } from '../format.js'
 
@@ -271,7 +271,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         {idle.length > shownIdle.length && <text x="300" y={300 + RINGS.core + 6} className="orbit__corelabel orbit__corelabel--small">+{idle.length - shownIdle.length} more not shown</text>}
 
         {/* pointing at a position shows only its own trail */}
-        {open.filter((p) => !hover || p.symbol === hover).map((p) => {
+        {trailsShown(open, hover).map((p) => {
           const now = last[p.symbol]
           const up = now ? now >= p.entry : null
           return (

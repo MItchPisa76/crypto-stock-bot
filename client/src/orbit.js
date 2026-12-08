@@ -186,6 +186,11 @@ export function toneOf(p, last) {
   return p.breakEven > 0 && last < p.breakEven ? 'fees' : 'gain'
 }
 
+/** The positions whose trail is drawn: all of them, or only the one under the mouse while pointing at it. */
+export function trailsShown(open, hover) {
+  return hover ? open.filter((p) => p.symbol === hover) : open
+}
+
 /** Planet size from its ETA: the longer to its take-profit or stop-loss, the bigger. No ETA = the usual size. */
 export const BODY = { normal: 9, min: 6, max: 16 }
 export function bodyRadius(etaMinutes) {

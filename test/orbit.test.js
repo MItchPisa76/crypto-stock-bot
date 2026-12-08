@@ -162,3 +162,39 @@ test('paper break-even: the price where selling covers both fees and slippage', 
   assert.ok(ex.cash > before);
   assert.equal(ex.breakEven('x'), null);
 });
+
+test('equal spacing: positions sit at equal distances in the order of their ids, whatever order they come in', async () => {
+  const { spacedPhases } = await import('../client/src/orbit.js');
+  assert.deepEqual(spacedPhases(['c', 'a', 'b']), { a: 0, b: 1 / 3, c: 2 / 3 });
+  assert.deepEqual(spacedPhases(['b', 'a']), spacedPhases(['a', 'b']));
+  assert.deepEqual(spacedPhases(['x']), { x: 0 });
+  assert.deepEqual(spacedPhases([]), {});
+  const four = Object.values(spacedPhases(['d', 'b', 'a', 'c'])).sort();
+  for (let i = 1; i < four.length; i++) assert.equal(four[i] - four[i - 1], 0.25, 'a quarter of a turn apart');
+});
+
+test('planet color: loss below the buy price, light green until the fees are covered, then gain', async () => {
+  const { toneOf } = await import('../client/src/orbit.js');
+  const p = { entry: 100, breakEven: 100.4 };
+  assert.equal(toneOf(p, 99), 'loss');
+  assert.equal(toneOf(p, 100), 'fees', 'at the buy price the fees are not covered yet');
+  assert.equal(toneOf(p, 100.2), 'fees');
+  assert.equal(toneOf(p, 100.4), 'gain');
+  assert.equal(toneOf(p, 105), 'gain');
+  assert.equal(toneOf({ entry: 100 }, 100.2), 'gain', 'no break-even known: in profit is gain');
+  assert.equal(toneOf(p, null), null);
+  assert.equal(toneOf({ entry: 0 }, 5), null);
+});
+
+test('trail on hover: all trails normally, only the pointed position\'s trail while pointing', async () => {
+  const { trailsShown } = await import('../client/src/orbit.js');
+  const open = [{ symbol: 'a' }, { symbol: 'b' }, { symbol: 'c' }];
+  assert.deepEqual(trailsShown(open, null), open);
+  assert.deepEqual(trailsShown(open, 'b'), [{ symbol: 'b' }]);
+  assert.deepEqual(trailsShown(open, 'gone'), [], 'pointing at something that is not an open position: no trail');
+});
+
+test('rings: stop < buy < take-profit, with the buy ring nearer the stop than the take-profit', () => {
+  assert.ok(RINGS.min < RINGS.stop && RINGS.stop < RINGS.buy && RINGS.buy < RINGS.target && RINGS.target < RINGS.max);
+  assert.ok(RINGS.target - RINGS.buy > RINGS.buy - RINGS.stop, 'more room between buy and take-profit');
+});
