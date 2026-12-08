@@ -147,3 +147,23 @@ test('registerStrategy adds a strategy once and checks its parts', async () => {
   delete STRATEGIES['test-copy'];
   STRATEGY_NAMES.splice(STRATEGY_NAMES.indexOf('test-copy'), 1);
 });
+
+test('chatCommand: Telegram commands from plugins are checked, listed and shown in what the plugin adds', async () => {
+  const { makePluginApi } = await import('../src/core/pluginApi.js');
+  const { PluginRegistry } = await import('../src/core/plugins/registry.js');
+  const registry = new PluginRegistry();
+  registry.plugins.push({ name: 'x', adds: [] });
+  const api = makePluginApi({ plugin: { name: 'x' }, registry, bus: new Bus(), logger: {}, config: {}, registerVenue() {}, addStrategy() {} });
+  assert.throws(() => api.chatCommand('Bad', { run() {} }), /plugin x: bad chat command/);
+  assert.throws(() => api.chatCommand('a', { run() {} }), /bad chat command/, 'at least two letters');
+  assert.throws(() => api.chatCommand('ok_cmd', { run: 'nope' }), /plugin x/);
+  assert.throws(() => api.chatCommand('ok_cmd', { run() {}, confirm: 'nope' }), /plugin x/);
+  const run = () => 'done';
+  api.chatCommand('reset_it', { description: 'Reset it', confirm: () => 'sure?', run });
+  const list = api.chatCommands();
+  assert.deepEqual(list.map(c => [c.plugin, c.name, c.description]), [['x', 'reset_it', 'Reset it']]);
+  assert.equal(list[0].run, run);
+  list.pop();
+  assert.equal(api.chatCommands().length, 1, 'a copy of the list');
+  assert.deepEqual(registry.plugins[0].adds, ['Telegram command /reset_it']);
+});
