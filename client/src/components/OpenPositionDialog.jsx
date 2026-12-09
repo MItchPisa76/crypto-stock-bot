@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Dialog } from './Controls.jsx'
+import { WaitNote } from './WaitNote.jsx'
 import { priceIn, splitId, usd as money, venueName } from '../format.js'
 
 const pctText = (v) => (v ? String(Math.round(v * 10000) / 100) : '0')
@@ -96,7 +97,7 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
           </select>
         </label>
 
-        {!info && !error && <p className="group__hint">Loading…</p>}
+        {!info && !error && <WaitNote key={id} what="the latest price" source={venueName(splitId(id).venue)} />}
         {info && !info.ok && <p className="form-error" role="alert">{info.reason}</p>}
         {info?.ok && (
           <>

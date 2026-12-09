@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Dialog } from './Controls.jsx'
+import { WaitNote } from './WaitNote.jsx'
 import { pct, price, venueName } from '../format.js'
 import { useLocalState } from '../hooks.js'
 import { filterRows, loadMarketList, quotesOf, sortRows, volumeText } from '../marketList.js'
@@ -143,6 +144,7 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
   const canAdd = listMode ? nSel > 0 : !!spec && !taken
   const room = max - existing.length
   const symbolOf = (id) => id.slice(id.indexOf(':') + 1)
+  const sourceOf = (id) => { const v = id.slice(0, id.indexOf(':')); return brokers.find((x) => x.id === v)?.name || venueName(v) }
 
   return (
     <Dialog
@@ -237,9 +239,10 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
         )}
         {kind === 'forex' && !forexOff && <p className="group__hint">Currency prices come from OANDA and need OANDA_API_TOKEN (a free practice account works). There is no commission: each buy and sell pays half the live spread. The market is closed from Friday 5 pm to Sunday 5 pm New York time.</p>}
         {listMode && nSel > room && <p className="cfg__warning" role="note">You can watch up to {max} assets: {room > 0 ? `only ${room} more fit` : 'the list is full'}.</p>}
+        {saving && !progress && <WaitNote what="the price history" source={sourceOf(listMode ? selected.find((x) => !isAdded(x)) || `${venue}:` : spec || `${venue}:`)} />}
         {progress && (
           <div className="addasset__progress" aria-live="polite">
-            {saving && progress.current && <p className="group__hint">Adding {symbolOf(progress.current)} ({progress.done + 1} of {progress.total}), loading its price history…</p>}
+            {saving && progress.current && <WaitNote key={progress.current} what={`the price history of ${symbolOf(progress.current)} (${progress.done + 1} of ${progress.total})`} source={sourceOf(progress.current)} />}
             {progress.results.length > 0 && (
               <ul className="addasset__done">
                 {progress.results.map((r) => (
@@ -263,7 +266,7 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
   const name = (list.venue === venue && list.data?.server?.name) || venueName(venue) // the server knows plugin venues by name (eToro)
   const listId = `markets-${venue}`
   if (list.venue !== venue || list.loading || (!list.data && !list.error)) {
-    return <p className="markets__state" role="status"><span className="spinner" aria-hidden="true" /> Loading the list of markets from {name}…</p>
+    return <WaitNote key={venue} className="markets__state" what="the list of assets" source={name} />
   }
   if (list.error) {
     return (
