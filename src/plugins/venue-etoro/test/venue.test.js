@@ -198,3 +198,13 @@ test('plugin: registers the eToro venue and its Configuration card', () => {
   assert.deepEqual(added.cards[0].fields.map(f => f.env), ['ETORO_API_KEY', 'ETORO_USER_KEY', 'ETORO_FEE_PCT', 'ETORO_MIN_ORDER', 'ETORO_LIVE_API_KEY', 'ETORO_LIVE_USER_KEY']);
   assert.ok(added.cards[0].fields.filter(f => /KEY$/.test(f.env)).every(f => f.secret));
 });
+
+test('card: the key fields say which key is public and which is private; .env names unchanged', async () => {
+  const { etoroCard } = await import('../card.js');
+  const f = Object.fromEntries(etoroCard({ warning: '' }).fields.map(x => [x.env, x]));
+  assert.equal(f.ETORO_API_KEY.label, 'Demo API key (public key)');
+  assert.equal(f.ETORO_USER_KEY.label, 'Demo user key (private key)');
+  assert.equal(f.ETORO_LIVE_API_KEY.label, 'Real-money API key (public key)');
+  assert.equal(f.ETORO_LIVE_USER_KEY.label, 'Real-money user key (private key)');
+  for (const k of ['ETORO_API_KEY', 'ETORO_USER_KEY', 'ETORO_LIVE_API_KEY', 'ETORO_LIVE_USER_KEY']) assert.equal(f[k].secret, true, `${k} is kept secret`);
+});
