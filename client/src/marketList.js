@@ -30,6 +30,8 @@ export async function loadMarketList(venue, { refresh = false } = {}) {
   const hit = lists.get(venue)
   if (hit && !refresh && Date.now() - hit.at < CLIENT_TTL) return hit.data
   const data = await api.get(`/api/markets/${encodeURIComponent(venue)}${refresh ? '?refresh=1' : ''}`)
+  // an old saved list with nothing in it is no list: show why the download failed (with Try again)
+  if (data?.stale && !data.assets?.length) throw new Error(data.message || 'The list could not be downloaded.')
   lists.set(venue, { at: Date.now(), data })
   return data
 }

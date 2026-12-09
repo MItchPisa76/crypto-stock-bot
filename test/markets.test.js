@@ -302,3 +302,23 @@ test('markets: a list saved before the start (staleBefore) is downloaded again, 
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('markets: forget() drops a remembered failure, so new keys are used at once; the old list stays the fallback', async () => {
+  let keys = false;
+  let n = 0;
+  const cat = new MarketCatalog({ now: () => 1000, loaders: { etoro: async () => { n++; if (!keys) throw Object.assign(new Error('Add the keys first'), { plain: true }); return { assets: [{ id: 'etoro:AAPL', symbol: 'AAPL' }], volume: false }; } } });
+  await assert.rejects(cat.list('etoro'), /Add the keys first/);
+  keys = true;
+  await assert.rejects(cat.list('etoro'), /Add the keys first/, 'the failure is remembered for a minute');
+  assert.equal(n, 1);
+  cat.forget('etoro');
+  const got = await cat.list('etoro');
+  assert.equal(n, 2);
+  assert.deepEqual(got.assets.map(r => r.symbol), ['AAPL']);
+  cat.forget('etoro');
+  keys = false;
+  const old = await cat.list('etoro');
+  assert.equal(n, 3, 'downloaded again after forget()');
+  assert.equal(old.stale, true, 'the list in memory is shown when that fails');
+  cat.forget('nothing-here'); // no list, no error
+});

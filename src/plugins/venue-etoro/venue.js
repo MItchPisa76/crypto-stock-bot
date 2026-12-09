@@ -43,6 +43,7 @@ export class EtoroVenue {
     this.clients = {};
     this.instruments = new TtlCache(12 * 3_600_000, now);
     this.bars = new Map();
+    this.listed = new Map(); // symbol (AAPL, BTC/USD) -> { instrumentId, name } from the last full list
   }
 
   client(account) {
@@ -65,11 +66,22 @@ export class EtoroVenue {
     const key = typeof assetOrKey === 'string' ? assetOrKey : assetOrKey.id.slice(assetOrKey.venue.length + 1);
     const p = parseEtoro(key);
     return this.instruments.wrap(p.key, async () => {
-      const body = await (client || this.dataClient()).get('/api/v1/market-data/search', { internalSymbolFull: p.etoroSymbol, fields: SEARCH_FIELDS, pageSize: 5 });
-      const hit = readSearch(body).find(r => r.symbol === p.etoroSymbol);
-      if (!hit) throw new Error(`eToro does not know ${p.etoroSymbol}`);
-      return { instrumentId: hit.instrumentId, symbol: p.symbol, etoroSymbol: p.etoroSymbol, name: hit.name, type: p.type };
+      const found = this.listed.get(p.symbol) || await this.#lookUp(p.etoroSymbol, client || this.dataClient());
+      if (!found) throw new Error(`eToro does not know ${p.etoroSymbol}`);
+      return { instrumentId: found.instrumentId, symbol: p.symbol, etoroSymbol: p.etoroSymbol, name: found.name, type: p.type };
     });
+  }
+
+  /** The search by symbol, then the v2 instruments route by symbol (the search index misses some instruments). */
+  async #lookUp(etoroSymbol, client) {
+    const exact = (body) => readSearch(body).find(r => r.symbol === etoroSymbol) || null;
+    const hit = exact(await client.get('/api/v1/market-data/search', { internalSymbolFull: etoroSymbol, fields: SEARCH_FIELDS, pageSize: 5 }));
+    if (hit) return hit;
+    try {
+      return exact(await client.get('/api/v2/market-data/instruments', { symbols: etoroSymbol }));
+    } catch {
+      return null; // an older account or deployment without this route: "does not know" as before
+    }
   }
 
   async instrument(asset) {
@@ -122,7 +134,10 @@ export class EtoroVenue {
   async marketList() {
     let client;
     try { client = this.dataClient(); } catch (err) { throw Object.assign(new Error(`${err.message}. You can still search by name or type the id yourself.`), { plain: true }); }
-    return loadList(client);
+    const out = await loadList(client);
+    // the list knows each asset's eToro id: adding one from it then needs no lookup (the search misses some)
+    for (const r of out.assets) if (Number.isInteger(r.instrumentId)) this.listed.set(r.symbol, { instrumentId: r.instrumentId, name: r.name });
+    return out;
   }
 
   /**

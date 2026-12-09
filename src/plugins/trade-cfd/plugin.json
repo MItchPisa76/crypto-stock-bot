@@ -1,0 +1,12 @@
+{
+  "name": "trade-cfd",
+  "version": "1.0.0",
+  "description": "CFD-style trading in paper and backtests: an asset can also go short (sell first, buy back later) when its strategy turns down. Choose long, short or both for each asset. Real money stays long only.",
+  "group": "trading",
+  "needs": [],
+  "settings": {
+    "direction": "the direction for every asset without its own choice: long, short or both (CFD_DIRECTION, default long)",
+    "assets": "per-asset choice { \"binance:BTC/USDT\": \"both\" }"
+  },
+  "enabledByDefault": false
+}

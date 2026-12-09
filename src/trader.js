@@ -26,6 +26,7 @@ import { priceIn, signedIn, signedUsd, usd, registerCurrency } from './utils/mon
 import { getVenue } from './brokers/index.js';
 import { fxForAsset, setFxRate, accountCurrency } from './brokers/fx.js';
 import { runBeforeEntry } from './core/plugins/hooks.js';
+import { entrySignal, positionSignal, directionFor } from './strategy/direction.js';
 import { traderHandle } from './core/traderHandle.js';
 
 const MAX_HISTORY = 200;
@@ -44,11 +45,17 @@ function tradeAlert(t, asset) {
   const pair = asset?.symbol || t.symbol.split(':').slice(1).join(':');
   const where = `${asset?.venue || t.symbol.split(':')[0]}, ${t.live ? 'REAL MONEY' : 'paper'}`;
   const qty = Number(t.qty.toPrecision(6));
+  if (t.side === 'buy' && t.short) return { short: `Short ${pair}${t.manual ? ' (by you)' : ''}`, line: `Opened a short of ${qty} ${pair} at ${priceIn(t.price, t.symbol)} (${where}${t.manual ? ', opened by you' : ''}).` };
   if (t.side === 'buy') return { short: `Bought ${pair}${t.manual ? ' (by you)' : ''}`, line: `Bought ${qty} ${pair} at ${priceIn(t.price, t.symbol)} (${where}${t.manual ? ', opened by you' : ''}).` };
   const pnl = signedIn(t.pnl, t.symbol);
+  if (t.short) return { short: `Covered ${pair} ${pnl}`, line: `Covered the short of ${qty} ${pair} at ${priceIn(t.price, t.symbol)}: ${REASON_TEXT[t.reason] || t.reason}, profit ${pnl} (${where}).` };
   return { short: `Sold ${pair} ${pnl}`, line: `Sold ${qty} ${pair} at ${priceIn(t.price, t.symbol)}: ${REASON_TEXT[t.reason] || t.reason}, profit ${pnl} (${where}).` };
 }
 const MAX_ASSETS = 30;
+
+// Signals: 'buy' and 'short' open a position, 'sell' and 'cover' close one (short = paper only, see #signal)
+const SIDE_WORD = { buy: 'Buy', sell: 'Sell', short: 'Short', cover: 'Cover' };
+const isEntry = (side) => side === 'buy' || side === 'short';
 
 
 /**
@@ -262,7 +269,7 @@ export class Trader {
       lows: [],
       lastSignal: 'hold',
       notified: null, // signal already alerted / sent for approval (not repeated while it lasts)
-      reentryBlocked: false, // after an exit, the buy signal must go away once before buying again
+      reentryBlocked: false, // after an exit: 'buy' or 'short', that entry signal must go away once before entering again
       seenTrades: null, // how far the paper and real trade lists were checked for exits of this asset
       lastPrice: 0,
       lastCandleTime: null,
@@ -539,12 +546,11 @@ export class Trader {
 
     this.#expirePending();
 
-    st.lastSignal = quiet
-      ? 'hold'
-      : strategySignal(st.closes, params.strategy, { inPosition: !!this.#position(id) });
+    st.lastSignal = quiet ? 'hold' : this.#signal(id, params);
     if (st.notified && st.lastSignal !== st.notified.side) st.notified = null;
-    if (this.#exitedSinceLastCandle(st, id)) st.reentryBlocked = true;
-    if (st.lastSignal !== 'buy') st.reentryBlocked = false;
+    const exited = this.#exitedSinceLastCandle(st, id);
+    if (exited) st.reentryBlocked = exited;
+    if (st.lastSignal !== st.reentryBlocked) st.reentryBlocked = false;
     if (st.lastSignal !== 'hold') this.#onSignal(id, st.lastSignal, candle.close, params);
 
     const eq = this.executor.getEquity();
@@ -577,15 +583,41 @@ export class Trader {
     }
   }
 
+  /**
+   * The signal for an asset on this candle: 'buy' (open a long), 'short' (open a short, paper only),
+   * 'sell' (close the long), 'cover' (close the short) or 'hold'. Without a direction plugin it is the
+   * strategy's own buy / sell / hold, as always.
+   */
+  #signal(id, params) {
+    const st = this.state[id];
+    const pos = this.#position(id);
+    const direction = this.directionOf(id);
+    if (direction === 'long' && !pos?.short) return strategySignal(st.closes, params.strategy, { inPosition: !!pos });
+    if (pos) return positionSignal(st.closes, params.strategy, pos) === 'exit' ? (pos.short ? 'cover' : 'sell') : 'hold';
+    return entrySignal(st.closes, params.strategy, direction) || 'hold';
+  }
+
+  /** 'long' | 'short' | 'both' for an asset, from the plugins (api.direction); real money is always 'long'. */
+  directionOf(id) {
+    const st = this.state[id];
+    if (!st) return 'long';
+    return directionFor(this.plugins?.directions, st.asset, {
+      live: this.live.isLive(id),
+      onError: (plugin, err) => logger.error(`[PLUGINS] ${plugin} direction failed: ${err.message}`),
+    });
+  }
+
   #onSignal(id, side, price, params) {
     const st = this.state[id];
     const behavior = getSettings().behavior;
     const pos = this.#position(id);
+    const entry = isEntry(side);
 
-    if (side === 'buy' && pos) return;
-    if (side === 'sell' && !pos) return;
+    if (entry && pos) return;
+    if (!entry && !pos) return;
+    if (side === 'short' && this.live.isLive(id)) return; // real money never shorts
 
-    if (side === 'buy') {
+    if (entry) {
       const check = this.#canBuy(id, params);
       if (!check.ok) {
         logger.warn(`[RISK] BUY ${id} skipped: ${check.reason}`);
@@ -624,8 +656,8 @@ export class Trader {
         return;
       }
       st.pluginBlocked = null;
-      if (st.reentryBlocked) {
-        logger.info(`[RE-ENTRY] BUY ${id} skipped: just exited, waiting for a new buy signal`);
+      if (st.reentryBlocked === side) {
+        logger.info(`[RE-ENTRY] ${side.toUpperCase()} ${id} skipped: just exited, waiting for a new ${side} signal`);
         return;
       }
       if (st.candleCount < st.cooldownUntil) {
@@ -641,7 +673,7 @@ export class Trader {
       st.notified = { side, behavior };
       logger.info(`[SIGNAL ONLY] ${side.toUpperCase()} ${id} @ ${price.toFixed(4)}`);
       const pair = st.asset.symbol;
-      this.#alert('signal', { short: `${side.toUpperCase()} signal ${pair}`, line: `${side === 'buy' ? 'Buy' : 'Sell'} signal for ${pair} (${st.asset.venue}) at ${priceIn(price, id)}, ${describeStrategy(params.strategy).label.toLowerCase()}. Alerts only: the bot did not trade.` });
+      this.#alert('signal', { short: `${side.toUpperCase()} signal ${pair}`, line: `${SIDE_WORD[side]} signal for ${pair} (${st.asset.venue}) at ${priceIn(price, id)}, ${describeStrategy(params.strategy).label.toLowerCase()}. Alerts only: the bot did not trade.` });
       return;
     }
     if (behavior === 'auto') {
@@ -659,17 +691,17 @@ export class Trader {
       createdAt: Date.now(),
       expiresAt: Date.now() + config.risk.pendingTtlMs,
     });
-    this.#alert('approval', { short: `Approve ${side.toUpperCase()} ${st.asset.symbol}?`, line: `${side === 'buy' ? 'Buy' : 'Sell'} ${st.asset.symbol} (${st.asset.venue}) at ${priceIn(price, id)} is waiting for your approval${this.live.isLive(id) ? ' (real money)' : ''}. It expires in ${Math.round(config.risk.pendingTtlMs / 60000)} minutes.` });
+    this.#alert('approval', { short: `Approve ${side.toUpperCase()} ${st.asset.symbol}?`, line: `${SIDE_WORD[side]} ${st.asset.symbol} (${st.asset.venue}) at ${priceIn(price, id)} is waiting for your approval${this.live.isLive(id) ? ' (real money)' : ''}. It expires in ${Math.round(config.risk.pendingTtlMs / 60000)} minutes.` });
     logger.info(`[APPROVAL NEEDED] #${pid} ${side.toUpperCase()} ${id} @ ${price.toFixed(4)} (expires in ${Math.round(config.risk.pendingTtlMs / 60000)} min)`);
   }
 
-  /** True when this asset was sold (signal, stop, by you...) since the last check. */
+  /** 'buy' or 'short' (the entry of the position closed) when this asset was closed (signal, stop, by you...) since the last check, else false. */
   #exitedSinceLastCandle(st, id) {
     let exited = false;
     const lists = { paper: this.executor.trades, live: this.live.trades };
     const seen = st.seenTrades || {};
     for (const [k, list] of Object.entries(lists)) {
-      for (let i = seen[k] ?? list.length; i < list.length; i++) if (list[i].symbol === id && list[i].side === 'sell') exited = true;
+      for (let i = seen[k] ?? list.length; i < list.length; i++) if (list[i].symbol === id && list[i].side === 'sell') exited = list[i].short ? 'short' : 'buy';
       seen[k] = list.length;
     }
     st.seenTrades = seen;
@@ -732,9 +764,9 @@ export class Trader {
   #execute(side, id, price) {
     const st = this.state[id];
     const params = getAssetParams(st.asset);
-    if (this.live.isLive(id)) return this.#executeLive(side, id, price, params);
+    if (this.live.isLive(id)) return side === 'short' ? null : this.#executeLive(side, id, price, params); // real money never shorts
 
-    if (side === 'sell') {
+    if (!isEntry(side)) {
       const trade = this.executor.close(id, price, 'signal', { time: st.lastCandleTime ?? Date.now() });
       if (trade) st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles;
       return trade;
@@ -780,6 +812,7 @@ export class Trader {
       feePct: params.risk.feePct,
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
+      short: side === 'short',
     });
   }
 
@@ -922,7 +955,7 @@ export class Trader {
     const st = this.state[p.symbol];
     const price = st.lastPrice || p.price;
     const pos = this.#position(p.symbol);
-    if (p.side === 'buy') {
+    if (isEntry(p.side)) {
       if (pos) throw new Error('Position already open');
       const check = this.#canBuy(p.symbol, getAssetParams(st.asset));
       if (!check.ok) throw new Error(`Risk check failed: ${check.reason}`);
@@ -1204,25 +1237,33 @@ export class Trader {
    * What a manual buy of `id` would start from (the form's defaults): the price, the size the bot would
    * pick, the cash, and the asset's stop-loss, take-profit and trailing stop. Paper only.
    */
-  manualPreview(id, { leverage: wanted } = {}) {
+  manualPreview(id, { leverage: wanted, short = false } = {}) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
     const params = getAssetParams(st.asset);
     const price = st.lastPrice;
-    const canLeverage = st.asset.type !== 'stock';
+    const canLeverage = this.#canLeverage(st.asset);
     const ceiling = canLeverage ? getSettings().leverageCeiling : 1;
     const leverage = canLeverage ? this.#manualLeverage(wanted ?? getSettings().leverage, ceiling) : 1;
     const check = this.#manualCheck(id, params);
     const suggested = price > 0 && check.ok ? this.sizing(id, price, params) : null;
     const feePct = params.risk.feePct;
+    const canShort = this.#canShort(id);
+    const isShort = !!short && canShort;
     return {
       symbol: id,
       price: price > 0 ? price : null,
       leverage,
       leverageCeiling: ceiling,
       canLeverage,
-      // isolated margin, as the paper executor: the price at which the margin is gone (null at 1x)
-      liquidationPrice: price > 0 && leverage > 1 ? price * (1 - 1 / leverage + 0.005) : null,
+      canShort, // a short can be opened here (a direction plugin such as trade-cfd is on; paper only)
+      direction: this.directionOf(id), // what the plugin chose for the strategy: the form starts on short for 'short'
+      short: isShort,
+      // isolated margin, as the paper executor: the price at which the margin is gone (a long at 1x has none;
+      // a short always has one, because its loss has no ceiling)
+      liquidationPrice: !(price > 0) ? null
+        : isShort ? price * (1 + 1 / leverage - 0.005)
+          : leverage > 1 ? price * (1 - 1 / leverage + 0.005) : null,
       feePct,
       cash: this.executor.cash,
       equity: this.executor.getEquity(),
@@ -1234,6 +1275,19 @@ export class Trader {
       ok: check.ok,
       reason: check.ok ? null : check.reason,
     };
+  }
+
+  /** A short opened by hand: only while a plugin gives directions (trade-cfd), and never for real money. */
+  #canShort(id) {
+    return (this.plugins?.directions || []).length > 0 && !this.live.isLive(id);
+  }
+
+  /** Leverage for a paper position opened by hand: crypto and forex always; stocks only when a plugin allows it (trade-cfd). */
+  #canLeverage(asset) {
+    if (asset.type !== 'stock') return true;
+    return (this.plugins?.leverage || []).some((h) => {
+      try { return h.fn(asset) === true; } catch (err) { logger.error(`[PLUGINS] ${h.plugin} leverage check failed: ${err.message}`); return false; }
+    });
   }
 
   /** Leverage for a manual buy: a number from 1 to the ceiling (MAX_LEVERAGE_CEILING), else a readable error. */
@@ -1257,10 +1311,11 @@ export class Trader {
   /**
    * Open a paper position by hand (dashboard form) at the latest price.
    * @param value     position value in dollars (before leverage margin and fees)
-   * @param leverage  1 to MAX_LEVERAGE_CEILING (default: the dashboard's leverage); stocks 1 only
-   * Stops, target and the strategy's sell signal then manage it like any other position.
+   * @param leverage  1 to MAX_LEVERAGE_CEILING (default: the dashboard's leverage); stocks 1 unless a plugin allows it
+   * @param short     true = sell first and buy back later (only with a direction plugin such as trade-cfd)
+   * Stops, target and the strategy's signals then manage it like any other position.
    */
-  openPosition(id, { value, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, leverage } = {}) {
+  openPosition(id, { value, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, leverage, short = false } = {}) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
     const params = getAssetParams(st.asset);
@@ -1276,13 +1331,16 @@ export class Trader {
     const trail = num(trailingStopPct, 'Trailing stop', 0.5);
     const v = Number(value);
     if (!(v > 0)) throw new Error('Enter an amount above $0');
-    if (st.asset.type === 'stock' && leverage !== undefined && Number(leverage) !== 1) throw new Error('Stocks trade without leverage (1x)');
-    const preview = this.manualPreview(id, { leverage });
+    if (!this.#canLeverage(st.asset) && leverage !== undefined && Number(leverage) !== 1) throw new Error('Stocks trade without leverage (1x)');
+    if (short && !this.#canShort(id)) throw new Error('Short positions need the trade-cfd plugin (Plugins tab), and are paper only');
+    if (short && tp >= 1) throw new Error('A short cannot gain more than 100%: use a take-profit under 100%');
+    const preview = this.manualPreview(id, { leverage, short });
     if (v > preview.maxValue * 1.0001) throw new Error(`Not enough cash: at most ${usd(preview.maxValue)} at ${preview.leverage}x`);
     const price = st.lastPrice;
     const { extras, error } = this.#paperExtras(st.asset, params);
     if (error) throw new Error(`Cannot buy yet: ${error}`);
-    const qty = v / (price * (extras.fx ?? 1) * (1 + this.executor.slippagePct));
+    const fillFactor = short ? 1 - this.executor.slippagePct : 1 + this.executor.slippagePct; // a short sells first
+    const qty = v / (price * (extras.fx ?? 1) * fillFactor);
     if (extras.wholeShares && Math.floor(qty + 1e-9) < 1) throw new Error('The amount does not buy one whole share');
     const pos = this.executor.open(id, price, {
       ...extras,
@@ -1295,13 +1353,14 @@ export class Trader {
       feePct: params.risk.feePct,
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
+      short: !!short,
     });
     if (!pos) throw new Error('The position could not be opened');
     pos.manual = true;
     const trade = this.executor.trades[this.executor.trades.length - 1];
     if (trade?.symbol === id && trade.side === 'buy') trade.manual = true;
-    for (const [pid, p] of this.pending) if (p.symbol === id && p.side === 'buy') this.pending.delete(pid); // decided now
-    logger.warn(`[MANUAL] opened ${id}: ${pos.qty.toFixed(6)} @ ${price} (value ${v.toFixed(2)}, ${preview.leverage}x, stop ${(stop * 100).toFixed(2)}%)`);
+    for (const [pid, p] of this.pending) if (p.symbol === id && isEntry(p.side)) this.pending.delete(pid); // decided now
+    logger.warn(`[MANUAL] opened ${short ? 'a short on ' : ''}${id}: ${pos.qty.toFixed(6)} @ ${price} (value ${v.toFixed(2)}, ${preview.leverage}x, stop ${(stop * 100).toFixed(2)}%)`);
     this.#alertNewTrades();
     this.saveSoon();
     this.#emit();

@@ -1,4 +1,4 @@
-import { dateTime, moneyIn, usd, priceIn, pct, signedIn, splitId, tone, REASONS } from '../format.js'
+import { dateTime, moneyIn, usd, priceIn, pct, signedIn, splitId, tone, REASONS, dirSign } from '../format.js'
 import { activeStop, STOP_KIND_SHORT } from '../stops.js'
 
 /** The stop cell: the stop the bot really uses now, with its kind when it moved (stop-display plugin). */
@@ -42,14 +42,14 @@ export function PositionsTable({ positions, symbols, onClose, currentStop = fals
         <tbody>
           {positions.map((p) => {
             const now = last[p.symbol]
-            const pnl = now ? (now - p.entry) * p.qty : null
+            const pnl = now ? (now - p.entry) * p.qty * dirSign(p) : null
             return (
               <tr key={p.symbol}>
-                <td><strong>{splitId(p.symbol).symbol}</strong>{p.live && <> <span className="chip chip--real">Real</span></>}{p.manual && <> <span className="chip">By you</span></>}</td>
+                <td><strong>{splitId(p.symbol).symbol}</strong>{p.short && <> <span className="chip chip--warn" title="Sold first, bought back to close: gains when the price falls">Short</span></>}{p.live && <> <span className="chip chip--real">Real</span></>}{p.manual && <> <span className="chip">By you</span></>}</td>
                 <td className="num">{p.qty.toFixed(p.qty < 1 ? 5 : 3)}</td>
                 <td className="num">{priceIn(p.entry, p.symbol)}</td>
                 <td className="num">{priceIn(now, p.symbol)}</td>
-                <td className={`num ${tone(pnl)}`}>{signedIn(pnl, p.symbol)} ({pct(now ? ((now - p.entry) / p.entry) * 100 * p.leverage : null, 1, true)})</td>
+                <td className={`num ${tone(pnl)}`}>{signedIn(pnl, p.symbol)} ({pct(now ? ((now - p.entry) / p.entry) * 100 * p.leverage * dirSign(p) : null, 1, true)})</td>
                 <td className="num"><FeeCell p={p} /></td>
                 <td className="num"><StopCell p={p} current={currentStop} /></td>
                 <td className="num">{p.takeProfit ? priceIn(p.takeProfit, p.symbol) : 'Off'}</td>
@@ -84,7 +84,7 @@ export function TradesTable({ trades, onlyThis, symbolKey }) {
           {rows.slice(0, 100).map((t, i) => (
             <tr key={i}>
               <td>{dateTime(t.exitTime)}</td>
-              <td><strong>{splitId(t.symbol).symbol}</strong>{t.live && <> <span className="chip chip--real">Real</span></>}</td>
+              <td><strong>{splitId(t.symbol).symbol}</strong>{t.short && <> <span className="chip chip--warn" title="A short: sold first, bought back later">Short</span></>}{t.live && <> <span className="chip chip--real">Real</span></>}</td>
               <td className="num">{priceIn(t.entry, t.symbol)}</td>
               <td className="num">{priceIn(t.exit, t.symbol)}</td>
               <td className={`num ${tone(t.pnl)}`}>{signedIn(t.pnl, t.symbol, t.ccy)} ({pct(t.pnlPct * (t.leverage || 1), 1, true)})</td>

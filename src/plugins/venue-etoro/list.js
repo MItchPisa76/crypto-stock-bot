@@ -56,6 +56,7 @@ export function listRows(body, types) {
     const last = toNum(pick(r, ['currentRate']));
     rows.push({
       id: `etoro:${symbol}`, symbol, base: raw, quote: 'USD', type: kind,
+      instrumentId: toNum(pick(r, ['instrumentId', 'instrumentID', 'InstrumentID'])), // so adding it needs no second lookup
       name: toText(pick(r, ['displayname', 'displayName', 'instrumentDisplayName', 'InstrumentDisplayName']), 80) || null,
       exchange: kind === 'stock' ? toText(pick(r, ['internalExchangeName']), 20) || null : null,
       volume24h: null, volumeUsd: null,

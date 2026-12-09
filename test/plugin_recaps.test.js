@@ -50,7 +50,7 @@ test('recap: paper reset and stop display', () => {
 
 test('every plugin with a recap has a settings form in its dialog, and the Settings tab no longer has them', () => {
   const forms = read('components/plugins/PluginSettings.jsx');
-  for (const name of ['market-close', 'notify-email', 'notify-telegram', 'daily-summary', 'paper-reset', 'stop-display']) {
+  for (const name of ['market-close', 'notify-email', 'notify-telegram', 'daily-summary', 'paper-reset', 'stop-display', 'trade-cfd']) {
     assert.equal(hasSettings(name), true, name);
     assert.ok(forms.includes(`case '${name}':`), `${name} has a form`);
   }
@@ -61,4 +61,10 @@ test('every plugin with a recap has a settings form in its dialog, and the Setti
   const settings = read('components/SettingsPanel.jsx');
   for (const gone of ['MarketClose', 'PaperReset', 'EmailAlerts', 'TelegramAlerts', 'DailySummary']) assert.ok(!settings.includes(`<${gone}`), `${gone} left the Settings tab`);
   assert.match(settings, /Plugins tab/, 'the Settings tab points to the Plugins tab');
+});
+
+test('trade-cfd recap: the default direction, how many assets have their own, real money stays long', () => {
+  assert.equal(pluginRecap('trade-cfd', { settings: {} }), null, 'plugin off');
+  assert.equal(pluginRecap('trade-cfd', { settings: { cfd: { direction: 'long', assets: {} } } }), 'Paper: long only; real money stays long');
+  assert.equal(pluginRecap('trade-cfd', { settings: { cfd: { direction: 'both', assets: { 'binance:BTC/USDT': 'short' } } } }), 'Paper: long and short, 1 asset with their own choice; real money stays long');
 });

@@ -123,3 +123,36 @@ test('marketList: nothing usable from either route = a plain error that says wha
       && /sent 1 instruments, but none/.test(err.message) && /5 stocks/.test(err.message) && /symbolFull/.test(err.message));
   } finally { restore(); }
 });
+
+test('adding an asset from the list uses its eToro id: no lookup, even if the search does not find it', async () => {
+  const restore = withKeys(DEMO_KEYS);
+  try {
+    const fake = fakeEtoro({
+      'GET /api/v1/market-data/instrument-types': TYPES,
+      'GET /api/v1/market-data/instruments': { instrumentDisplayDatas: [{ instrumentID: 7777, instrumentDisplayName: 'Battalion Oil', instrumentTypeID: 5, symbolFull: 'BATL' }] },
+      'GET /api/v1/market-data/search': { items: [] }, // the search index misses it
+    });
+    const venue = new EtoroVenue({ fetchFn: fake.fetchFn, wait: noWait });
+    await venue.marketList();
+    const d = await venue.resolve('BATL');
+    assert.equal(d.instrumentId, 7777);
+    assert.equal(d.name, 'Battalion Oil');
+    assert.ok(!fake.calls.some(c => c.path === '/api/v1/market-data/search'), 'no search needed');
+  } finally { restore(); }
+});
+
+test('resolve without the list: the search first, then the v2 instruments route by symbol, else "does not know"', async () => {
+  const restore = withKeys(DEMO_KEYS);
+  try {
+    const fake = fakeEtoro({
+      'GET /api/v1/market-data/search': { items: [] },
+      // the shape in eToro's route spec: { results: [{ instrumentId, displayName, type, symbol, exchangeId }], pagination }
+      'GET /api/v2/market-data/instruments': (c) => ({ results: c.query.symbols === 'COOT' ? [{ instrumentId: 8888, displayName: 'Australian Oilseeds', type: 'Stocks', symbol: 'COOT', exchangeId: 4 }] : [], pagination: { hasNext: false } }),
+    });
+    const venue = new EtoroVenue({ fetchFn: fake.fetchFn, wait: noWait });
+    const d = await venue.resolve('COOT');
+    assert.equal(d.instrumentId, 8888);
+    assert.deepEqual(fake.calls.map(c => c.path), ['/api/v1/market-data/search', '/api/v2/market-data/instruments']);
+    await assert.rejects(venue.resolve('ZZZZ'), /eToro does not know ZZZZ/);
+  } finally { restore(); }
+});

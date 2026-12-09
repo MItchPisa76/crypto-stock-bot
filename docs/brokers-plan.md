@@ -256,6 +256,9 @@ Verified in the guides:
   `instrumentTypeID`, `internalExchangeName`, `isHiddenFromClient`, `isDelisted`, `isBuyEnabled`, `currentRate`;
   `GET /api/v1/market-data/instrument-types` -> `instrumentTypes[{ instrumentTypeID, instrumentTypeDescription }]`.
   Market-data reads share one quota of 120 a minute.
+- `GET /api/v2/market-data/instruments?symbols=` (also `instrumentsIds`, `type`, `exchangeId`, `pageSize`, `pageToken`):
+  `{ results: [{ instrumentId, displayName, type, symbol, exchangeId }], pagination }`. Used when the search does not find a
+  symbol: on a user's account the search missed BATL and COOT, which the full list has.
 - `GET /api/v1/market-data/instruments/{id}/history/candles/{asc|desc}/{interval}/{count ≤ 1000}`, e.g. `.../desc/OneDay/30`.
 - Portfolio: demo `/api/v1/trading/info/demo/portfolio`, real `/api/v1/trading/info/portfolio`;
   P&L: demo `/api/v1/trading/info/demo/pnl`, real `/api/v1/trading/info/real/pnl`.

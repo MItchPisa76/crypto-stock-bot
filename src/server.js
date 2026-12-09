@@ -17,7 +17,7 @@ import { strategiesView } from './strategy/view.js';
 import { cachePath, loadCandles, saveCandles, downloadHistory, cleanCandles } from './backtest/data.js';
 import { DemoMarket } from './feeds/demoFeed.js';
 import { timeframeToMs } from './utils/time.js';
-import { initSecrets, getStore, unlockSecrets } from './secrets/index.js';
+import { initSecrets, getStore, unlockSecrets, onSecretsChange } from './secrets/index.js';
 import { secretsRouter, requireToken } from './secrets/routes.js';
 import { makeTesters } from './secrets/testers.js';
 import { redact } from './secrets/redact.js';
@@ -154,10 +154,16 @@ const catalog = new MarketCatalog({
   staleBefore: Date.now(), // lists saved by an earlier run are downloaded again when first asked for
 });
 // broker lists (eToro) are refreshed in the background at startup, so the add dialog opens on a fresh list
-if (!config.demo) {
+function warmBrokerLists() {
   for (const id of listLoaders.keys()) {
+    catalog.forget(id);
     catalog.list(id).then(d => logger.info(`[markets] ${id}: ${d.assets.length} assets${d.stale ? ` (saved list kept: ${d.message})` : ''}`), err => logger.info(`[markets] ${id}: no list yet (${err.message})`));
   }
+}
+if (!config.demo) {
+  warmBrokerLists();
+  // saved keys arrive later (unlocked or saved on the Configuration tab): download the broker lists again then
+  onSecretsChange(() => warmBrokerLists());
 }
 const listLimit = rateLimit({ max: 60 });
 app.get('/api/markets/:exchange', listLimit, async (req, res) => {
@@ -171,11 +177,17 @@ app.get('/api/markets/:exchange', listLimit, async (req, res) => {
   }
   try {
     const data = await catalog.list(exchange, { refresh: req.query.refresh === '1' });
-    res.json({ success: true, ...data, assets: markAdded(data.assets, trader.assets.map(a => a.id)), hours: await hoursOf(exchange), server: serverOf(exchange) });
+    res.json({ success: true, ...data, ...(data.message ? { message: withLockHint(data.message) } : {}), assets: markAdded(data.assets, trader.assets.map(a => a.id)), hours: await hoursOf(exchange), server: serverOf(exchange) });
   } catch (err) {
-    res.status(502).json({ success: false, exchange, message: err.message });
+    res.status(502).json({ success: false, exchange, message: withLockHint(err.message) });
   }
 });
+
+// keys saved on the Configuration tab are used only once unlocked: say so when a list could not be read
+function withLockHint(message) {
+  if (getStore()?.state !== 'locked') return message;
+  return `${message} Your saved keys are locked: unlock them on the Configuration tab with your master password.`;
+}
 
 // When the market is open (not cached: it changes) and where its prices come from
 async function hoursOf(exchange) {
@@ -470,15 +482,15 @@ app.post('/api/close', requireToken, async (req, res) => {
 app.get('/api/open', (req, res) => {
   try {
     const lev = req.query.leverage === undefined ? undefined : Number(req.query.leverage);
-    res.json(trader.manualPreview(String(req.query.symbol || ''), { leverage: lev }));
+    res.json(trader.manualPreview(String(req.query.symbol || ''), { leverage: lev, short: req.query.short === 'true' }));
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }
 });
 app.post('/api/open', requireToken, (req, res) => {
   try {
-    const { symbol, value, stopLossPct, takeProfitPct, trailingStopPct, leverage } = req.body || {};
-    const pos = trader.openPosition(String(symbol || ''), { value, stopLossPct, takeProfitPct, trailingStopPct, leverage });
+    const { symbol, value, stopLossPct, takeProfitPct, trailingStopPct, leverage, short } = req.body || {};
+    const pos = trader.openPosition(String(symbol || ''), { value, stopLossPct, takeProfitPct, trailingStopPct, leverage, short: short === true });
     broadcastStatus();
     res.json({ success: true, position: pos });
   } catch (err) {

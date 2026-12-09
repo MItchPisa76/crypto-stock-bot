@@ -1,20 +1,21 @@
 import { Fragment } from 'react'
 import { Dialog } from './Controls.jsx'
-import { dateTime, pct, priceIn, signedIn, splitId, tone, usd } from '../format.js'
+import { dateTime, pct, priceIn, signedIn, splitId, tone, usd, dirSign } from '../format.js'
 import { activeStop, STOP_KIND_SHORT } from '../stops.js'
 
 /** The properties of one open position (from a click in the Orbit view), with Close and Show in chart. */
 export default function PositionDialog({ position: p, now, open, busy, onClose, onClosePosition, onShow, currentStop = false }) {
   if (!p) return <Dialog open={false} onClose={onClose} title="" actions={null} />
   const { symbol, venue } = splitId(p.symbol)
-  const pnl = now ? (now - p.entry) * p.qty : null
-  const change = now ? ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) : null
+  const pnl = now ? (now - p.entry) * p.qty * dirSign(p) : null
+  const change = now ? ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) * dirSign(p) : null
   const price = (v) => (v ? priceIn(v, p.symbol) : 'Off')
   const rows = [
     ['Money', p.live ? 'Real money' : 'Paper'],
+    ...(p.short ? [['Direction', 'Short: sold first, gains when the price falls']] : []), // trade-cfd plugin
     ['Opened', p.openedAt ? dateTime(p.openedAt) : '–'],
     ['Size', p.qty.toFixed(p.qty < 1 ? 5 : 3)],
-    ['Bought at', priceIn(p.entry, p.symbol)],
+    [p.short ? 'Sold at' : 'Bought at', priceIn(p.entry, p.symbol)],
     ['Now', price(now)],
     ['Profit', <span key="pnl" className={tone(pnl)}>{signedIn(pnl, p.symbol)} ({pct(change, 2, true)})</span>],
     ['Fees', p.entryFee === undefined ? '–' : `${usd(p.entryFee)} paid${p.sellFee > 0 ? `, about ${usd(p.sellFee)} more to sell now` : ''}`],

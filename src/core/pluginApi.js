@@ -32,6 +32,18 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
     /** Before each buy: fn(ctx) -> undefined | { allow, scale, reasons, notes }. Lower order runs first. */
     beforeEntry(f, { order = 100 } = {}) { insertByOrder(registry.beforeEntry, { plugin: name, order, fn: fn(f, 'beforeEntry') }); adds('entry check'); },
 
+    /**
+     * Which way an asset may trade: fn(asset) -> 'long' | 'short' | 'both' (anything else = long).
+     * Paper and backtests only: real money always stays long (src/strategy/direction.js).
+     */
+    direction(f) { registry.directions.push({ plugin: name, fn: fn(f, 'direction') }); adds('trade direction'); },
+
+    /**
+     * Allow leverage on an asset that has none without plugins (stocks, as with a CFD): fn(asset) -> true.
+     * Paper positions opened by hand only, never above the leverage ceiling (MAX_LEVERAGE_CEILING).
+     */
+    leverage(f) { registry.leverage.push({ plugin: name, fn: fn(f, 'leverage') }); adds('leverage on stocks'); },
+
     /** After each exit (sell), to observe it; it cannot change the exit. */
     afterExit(f) { registry.afterExit.push({ plugin: name, fn: fn(f, 'afterExit') }); adds('exit hook'); },
 

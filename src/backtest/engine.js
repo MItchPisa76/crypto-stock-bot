@@ -3,7 +3,8 @@ import logger from '../logger.js';
 import PaperExecutor from '../executor/paper.js';
 import { RiskManager } from '../risk/riskManager.js';
 import { stopDistance } from '../risk/stops.js';
-import { strategySignal, warmupFor } from '../strategy/index.js';
+import { warmupFor } from '../strategy/index.js';
+import { entrySignal, positionSignal } from '../strategy/direction.js';
 import { computeMetrics, toRoundTrips } from './metrics.js';
 import { assessNews } from '../news/assess.js';
 import { timeframeToMs } from '../utils/time.js';
@@ -22,6 +23,9 @@ import { timeframeToMs } from '../utils/time.js';
  *    by that close (candle open time + candle length), scored per asset as the live bot does
  *  - optional calendar and event rules (`entryGate(closeTime)` -> { allow, scale, reasons }): checked when a buy
  *    is decided; a blocked buy is skipped, a scaled one buys `scale` x the normal size. Exits are never touched.
+ *  - `direction` 'long' (default, as always) | 'short' | 'both' (set by a plugin such as trade-cfd): a short
+ *    opens when the strategy would sell a long and closes when it would buy (see src/strategy/direction.js);
+ *    news, calendar and the re-entry rule apply to short entries as to buys
  *
  * @param candles   [{timestamp, open, high, low, close, volume}] oldest first
  * @param tradeFrom index of the first candle that may trade/be measured (earlier ones are warm-up only)
@@ -38,6 +42,7 @@ function run(candles, opts = {}) {
     assetType = 'crypto',
     news = null, // { items (sorted by publishedAt), key, ...thresholds } - see src/news/assess.js
     entryGate = null, // (closeTime) => { allow, scale, reasons } - see src/calendar/rules.js
+    direction = 'long',
   } = opts;
   const tfMs = timeframeToMs(timeframe);
   const newsBlocks = [];
@@ -60,6 +65,7 @@ function run(candles, opts = {}) {
   let pending = null;
   let cooldownUntil = 0;
   let reentryBlocked = false; // after an exit, the buy signal must go away once before buying again
+  let shortReentryBlocked = false; // the same for a short entry and the sell signal
   let seenTrades = 0;
   let exposureCandles = 0;
   const n = candles.length;
@@ -70,7 +76,8 @@ function run(candles, opts = {}) {
 
     if (trading) {
       // 1) fill the order decided on the previous close, at this candle's open
-      if (pending === 'buy' && !executor.getPosition(symbol) && riskMgr.canOpen(executor.openCount(), r.maxOpenPositions).ok) {
+      const openShort = pending === 'short';
+      if ((pending === 'buy' || openShort) && !executor.getPosition(symbol) && riskMgr.canOpen(executor.openCount(), r.maxOpenPositions).ok) {
         const equity = executor.getEquity();
         const stop = stopDistance(r, { highs, lows, closes }, c.open); // candles up to the previous close
         const qty = riskMgr.sizeFor({
@@ -84,9 +91,10 @@ function run(candles, opts = {}) {
           executor.open(symbol, c.open, {
             qty: q, leverage: lev, stopLossPct: stop.pct, takeProfitPct: r.takeProfitPct,
             trailingStopPct: r.trailingStopPct, takeProfitRunPct: r.takeProfitRunPct, feePct: r.feePct, sellFees: assetType === 'stock' ? r.sellFees : null, time: c.timestamp,
+            ...(openShort ? { short: true } : {}),
           });
         }
-      } else if (pending === 'sell' && executor.getPosition(symbol)) {
+      } else if (pending === 'close' && executor.getPosition(symbol)) {
         executor.close(symbol, c.open, 'signal', { time: c.timestamp });
         cooldownUntil = i + s.cooldownCandles;
       }
@@ -105,22 +113,29 @@ function run(candles, opts = {}) {
 
     // 3) decide on this candle's close; the order is filled on the next candle
     if (trading && i < n - 1) {
-      const inPos = !!executor.getPosition(symbol);
-      for (; seenTrades < executor.trades.length; seenTrades++) if (executor.trades[seenTrades].side === 'sell') reentryBlocked = true;
-      const sig = strategySignal(closes, s, { inPosition: inPos });
-      if (sig !== 'buy') reentryBlocked = false;
-      if (sig === 'buy' && !inPos && !reentryBlocked && i >= cooldownUntil && riskMgr.canOpen(executor.openCount(), r.maxOpenPositions).ok) {
+      const pos = executor.getPosition(symbol);
+      // the re-entry rule holds back the direction just left: after a short, a buy signal may open a long at once
+      for (; seenTrades < executor.trades.length; seenTrades++) {
+        const t = executor.trades[seenTrades];
+        if (t.side === 'sell' && t.short) shortReentryBlocked = true;
+        else if (t.side === 'sell') reentryBlocked = true;
+      }
+      const { entry, exit } = decide(closes, s, pos, direction);
+      if (entry !== 'buy') reentryBlocked = false;
+      if (entry !== 'short') shortReentryBlocked = false;
+      const blocked = entry === 'short' ? shortReentryBlocked : reentryBlocked;
+      if (entry && !blocked && i >= cooldownUntil && riskMgr.canOpen(executor.openCount(), r.maxOpenPositions).ok) {
         const closeTime = c.timestamp + tfMs; // the decision is made when this candle closes
         const block = news ? assessNews(news.items, news.key, closeTime, news).block : null;
         const gate = !block && entryGate ? entryGate(closeTime) : null;
         if (block) newsBlocks.push({ t: closeTime, reason: block });
         else if (gate && !gate.allow) calendarBlocks.push({ t: closeTime, reason: gate.reasons.map(r => r.text).join('; ') });
         else {
-          pending = 'buy';
+          pending = entry;
           if (gate && gate.scale < 1) { pendingScale = Math.max(0, Math.min(1, gate.scale)); calendarScaled.push({ t: closeTime, scale: pendingScale, reason: gate.reasons.map(r => r.text).join('; ') }); }
         }
       }
-      else if (sig === 'sell' && inPos) pending = 'sell';
+      else if (exit) pending = 'close';
     }
 
     if (trading) {
@@ -142,6 +157,12 @@ function run(candles, opts = {}) {
   });
 
   return { metrics, trades: roundTrips, equityCurve, newsBlocks, calendarBlocks, calendarScaled, halted: riskMgr.halted ? riskMgr.haltReason : null, params: { strategy: s, risk: r, leverage: lev, timeframe } };
+}
+
+/** What the strategy asks for now: { entry: 'buy' | 'short' | null, exit: boolean }. */
+function decide(closes, s, pos, direction) {
+  if (pos) return { entry: null, exit: positionSignal(closes, s, pos) === 'exit' };
+  return { entry: entrySignal(closes, s, direction), exit: false };
 }
 
 /** Runs quietly: the executor logs every fill, which would flood the console in optimisation runs. */

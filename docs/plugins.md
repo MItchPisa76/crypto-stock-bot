@@ -122,6 +122,18 @@ A hook that throws does nothing for that buy and leaves a note. Lower `order` ru
 api.beforeEntry(({ asset }) => (asset.endsWith('DOGE/USDT') ? { allow: false, reasons: ['no memecoins'] } : undefined), { order: 50 });
 ```
 
+### direction(fn)
+While at least one plugin registers it, the **Open a position** form offers **Sell short** too (paper; `canShort` in `GET /api/open`, `short: true` in `POST /api/open`). Which way an asset may trade: `fn(asset)` returns `'long'`, `'short'` or `'both'` (anything else, or an error, = long). The first hook with a valid answer wins. Paper trading and backtests only: the core always answers long for an asset that trades real money. A short opens where the strategy would sell a long and covers where it would buy (`src/strategy/direction.js`); the stop, take-profit, trailing stop and liquidation are mirrored in the core executor.
+```js
+api.direction((asset) => (asset.id === 'binance:BTC/USDT' ? 'both' : 'long'));
+```
+
+### leverage(fn)
+Allow leverage on an asset that has none without plugins (stocks): `fn(asset)` returns `true`. Only for paper positions opened by hand on the **Open a position** form, and never above `MAX_LEVERAGE_CEILING`. A hook that throws allows nothing.
+```js
+api.leverage((asset) => asset.type === 'stock');
+```
+
 ### afterExit(fn)
 Told about each sell; it cannot change it.
 
@@ -244,6 +256,7 @@ own tests).
 | paper-reset | yes | Reset statistics / Start a fresh paper account (its dialog on the Plugins tab, `/reset_stats`, `/fresh_account`); paper only |
 | notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset; its settings dialog on the Plugins tab |
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
+| trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long |
 | stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the positions table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
 ## Which calls the core uses already
@@ -258,4 +271,5 @@ own tests).
 | status, saved | now (first used by `daily-summary`) |
 | chatCommand | now (Telegram commands of plugins) |
 | chatInfo | now (first used by `stop-display`) |
+| direction, leverage | now (first used by `trade-cfd`) |
 | afterExit, on/emit, tab/panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

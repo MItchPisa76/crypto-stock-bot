@@ -43,8 +43,10 @@ export function toRoundTrips(trades) {
         qty: t.qty,
         leverage: entry.leverage,
         pnl: t.pnl,
-        pnlPct: ((t.price - entry.price) / entry.price) * 100,
+        // a short gains when the price falls
+        pnlPct: ((t.price - entry.price) / entry.price) * 100 * (t.short ? -1 : 1),
         reason: t.reason,
+        ...(t.short ? { short: true } : {}),
       });
       entry = null;
     }
