@@ -213,6 +213,13 @@ export class MarketCatalog {
 
   has(exchange) { return Object.hasOwn(this.loaders, exchange); }
 
+  /** Forget a remembered failure and the copy in memory (keys changed): the next request downloads again. */
+  forget(exchange) {
+    this.failed.delete(exchange);
+    const hit = this.mem.get(exchange);
+    if (hit) this.mem.set(exchange, { ...hit, at: -Infinity }); // kept only as the fallback if the download fails
+  }
+
   #file(exchange) { return this.dir && /^[a-z0-9]+$/.test(exchange) ? path.join(this.dir, `${exchange}.json`) : null; }
 
   #fromDisk(exchange) {
