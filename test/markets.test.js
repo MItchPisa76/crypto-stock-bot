@@ -275,3 +275,30 @@ test('market hours: US stocks, forex weekend, crypto always, Alpaca clock with h
   const fallback = await alpacaHours(async () => { throw new Error('keys'); }, at('2026-12-07T15:00:00Z'));
   assert.deepEqual([fallback.open, fallback.holidays], [true, false]);
 });
+
+test('markets: a list saved before the start (staleBefore) is downloaded again, and kept only if that fails', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'markets-'));
+  try {
+    const a = new MarketCatalog({ dir, now: () => 1000, loaders: { kraken: async () => ({ assets: [{ id: 'kraken:BTC/USD', symbol: 'BTC/USD' }], volume: false }) } });
+    await a.list('kraken');
+    let n = 0;
+    let fail = false;
+    const loaders = { kraken: async () => { n++; if (fail) throw new Error('getaddrinfo ENOTFOUND api.kraken.com'); return { assets: [{ id: 'kraken:ETH/USD', symbol: 'ETH/USD' }], volume: false }; } };
+    const b = new MarketCatalog({ dir, now: () => 2000, staleBefore: 1500, loaders });
+    const got = await b.list('kraken');
+    assert.equal(n, 1, 'downloaded again although the saved list is less than an hour old');
+    assert.deepEqual(got.assets.map(r => r.symbol), ['ETH/USD']);
+    fs.writeFileSync(path.join(dir, 'kraken.json'), JSON.stringify({ v: 2, exchange: 'kraken', updatedAt: 1000, assets: [{ id: 'kraken:BTC/USD', symbol: 'BTC/USD' }], volume: false }));
+    fail = true;
+    const c = new MarketCatalog({ dir, now: () => 2000, staleBefore: 1500, loaders });
+    const old = await c.list('kraken');
+    assert.equal(old.stale, true, 'the saved list is shown when the download fails');
+    assert.deepEqual(old.assets.map(r => r.symbol), ['BTC/USD']);
+    const d = new MarketCatalog({ dir, now: () => 2000, loaders });
+    n = 0;
+    await d.list('kraken');
+    assert.equal(n, 0, 'without staleBefore a fresh saved list is used as before');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
