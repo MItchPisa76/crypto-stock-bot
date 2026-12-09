@@ -266,7 +266,7 @@ Unverified (the bot reads them carefully and stops when an answer does not fit, 
 - Whether a new position appears in the portfolio within 30 s of a market order (the bot waits that long, then reports it
   and does not assume a fill; the stop-loss is sent with the order, so a late fill still has it, but the bot does not follow
   that position: it must be closed on eToro by hand).
-- How precisely eToro stores a stop-loss rate (the bot sends 8 significant digits and accepts a read-back within 0.01%).
+- How precisely eToro stores a stop-loss rate (the bot sends 8 significant digits and accepts a read-back within 0.1%, as eToro may round it to the instrument's precision).
 - The demo route to cancel an order (`DELETE /api/v2/trading/execution/demo/orders/{orderId}`, the documented real route with
   `/demo`); a refusal is ignored, and the error still says to check eToro.
 - The trade history route on the demo account (used for the close rate; else the stop rate or the current price).
