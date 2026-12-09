@@ -38,8 +38,11 @@ test('settings: long by default, CFD_DIRECTION, per-asset choices merge and null
 test('register adds a direction hook that reads the current settings', () => {
   let s = { direction: 'long', assets: {} };
   const hooks = [];
-  register({ setting: () => () => s, direction: (fn) => hooks.push({ plugin: 'trade-cfd', fn }) });
+  const lev = [];
+  register({ setting: () => () => s, direction: (fn) => hooks.push({ plugin: 'trade-cfd', fn }), leverage: (fn) => lev.push(fn) });
   assert.equal(hooks.length, 1);
+  assert.equal(lev.length, 1);
+  assert.equal(lev[0]({ id: 'alpaca:AAPL', type: 'stock' }), true, 'stocks may use leverage, like a CFD');
   assert.equal(directionFor(hooks, { id: BTC }), 'long');
   s = { direction: 'short', assets: {} };
   assert.equal(directionFor(hooks, { id: BTC }), 'short');
@@ -100,4 +103,32 @@ test('trader: without a direction plugin nothing changes (no shorts)', () => {
     updateSettings({ behavior: 'approve' });
     setStrategyOverride(BTC, null);
   }
+});
+
+test('Open position form: stocks get leverage only with the plugin, paper only, up to the same ceiling', () => {
+  const AAPL = 'alpaca:AAPL';
+  const plain = new Trader({ assets: parseAssets([AAPL]), demo: true, plugins: new PluginRegistry() });
+  plain.state[AAPL].lastPrice = 200;
+  assert.equal(plain.manualPreview(AAPL, { leverage: 2 }).canLeverage, false);
+  assert.throws(() => plain.openPosition(AAPL, { value: 400, leverage: 2 }), /Stocks trade without leverage/);
+
+  const plugins = new PluginRegistry();
+  plugins.leverage.push({ plugin: 'trade-cfd', fn: () => true });
+  const t = new Trader({ assets: parseAssets([AAPL]), demo: true, plugins });
+  t.state[AAPL].lastPrice = 200;
+  const p = t.manualPreview(AAPL, { leverage: 2 });
+  assert.equal(p.canLeverage, true);
+  assert.equal(p.leverage, 2);
+  assert.ok(p.liquidationPrice > 0 && p.liquidationPrice < 200);
+  const ceiling = p.leverageCeiling;
+  assert.throws(() => t.manualPreview(AAPL, { leverage: ceiling + 1 }), /Leverage must be between 1x and/);
+  const pos = t.openPosition(AAPL, { value: 2000, stopLossPct: 0.05, leverage: 2 });
+  assert.equal(pos.leverage, 2);
+  assert.ok(pos.liquidation > 0 && pos.liquidation < pos.entry);
+
+  const bad = new PluginRegistry();
+  bad.leverage.push({ plugin: 'bad', fn: () => { throw new Error('boom'); } });
+  const u = new Trader({ assets: parseAssets([AAPL]), demo: true, plugins: bad });
+  u.state[AAPL].lastPrice = 200;
+  assert.equal(u.manualPreview(AAPL).canLeverage, false, 'a failing hook allows nothing');
 });

@@ -1242,7 +1242,7 @@ export class Trader {
     if (!st) throw new Error('Unknown asset');
     const params = getAssetParams(st.asset);
     const price = st.lastPrice;
-    const canLeverage = st.asset.type !== 'stock';
+    const canLeverage = this.#canLeverage(st.asset);
     const ceiling = canLeverage ? getSettings().leverageCeiling : 1;
     const leverage = canLeverage ? this.#manualLeverage(wanted ?? getSettings().leverage, ceiling) : 1;
     const check = this.#manualCheck(id, params);
@@ -1267,6 +1267,14 @@ export class Trader {
       ok: check.ok,
       reason: check.ok ? null : check.reason,
     };
+  }
+
+  /** Leverage for a paper position opened by hand: crypto and forex always; stocks only when a plugin allows it (trade-cfd). */
+  #canLeverage(asset) {
+    if (asset.type !== 'stock') return true;
+    return (this.plugins?.leverage || []).some((h) => {
+      try { return h.fn(asset) === true; } catch (err) { logger.error(`[PLUGINS] ${h.plugin} leverage check failed: ${err.message}`); return false; }
+    });
   }
 
   /** Leverage for a manual buy: a number from 1 to the ceiling (MAX_LEVERAGE_CEILING), else a readable error. */
@@ -1309,7 +1317,7 @@ export class Trader {
     const trail = num(trailingStopPct, 'Trailing stop', 0.5);
     const v = Number(value);
     if (!(v > 0)) throw new Error('Enter an amount above $0');
-    if (st.asset.type === 'stock' && leverage !== undefined && Number(leverage) !== 1) throw new Error('Stocks trade without leverage (1x)');
+    if (!this.#canLeverage(st.asset) && leverage !== undefined && Number(leverage) !== 1) throw new Error('Stocks trade without leverage (1x)');
     const preview = this.manualPreview(id, { leverage });
     if (v > preview.maxValue * 1.0001) throw new Error(`Not enough cash: at most ${usd(preview.maxValue)} at ${preview.leverage}x`);
     const price = st.lastPrice;

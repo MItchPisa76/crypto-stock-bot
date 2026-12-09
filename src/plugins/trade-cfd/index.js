@@ -8,4 +8,6 @@ import { defaultsFromEnv, validate, directionOf } from './settings.js';
 export default function register(api) {
   const current = api.setting('cfd', { defaults: defaultsFromEnv(), validate });
   api.direction((asset) => directionOf(current(), asset));
+  // a stock CFD is traded on margin: the Open position form offers leverage for stocks too (paper, same ceiling)
+  api.leverage(() => true);
 }

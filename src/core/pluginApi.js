@@ -38,6 +38,12 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
      */
     direction(f) { registry.directions.push({ plugin: name, fn: fn(f, 'direction') }); adds('trade direction'); },
 
+    /**
+     * Allow leverage on an asset that has none without plugins (stocks, as with a CFD): fn(asset) -> true.
+     * Paper positions opened by hand only, never above the leverage ceiling (MAX_LEVERAGE_CEILING).
+     */
+    leverage(f) { registry.leverage.push({ plugin: name, fn: fn(f, 'leverage') }); adds('leverage on stocks'); },
+
     /** After each exit (sell), to observe it; it cannot change the exit. */
     afterExit(f) { registry.afterExit.push({ plugin: name, fn: fn(f, 'afterExit') }); adds('exit hook'); },
 

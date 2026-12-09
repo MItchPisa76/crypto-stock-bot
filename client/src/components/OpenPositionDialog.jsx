@@ -104,16 +104,23 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
             <p className="group__hint" style={{ margin: 0 }}>
               Paper trade at the latest price, {priceIn(info.price, id)}. Cash available {money(info.cash)}.
             </p>
-            {info.canLeverage && levels.length > 1 && (
-              <div className="field">
-                <span>Leverage</span>
+            <div className="field">
+              <span>Leverage</span>
+              {info.canLeverage && levels.length > 1 ? (
                 <div className="seg" role="radiogroup" aria-label="Leverage">
                   {levels.map((l) => (
                     <button key={l} type="button" role="radio" aria-checked={leverage === l} onClick={() => setLev(l)}>{l}x</button>
                   ))}
                 </div>
-              </div>
-            )}
+              ) : (
+                <span className="group__hint">
+                  1x.{' '}
+                  {info.canLeverage
+                    ? 'The most leverage allowed is 1x: raise MAX_LEVERAGE_CEILING in .env to choose more.'
+                    : 'Stocks are bought without leverage. Switch on the trade-cfd plugin (Plugins tab) to trade them like a CFD, with leverage.'}
+                </span>
+              )}
+            </div>
             <label className="field">
               <span>Position value in dollars{info.suggestedValue ? ` (the bot would buy ${money(info.suggestedValue)}${leverage > 1 ? ' at 1x' : ''})` : ''}</span>
               <input type="number" min="1" step="1" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
