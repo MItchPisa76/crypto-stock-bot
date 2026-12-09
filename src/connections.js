@@ -6,7 +6,8 @@
  */
 
 const NAMES = { ibkr: 'Interactive Brokers', saxo: 'Saxo', webull: 'Webull', binance: 'Binance', bybit: 'Bybit', kraken: 'Kraken', coinbase: 'Coinbase', okx: 'OKX', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca', oanda: 'OANDA' };
-export const venueLabel = (v) => NAMES[v] || v.charAt(0).toUpperCase() + v.slice(1);
+/** The name shown for a venue: `names` = the platforms' own names (eToro...), then the built-in ones. */
+export const venueLabel = (v, names = {}) => names[v] || NAMES[v] || v.charAt(0).toUpperCase() + v.slice(1);
 
 /** A short plain-language reason for a raw network / exchange error (the raw text stays available as `detail`). */
 export function explainError(message) {
@@ -17,6 +18,8 @@ export function explainError(message) {
   if (/ETIMEDOUT|timed? ?out|no answer within/i.test(m)) return 'The server did not answer in time';
   if (/ECONNRESET|socket hang up|EPIPE/i.test(m)) return 'The connection was cut off';
   if (/CERT|certificate|SSL|TLS/i.test(m)) return 'Secure connection failed (certificate problem)';
+  // "Add the ... key ... on the Configuration tab first": no keys in use yet (not set, or saved but locked)
+  if (/^add\b.*(key|token|secret).*\bfirst\b/i.test(m)) return 'No API keys in use yet: add them, or unlock the saved keys, on the Configuration tab';
   if (/\b401\b|\b403\b|unauthori[sz]ed|forbidden|invalid api|api[- ]?key|signature/i.test(m)) return 'The server refused the API keys';
   if (/\b429\b|rate limit|too many requests/i.test(m)) return 'Too many requests: the server is slowing the bot down';
   if (/does not have market symbol|unknown symbol|invalid symbol|not found/i.test(m)) return 'The server does not know this pair or ticker';
@@ -51,8 +54,9 @@ export function feedState({ running, demo, health, error, now = Date.now() }) {
  * @param checks  venue -> { ok, ms, error, at }   (from "Check now")
  * @param live    { [venue]: { assets: [id], error } }  real-money order connections
  * @param alerts  { email, telegram } notifier status
+ * @param names   venue -> display name of a platform (from its venue object, e.g. eToro)
  */
-export function summarizeConnections({ feeds = [], running, demo, checks = {}, live = {}, alerts = {}, binanceTestnet = false, now = Date.now() }) {
+export function summarizeConnections({ feeds = [], running, demo, checks = {}, live = {}, alerts = {}, binanceTestnet = false, names = {}, now = Date.now() }) {
   const byVenue = new Map();
   for (const f of feeds) {
     if (!byVenue.has(f.venue)) byVenue.set(f.venue, []);
@@ -81,7 +85,7 @@ export function summarizeConnections({ feeds = [], running, demo, checks = {}, l
     services.push({
       id: `market:${venue}`,
       group: 'market',
-      name: venueLabel(venue),
+      name: venueLabel(venue, names),
       what: type === 'stock' ? 'Stock prices' : type === 'forex' ? 'Currency prices' : 'Crypto prices',
       how,
       state,
@@ -99,7 +103,7 @@ export function summarizeConnections({ feeds = [], running, demo, checks = {}, l
       detail: l.error || null,
       id: `live:${venue}`,
       group: 'orders',
-      name: venueLabel(venue),
+      name: venueLabel(venue, names),
       what: 'Real-money orders',
       how: `${l.assets.length} ${l.assets.length === 1 ? 'asset' : 'assets'} on real money${l.sandbox ? ' (exchange test account)' : ''}`,
       state: l.error ? 'down' : running ? 'ok' : 'stopped',

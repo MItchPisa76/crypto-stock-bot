@@ -244,7 +244,9 @@ Verified in the guides:
 - Base `https://public-api.etoro.com`; reads on `/api/v1`, order execution on `/api/v2`.
 - Headers `x-api-key`, `x-user-key`, `x-request-id` (a new UUID per request). Demo and real use separate key pairs.
 - Limits per user key over one minute: 60 reads, 20 writes; 429 with `Retry-After`.
-- `GET /api/v1/me` (profile, scopes, `realCid`, `demoCid`).
+- `GET /api/v1/me` (profile, scopes, `realCid`, `demoCid`). Its spec (route catalog, December 2026) accepts any one of
+  `etoro-public:real:read`, `demo:read`, `real:write`, `demo:write`, `user-info:read`; `market-data:read` is a separate
+  grant, so a key with prices only gets 403 here. The Test connection says which permission the key lacks.
 - `GET /api/v1/market-data/search` with `internalSymbolFull` or `searchText`, a required `fields` list
   (`instrumentId,internalSymbolFull,displayname`), `pageSize`; answer under `results`.
 - `GET /api/v1/market-data/instruments/rates?instrumentIds=`.

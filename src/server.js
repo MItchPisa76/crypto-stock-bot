@@ -163,7 +163,11 @@ function warmBrokerLists() {
 if (!config.demo) {
   warmBrokerLists();
   // saved keys arrive later (unlocked or saved on the Configuration tab): download the broker lists again then
-  onSecretsChange(() => warmBrokerLists());
+  onSecretsChange(() => {
+    warmBrokerLists();
+    // assets that could not start without the keys (eToro while the saved keys were locked) start now
+    trader.retryFailedAssets().then(ids => ids.length && logger.info(`Started after the keys changed: ${ids.join(', ')}`), () => {});
+  });
 }
 const listLimit = rateLimit({ max: 60 });
 app.get('/api/markets/:exchange', listLimit, async (req, res) => {
