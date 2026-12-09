@@ -23,7 +23,7 @@ This makes `src/plugins/strategy-my-idea/` with a working example (buy above a m
 
 Then run `npm test`, try it with `npm run backtest -- --synthetic --strategy my-idea` (or real history:
 `npm run backtest -- --asset binance:BTC/USDT --tf 1h --strategy my-idea`), restart the bot and choose it
-for an asset on the Strategies tab. **Compare strategies** in Backtest results puts it next to the others.
+for an asset under the chart (its defaults for every asset are on the Strategies tab). **Compare strategies** in Backtest results puts it next to the others.
 
 ## The rules (checked by `checkStrategyContract` in `src/strategy/contract.js`)
 

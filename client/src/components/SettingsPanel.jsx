@@ -261,7 +261,7 @@ export default function SettingsPanel({ status, config, asset, busy, onToast, on
             <h3 className="group__title">{symbol} strategy</h3>
             <p className="group__hint">
               {strategyLabel(stratName)}, on {venueName(venue)} {status.timeframe || asset.timeframe} candles (change the size above the chart).
-              {onStrategies && <> Choose the strategy and change its options on the <button type="button" className="linkbtn" onClick={onStrategies}>Strategies tab</button>.</>}
+              Choose the strategy and its options for {symbol} under the chart.{onStrategies && <> The defaults for every asset are on the <button type="button" className="linkbtn" onClick={onStrategies}>Strategies tab</button>.</>}
             </p>
             <dl className="params">
               <StrategyRows name={stratName} s={strat} />

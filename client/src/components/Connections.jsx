@@ -1,4 +1,9 @@
+import { useState } from 'react'
 import { clock, splitId } from '../format.js'
+import { keysRecap, serviceForConnection, servicesWithoutRow } from '../connectionSettings.js'
+import { useSecrets } from './config/useSecrets.js'
+import { ServiceDialog } from './config/ServiceDialog.jsx'
+import { KeysLock } from './config/KeysLock.jsx'
 
 export const STATE_TEXT = {
   ok: 'Connected',
@@ -47,11 +52,55 @@ function Check({ c }) {
   return <span className="conn__check loss">Check failed</span>
 }
 
-export default function Connections({ connections, now, busy, onCheck }) {
+/** Who saves the keys: "Settings" opens the service's keys, test and paper / real switch in a dialog. */
+function SettingsButton({ label, onOpen }) {
+  return <button type="button" className="btn btn--small" onClick={onOpen} aria-label={`Settings: ${label}`}>Settings</button>
+}
+
+/** Services nobody uses yet (no asset, channel or key in use): one row each, the crypto exchanges in one row. */
+function NotInUse({ list, onOpen }) {
+  if (!list.length) return null
+  const crypto = list.filter((s) => s.group === 'crypto')
+  const rows = [
+    ...list.filter((s) => s.group !== 'crypto').map((s) => ({ key: s.id, name: s.name, about: s.about, recap: keysRecap(s), services: [s] })),
+    ...(crypto.length ? [{ key: 'crypto', name: 'Other crypto exchanges', about: `${crypto.length} more exchanges: prices are public, keys are needed only for real money.`, recap: crypto.some((s) => s.fields.some((f) => f.set)) ? `Keys set on ${crypto.filter((s) => s.fields.some((f) => f.set)).map((s) => s.name).join(', ')}` : null, services: crypto }] : []),
+  ]
+  return (
+    <section className="conns__group">
+      <h3 className="group__title">Not in use yet</h3>
+      <ul className="conn__list">
+        {rows.map((r) => (
+          <li key={r.key} className="conn conn--off">
+            <span className="dot dot--idle" aria-hidden="true" />
+            <div className="conn__main">
+              <div className="conn__title"><strong>{r.name}</strong></div>
+              {r.about && <div className="conn__how">{r.about}</div>}
+            </div>
+            <div className="conn__side">
+              {r.recap && <span className="conn__check">{r.recap}</span>}
+              <SettingsButton label={r.name} onOpen={() => onOpen(r.services, r.key === 'crypto' ? 'Crypto exchanges: settings' : null)} />
+            </div>
+          </li>
+        ))}
+      </ul>
+      <p className="group__hint">Platforms and services the bot does not use now. Add their keys here before you add an asset or switch them on.</p>
+    </section>
+  )
+}
+
+export default function Connections({ connections, now, busy, onCheck, onToast }) {
+  const toast = (text, isError) => onToast?.({ text, error: !!isError })
+  const secrets = useSecrets(toast)
+  const [open, setOpen] = useState(null) // { services, title } of the Settings dialog
   if (!connections) return null
   const { services } = connections
+  const all = secrets.data?.services || []
+  const openFor = (list, title = null) => setOpen({ services: list, title })
   return (
     <div className="conns">
+      {/* after each start the saved keys are locked: unlock them here (the bot uses .env values until then) */}
+      <KeysLock data={secrets.data} toast={toast} load={secrets.load} />
+      {secrets.error && <p className="group__hint">Settings are not available from this browser: {secrets.error}</p>}
       <div className="conns__head">
         <p className="group__hint" style={{ margin: 0 }}>
           {connections.overall === 'stopped' ? 'The bot is stopped, so it is not fetching prices. Check now still tests each server.'
@@ -100,6 +149,7 @@ export default function Connections({ connections, now, busy, onCheck }) {
                       ? <span className="conn__check" title={`Last answer ${ago(now, s.lastAt)}`}>{s.state === 'closed' ? 'Last checked' : 'Last update'} {exactTime(s.lastAt)}</span>
                       : <span className="conn__check">{g.id === 'alerts' ? 'Last sent' : 'Last answer'} {ago(now, s.lastAt)}</span>)}
                     <Check c={s.check} />
+                    {serviceForConnection(s.id, all) && <SettingsButton label={s.name} onOpen={() => openFor([serviceForConnection(s.id, all)])} />}
                   </div>
                 </li>
               ))}
@@ -108,6 +158,17 @@ export default function Connections({ connections, now, busy, onCheck }) {
           </section>
         )
       })}
+      <NotInUse list={servicesWithoutRow(all, services)} onOpen={openFor} />
+      <ServiceDialog
+        key={open ? open.services.map((s) => s.id).join() : 'closed'}
+        open={!!open}
+        onClose={() => setOpen(null)}
+        title={open?.title}
+        // the dialog shows the latest values after each save (the list is loaded again)
+        services={open ? open.services.map((s) => all.find((x) => x.id === s.id) || s) : []}
+        secrets={secrets}
+        toast={toast}
+      />
     </div>
   )
 }

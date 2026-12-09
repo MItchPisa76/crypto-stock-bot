@@ -182,9 +182,9 @@ api.onTrader((trader) => {
 ```
 
 ### configCard(service)
-A card on the Configuration tab for keys and passwords, in the service format of
+Settings for keys and passwords (the **Settings** dialog of its row on the Connections tab), in the service format of
 `src/secrets/catalog.js`. Values are stored encrypted by the core and hidden in logs and responses.
-The card joins the Configuration tab when the plugin loads (and is absent while the plugin is off).
+The card joins the dashboard when the plugin loads (and is absent while the plugin is off): on the platform's connection row, or under **Not in use yet** while nothing uses it. A venue's card is matched to its rows by `platform` (= the venue id).
 
 ### tab({ id, label, order }) / panel({ id, label, order })
 A dashboard tab or panel; the dashboard shows it only while the plugin is on.

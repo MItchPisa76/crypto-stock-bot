@@ -503,3 +503,5 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .stratopts__was { color: var(--warn); }
 .stratopts__actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .cell__sub { font-size: 12px; color: var(--ink-2); font-weight: 400; }
+.strats__under { margin-top: 14px; }
+.strats__under > summary { cursor: pointer; }
