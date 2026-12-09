@@ -55,6 +55,15 @@ function stopDisplay({ status }) {
   return where.length ? `Current stop shown on: ${where.join(', ')}` : 'Shown nowhere (all three switched off)'
 }
 
+const DIRECTION_NAMES = { long: 'long only', short: 'short only', both: 'long and short' }
+
+function cfd({ settings }) {
+  const s = settings?.cfd
+  if (!s) return null
+  const own = Object.keys(s.assets || {}).length
+  return `Paper: ${DIRECTION_NAMES[s.direction] || s.direction}${own ? `, ${own} asset${own === 1 ? '' : 's'} with their own choice` : ''}; real money stays long`
+}
+
 const RECAPS = {
   'market-close': marketClose,
   'notify-email': email,
@@ -62,6 +71,7 @@ const RECAPS = {
   'daily-summary': daily,
   'paper-reset': paperReset,
   'stop-display': stopDisplay,
+  'trade-cfd': cfd,
 }
 
 /** The recap line of plugin `name`, or null. */

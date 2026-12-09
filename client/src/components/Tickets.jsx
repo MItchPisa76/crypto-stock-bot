@@ -1,4 +1,4 @@
-import { countdown, priceIn, pct, splitId } from '../format.js'
+import { countdown, priceIn, pct, splitId, SIDE_WORD } from '../format.js'
 
 export default function Tickets({ pending, symbols, now, onApprove, onReject }) {
   if (!pending.length) return null
@@ -13,7 +13,7 @@ export default function Tickets({ pending, symbols, now, onApprove, onReject }) 
         return (
           <div key={p.id} className={`ticket ticket--${p.side}`}>
             <div>
-              <div className="ticket__what">{p.side === 'buy' ? 'Buy' : 'Sell'} {symbol}{p.live && <> <span className="chip chip--real">Real money</span></>}</div>
+              <div className="ticket__what">{SIDE_WORD[p.side] || p.side} {symbol}{p.live && <> <span className="chip chip--real">Real money</span></>}</div>
               <div className="ticket__why">
                 Signal at {priceIn(p.price, p.symbol)}, now {priceIn(last[p.symbol], p.symbol)}
                 {Math.abs(drift) >= 0.3 && <> <span className="chip chip--warn">Price moved {pct(drift, 1, true)}</span></>}

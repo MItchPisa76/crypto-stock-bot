@@ -22,3 +22,21 @@ export function positionSignal(closes, params, pos) {
   if (pos.short) return strategySignal(closes, params, { inPosition: false }) === 'buy' ? 'exit' : 'hold';
   return strategySignal(closes, params, { inPosition: true }) === 'sell' ? 'exit' : 'hold';
 }
+
+/**
+ * The direction an asset trades in, from the plugins' direction hooks (api.direction). No hook, a hook that
+ * throws or an unknown answer = 'long', the bot's behaviour without plugins. Real money is always long:
+ * short orders at a broker are not supported by the live desk.
+ */
+export function directionFor(hooks, asset, { live = false, onError = () => {} } = {}) {
+  if (live) return 'long';
+  for (const h of hooks || []) {
+    try {
+      const d = h.fn(asset);
+      if (DIRECTIONS.includes(d)) return d;
+    } catch (err) {
+      onError(h.plugin, err);
+    }
+  }
+  return 'long';
+}

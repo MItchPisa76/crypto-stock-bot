@@ -22,6 +22,7 @@ import { printFilterStudy, printFilterWalkForward, printPooled, printSeasonality
 import { loadEventFile, loadEventFolder } from './events/index.js';
 import { STRATEGY_NAMES } from './strategy/index.js';
 import { startPlugins } from './core/plugins/boot.js';
+import { DIRECTIONS, directionFor } from './strategy/direction.js';
 import path from 'path';
 
 const HELP = `
@@ -51,6 +52,7 @@ Overrides (also set per asset in bot.config.json)
   --breakout-entry --breakout-exit --breakout-trend                               (breakout)
   --dip-trend --dip-buy-below --dip-sell-above --dip-exit                         (dip)
   --stop --stop-atr --take-profit --trailing --risk-per-trade --max-position --leverage --fee --slippage --equity
+  --direction <d>          long | short | both   (default: long, or what the trade-cfd plugin sets for the asset)
   --saved                  use the strategies and strategy options chosen in the dashboard (saved state file)
   --json <file>            save full results (metrics, trades, equity curve)
 
@@ -154,12 +156,19 @@ function useSavedStrategies() {
   console.log(`Using the strategies and options saved in the dashboard (${STATE_FILE}).`);
 }
 
+/** --direction long | short | both, or undefined when not given. */
+function directionArg(v) {
+  if (v === undefined) return undefined;
+  if (!DIRECTIONS.includes(v)) throw new Error(`--direction must be one of ${DIRECTIONS.join(', ')}`);
+  return v;
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) return console.log(HELP);
   logger.silent = true; // we print our own output
   config.crypto.testnet = false; // history must come from the real market, not the Binance testnet
-  await startPlugins(); // platforms added by plugins (etoro:...) and their settings, as in the bot
+  const plugins = await startPlugins(); // platforms added by plugins (etoro:...) and their settings, as in the bot
   if (args.saved) useSavedStrategies();
   if (args.filters || args['filter-walkforward'] || args['calendar-report']) return calendarModes(args);
 
@@ -195,7 +204,9 @@ async function main() {
     strategy, strategyParams: savedStrategyParams(args, asset), risk, timeframe, symbol: asset.symbol, assetType: asset.type,
     leverage: numArg(args.leverage) || 1,
     startingEquity: numArg(args.equity) || 10_000,
+    direction: directionArg(args.direction) || directionFor(plugins.registry.directions, asset),
   };
+  if (baseOpts.direction !== 'long') console.log(`Direction: ${baseOpts.direction} (short = sold first, bought back later)`);
   const reg = asset.type === 'stock' && risk.sellFees ? ` (sells also pay SEC ${(risk.sellFees.secPct * 100).toFixed(5)}% + FINRA $${risk.sellFees.tafPerShare}/share, max $${risk.sellFees.tafMax})` : '';
   console.log(`Fees ${(risk.feePct * 100).toFixed(3)}%${reg} + slippage ${(risk.slippagePct * 100).toFixed(3)}% per fill | orders fill at the NEXT candle open | leverage ${asset.type === 'stock' ? 1 : baseOpts.leverage}x`);
 

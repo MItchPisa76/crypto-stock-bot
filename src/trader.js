@@ -26,6 +26,7 @@ import { priceIn, signedIn, signedUsd, usd, registerCurrency } from './utils/mon
 import { getVenue } from './brokers/index.js';
 import { fxForAsset, setFxRate, accountCurrency } from './brokers/fx.js';
 import { runBeforeEntry } from './core/plugins/hooks.js';
+import { entrySignal, positionSignal, directionFor } from './strategy/direction.js';
 import { traderHandle } from './core/traderHandle.js';
 
 const MAX_HISTORY = 200;
@@ -44,11 +45,17 @@ function tradeAlert(t, asset) {
   const pair = asset?.symbol || t.symbol.split(':').slice(1).join(':');
   const where = `${asset?.venue || t.symbol.split(':')[0]}, ${t.live ? 'REAL MONEY' : 'paper'}`;
   const qty = Number(t.qty.toPrecision(6));
+  if (t.side === 'buy' && t.short) return { short: `Short ${pair}${t.manual ? ' (by you)' : ''}`, line: `Opened a short of ${qty} ${pair} at ${priceIn(t.price, t.symbol)} (${where}${t.manual ? ', opened by you' : ''}).` };
   if (t.side === 'buy') return { short: `Bought ${pair}${t.manual ? ' (by you)' : ''}`, line: `Bought ${qty} ${pair} at ${priceIn(t.price, t.symbol)} (${where}${t.manual ? ', opened by you' : ''}).` };
   const pnl = signedIn(t.pnl, t.symbol);
+  if (t.short) return { short: `Covered ${pair} ${pnl}`, line: `Covered the short of ${qty} ${pair} at ${priceIn(t.price, t.symbol)}: ${REASON_TEXT[t.reason] || t.reason}, profit ${pnl} (${where}).` };
   return { short: `Sold ${pair} ${pnl}`, line: `Sold ${qty} ${pair} at ${priceIn(t.price, t.symbol)}: ${REASON_TEXT[t.reason] || t.reason}, profit ${pnl} (${where}).` };
 }
 const MAX_ASSETS = 30;
+
+// Signals: 'buy' and 'short' open a position, 'sell' and 'cover' close one (short = paper only, see #signal)
+const SIDE_WORD = { buy: 'Buy', sell: 'Sell', short: 'Short', cover: 'Cover' };
+const isEntry = (side) => side === 'buy' || side === 'short';
 
 
 /**
@@ -262,7 +269,7 @@ export class Trader {
       lows: [],
       lastSignal: 'hold',
       notified: null, // signal already alerted / sent for approval (not repeated while it lasts)
-      reentryBlocked: false, // after an exit, the buy signal must go away once before buying again
+      reentryBlocked: false, // after an exit: 'buy' or 'short', that entry signal must go away once before entering again
       seenTrades: null, // how far the paper and real trade lists were checked for exits of this asset
       lastPrice: 0,
       lastCandleTime: null,
@@ -539,12 +546,11 @@ export class Trader {
 
     this.#expirePending();
 
-    st.lastSignal = quiet
-      ? 'hold'
-      : strategySignal(st.closes, params.strategy, { inPosition: !!this.#position(id) });
+    st.lastSignal = quiet ? 'hold' : this.#signal(id, params);
     if (st.notified && st.lastSignal !== st.notified.side) st.notified = null;
-    if (this.#exitedSinceLastCandle(st, id)) st.reentryBlocked = true;
-    if (st.lastSignal !== 'buy') st.reentryBlocked = false;
+    const exited = this.#exitedSinceLastCandle(st, id);
+    if (exited) st.reentryBlocked = exited;
+    if (st.lastSignal !== st.reentryBlocked) st.reentryBlocked = false;
     if (st.lastSignal !== 'hold') this.#onSignal(id, st.lastSignal, candle.close, params);
 
     const eq = this.executor.getEquity();
@@ -577,15 +583,41 @@ export class Trader {
     }
   }
 
+  /**
+   * The signal for an asset on this candle: 'buy' (open a long), 'short' (open a short, paper only),
+   * 'sell' (close the long), 'cover' (close the short) or 'hold'. Without a direction plugin it is the
+   * strategy's own buy / sell / hold, as always.
+   */
+  #signal(id, params) {
+    const st = this.state[id];
+    const pos = this.#position(id);
+    const direction = this.directionOf(id);
+    if (direction === 'long' && !pos?.short) return strategySignal(st.closes, params.strategy, { inPosition: !!pos });
+    if (pos) return positionSignal(st.closes, params.strategy, pos) === 'exit' ? (pos.short ? 'cover' : 'sell') : 'hold';
+    return entrySignal(st.closes, params.strategy, direction) || 'hold';
+  }
+
+  /** 'long' | 'short' | 'both' for an asset, from the plugins (api.direction); real money is always 'long'. */
+  directionOf(id) {
+    const st = this.state[id];
+    if (!st) return 'long';
+    return directionFor(this.plugins?.directions, st.asset, {
+      live: this.live.isLive(id),
+      onError: (plugin, err) => logger.error(`[PLUGINS] ${plugin} direction failed: ${err.message}`),
+    });
+  }
+
   #onSignal(id, side, price, params) {
     const st = this.state[id];
     const behavior = getSettings().behavior;
     const pos = this.#position(id);
+    const entry = isEntry(side);
 
-    if (side === 'buy' && pos) return;
-    if (side === 'sell' && !pos) return;
+    if (entry && pos) return;
+    if (!entry && !pos) return;
+    if (side === 'short' && this.live.isLive(id)) return; // real money never shorts
 
-    if (side === 'buy') {
+    if (entry) {
       const check = this.#canBuy(id, params);
       if (!check.ok) {
         logger.warn(`[RISK] BUY ${id} skipped: ${check.reason}`);
@@ -624,8 +656,8 @@ export class Trader {
         return;
       }
       st.pluginBlocked = null;
-      if (st.reentryBlocked) {
-        logger.info(`[RE-ENTRY] BUY ${id} skipped: just exited, waiting for a new buy signal`);
+      if (st.reentryBlocked === side) {
+        logger.info(`[RE-ENTRY] ${side.toUpperCase()} ${id} skipped: just exited, waiting for a new ${side} signal`);
         return;
       }
       if (st.candleCount < st.cooldownUntil) {
@@ -641,7 +673,7 @@ export class Trader {
       st.notified = { side, behavior };
       logger.info(`[SIGNAL ONLY] ${side.toUpperCase()} ${id} @ ${price.toFixed(4)}`);
       const pair = st.asset.symbol;
-      this.#alert('signal', { short: `${side.toUpperCase()} signal ${pair}`, line: `${side === 'buy' ? 'Buy' : 'Sell'} signal for ${pair} (${st.asset.venue}) at ${priceIn(price, id)}, ${describeStrategy(params.strategy).label.toLowerCase()}. Alerts only: the bot did not trade.` });
+      this.#alert('signal', { short: `${side.toUpperCase()} signal ${pair}`, line: `${SIDE_WORD[side]} signal for ${pair} (${st.asset.venue}) at ${priceIn(price, id)}, ${describeStrategy(params.strategy).label.toLowerCase()}. Alerts only: the bot did not trade.` });
       return;
     }
     if (behavior === 'auto') {
@@ -659,17 +691,17 @@ export class Trader {
       createdAt: Date.now(),
       expiresAt: Date.now() + config.risk.pendingTtlMs,
     });
-    this.#alert('approval', { short: `Approve ${side.toUpperCase()} ${st.asset.symbol}?`, line: `${side === 'buy' ? 'Buy' : 'Sell'} ${st.asset.symbol} (${st.asset.venue}) at ${priceIn(price, id)} is waiting for your approval${this.live.isLive(id) ? ' (real money)' : ''}. It expires in ${Math.round(config.risk.pendingTtlMs / 60000)} minutes.` });
+    this.#alert('approval', { short: `Approve ${side.toUpperCase()} ${st.asset.symbol}?`, line: `${SIDE_WORD[side]} ${st.asset.symbol} (${st.asset.venue}) at ${priceIn(price, id)} is waiting for your approval${this.live.isLive(id) ? ' (real money)' : ''}. It expires in ${Math.round(config.risk.pendingTtlMs / 60000)} minutes.` });
     logger.info(`[APPROVAL NEEDED] #${pid} ${side.toUpperCase()} ${id} @ ${price.toFixed(4)} (expires in ${Math.round(config.risk.pendingTtlMs / 60000)} min)`);
   }
 
-  /** True when this asset was sold (signal, stop, by you...) since the last check. */
+  /** 'buy' or 'short' (the entry of the position closed) when this asset was closed (signal, stop, by you...) since the last check, else false. */
   #exitedSinceLastCandle(st, id) {
     let exited = false;
     const lists = { paper: this.executor.trades, live: this.live.trades };
     const seen = st.seenTrades || {};
     for (const [k, list] of Object.entries(lists)) {
-      for (let i = seen[k] ?? list.length; i < list.length; i++) if (list[i].symbol === id && list[i].side === 'sell') exited = true;
+      for (let i = seen[k] ?? list.length; i < list.length; i++) if (list[i].symbol === id && list[i].side === 'sell') exited = list[i].short ? 'short' : 'buy';
       seen[k] = list.length;
     }
     st.seenTrades = seen;
@@ -732,9 +764,9 @@ export class Trader {
   #execute(side, id, price) {
     const st = this.state[id];
     const params = getAssetParams(st.asset);
-    if (this.live.isLive(id)) return this.#executeLive(side, id, price, params);
+    if (this.live.isLive(id)) return side === 'short' ? null : this.#executeLive(side, id, price, params); // real money never shorts
 
-    if (side === 'sell') {
+    if (!isEntry(side)) {
       const trade = this.executor.close(id, price, 'signal', { time: st.lastCandleTime ?? Date.now() });
       if (trade) st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles;
       return trade;
@@ -780,6 +812,7 @@ export class Trader {
       feePct: params.risk.feePct,
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
+      short: side === 'short',
     });
   }
 
@@ -922,7 +955,7 @@ export class Trader {
     const st = this.state[p.symbol];
     const price = st.lastPrice || p.price;
     const pos = this.#position(p.symbol);
-    if (p.side === 'buy') {
+    if (isEntry(p.side)) {
       if (pos) throw new Error('Position already open');
       const check = this.#canBuy(p.symbol, getAssetParams(st.asset));
       if (!check.ok) throw new Error(`Risk check failed: ${check.reason}`);

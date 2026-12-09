@@ -1,4 +1,4 @@
-import { priceIn, pct, splitId, venueName, tone } from '../format.js'
+import { priceIn, pct, splitId, venueName, tone, dirSign } from '../format.js'
 import { calendarText } from './Calendar.jsx'
 
 export default function Watchlist({ symbols, positions, selected, onSelect, onAdd }) {
@@ -10,7 +10,7 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
         {symbols.map((s) => {
           const { venue, symbol } = splitId(s.symbol)
           const pos = posBy[s.symbol]
-          const pnl = pos && s.lastPrice ? ((s.lastPrice - pos.entry) / pos.entry) * 100 * pos.leverage : null
+          const pnl = pos && s.lastPrice ? ((s.lastPrice - pos.entry) / pos.entry) * 100 * pos.leverage * dirSign(pos) : null
           return (
             <li key={s.symbol}>
               <button className="asset" aria-current={selected === s.symbol} onClick={() => onSelect(s.symbol)}>
@@ -20,13 +20,15 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
                 <span className="asset__sub">{venueName(venue)}, {s.timeframe}</span>
                 <span className="asset__tag">
                   {pos ? (
-                    <span className={`chip chip--${pnl >= 0 ? 'gain' : 'loss'}`}>In position {pct(pnl, 1, true)}</span>
+                    <span className={`chip chip--${pnl >= 0 ? 'gain' : 'loss'}`}>{pos.short ? 'Short' : 'In position'} {pct(pnl, 1, true)}</span>
                   ) : s.lastSignal === 'buy' && s.calendar && !s.calendar.allow ? (
                     <span className="chip chip--warn" title={calendarText(s.calendar)}>Buy signal, blocked</span>
                   ) : s.lastSignal === 'buy' ? (
                     <span className="chip chip--gain">Buy signal</span>
                   ) : s.lastSignal === 'sell' ? (
                     <span className="chip chip--loss">Sell signal</span>
+                  ) : s.lastSignal === 'short' ? (
+                    <span className="chip chip--loss">Short signal</span>
                   ) : (
                     <span className={tone(0)}>No signal</span>
                   )}
