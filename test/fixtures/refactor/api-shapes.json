@@ -881,6 +881,7 @@
     "brokers": [
       {
         "id": "string",
+        "list": "boolean",
         "name": "string",
         "note": "string",
         "presets": [

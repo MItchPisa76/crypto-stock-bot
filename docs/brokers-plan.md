@@ -248,6 +248,11 @@ Verified in the guides:
 - `GET /api/v1/market-data/search` with `internalSymbolFull` or `searchText`, a required `fields` list
   (`instrumentId,internalSymbolFull,displayname`), `pageSize`; answer under `results`.
 - `GET /api/v1/market-data/instruments/rates?instrumentIds=`.
+- The full list (from the route catalog of eToro's MCP server, API v1.459.0): `GET /api/v1/market-data/search` pages with
+  `pageSize` / `pageNumber`, `sort` (`-popularityUniques7Day`), answer `{ page, pageSize, totalItems, items }`, item fields such as
+  `instrumentTypeID`, `internalExchangeName`, `isHiddenFromClient`, `isDelisted`, `isBuyEnabled`, `currentRate`;
+  `GET /api/v1/market-data/instrument-types` -> `instrumentTypes[{ instrumentTypeID, instrumentTypeDescription }]`.
+  Market-data reads share one quota of 120 a minute.
 - `GET /api/v1/market-data/instruments/{id}/history/candles/{asc|desc}/{interval}/{count ≤ 1000}`, e.g. `.../desc/OneDay/30`.
 - Portfolio: demo `/api/v1/trading/info/demo/portfolio`, real `/api/v1/trading/info/portfolio`;
   P&L: demo `/api/v1/trading/info/demo/pnl`, real `/api/v1/trading/info/real/pnl`.
@@ -255,6 +260,8 @@ Verified in the guides:
   `{ action: 'open', transaction: 'buy', instrumentId, orderType: 'mkt', amount, leverage: 1, stopLossRate }`; the order runs
   in the background and the answer carries `orderId` / `referenceId`.
 - Stop-loss of a position: `PATCH /api/v2/trading/[demo/]positions/{positionId}` with `stopLossRate`, answer 202.
+
+Unverified for the list: the type names (matched as stocks / ETF / crypto) and the largest page size (the bot asks for 1000).
 
 Unverified (the bot reads them carefully and stops when an answer does not fit, see `replies.js`):
 - The exact fields of the rates, candles and portfolio answers (examples disagree: `lastExecution` / `lastPrice`,

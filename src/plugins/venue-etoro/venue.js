@@ -4,6 +4,7 @@ import { EtoroClient, KEYS } from './client.js';
 import { INTERVALS, parseEtoro } from './ids.js';
 import { readCandles, readSearch } from './replies.js';
 import { DemoChecks } from './demoChecks.js';
+import { loadList } from './list.js';
 
 /**
  * The eToro venue: prices, search and the market clock for etoro:AAPL and etoro:BTC/USD.
@@ -32,6 +33,11 @@ export class EtoroVenue {
         { spec: 'etoro:AAPL', symbol: 'AAPL', exchange: '', currency: 'USD', name: 'Apple (demo)' },
         { spec: 'etoro:BTC/USD', symbol: 'BTC/USD', exchange: '', currency: 'USD', name: 'Bitcoin (demo)' },
       ],
+      // the add dialog's list in demo mode (made up, no keys or network)
+      list: [
+        ['AAPL', 'Apple (demo)', 'stock'], ['MSFT', 'Microsoft (demo)', 'stock'], ['NVDA', 'NVIDIA (demo)', 'stock'], ['SPY', 'SPDR S&P 500 ETF (demo)', 'stock'],
+        ['BTC/USD', 'Bitcoin (demo)', 'crypto'], ['ETH/USD', 'Ethereum (demo)', 'crypto'],
+      ].map(([symbol, name, type]) => ({ id: `etoro:${symbol}`, symbol, base: symbol.split('/')[0], quote: 'USD', type, name, exchange: null, volume24h: null, volumeUsd: null, active: true })),
     };
     Object.assign(this, { fetchFn, now, wait, requestId, makeBroker, checks });
     this.clients = {};
@@ -110,6 +116,13 @@ export class EtoroVenue {
         return { spec: `etoro:${id}`, symbol: id, exchange: '', currency: 'USD', name: r.name };
       })
       .filter(r => { try { parseEtoro(r.symbol); return true; } catch { return false; } });
+  }
+
+  /** The full list for the add dialog (list.js); the core keeps it about an hour. */
+  async marketList() {
+    let client;
+    try { client = this.dataClient(); } catch (err) { throw Object.assign(new Error(`${err.message}. You can still search by name or type the id yourself.`), { plain: true }); }
+    return loadList(client);
   }
 
   /**

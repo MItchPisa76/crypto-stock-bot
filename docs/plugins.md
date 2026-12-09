@@ -85,7 +85,9 @@ api.addVenue({ id: 'mybroker', name: 'My broker', type: 'stock', parse: (rest) =
 ```
 Real orders always go through the core's live desk, with its caps, the exchange stop after every buy and
 the reconcile loop: a venue only supplies the broker adapter (`liveBroker`).
-A venue may add `liveVeto(sandbox)` -> a reason text or null: the live desk shows it on the platform switch and
+A venue may add `marketList()` -> `{ assets, volume, note? }` (rows in the format of `src/markets/index.js`): the add dialog
+then shows the full list for it, like Alpaca's (`GET /api/markets/<venue>`, kept about an hour), instead of the search;
+in demo mode `venue.demo.list` is used. A venue may add `liveVeto(sandbox)` -> a reason text or null: the live desk shows it on the platform switch and
 refuses real money while it is set (a veto only: it never lifts the core's own checks).
 `parse` may return `type: 'crypto'` for a coin (no market hours, crypto risk group); anything else is a stock.
 Put a venue plugin in the `connections` group. If the plugin is off, saved assets of that venue are kept in the

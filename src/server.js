@@ -133,16 +133,23 @@ const PRESETS = {
 const USD_EXCHANGES = ['coinbase', 'kraken']; // list most coins against USD rather than USDT
 app.get('/api/markets', (req, res) => res.json({
   exchanges: EXCHANGES, usdExchanges: USD_EXCHANGES, presets: PRESETS, max: 30, forex: trader.forexOn, parkedForex: trader.parked.map(a => a.id),
-  brokers: brokerVenues().map(v => ({ id: v.id, name: v.name, presets: v.presets || [], syntax: v.syntax || '', note: v.note || '', warning: v.warning || '' })),
+  brokers: brokerVenues().map(v => ({ id: v.id, name: v.name, presets: v.presets || [], syntax: v.syntax || '', note: v.note || '', warning: v.warning || '', list: listLoaders.has(v.id) })),
 }));
 
 // The assets an exchange really offers, for the add dialog: GET /api/markets/binance (read-only, public data;
 // cached ~1 hour in memory and in data/markets/, one download at a time per exchange)
 const CRYPTO_LISTS = EXCHANGES.filter(e => e !== 'alpaca' && e !== 'oanda');
+// broker venues with a full list (venue.marketList, e.g. eToro); in demo their made-up venue.demo.list
+const listLoaders = new Map(brokerVenues()
+  .filter(v => (config.demo ? Array.isArray(v.demo?.list) : typeof v.marketList === 'function'))
+  .map(v => [v.id, config.demo ? async () => ({ assets: v.demo.list, volume: false }) : () => v.marketList()]));
 const catalog = new MarketCatalog({
-  loaders: config.demo
-    ? demoLoaders(CRYPTO_LISTS)
-    : { ...Object.fromEntries(CRYPTO_LISTS.map(v => [v, cryptoLoader(v)])), alpaca: alpacaLoader(), oanda: forexLoader() },
+  loaders: {
+    ...(config.demo
+      ? demoLoaders(CRYPTO_LISTS)
+      : { ...Object.fromEntries(CRYPTO_LISTS.map(v => [v, cryptoLoader(v)])), alpaca: alpacaLoader(), oanda: forexLoader() }),
+    ...Object.fromEntries(listLoaders),
+  },
   dir: config.demo ? null : path.join(path.dirname(process.env.STATE_FILE || 'data/state.json'), 'markets'),
 });
 const listLimit = rateLimit({ max: 60 });
@@ -165,14 +172,16 @@ app.get('/api/markets/:exchange', listLimit, async (req, res) => {
 
 // When the market is open (not cached: it changes) and where its prices come from
 async function hoursOf(exchange) {
+  if (getVenue(exchange)) return null; // a broker list can mix stocks and crypto: each row has its own hours
   if (exchange === 'oanda') return forexHours();
   if (exchange === 'alpaca') return config.demo ? stockHours() : alpacaHours(config.stocks.apiKey && config.stocks.secret ? () => stocksExchange.getClock() : null);
   return CRYPTO_HOURS;
 }
 function serverOf(exchange) {
   const svc = trader.getConnections().services.find(s => s.id === `market:${exchange}`);
-  const name = svc?.name || { alpaca: 'Alpaca', oanda: 'OANDA' }[exchange] || exchange.charAt(0).toUpperCase() + exchange.slice(1);
+  const name = svc?.name || { alpaca: 'Alpaca', oanda: 'OANDA' }[exchange] || getVenue(exchange)?.name || exchange.charAt(0).toUpperCase() + exchange.slice(1);
   const how = config.demo ? 'Made-up prices (demo)'
+    : getVenue(exchange) ? `${name} market data, with the keys on the Configuration tab`
     : exchange === 'alpaca' ? `Alpaca market data, ${config.stocks.feed.toUpperCase()} feed${config.stocks.feed === 'iex' ? ' (free: prices from the IEX exchange only)' : ' (all US exchanges)'}`
       : exchange === 'oanda' ? `OANDA ${config.forex.env === 'live' ? 'live' : 'practice'} account prices`
         : exchange === 'binance' ? `Live price stream from Binance${config.crypto.testnet ? ' testnet' : ''}, public data, no keys needed`

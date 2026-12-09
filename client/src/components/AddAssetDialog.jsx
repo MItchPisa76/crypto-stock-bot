@@ -46,7 +46,7 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
   const b = brokers.find((x) => x.id === stockVenue)
   const venue = { crypto: exchange, stock: stockVenue, forex: 'oanda' }[kind] || exchange
   const forexOff = kind === 'forex' && markets && !markets.forex
-  const brokerSearch = kind === 'stock' && stockVenue !== 'alpaca'
+  const brokerSearch = kind === 'stock' && stockVenue !== 'alpaca' && !b?.list // brokers with a full list (eToro) show it like Alpaca
   const listMode = !manual && !brokerSearch && !forexOff
   const max = markets?.max || 30
 
@@ -260,7 +260,7 @@ export default function AddAssetDialog({ open, onClose, onAdded, existing }) {
 }
 
 function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q, setQ, quote, setQuote, showSpot, spotOnly, setSpotOnly, availableOnly, setAvailableOnly, sort, setSort, activeIdx, setActiveIdx, onKey, listRef, selected, toggle, isAdded, kind, onRetry, onManual }) {
-  const name = venueName(venue)
+  const name = (list.venue === venue && list.data?.server?.name) || venueName(venue) // the server knows plugin venues by name (eToro)
   const listId = `markets-${venue}`
   if (list.venue !== venue || list.loading || (!list.data && !list.error)) {
     return <p className="markets__state" role="status"><span className="spinner" aria-hidden="true" /> Loading the list of markets from {name}…</p>
@@ -278,7 +278,8 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
   }
   const d = list.data
   const active = shown[activeIdx]
-  const thing = kind === 'stock' ? 'stocks' : kind === 'forex' ? 'pairs' : 'markets'
+  const mixed = rows.some((r) => r.type === 'crypto') // a broker list with stocks and crypto (eToro)
+  const thing = mixed ? 'assets' : kind === 'stock' ? 'stocks' : kind === 'forex' ? 'pairs' : 'markets'
   const openNow = isOpenNow(d.hours)
   return (
     <div className="markets">
@@ -289,7 +290,7 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
         <span>Search {rows.length.toLocaleString('en-US')} {thing} on {name}</span>
         <input
           type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
-          placeholder={kind === 'stock' ? 'Ticker or company, for example AAPL' : kind === 'forex' ? 'EUR, USD/JPY…' : 'Coin, for example BTC'}
+          placeholder={mixed ? 'Ticker, company or coin, for example AAPL or BTC' : kind === 'stock' ? 'Ticker or company, for example AAPL' : kind === 'forex' ? 'EUR, USD/JPY…' : 'Coin, for example BTC'}
           role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={active ? optId(venue, active.id) : undefined}
           autoComplete="off" spellCheck="false" autoFocus
@@ -377,6 +378,7 @@ const plain = (v) => Number(v).toLocaleString(undefined, { maximumSignificantDig
 const feeText = (f) => `${(f * 100).toFixed(f * 100 < 0.1 ? 3 : 2).replace(/0+$/, '').replace(/\.$/, '')}%`
 /** Second line: the name, then where it trades. */
 function subtitle(r, kind) {
+  if (r.type === 'crypto') return [r.name, 'crypto'].filter(Boolean).join(' · ')
   if (kind === 'stock') return [r.name, r.exchange].filter(Boolean).join(' · ')
   if (kind === 'forex') return r.name || ''
   return [r.name, r.quote && `in ${r.quote}`].filter(Boolean).join(' · ')
