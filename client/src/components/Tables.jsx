@@ -35,7 +35,7 @@ export function PositionsTable({ positions, symbols, onClose, currentStop = fals
       <table>
         <thead>
           <tr>
-            <th>Asset</th><th className="num">Size</th><th className="num">Bought at</th><th className="num">Now</th>
+            <th>Asset</th><th className="num">Size</th><th className="num" title="Bought at (a short: sold at)">Entry</th><th className="num">Now</th>
             <th className="num">Profit</th><th className="num" title="Paid when buying, and about what selling now would cost">Fees</th><th className="num">Stop-loss</th><th className="num">Target</th><th className="num">Leverage</th><th />
           </tr>
         </thead>
@@ -78,7 +78,7 @@ export function TradesTable({ trades, onlyThis, symbolKey }) {
     <div className="tablewrap">
       <table>
         <thead>
-          <tr><th>Closed</th><th>Asset</th><th className="num">Bought at</th><th className="num">Sold at</th><th className="num">Profit</th><th className="num">Fees</th><th>Ended by</th></tr>
+          <tr><th>Closed</th><th>Asset</th><th className="num" title="Bought at (a short: sold at)">Entry</th><th className="num" title="Sold at (a short: bought back at)">Exit</th><th className="num">Profit</th><th className="num">Fees</th><th>Ended by</th></tr>
         </thead>
         <tbody>
           {rows.slice(0, 100).map((t, i) => (

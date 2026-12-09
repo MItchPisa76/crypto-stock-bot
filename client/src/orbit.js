@@ -16,12 +16,32 @@ export const RINGS = { core: 40, stop: 62, buy: 120, target: 270, max: 292, min:
 export { activeStop }
 
 /**
+ * A short (trade-cfd plugin) is drawn as its mirror image around its entry price, so the rings keep their
+ * meaning: inside = towards the stop (above the price for a short), outside = towards the take-profit (below).
+ * mirrorPrice flips one price; geo gives the position's levels in that mirrored, long-like form (the stop is
+ * the one the bot really uses now, worked out on the real short first). A long comes back unchanged.
+ */
+export const mirrorPrice = (p, v) => (p?.short && v > 0 && p.entry > 0 ? 2 * p.entry - v : v)
+
+export function geo(p) {
+  if (!p?.short) return p
+  const m = (v) => mirrorPrice(p, v)
+  const s = activeStop(p)
+  return {
+    entry: p.entry, stop: s ? m(s.price) : null, takeProfit: m(p.takeProfit), breakEven: m(p.breakEven),
+    highest: m(p.lowest), lowest: m(p.highest),
+    trailingStopPct: 0, runHigh: null, ran: p.runLow > 0, // the run level is already in `stop`
+  }
+}
+
+/**
  * Where to draw a stop that has climbed to or above the buy price (profit protected): its radius on the
  * position's spoke, or null while the stop is below the buy price (then it is the inner ring itself).
  */
 export function raisedStopRadius(p) {
-  const s = activeStop(p)
-  return s && p.entry > 0 && s.price >= p.entry ? radiusFor(p, s.price) : null
+  const g = geo(p)
+  const s = activeStop(g)
+  return s && g.entry > 0 && s.price >= g.entry ? longRadius(g, s.price) : null
 }
 
 /**
@@ -29,6 +49,7 @@ export function raisedStopRadius(p) {
  * The inner ring is the stop the bot really uses now (activeStop) while it is below the buy price.
  */
 export function bounds(p) {
+  p = geo(p)
   const entry = p.entry
   const s = activeStop(p)
   const stop = s && s.price < entry ? s.price : null
@@ -38,8 +59,12 @@ export function bounds(p) {
   return { stop: entry - below, target: entry + above, hasStop: !!stop, hasTarget: !!target }
 }
 
-/** Radius for a price on the shared scale. */
+/** Radius for a price on the shared scale (a short: mirrored, see geo). */
 export function radiusFor(p, last) {
+  return longRadius(geo(p), mirrorPrice(p, last))
+}
+
+function longRadius(p, last) {
   if (!(p?.entry > 0) || !(last > 0)) return RINGS.buy
   const { stop, target } = bounds(p)
   let r
@@ -51,6 +76,8 @@ export function radiusFor(p, last) {
 /** Where the price is, in words. */
 export function zoneOf(p, last) {
   if (!(last > 0)) return 'no price yet'
+  last = mirrorPrice(p, last)
+  p = geo(p)
   const { stop, target, hasStop, hasTarget } = bounds(p)
   if (hasTarget && last >= target) return 'past the take-profit'
   const s = activeStop(p)
@@ -157,9 +184,10 @@ export function trailPieces(list, pieces = 12, maxOpacity = 0.6) {
  */
 export function etaTo(p, last, perMin) {
   if (!(last > 0) || !Number.isFinite(perMin) || perMin === 0) return null
+  if (p.short) { last = mirrorPrice(p, last); perMin = -perMin; p = geo(p) } // a falling price brings a short towards its take-profit
   let target = null
   let gap = 0
-  if (perMin > 0 && p.takeProfit > last && !p.runHigh) { target = 'take-profit'; gap = p.takeProfit - last }
+  if (perMin > 0 && p.takeProfit > last && !p.runHigh && !p.ran) { target = 'take-profit'; gap = p.takeProfit - last }
   else if (perMin < 0) {
     const s = activeStop(p) // the stop the bot really sells at, trailing or raised included
     if (s && s.price < last) { target = 'stop-loss'; gap = last - s.price }
@@ -203,6 +231,8 @@ export function spacedPhases(ids) {
  */
 export function toneOf(p, last) {
   if (!(last > 0) || !(p.entry > 0)) return null
+  last = mirrorPrice(p, last)
+  p = geo(p)
   if (last < p.entry) return 'loss'
   return p.breakEven > 0 && last < p.breakEven ? 'fees' : 'gain'
 }
@@ -261,7 +291,7 @@ export function normalizeSpeed(raw) {
 export function feeRings(positions) {
   const out = []
   for (const p of positions) {
-    if (!(p.breakEven > p.entry)) continue
+    if (!(mirrorPrice(p, p.breakEven) > p.entry)) continue // a short's break-even is below its entry
     const r = radiusFor(p, p.breakEven)
     const near = out.find(x => Math.abs(x.r - r) < 3)
     if (near) near.symbols.push(p.symbol)

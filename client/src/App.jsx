@@ -120,7 +120,7 @@ export default function App() {
   const problem = connectionProblem(health)
   const position = status?.positions?.find((p) => p.symbol === symbol) || null
   const markers = useMemo(
-    () => rawTrades.filter((t) => t.symbol === symbol).slice(-60).map((t) => ({ side: t.side, price: t.price, time: t.time, pnl: t.pnl })),
+    () => rawTrades.filter((t) => t.symbol === symbol).slice(-60).map((t) => ({ side: t.side, price: t.price, time: t.time, pnl: t.pnl, short: !!t.short })),
     [rawTrades, symbol],
   )
 

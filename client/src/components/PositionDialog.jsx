@@ -22,11 +22,13 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
     ['Fees covered at', p.breakEven ? priceIn(p.breakEven, p.symbol) : '–'],
     ['Stop-loss', price(p.stop)],
     ['Take-profit', price(p.takeProfit)],
-    ...(currentStop && activeStop(p) && activeStop(p).kind !== 'stop-loss' ? [['Sells now at', `${priceIn(activeStop(p).price, p.symbol)} (${STOP_KIND_SHORT[activeStop(p).kind]})`]] : []), // stop-display plugin
+    ...(currentStop && activeStop(p) && activeStop(p).kind !== 'stop-loss' ? [[p.short ? 'Buys back now at' : 'Sells now at', `${priceIn(activeStop(p).price, p.symbol)} (${STOP_KIND_SHORT[activeStop(p).kind]})`]] : []), // stop-display plugin
     ['Trailing stop', p.trailingStopPct ? pct(p.trailingStopPct * 100, 1) : 'Off'],
-    ['Let the profit run', p.takeProfitRunPct ? `sell on a ${pct(p.takeProfitRunPct * 100, 1)} drop${p.runHigh ? `, high so far ${priceIn(p.runHigh, p.symbol)}` : ''}` : 'Off'],
-    ['Highest since the buy', price(p.highest)],
-    ['Lowest since the buy', price(p.lowest)],
+    ['Let the profit run', !p.takeProfitRunPct ? 'Off' : p.short
+      ? `buy back on a ${pct(p.takeProfitRunPct * 100, 1)} rise${p.runLow ? `, low so far ${priceIn(p.runLow, p.symbol)}` : ''}`
+      : `sell on a ${pct(p.takeProfitRunPct * 100, 1)} drop${p.runHigh ? `, high so far ${priceIn(p.runHigh, p.symbol)}` : ''}`],
+    [p.short ? 'Highest since the entry' : 'Highest since the buy', price(p.highest)],
+    [p.short ? 'Lowest since the entry' : 'Lowest since the buy', price(p.lowest)],
     ['Leverage', `${p.leverage || 1}x${p.liquidation ? `, liquidated near ${priceIn(p.liquidation, p.symbol)}` : ''}`],
   ]
   return (
