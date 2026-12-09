@@ -235,3 +235,20 @@ test('buy price ring is the small one (120) and the fee rings still sit just abo
   const rings = feeRings([{ entry: 100, stop: 98, takeProfit: 104, breakEven: 100.4 }]);
   assert.ok(rings[0].r > RINGS.buy && rings[0].r < RINGS.buy + 30, `fee ring at ${rings[0].r}`);
 });
+
+test('speed by default: one turn lasts one candle of the longest size on the orbit', async () => {
+  const { candleMs, candleTurn, speedMode } = await import('../client/src/orbit.js');
+  assert.equal(candleMs('5m'), 300_000);
+  assert.equal(candleMs('4h'), 4 * 3_600_000);
+  assert.equal(candleMs('1d'), 86_400_000);
+  assert.equal(candleMs('bad'), null);
+  assert.equal(candleMs('0m'), null);
+  const symbols = [{ symbol: 'a', timeframe: '5m' }, { symbol: 'b', timeframe: '1h' }, { symbol: 'c', timeframe: '1d' }];
+  assert.deepEqual(candleTurn(symbols), { ms: 86_400_000, timeframe: '1d' }, 'nothing open: every watched asset');
+  assert.deepEqual(candleTurn(symbols, new Set(['a', 'b'])), { ms: 3_600_000, timeframe: '1h' }, 'the open positions only');
+  assert.equal(candleTurn([{ symbol: 'x', timeframe: '?' }]), null);
+  assert.equal(candleTurn([]), null);
+  assert.equal(speedMode(''), 'candles');
+  assert.equal(speedMode('custom'), 'custom');
+  assert.equal(speedMode('weird'), 'candles');
+});

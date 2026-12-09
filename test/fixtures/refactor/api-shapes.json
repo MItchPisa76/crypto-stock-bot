@@ -75,14 +75,22 @@
       "problems": "number",
       "services": [
         {
-          "assets": [],
+          "assets": [
+            {
+              "error": "null",
+              "id": "string",
+              "lastMessageAt": "number",
+              "nextOpen": "null",
+              "state": "string"
+            }
+          ],
           "check": "null",
           "detail": "null",
           "error": "null",
           "group": "string",
           "how": "string",
           "id": "string",
-          "lastAt": "null",
+          "lastAt": "number",
           "name": "string",
           "nextOpen": "null",
           "state": "string",
@@ -609,14 +617,22 @@
     "problems": "number",
     "services": [
       {
-        "assets": [],
+        "assets": [
+          {
+            "error": "null",
+            "id": "string",
+            "lastMessageAt": "number",
+            "nextOpen": "null",
+            "state": "string"
+          }
+        ],
         "check": "null",
         "detail": "null",
         "error": "null",
         "group": "string",
         "how": "string",
         "id": "string",
-        "lastAt": "null",
+        "lastAt": "number",
         "name": "string",
         "nextOpen": "null",
         "state": "string",
@@ -671,10 +687,26 @@
             "source": "string"
           }
         ],
-        "group": "null",
+        "group": "string",
         "id": "string",
         "name": "string",
-        "oauth": "null",
+        "oauth": {
+          "logins": {
+            "live": {
+              "appKeys": "boolean",
+              "label": "string",
+              "loggedIn": "boolean",
+              "until": "null"
+            },
+            "sim": {
+              "appKeys": "boolean",
+              "label": "string",
+              "loggedIn": "boolean",
+              "until": "null"
+            }
+          },
+          "redirectUri": "string"
+        },
         "platform": {
           "blocked": "string",
           "confirm": "string",

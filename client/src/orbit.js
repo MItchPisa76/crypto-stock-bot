@@ -220,7 +220,29 @@ export function bodyRadius(etaMinutes) {
   return Math.min(BODY.max, Math.max(BODY.min, BODY.min + 2.8 * Math.log10(1 + etaMinutes)))
 }
 
-// Speed: how long one full turn takes, in seconds (Orbit tab, "Speed" panel, kept in the browser).
+/** '5m' | '1h' | '1d' -> milliseconds, null for anything else (same sizes as the bot's src/utils/time.js). */
+export function candleMs(tf) {
+  const m = /^(\d+)([mhd])$/.exec(String(tf))
+  return m && Number(m[1]) > 0 ? Number(m[1]) * { m: 60_000, h: 3_600_000, d: 86_400_000 }[m[2]] : null
+}
+
+/**
+ * Speed by default: one full turn lasts one candle of the longest candle size on the orbit (the open positions'
+ * assets, else every watched asset). -> { ms, timeframe }, or null when no asset has a known size.
+ */
+export function candleTurn(symbols = [], openIds = new Set()) {
+  const pool = symbols.some((s) => openIds.has(s.symbol)) ? symbols.filter((s) => openIds.has(s.symbol)) : symbols
+  let best = null
+  for (const s of pool) {
+    const ms = candleMs(s.timeframe)
+    if (ms && (!best || ms > best.ms)) best = { ms, timeframe: s.timeframe }
+  }
+  return best
+}
+export const SPEED_MODES = ['candles', 'custom'] // kept in the browser as bot-orbit-speed-mode; anything else = candles
+export const speedMode = (raw) => (raw === 'custom' ? 'custom' : 'candles')
+
+// Custom speed: how long one full turn takes, in seconds (Orbit tab, "Speed" panel, kept in the browser).
 export const SPEED_DEFAULTS = { turnSeconds: 180 }
 export const SPEED_LIMITS = [30, 900]
 export function normalizeSpeed(raw) {

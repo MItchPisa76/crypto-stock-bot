@@ -85,6 +85,13 @@ export class Trader {
       logger.warn(`Forex is off (no OANDA_API_TOKEN), so ${this.parked.map(a => a.id).join(', ')} ${this.parked.length === 1 ? 'is' : 'are'} not loaded. Set OANDA_API_TOKEN to use ${this.parked.length === 1 ? 'it' : 'them'}.`);
       assets = assets.filter(a => a.type !== 'forex');
     }
+    // a platform whose plugin is off: its assets stay in the saved list but are not loaded
+    const unknown = assets.filter(a => a.type === 'unknown');
+    if (unknown.length) {
+      logger.warn(`${unknown.map(a => a.id).join(', ')}: the platform is not loaded (its plugin is off or missing), so ${unknown.length === 1 ? 'it is' : 'they are'} not watched. Switch the plugin on to use ${unknown.length === 1 ? 'it' : 'them'}.`);
+      this.parked.push(...unknown);
+      assets = assets.filter(a => a.type !== 'unknown');
+    }
     this.assets = assets;
     this.symbols = assets.map(a => a.id); // asset ids, e.g. "binance:BTC/USDT"
     this.timeframe = config.crypto.timeframe; // default label; each asset has its own in state[id].timeframe

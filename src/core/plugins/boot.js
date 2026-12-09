@@ -8,6 +8,7 @@ import logger from '../../logger.js';
 import { registerVenue } from '../../brokers/registry.js';
 import { STRATEGIES, registerStrategy } from '../../strategy/registry.js';
 import { registerSettingsSection } from '../../settings.js';
+import { addService } from '../../secrets/catalog.js';
 import { loadPlugins } from './loader.js';
 
 // The strategy plugins were already loaded by src/strategy/index.js (so the backtester has them too):
@@ -19,6 +20,10 @@ export async function startPlugins(opts = {}) {
   // the plugins' settings sections join GET/POST /api/settings and the saved settings
   for (const s of loaded.registry.settings) {
     try { registerSettingsSection(s.section, s); } catch (err) { logger.error(`[PLUGINS] ${s.plugin}: ${err.message}`); }
+  }
+  // the plugins' cards join the Configuration tab (keys and passwords)
+  for (const c of loaded.registry.configCards) {
+    try { addService(c.service); } catch (err) { logger.error(`[PLUGINS] ${c.plugin}: ${err.message}`); }
   }
   return loaded;
 }

@@ -53,6 +53,9 @@ export class LiveDesk {
         ? 'Add ALPACA_API_KEY and ALPACA_SECRET_KEY (paper account) on the Configuration tab or in .env.'
         : `Add ${n.key} and ${n.secret} on the Configuration tab or in .env.`;
     }
+    // a venue may add its own veto (eToro: real money waits for the demo checks); it can never lift one of the above
+    const veto = getVenue(venue)?.liveVeto?.(this.opts.sandbox);
+    if (veto) return veto;
     return null;
   }
 
@@ -158,7 +161,8 @@ export class LiveDesk {
         throw new Error(`order of ${cost.toFixed(2)} is below the exchange minimum of ${min.toFixed(2)} (cash available ${free.toFixed(2)}, cap ${this.opts.maxOrder})`);
       }
 
-      const fill = await broker.buy(market, cost, price);
+      // the planned stop goes with the order: a broker that can attach it (eToro) protects the position from the start
+      const fill = await broker.buy(market, cost, price, { stop: price * (1 - stopLossPct) });
       const time = this.now();
       this.trades.push({ side: 'buy', symbol: asset.id, price: fill.price, qty: fill.qty, fee: fill.fee, time, live: true, orderId: fill.orderId });
       const stop = fill.price * (1 - stopLossPct);

@@ -32,7 +32,8 @@ export function parseAsset(spec) {
   const broker = getVenue(venue);
   if (broker) {
     const p = broker.parse(symbol, spec);
-    const asset = { id: `${broker.id}:${p.key}`, venue: broker.id, symbol: p.symbol, type: 'stock', exchange: p.exchange || null, currency: p.currency || null, wholeShares: p.wholeShares !== false };
+    // a venue may mark an asset as crypto (eToro coins); everything else on a broker venue is a stock
+    const asset = { id: `${broker.id}:${p.key}`, venue: broker.id, symbol: p.symbol, type: p.type === 'crypto' ? 'crypto' : 'stock', exchange: p.exchange || null, currency: p.currency || null, wholeShares: p.wholeShares !== false };
     if (asset.currency) registerCurrency(asset.id, asset.currency);
     return asset;
   }
@@ -55,11 +56,22 @@ export function parseAsset(spec) {
   return { id: `${venue}:${symbol}`, venue, symbol, type };
 }
 
+/**
+ * Every asset of the list. An asset whose platform is not loaded (its plugin is off or removed) comes back as
+ * { id: spec, venue, type: 'unknown' } so the trader can keep it in the saved list without loading it.
+ */
 export function parseAssets(specs = config.assets) {
   const seen = new Set();
   const out = [];
   for (const spec of specs) {
-    const a = parseAsset(spec);
+    let a;
+    try {
+      a = parseAsset(spec);
+    } catch (err) {
+      const s = String(spec).trim();
+      if (!/^Unknown exchange/.test(err.message) || !s.includes(':')) throw err;
+      a = { id: s, venue: s.slice(0, s.indexOf(':')).toLowerCase(), type: 'unknown' };
+    }
     if (seen.has(a.id)) continue;
     seen.add(a.id);
     out.push(a);

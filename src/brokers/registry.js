@@ -13,6 +13,7 @@
  *   demo: { price, currency }    -> made-up values for demo mode (no network)
  *   presets: ['AAPL', ...]       -> quick picks in the add dialog
  *   confirmText                  -> optional: text to type before real money (default: the venue id)
+ *   liveVeto(sandbox)            -> optional: why the platform cannot use real orders now (a text), else null
  */
 const venues = new Map();
 
