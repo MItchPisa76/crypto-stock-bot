@@ -1434,7 +1434,45 @@ export class Trader {
       live,
       alerts: { email: this.notifier?.status(), telegram: this.telegram?.status() },
       binanceTestnet: !!config.crypto.testnet,
+      names: this.#venueNames(),
     });
+  }
+
+  /** Display names of the platforms added by plugins (etoro -> eToro), for the connection list. */
+  #venueNames() {
+    const names = {};
+    for (const id of this.symbols) {
+      const venue = this.state[id].asset.venue;
+      const name = getVenue(venue)?.name;
+      if (name) names[venue] = name;
+    }
+    return names;
+  }
+
+  /**
+   * Load again the assets that could not start (no keys yet, saved keys still locked...). The server calls it
+   * when saved keys are unlocked or changed, so they start without a restart. Only while the bot runs (Start
+   * loads every asset anyway). Returns the ids that loaded.
+   */
+  async retryFailedAssets() {
+    if (!this.running) return [];
+    const failed = this.assets.filter(a => this.state[a.id]?.error);
+    const loaded = [];
+    for (const asset of failed) {
+      const st = this.state[asset.id];
+      try {
+        await this.#bootstrap(asset.id);
+        st.error = null;
+        if (st.feed) { st.feed.clearCallbacks(); st.feed.stop(); st.feed = null; } // never two feeds for one asset
+        this.#startFeed(asset);
+        loaded.push(asset.id);
+        logger.info(`[${asset.id}] loaded now that the keys changed`);
+      } catch (err) {
+        st.error = err.message;
+      }
+    }
+    if (failed.length) this.#emit();
+    return loaded;
   }
 
   /**

@@ -88,3 +88,28 @@ test('trader: status lists connections; check now times every venue, also while 
     t.stop();
   }
 });
+
+test('keys not in use yet are not called refused; platforms show their own name', () => {
+  assert.equal(explainError('Add the eToro demo API key and user key on the Configuration tab first'), 'No API keys in use yet: add them, or unlock the saved keys, on the Configuration tab');
+  assert.equal(explainError('Add ETORO_API_KEY and ETORO_USER_KEY on the Configuration tab first'), 'No API keys in use yet: add them, or unlock the saved keys, on the Configuration tab');
+  assert.equal(explainError('eToro refused the keys (HTTP 401): check the API key and the user key'), 'The server refused the API keys', 'a real refusal stays a refusal');
+  const feeds = [{ id: 'etoro:AAPL', venue: 'etoro', type: 'stock', health: null, error: 'x' }];
+  assert.equal(summarizeConnections({ feeds, running: true, names: { etoro: 'eToro' }, now: NOW }).services[0].name, 'eToro');
+  assert.equal(summarizeConnections({ feeds, running: true, now: NOW }).services[0].name, 'Etoro', 'without a name: as before');
+});
+
+test('trader: an asset that could not start is loaded again when the keys change (only while running)', async () => {
+  const ids = ['binance:BTC/USDT', 'binance:ETH/USDT'];
+  const t = new Trader({ assets: parseAssets(ids), demo: true });
+  assert.deepEqual(await t.retryFailedAssets(), [], 'stopped: nothing to do (Start loads every asset)');
+  await t.start();
+  try {
+    t.state[ids[1]].error = 'Add the keys on the Configuration tab first'; // as after a start with locked keys
+    assert.deepEqual(await t.retryFailedAssets(), [ids[1]]);
+    assert.equal(t.state[ids[1]].error, null);
+    assert.ok(t.state[ids[1]].closes.length > 0, 'its candles are loaded');
+    assert.deepEqual(await t.retryFailedAssets(), [], 'nothing left to retry');
+  } finally {
+    t.stop();
+  }
+});

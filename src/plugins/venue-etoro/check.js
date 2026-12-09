@@ -23,7 +23,7 @@ export async function testEtoro(venue, { probe = 'AAPL' } = {}) {
       parts.push(`${label}: keys accepted, ${positions.length} open position${positions.length === 1 ? '' : 's'}${me.scopes.length ? ` (permissions: ${me.scopes.join(', ')})` : ''}.`);
     } catch (err) {
       ok = false;
-      parts.push(`${label}: ${err.message}.`);
+      parts.push(`${label}: ${/HTTP 403/.test(err.message) ? noAccountAccess(account, label) : err.message}.`);
     }
   }
   if (!parts.length) return { ok: false, detail: 'Add the demo API key and user key first.' };
@@ -47,6 +47,16 @@ export async function testEtoro(venue, { probe = 'AAPL' } = {}) {
   const locked = venue.checks.missing();
   if (venue.client('real').hasKeys() && locked) parts.push(locked);
   return { ok, detail: parts.join(' '), checks };
+}
+
+/**
+ * eToro gives each user key its own permissions; market data is a separate grant from the accounts. A 403 on
+ * the profile (GET /api/v1/me accepts any account permission) means this key has no access to that account.
+ */
+function noAccountAccess(account, label) {
+  return `eToro refused to show this account (HTTP 403): the user key has no permission for the ${account} account. `
+    + `Prices can still work, because market data is a separate permission. Create a user key on eToro with ${account} read and write access `
+    + `(scopes etoro-public:${account}:read and etoro-public:${account}:write) and save it here as the ${label.toLowerCase()} user key`;
 }
 
 /** "Candle sizes eToro accepts: ...": one small read per size; a refusal (or an answer the bot cannot read) = not usable. */

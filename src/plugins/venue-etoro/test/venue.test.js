@@ -187,6 +187,14 @@ test('Test connection: profile, portfolio, a price and daily candles; reports wh
     const bad = await testEtoro(venueWith(routes).venue);
     assert.equal(bad.ok, false);
     assert.match(bad.detail, /portfolio answer the bot does not recognise/);
+
+    // a user key without access to the account: prices still work, the answer names the missing permission
+    routes['GET /api/v1/me'] = { status: 403, body: { title: 'Forbidden' } };
+    const denied = await testEtoro(venueWith(routes).venue);
+    assert.equal(denied.ok, false);
+    assert.match(denied.detail, /Demo: eToro refused to show this account \(HTTP 403\): the user key has no permission for the demo account/);
+    assert.match(denied.detail, /etoro-public:demo:read and etoro-public:demo:write/);
+    assert.match(denied.detail, /AAPL 1\.5, 1 daily candles/, 'the prices part still runs');
   } finally { restore(); }
 });
 
