@@ -151,7 +151,14 @@ const catalog = new MarketCatalog({
     ...Object.fromEntries(listLoaders),
   },
   dir: config.demo ? null : path.join(path.dirname(process.env.STATE_FILE || 'data/state.json'), 'markets'),
+  staleBefore: Date.now(), // lists saved by an earlier run are downloaded again when first asked for
 });
+// broker lists (eToro) are refreshed in the background at startup, so the add dialog opens on a fresh list
+if (!config.demo) {
+  for (const id of listLoaders.keys()) {
+    catalog.list(id).then(d => logger.info(`[markets] ${id}: ${d.assets.length} assets${d.stale ? ` (saved list kept: ${d.message})` : ''}`), err => logger.info(`[markets] ${id}: no list yet (${err.message})`));
+  }
+}
 const listLimit = rateLimit({ max: 60 });
 app.get('/api/markets/:exchange', listLimit, async (req, res) => {
   const exchange = String(req.params.exchange || '').toLowerCase();

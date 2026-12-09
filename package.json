@@ -1,6 +1,6 @@
 {
   "name": "crypto-stock-bot",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Local automated trader for crypto & stocks – paper trading + web dashboard",
   "main": "src/index.js",
   "type": "module",

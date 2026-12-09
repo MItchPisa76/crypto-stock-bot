@@ -88,3 +88,38 @@ test('demo list: made-up rows in the market list format', () => {
     assert.doesNotThrow(() => venue.parse(r.symbol));
   }
 });
+
+test('marketList: the instruments route first (one read, filtered by type), no search needed', async () => {
+  const restore = withKeys(DEMO_KEYS);
+  try {
+    // the shape in eToro's route spec: { instrumentDisplayDatas: [{ instrumentID, instrumentDisplayName, instrumentTypeID, symbolFull, ... }] }
+    const fake = fakeEtoro({
+      'GET /api/v1/market-data/instrument-types': TYPES,
+      'GET /api/v1/market-data/instruments': { instrumentDisplayDatas: [
+        { instrumentID: 1001, instrumentDisplayName: 'Apple', instrumentTypeID: 5, exchangeID: 4, symbolFull: 'AAPL' },
+        { instrumentID: 100000, instrumentDisplayName: 'Bitcoin', instrumentTypeID: 10, symbolFull: 'BTC' },
+        { instrumentID: 9, instrumentDisplayName: 'Secret', instrumentTypeID: 5, symbolFull: 'INT', isInternalInstrument: true },
+      ] },
+    });
+    const venue = new EtoroVenue({ fetchFn: fake.fetchFn, wait: noWait });
+    const out = await venue.marketList();
+    assert.deepEqual(out.assets.map(r => `${r.id} ${r.name}`), ['etoro:AAPL Apple', 'etoro:BTC/USD Bitcoin']);
+    const call = fake.calls.find(c => c.path === '/api/v1/market-data/instruments');
+    assert.equal(call.query.instrumentTypeIds, '5,6,10');
+    assert.ok(!fake.calls.some(c => c.path === '/api/v1/market-data/search'));
+  } finally { restore(); }
+});
+
+test('marketList: nothing usable from either route = a plain error that says what eToro sent', async () => {
+  const restore = withKeys(DEMO_KEYS);
+  try {
+    const fake = fakeEtoro({
+      'GET /api/v1/market-data/instrument-types': TYPES,
+      'GET /api/v1/market-data/instruments': { instrumentDisplayDatas: [{ instrumentID: 2, instrumentTypeID: 1, symbolFull: 'EURUSD' }] },
+      'GET /api/v1/market-data/search': { totalItems: 0, items: [] },
+    });
+    const venue = new EtoroVenue({ fetchFn: fake.fetchFn, wait: noWait });
+    await assert.rejects(venue.marketList(), (err) => err.plain === true
+      && /sent 1 instruments, but none/.test(err.message) && /5 stocks/.test(err.message) && /symbolFull/.test(err.message));
+  } finally { restore(); }
+});

@@ -196,13 +196,16 @@ export class MarketCatalog {
   /**
    * @param loaders  exchange -> () => Promise<{ assets, volume, note?, curated? }>
    * @param dir      folder for the disk copy (null: memory only)
+   * @param staleBefore  a disk copy saved before this time is downloaded again at the first request
+   *                     (the server passes its start time: lists are refreshed at startup); shown only if that fails
    */
-  constructor({ loaders = {}, now = () => Date.now(), ttlMs = TTL_MS, errorTtlMs = ERROR_TTL_MS, dir = null } = {}) {
+  constructor({ loaders = {}, now = () => Date.now(), ttlMs = TTL_MS, errorTtlMs = ERROR_TTL_MS, dir = null, staleBefore = 0 } = {}) {
     this.loaders = loaders;
     this.now = now;
     this.ttl = ttlMs;
     this.errorTtl = errorTtlMs;
     this.dir = dir;
+    this.staleBefore = staleBefore;
     this.mem = new Map();      // exchange -> { at, data }
     this.failed = new Map();   // exchange -> { at, error }
     this.inflight = new Map(); // exchange -> Promise
@@ -220,7 +223,7 @@ export class MarketCatalog {
       if (c?.v !== LIST_VERSION || !Number.isFinite(c?.updatedAt) || !Array.isArray(c?.assets)) return null;
       // the file is ours, but it is checked like exchange data
       const assets = c.assets.filter(r => r && typeof r.id === 'string' && r.id === `${exchange}:${r.symbol}` && (CRYPTO_SYMBOL.test(r.symbol) || STOCK_SYMBOL.test(r.symbol)));
-      return { at: c.updatedAt, data: { ...c, assets } };
+      return { at: c.updatedAt < this.staleBefore ? -Infinity : c.updatedAt, data: { ...c, assets } };
     } catch { return null; }
   }
 

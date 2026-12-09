@@ -248,7 +248,10 @@ Verified in the guides:
 - `GET /api/v1/market-data/search` with `internalSymbolFull` or `searchText`, a required `fields` list
   (`instrumentId,internalSymbolFull,displayname`), `pageSize`; answer under `results`.
 - `GET /api/v1/market-data/instruments/rates?instrumentIds=`.
-- The full list (from the route catalog of eToro's MCP server, API v1.459.0): `GET /api/v1/market-data/search` pages with
+- The full list (from the route catalog of eToro's MCP server, API v1.459.0): `GET /api/v1/market-data/instruments` with
+  `instrumentTypeIds` (also `exchangeIds`, `instrumentIds`), answer `instrumentDisplayDatas[{ instrumentID, instrumentDisplayName,
+  instrumentTypeID, exchangeID, symbolFull, isInternalInstrument, ... }]`, used first. The search route returned an empty list on a
+  user's account without a search filter, so it is only the fallback: `GET /api/v1/market-data/search` pages with
   `pageSize` / `pageNumber`, `sort` (`-popularityUniques7Day`), answer `{ page, pageSize, totalItems, items }`, item fields such as
   `instrumentTypeID`, `internalExchangeName`, `isHiddenFromClient`, `isDelisted`, `isBuyEnabled`, `currentRate`;
   `GET /api/v1/market-data/instrument-types` -> `instrumentTypes[{ instrumentTypeID, instrumentTypeDescription }]`.

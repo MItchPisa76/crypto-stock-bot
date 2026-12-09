@@ -7,26 +7,30 @@ import { ShapeError, arrayAt, pick } from './replies.js';
  *
  * 1. GET /api/v1/market-data/instrument-types: the type ids, matched by name (stocks, ETF, crypto),
  *    because eToro's docs do not list the ids themselves.
- * 2. GET /api/v1/market-data/search page by page (`pageSize`, `pageNumber`, required `fields`; answer
- *    `{ totalItems, items }`), most viewed first.
- * Kept: US stocks and ETFs (a plain ticker, see ids.js) and crypto (as BTC/USD); hidden and delisted
+ * 2. GET /api/v1/market-data/instruments?instrumentTypeIds=...: every instrument of those types in one answer
+ *    (`instrumentDisplayDatas`). If that gives nothing usable, the search route page by page
+ *    (`pageSize`, `pageNumber`, required `fields`; answer `{ totalItems, items }`), most viewed first.
+ * Kept: US stocks and ETFs (a plain ticker, see ids.js) and crypto (as BTC/USD); hidden, internal and delisted
  * instruments are left out. Everything else eToro offers (other exchanges, forex, indices, commodities)
- * cannot be added yet, so it is not listed.
+ * cannot be added yet, so it is not listed. An empty result is an error that says what eToro sent.
  */
 const FIELDS = 'instrumentId,internalSymbolFull,displayname,instrumentTypeID,internalExchangeName,isHiddenFromClient,isDelisted,isBuyEnabled,currentRate';
 const PAGE_SIZE = 1000;
 const MAX_PAGES = 30; // 30 reads at most (eToro allows 60 a minute); a longer list is cut there
 const MAX_ROWS = 20_000;
+const ITEMS = ['instrumentDisplayDatas', 'items', 'results', 'data.instrumentDisplayDatas', 'data.items', 'data'];
+const TYPE_ID = ['instrumentTypeID', 'instrumentTypeId', 'InstrumentTypeID'];
 
 /** instrument-types answer -> { stock: Set(ids), crypto: Set(ids) } (ETFs count as stocks). */
 export function readTypes(body) {
   const rows = arrayAt(body, ['instrumentTypes', 'data.instrumentTypes', 'data', '']);
   if (!rows) throw new ShapeError('instrument types');
-  const out = { stock: new Set(), crypto: new Set() };
+  const out = { stock: new Set(), crypto: new Set(), names: [] };
   for (const r of rows) {
     const id = toNum(pick(r, ['instrumentTypeID', 'instrumentTypeId', 'InstrumentTypeID']));
     const name = toText(pick(r, ['instrumentTypeDescription', 'InstrumentTypeDescription', 'description', 'name']), 40).toLowerCase();
     if (!Number.isInteger(id)) continue;
+    out.names.push(`${id} ${name}`);
     if (/^(stocks?|etfs?)$/.test(name)) out.stock.add(id);
     else if (/^crypto/.test(name)) out.crypto.add(id);
   }
@@ -34,16 +38,16 @@ export function readTypes(body) {
   return out;
 }
 
-/** One search page -> rows for the dialog (the market list format of src/markets/index.js). */
+/** An instruments answer or one search page -> rows for the dialog (the market list format of src/markets/index.js). */
 export function listRows(body, types) {
-  const items = arrayAt(body, ['items', 'results', 'data.items', 'data']);
+  const items = arrayAt(body, ITEMS);
   if (!items) throw new ShapeError('instrument list');
   const rows = [];
   for (const r of items) {
-    if (pick(r, ['isHiddenFromClient']) === true || pick(r, ['isDelisted']) === true) continue;
-    const typeId = toNum(pick(r, ['instrumentTypeID', 'instrumentTypeId', 'InstrumentTypeID']));
+    if (pick(r, ['isHiddenFromClient']) === true || pick(r, ['isDelisted']) === true || pick(r, ['isInternalInstrument']) === true) continue;
+    const typeId = toNum(pick(r, TYPE_ID));
     const kind = types.stock.has(typeId) ? 'stock' : types.crypto.has(typeId) ? 'crypto' : null;
-    const raw = toText(pick(r, ['internalSymbolFull', 'InternalSymbolFull', 'symbolFull']), 20).toUpperCase();
+    const raw = toText(pick(r, ['internalSymbolFull', 'InternalSymbolFull', 'symbolFull', 'SymbolFull']), 20).toUpperCase();
     if (!kind || !raw) continue;
     const symbol = kind === 'crypto' ? `${raw}/USD` : raw;
     try {
@@ -52,33 +56,50 @@ export function listRows(body, types) {
     const last = toNum(pick(r, ['currentRate']));
     rows.push({
       id: `etoro:${symbol}`, symbol, base: raw, quote: 'USD', type: kind,
-      name: toText(pick(r, ['displayname', 'displayName', 'instrumentDisplayName']), 80) || null,
+      name: toText(pick(r, ['displayname', 'displayName', 'instrumentDisplayName', 'InstrumentDisplayName']), 80) || null,
       exchange: kind === 'stock' ? toText(pick(r, ['internalExchangeName']), 20) || null : null,
       volume24h: null, volumeUsd: null,
       active: pick(r, ['isBuyEnabled']) !== false,
       last: last !== null && last > 0 ? last : null,
     });
   }
-  return { rows, total: toNum(pick(body, ['totalItems', 'total'])) };
+  return { rows, total: toNum(pick(body, ['totalItems', 'total'])), count: items.length, sample: items[0] };
 }
 
-/** Every page, one after the other (the client paces the reads). */
+/** The whole list: the instruments route first, the search pages if it gives nothing usable. */
 export async function loadList(client) {
   const types = readTypes(await client.get('/api/v1/market-data/instrument-types'));
-  const seen = new Set();
-  const assets = [];
+  const ids = [...types.stock, ...types.crypto].join(',');
+  const seen = { count: 0, sample: null };
+  const first = await client.get('/api/v1/market-data/instruments', { instrumentTypeIds: ids }).then(b => listRows(b, types), () => null);
+  if (first) Object.assign(seen, { count: first.count, sample: first.sample });
+  let assets = first ? unique(first.rows) : [];
   let cut = false;
-  for (let page = 1; ; page++) {
-    const body = await client.get('/api/v1/market-data/search', { fields: FIELDS, pageSize: PAGE_SIZE, pageNumber: page, sort: '-popularityUniques7Day' });
-    const { rows, total } = listRows(body, types);
-    for (const r of rows) if (!seen.has(r.id) && assets.length < MAX_ROWS) { seen.add(r.id); assets.push(r); }
-    const got = arrayAt(body, ['items', 'results', 'data.items', 'data']).length;
-    const done = got === 0 || got < PAGE_SIZE || (total !== null && page * PAGE_SIZE >= total);
-    if (done) break;
-    if (page >= MAX_PAGES) { cut = true; break; }
+  if (!assets.length) ({ assets, cut } = await searchPages(client, types, seen));
+  if (!assets.length) {
+    const keys = seen.sample && typeof seen.sample === 'object' ? Object.keys(seen.sample).slice(0, 12).join(', ') : 'none';
+    throw Object.assign(new Error(`eToro sent ${seen.count} instruments, but none is a US stock, ETF or coin the bot can add (types found: ${types.names.join('; ') || 'none'}; fields of the first one: ${keys}). You can still type an asset yourself.`), { plain: true });
   }
   return {
     assets, volume: false,
     note: `US stocks, ETFs and crypto the bot can trade on eToro, all in dollars.${cut ? ' The list was cut short: type an asset yourself if it is missing.' : ''}`,
   };
+}
+
+function unique(rows) {
+  const ids = new Set();
+  return rows.filter(r => !ids.has(r.id) && ids.add(r.id) && ids.size <= MAX_ROWS);
+}
+
+/** The search route, page by page (the reads are paced by the client). */
+async function searchPages(client, types, seen) {
+  const rows = [];
+  for (let page = 1; ; page++) {
+    const body = await client.get('/api/v1/market-data/search', { fields: FIELDS, pageSize: PAGE_SIZE, pageNumber: page, sort: '-popularityUniques7Day' });
+    const got = listRows(body, types);
+    if (page === 1 && got.count) Object.assign(seen, { count: seen.count + got.count, sample: seen.sample || got.sample });
+    rows.push(...got.rows);
+    if (got.count === 0 || got.count < PAGE_SIZE || (got.total !== null && page * PAGE_SIZE >= got.total)) return { assets: unique(rows), cut: false };
+    if (page >= MAX_PAGES) return { assets: unique(rows), cut: true };
+  }
 }
