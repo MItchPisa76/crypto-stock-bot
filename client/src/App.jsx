@@ -315,7 +315,7 @@ export default function App() {
               )}
               {tab === 'connections' && (
                 <Connections
-                  connections={status.connections} now={now} busy={checking}
+                  connections={status.connections} now={now} busy={checking} onToast={setToast}
                   onCheck={async () => {
                     setChecking(true)
                     try {
@@ -327,7 +327,7 @@ export default function App() {
                 />
               )}
               {tab === 'calendar' && <CalendarPanel status={status} symbol={symbol} pair={pair} busy={busy} onToast={setToast} />}
-              {tab === 'configuration' && <Configuration onToast={setToast} />}
+              {tab === 'configuration' && <Configuration onToast={setToast} onConnections={() => openTab('connections')} />}
               {tab === 'strategies' && <StrategiesPanel assetId={symbol} pair={pair} busy={busy} onToast={setToast} onPlugins={() => setTab('plugins')} onBacktest={() => openTab('backtest')} />}
               {tab === 'plugins' && <PluginsPanel status={status} busy={busy} onToast={setToast} actions={pluginActions} />}
               {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={(name) => { setStrategy(name); setTab('strategies') }} />}

@@ -14,7 +14,7 @@ Starts in pure paper/simulation mode. Designed so you can later switch to live w
 - Optional news filter: headlines per asset scored by Claude, blocks buys on bad news (off by default)
 - Optional calendar and event rules (weekdays, hours, month end, holidays, FOMC / ECB / CPI / jobs report, earnings) that block or shrink new buys, with a test that says whether they help (off by default)
 - Stocks through Interactive Brokers, Saxo and Webull (paper first), with a euro or dollar account
-- Configuration tab: keys and passwords saved encrypted, a test button per service, paper or real money per platform
+- Keys and passwords saved encrypted: on the Connections tab each connection has a **Settings** button (keys, test button, paper or real money per platform); the Configuration tab keeps the master password, the dashboard password and Export to .env
 
 ## Quick Start
 
@@ -287,9 +287,11 @@ Real orders are off by default and need four things: `LIVE_TRADING=true` in `.en
 
 > The real-order code is tested against simulated exchanges only. Start with `LIVE_SANDBOX=true`, then real money with a small `LIVE_MAX_ORDER`, and watch the first trades in the exchange app.
 
-### Configuration tab (keys and passwords)
+### Keys and passwords (Connections and Configuration tabs)
 
-Every key, token and password (Alpaca, OANDA, crypto exchanges, Interactive Brokers, Saxo, Webull, email, Telegram, the Claude API and the dashboard token) can be entered on the **Configuration** tab (or the **⚙ Configuration** button in the top bar) instead of `.env`.
+Every key, token and password (Alpaca, OANDA, crypto exchanges, Interactive Brokers, Saxo, Webull, eToro, email, Telegram, the Claude API, Finnhub and the dashboard token) can be entered in the dashboard instead of `.env`:
+- **Connections** tab: every connection row has a **Settings** button that opens that service's keys, its **Test connection**, the **Paper / Real money** switch and broker logins in a dialog, with a one-line recap of its keys. Services the bot does not use yet are listed under **Not in use yet** (the unused crypto exchanges share one row with a picker). While the saved keys are locked, the unlock form is at the top of the tab.
+- **Configuration** tab (or **⚙ Configuration** in the top bar): the master password (choose it, or unlock the saved keys), the dashboard password and **Export to .env**.
 
 - **Saved encrypted** in `data/secrets.enc.json` (AES-256-GCM, key from a master password with scrypt). The bot does not ask for the master password in the terminal: after each start, unlock the saved keys on the Configuration tab (until then `.env` values are used). Assets that could not start without them (for example eToro ones) start as soon as you unlock, without a restart; until then their connection says "No API keys in use yet". Forgetting it means entering the keys again; nothing can recover them.
 - **Write-only**: a saved secret is never shown again. Each field says where its value comes from (*Saved here*, *From .env*, *Not set*) and, for long values, its last 4 characters. A saved value beats the same name in `.env`; **Remove** brings the `.env` value back.
