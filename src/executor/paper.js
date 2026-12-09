@@ -3,7 +3,7 @@ import logger from '../logger.js';
 import { commissionFee, regulatorySellFee } from '../fees.js';
 
 /**
- * Paper executor (long-only) with:
+ * Paper executor (long, and short when a plugin allows it: `open(..., { short: true })`) with:
  *  - fractional quantities
  *  - fees + slippage (plus sell-only regulatory fees for stocks)
  *  - optional leverage (margin model, isolated) with liquidation
@@ -12,6 +12,9 @@ import { commissionFee, regulatorySellFee } from '../fees.js';
  *  - prices in the instrument currency, money (cash, margin, fees, profit) in the account currency:
  *    `fx` converts one unit of the instrument currency into account money (1 = same currency)
  *  - optional per-order commission model (brokers) and whole shares
+ *  - short positions (pos.short = true): sold at the open, bought back at the close; the stop and the
+ *    liquidation are ABOVE the entry, the take-profit below, the trailing stop follows the lowest price.
+ *    Trades keep side 'buy' = entry and 'sell' = exit (so statistics and saved files stay the same) and carry short: true.
  */
 class PaperExecutor {
   constructor(startingEquity = config.risk.startingEquity, opts = {}) {
@@ -43,14 +46,14 @@ class PaperExecutor {
     return Object.keys(this.positions).length;
   }
 
-  /** Open a long. Returns the position or null if it could not be opened. */
-  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0, feePct = this.feePct, sellFees = null, commission = null, fx = 1, ccy = null, wholeShares = false, time = Date.now() }) {
+  /** Open a long (or a short with `short: true`). Returns the position or null if it could not be opened. */
+  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0, feePct = this.feePct, sellFees = null, commission = null, fx = 1, ccy = null, wholeShares = false, short = false, time = Date.now() }) {
     if (this.positions[symbol]) return null;
     if (!(qty > 0) || !(price > 0) || !(fx > 0)) return null;
 
     const lev = Math.max(1, leverage);
-    const fill = price * (1 + this.slippagePct);
-    const cost = (q) => ((q * fill) / lev + q * fill * feePct + commissionFee(q, fill, commission)) * fx;
+    const fill = short ? price * (1 - this.slippagePct) : price * (1 + this.slippagePct); // a short sells first
+    const cost = (q) => ((q * fill) / lev + q * fill * feePct + commissionFee(q, fill, commission) + (short && sellFees ? regulatorySellFee(q, fill, sellFees) : 0)) * fx;
 
     // shrink the order if margin + fees would exceed available cash
     const maxQty = Math.max(0, this.cash - commissionFee(1, fill, commission) * fx) / (fill * fx * (1 / lev + feePct));
@@ -61,11 +64,14 @@ class PaperExecutor {
 
     const notional = qty * fill;
     const margin = (notional * fx) / lev;
-    const fee = (notional * feePct + commissionFee(qty, fill, commission)) * fx;
+    // a short pays the sell-only regulatory fees when it opens (that is its sale); a long pays them when it closes
+    const fee = (notional * feePct + commissionFee(qty, fill, commission) + (short && sellFees ? regulatorySellFee(qty, fill, sellFees) : 0)) * fx;
     this.cash -= margin + fee;
 
+    const sign = short ? -1 : 1; // levels below the entry for a long are above it for a short
     const pos = {
       symbol,
+      ...(short ? { short: true } : {}),
       qty,
       entry: fill,
       margin,
@@ -79,31 +85,33 @@ class PaperExecutor {
       trailingStopPct,
       highest: fill,
       lowest: fill, // lowest price since the buy (shown in the Orbit view)
-      stop: stopLossPct > 0 ? fill * (1 - stopLossPct) : null,
-      takeProfit: takeProfitPct > 0 ? fill * (1 + takeProfitPct) : null,
+      stop: stopLossPct > 0 ? fill * (1 - sign * stopLossPct) : null,
+      takeProfit: takeProfitPct > 0 ? fill * (1 + sign * takeProfitPct) : null,
       // > 0: at the take-profit, keep the position while the price rises and sell on the first drop of this size
       // from the high reached since (never below the take-profit price); 0 = sell at the take-profit
       takeProfitRunPct: takeProfitPct > 0 && takeProfitRunPct > 0 ? takeProfitRunPct : 0,
-      runHigh: null, // highest price since the take-profit was reached (null = not reached yet)
-      // isolated-margin liquidation (small buffer for maintenance margin)
-      liquidation: lev > 1 ? fill * (1 - 1 / lev + 0.005) : null,
+      runHigh: null, // highest price since the take-profit was reached (null = not reached yet); a short uses runLow
+      ...(short ? { runLow: null } : {}),
+      // isolated-margin liquidation (small buffer for maintenance margin); a short always has one, because
+      // its loss has no limit: at 1x it is lost when the price about doubles
+      liquidation: short ? fill * (1 + 1 / lev - 0.005) : lev > 1 ? fill * (1 - 1 / lev + 0.005) : null,
       openedAt: time,
     };
     this.positions[symbol] = pos;
     this.lastPrices[symbol] = price;
 
-    this.trades.push({ side: 'buy', symbol, price: fill, qty, leverage: lev, fee, ...(ccy ? { ccy, fx } : {}), time, at: Date.now() }); // time = candle, at = clock
+    this.trades.push({ side: 'buy', symbol, price: fill, qty, leverage: lev, fee, ...(short ? { short: true } : {}), ...(ccy ? { ccy, fx } : {}), time, at: Date.now() }); // time = candle, at = clock
     logger.info(
-      `[PAPER] BUY ${qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} x${lev} | ` +
+      `[PAPER] ${short ? 'SHORT' : 'BUY'} ${qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} x${lev} | ` +
       `stop ${pos.stop?.toFixed(4) ?? '-'} tp ${pos.takeProfit?.toFixed(4) ?? '-'} | cash ${this.cash.toFixed(2)}`
     );
     return pos;
   }
 
-  /** The fees of selling `pos` at fill price `fill`, in the account currency (same rules as close()). */
+  /** The fees of closing `pos` at fill price `fill`, in the account currency (same rules as close()). */
   #sellFee(pos, fill, fx) {
     return (pos.qty * fill * (pos.feePct ?? this.feePct)
-      + (pos.sellFees ? regulatorySellFee(pos.qty, fill, pos.sellFees) : 0)
+      + (pos.sellFees && !pos.short ? regulatorySellFee(pos.qty, fill, pos.sellFees) : 0) // a short paid them at the open
       + commissionFee(pos.qty, fill, pos.commission)) * fx;
   }
 
@@ -111,7 +119,16 @@ class PaperExecutor {
   sellFeeAt(symbol, price) {
     const pos = this.positions[symbol];
     if (!pos || !(price > 0)) return null;
-    return this.#sellFee(pos, price * (1 - this.slippagePct), this.#fx(symbol, pos));
+    return this.#sellFee(pos, this.#exitFill(pos, price), this.#fx(symbol, pos));
+  }
+
+  /** Slippage on an exit: a long sells below the price, a short buys back above it. */
+  #exitFill(pos, price) { return pos.short ? price * (1 + this.slippagePct) : price * (1 - this.slippagePct); }
+
+  /** Profit before fees of `pos` at fill `fill` (account currency): a short gains when the price falls. */
+  #gross(pos, fill, fx) {
+    const move = fill * fx - pos.entry * (pos.fx ?? 1);
+    return pos.qty * (pos.short ? -move : move);
   }
 
   /**
@@ -123,10 +140,19 @@ class PaperExecutor {
     if (!pos) return null;
     const fx = this.#fx(symbol, pos);
     const net = (price) => {
-      const fill = price * (1 - this.slippagePct);
-      const fee = this.#sellFee(pos, fill, fx);
-      return pos.qty * (fill * fx - pos.entry * (pos.fx ?? 1)) - fee - pos.entryFee;
+      const fill = this.#exitFill(pos, price);
+      return this.#gross(pos, fill, fx) - this.#sellFee(pos, fill, fx) - pos.entryFee;
     };
+    if (pos.short) { // the highest price at which buying back still covers the costs
+      let lo = pos.entry * 0.2;
+      let hi = pos.entry;
+      if (net(lo) < 0) return null;
+      for (let i = 0; i < 60; i++) {
+        const mid = (lo + hi) / 2;
+        if (net(mid) >= 0) lo = mid; else hi = mid;
+      }
+      return lo;
+    }
     let lo = pos.entry * 0.5;
     let hi = pos.entry * 3;
     if (net(hi) < 0) return null; // fees larger than any sensible gain
@@ -137,12 +163,12 @@ class PaperExecutor {
     return hi;
   }
 
-  /** Close a long at `price` (slippage applied) or at an exact fill when `exact` is true. */
+  /** Close a position at `price` (slippage applied) or at an exact fill when `exact` is true. */
   close(symbol, price, reason = 'signal', { exact = false, time = Date.now() } = {}) {
     const pos = this.positions[symbol];
     if (!pos) return null;
 
-    const fill = exact ? price : price * (1 - this.slippagePct);
+    const fill = exact ? price : this.#exitFill(pos, price);
     const fx = this.#fx(symbol, pos);
     const fee = this.#sellFee(pos, fill, fx);
 
@@ -150,7 +176,7 @@ class PaperExecutor {
     if (reason === 'liquidation') {
       pnl = -pos.margin - pos.entryFee; // margin is lost, nothing comes back
     } else {
-      const gross = pos.qty * (fill * fx - pos.entry * (pos.fx ?? 1));
+      const gross = this.#gross(pos, fill, fx);
       this.cash += pos.margin + gross - fee;
       pnl = gross - fee - pos.entryFee;
     }
@@ -158,10 +184,10 @@ class PaperExecutor {
     delete this.positions[symbol];
     this.lastPrices[symbol] = price;
 
-    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, ...(pos.ccy ? { ccy: pos.ccy, fx } : {}), time, at: Date.now() };
+    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, ...(pos.short ? { short: true } : {}), ...(pos.ccy ? { ccy: pos.ccy, fx } : {}), time, at: Date.now() };
     this.trades.push(trade);
     logger.info(
-      `[PAPER] SELL (${reason}) ${pos.qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} | ` +
+      `[PAPER] ${pos.short ? 'COVER' : 'SELL'} (${reason}) ${pos.qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} | ` +
       `PnL ${pnl.toFixed(2)} | cash ${this.cash.toFixed(2)}`
     );
     return trade;
@@ -175,6 +201,7 @@ class PaperExecutor {
     this.lastPrices[symbol] = candle.close;
     const pos = this.positions[symbol];
     if (!pos) return null;
+    if (pos.short) return this.#markShort(symbol, pos, candle);
 
     if (pos.liquidation && candle.low <= pos.liquidation) {
       return this.close(symbol, pos.liquidation, 'liquidation', { exact: true, time: candle.timestamp });
@@ -214,11 +241,48 @@ class PaperExecutor {
     return null;
   }
 
+  /**
+   * markToMarket for a short, the mirror of a long: liquidation, stop, trailing stop and the let-it-run
+   * level are above the price and hit by the candle's HIGH; the take-profit is below and hit by its LOW.
+   * The trailing stop only follows lows from PREVIOUS candles, as for a long.
+   */
+  #markShort(symbol, pos, candle) {
+    const high = candle.high ?? candle.close;
+    const low = candle.low ?? candle.close;
+    if (pos.liquidation && high >= pos.liquidation) {
+      return this.close(symbol, pos.liquidation, 'liquidation', { exact: true, time: candle.timestamp });
+    }
+    let stop = pos.stop;
+    let reason = 'stop-loss';
+    if (pos.trailingStopPct > 0) {
+      const trail = pos.lowest * (1 + pos.trailingStopPct);
+      if (stop === null || trail < stop) { stop = trail; reason = 'trailing-stop'; }
+    }
+    if (pos.runLow !== null && pos.runLow !== undefined) {
+      const run = Math.min(pos.takeProfit, pos.runLow * (1 + pos.takeProfitRunPct));
+      if (stop === null || run <= stop) { stop = run; reason = 'take-profit-run'; }
+    }
+    if (stop && high >= stop) {
+      const fill = Math.max(stop, candle.open ?? stop); // a gap above the stop fills at the open
+      return this.close(symbol, fill, reason, { time: candle.timestamp });
+    }
+    if (pos.takeProfit && low <= pos.takeProfit && pos.takeProfitRunPct > 0) {
+      if (pos.runLow === null || pos.runLow === undefined) logger.info(`[PAPER] ${symbol} short reached the take-profit ${pos.takeProfit.toFixed(4)}: letting it run until it rises ${(pos.takeProfitRunPct * 100).toFixed(2)}%`);
+      pos.runLow = Math.min(pos.runLow ?? Infinity, low);
+    } else if (pos.takeProfit && low <= pos.takeProfit) {
+      const fill = Math.min(pos.takeProfit, candle.open ?? pos.takeProfit);
+      return this.close(symbol, fill, 'take-profit', { time: candle.timestamp });
+    }
+    pos.highest = Math.max(pos.highest, high);
+    pos.lowest = Math.min(pos.lowest ?? pos.entry, low);
+    return null;
+  }
+
   getEquity() {
     let equity = this.cash;
     for (const [symbol, pos] of Object.entries(this.positions)) {
       const last = this.lastPrices[symbol] ?? pos.entry;
-      equity += pos.margin + pos.qty * (last * this.#fx(symbol, pos) - pos.entry * (pos.fx ?? 1));
+      equity += pos.margin + this.#gross(pos, last, this.#fx(symbol, pos));
     }
     return equity;
   }
