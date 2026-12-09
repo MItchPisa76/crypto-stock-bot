@@ -60,7 +60,7 @@ export function fakeAccount({ instruments = { AAPL: 1001, BTC: 100000 }, rates =
       fake.calls.push({ method: 'PATCH', path: u.pathname, body });
       const pos = state.positions.find(p => p.positionID === Number(edit[1]));
       if (!pos) return { ok: false, status: 404, headers: { get: () => null }, text: async () => '{"title":"no position"}' };
-      if (!state.ignoreStops) pos.stopLossRate = body.stopLossRate;
+      if (!state.ignoreStops) pos.stopLossRate = state.stopDecimals === undefined ? body.stopLossRate : Number(body.stopLossRate.toFixed(state.stopDecimals));
       return { ok: true, status: 202, headers: { get: () => null }, text: async () => JSON.stringify({ operationId: 'op', positionId: pos.positionID }) };
     }
     return base(url, opts);

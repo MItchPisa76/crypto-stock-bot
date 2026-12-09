@@ -22,7 +22,8 @@ import { ROUTES } from './routes.js';
  */
 const env = (k) => (process.env[k] || '').trim();
 const same = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
-const near = (a, b) => Math.abs(a - b) <= 1e-4 * Math.abs(b);
+// eToro may round a stop to the instrument's precision (a coin at 0.05 with 4 decimals moves it by up to 0.1%)
+const near = (a, b) => Math.abs(a - b) <= 1e-3 * Math.abs(b);
 const STOP_ID = /^sl:(\d{1,18})$/;
 
 export class EtoroBroker {
@@ -73,10 +74,9 @@ export class EtoroBroker {
     return readRates(await this.api.get(ROUTES.rates, { instrumentIds: d.instrumentId })).get(d.instrumentId)?.price ?? null;
   }
 
-  /** The rate a closed position was closed at: eToro's trade history, else the stop the bot set, else null. */
+  /** The rate a closed position was closed at, from eToro's trade history, else null. */
   async #closeRate(positionId) {
-    const listed = await this.api.get(ROUTES.history, { limit: 50 }).then(b => readCloseRate(b, positionId)).catch(() => null);
-    return listed ?? this.stops.get(positionId) ?? null;
+    return this.api.get(ROUTES.history, { limit: 50 }).then(b => readCloseRate(b, positionId)).catch(() => null);
   }
 
   async #until(test, what) {
@@ -120,7 +120,9 @@ export class EtoroBroker {
     try {
       pos = await this.#until(async () => {
         const now = (await this.#held(market)).list.filter(p => !before.has(p.positionId));
-        return (reply.positionId && now.find(p => p.positionId === reply.positionId)) || now.sort((a, b) => b.positionId - a.positionId)[0] || null;
+        // the position eToro named; without a name, the newest new one
+        if (reply.positionId) return now.find(p => p.positionId === reply.positionId) || null;
+        return now.sort((a, b) => b.positionId - a.positionId)[0] || null;
       }, `the ${d.etoroSymbol} buy (order ${reply.orderId || reply.referenceId})`);
     } catch (err) {
       const asked = reply.orderId ? await this.api.request('DELETE', this.routes.cancel(encodeURIComponent(reply.orderId))).then(() => true, () => false) : false;
@@ -174,8 +176,8 @@ export class EtoroBroker {
     if (m && p) this.mine.add(id); // see cancel
     if (!m) return p ? { status: 'filled', price: p.openRate, qty: p.units, fee: 0 } : { status: 'canceled', price: null, qty: 0, fee: 0 };
     if (p) return { status: !this.released.has(id) && p.stopLossRate > 0 ? 'open' : 'canceled', price: null, qty: p.units, fee: 0 };
-    // the position is gone: closed by its stop (or by hand on eToro)
-    const price = await this.#closeRate(id);
+    // the position is gone: closed by its stop (or by hand on eToro); without a listed rate, the stop the bot set
+    const price = (await this.#closeRate(id)) ?? this.stops.get(id) ?? null;
     if (!(price > 0)) throw new Error(`eToro closed position ${id} but its close rate is not known yet`);
     return { status: 'filled', price, qty: null, fee: 0 };
   }

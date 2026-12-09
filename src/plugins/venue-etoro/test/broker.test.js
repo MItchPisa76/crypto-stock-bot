@@ -163,3 +163,45 @@ test('live desk on the eToro demo: buy, stop on the position, sell; an unconfirm
     assert.equal(acct.state.positions.length, 0, 'never left without a stop');
   } finally { unregisterVenue('etoro'); restore(); }
 });
+
+test('review fixes: a sell without a listed close rate uses the market price, never the stop', async () => {
+  const restore = keys();
+  try {
+    const { acct, broker } = setup();
+    acct.routes['GET /api/v1/trading/info/trade/history'] = { trades: [] };
+    const fill = await broker.buy('AAPL', 50, 200);
+    await broker.placeStop('AAPL', fill.qty, 190);
+    acct.state.rates[1001] = 230;
+    const sold = await broker.sell('AAPL', fill.qty, 230);
+    assert.equal(sold.price, 230);
+  } finally { restore(); }
+});
+
+test('review fixes: when eToro names the new position, the bot waits for that one (not one opened by hand meanwhile)', async () => {
+  const restore = keys();
+  try {
+    const { acct, broker } = setup({ lagPolls: 2 });
+    const open = acct.routes['POST /api/v2/trading/execution/demo/orders'];
+    acct.routes['POST /api/v2/trading/execution/demo/orders'] = (c) => {
+      const r = open(c);
+      // a position opened by hand on eToro shows up first, with a higher id
+      acct.state.positions.push({ positionID: 900, instrumentID: 1001, isBuy: true, units: 1, openRate: 199, stopLossRate: 0 });
+      return { ...r, positionId: 500 };
+    };
+    const fill = await broker.buy('AAPL', 50, 200);
+    assert.equal(fill.orderId, '500');
+    assert.equal(fill.qty, 0.25);
+  } finally { restore(); }
+});
+
+test('review fixes: a stop eToro rounds to the coin\'s precision still counts as set', async () => {
+  const restore = keys();
+  try {
+    const { acct, broker } = setup({ instruments: { AAPL: 1001, DOGE: 7 }, rates: { 1001: 200, 7: 0.05 } });
+    acct.state.stopDecimals = 4;
+    const fill = await broker.buy('DOGE/USD', 50, 0.05);
+    const s = await broker.placeStop('DOGE/USD', fill.qty, 0.04751234);
+    assert.equal(s.orderId, 'sl:500');
+    assert.equal(acct.state.positions[0].stopLossRate, 0.0475);
+  } finally { restore(); }
+});
