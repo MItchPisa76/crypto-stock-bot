@@ -132,3 +132,35 @@ test('Open position form: stocks get leverage only with the plugin, paper only, 
   u.state[AAPL].lastPrice = 200;
   assert.equal(u.manualPreview(AAPL).canLeverage, false, 'a failing hook allows nothing');
 });
+
+test('Open position form: a short by hand with the plugin (liquidation above, stop above), refused without it', () => {
+  const plain = new Trader({ assets: parseAssets([BTC]), demo: true, plugins: new PluginRegistry() });
+  plain.state[BTC].lastPrice = 100;
+  const p0 = plain.manualPreview(BTC, { short: true });
+  assert.equal(p0.canShort, false);
+  assert.equal(p0.short, false, 'no plugin: the preview stays long');
+  assert.throws(() => plain.openPosition(BTC, { value: 1000, short: true }), /need the trade-cfd plugin/);
+
+  const plugins = new PluginRegistry();
+  plugins.directions.push({ plugin: 'trade-cfd', fn: () => 'short' });
+  const t = new Trader({ assets: parseAssets([BTC]), demo: true, plugins });
+  t.state[BTC].lastPrice = 100;
+  const p = t.manualPreview(BTC, { short: true, leverage: 2 });
+  assert.equal(p.canShort, true);
+  assert.equal(p.direction, 'short', 'the form starts on short for this asset');
+  assert.equal(p.short, true);
+  assert.ok(p.liquidationPrice > 100, 'a short is liquidated when the price rises');
+  assert.ok(t.manualPreview(BTC, { short: true }).liquidationPrice > 100, 'even at 1x');
+  assert.equal(t.manualPreview(BTC).liquidationPrice, null, 'a long at 1x has none');
+  assert.throws(() => t.openPosition(BTC, { value: 1000, stopLossPct: 0.05, takeProfitPct: 1, short: true }), /cannot gain more than 100%/);
+
+  const pos = t.openPosition(BTC, { value: 1000, stopLossPct: 0.05, takeProfitPct: 0.1, leverage: 2, short: true });
+  assert.equal(pos.short, true);
+  assert.equal(pos.manual, true);
+  assert.equal(pos.leverage, 2);
+  assert.ok(Math.abs(pos.qty * pos.entry - 1000) < 0.01, 'the amount is the position value');
+  assert.ok(pos.stop > pos.entry && pos.takeProfit < pos.entry && pos.liquidation > pos.stop);
+  const trade = t.executor.trades.at(-1);
+  assert.equal(trade.short, true);
+  assert.equal(trade.manual, true);
+});

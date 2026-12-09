@@ -1237,7 +1237,7 @@ export class Trader {
    * What a manual buy of `id` would start from (the form's defaults): the price, the size the bot would
    * pick, the cash, and the asset's stop-loss, take-profit and trailing stop. Paper only.
    */
-  manualPreview(id, { leverage: wanted } = {}) {
+  manualPreview(id, { leverage: wanted, short = false } = {}) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
     const params = getAssetParams(st.asset);
@@ -1248,14 +1248,22 @@ export class Trader {
     const check = this.#manualCheck(id, params);
     const suggested = price > 0 && check.ok ? this.sizing(id, price, params) : null;
     const feePct = params.risk.feePct;
+    const canShort = this.#canShort(id);
+    const isShort = !!short && canShort;
     return {
       symbol: id,
       price: price > 0 ? price : null,
       leverage,
       leverageCeiling: ceiling,
       canLeverage,
-      // isolated margin, as the paper executor: the price at which the margin is gone (null at 1x)
-      liquidationPrice: price > 0 && leverage > 1 ? price * (1 - 1 / leverage + 0.005) : null,
+      canShort, // a short can be opened here (a direction plugin such as trade-cfd is on; paper only)
+      direction: this.directionOf(id), // what the plugin chose for the strategy: the form starts on short for 'short'
+      short: isShort,
+      // isolated margin, as the paper executor: the price at which the margin is gone (a long at 1x has none;
+      // a short always has one, because its loss has no ceiling)
+      liquidationPrice: !(price > 0) ? null
+        : isShort ? price * (1 + 1 / leverage - 0.005)
+          : leverage > 1 ? price * (1 - 1 / leverage + 0.005) : null,
       feePct,
       cash: this.executor.cash,
       equity: this.executor.getEquity(),
@@ -1267,6 +1275,11 @@ export class Trader {
       ok: check.ok,
       reason: check.ok ? null : check.reason,
     };
+  }
+
+  /** A short opened by hand: only while a plugin gives directions (trade-cfd), and never for real money. */
+  #canShort(id) {
+    return (this.plugins?.directions || []).length > 0 && !this.live.isLive(id);
   }
 
   /** Leverage for a paper position opened by hand: crypto and forex always; stocks only when a plugin allows it (trade-cfd). */
@@ -1298,10 +1311,11 @@ export class Trader {
   /**
    * Open a paper position by hand (dashboard form) at the latest price.
    * @param value     position value in dollars (before leverage margin and fees)
-   * @param leverage  1 to MAX_LEVERAGE_CEILING (default: the dashboard's leverage); stocks 1 only
-   * Stops, target and the strategy's sell signal then manage it like any other position.
+   * @param leverage  1 to MAX_LEVERAGE_CEILING (default: the dashboard's leverage); stocks 1 unless a plugin allows it
+   * @param short     true = sell first and buy back later (only with a direction plugin such as trade-cfd)
+   * Stops, target and the strategy's signals then manage it like any other position.
    */
-  openPosition(id, { value, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, leverage } = {}) {
+  openPosition(id, { value, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, leverage, short = false } = {}) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
     const params = getAssetParams(st.asset);
@@ -1318,12 +1332,15 @@ export class Trader {
     const v = Number(value);
     if (!(v > 0)) throw new Error('Enter an amount above $0');
     if (!this.#canLeverage(st.asset) && leverage !== undefined && Number(leverage) !== 1) throw new Error('Stocks trade without leverage (1x)');
-    const preview = this.manualPreview(id, { leverage });
+    if (short && !this.#canShort(id)) throw new Error('Short positions need the trade-cfd plugin (Plugins tab), and are paper only');
+    if (short && tp >= 1) throw new Error('A short cannot gain more than 100%: use a take-profit under 100%');
+    const preview = this.manualPreview(id, { leverage, short });
     if (v > preview.maxValue * 1.0001) throw new Error(`Not enough cash: at most ${usd(preview.maxValue)} at ${preview.leverage}x`);
     const price = st.lastPrice;
     const { extras, error } = this.#paperExtras(st.asset, params);
     if (error) throw new Error(`Cannot buy yet: ${error}`);
-    const qty = v / (price * (extras.fx ?? 1) * (1 + this.executor.slippagePct));
+    const fillFactor = short ? 1 - this.executor.slippagePct : 1 + this.executor.slippagePct; // a short sells first
+    const qty = v / (price * (extras.fx ?? 1) * fillFactor);
     if (extras.wholeShares && Math.floor(qty + 1e-9) < 1) throw new Error('The amount does not buy one whole share');
     const pos = this.executor.open(id, price, {
       ...extras,
@@ -1336,13 +1353,14 @@ export class Trader {
       feePct: params.risk.feePct,
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
+      short: !!short,
     });
     if (!pos) throw new Error('The position could not be opened');
     pos.manual = true;
     const trade = this.executor.trades[this.executor.trades.length - 1];
     if (trade?.symbol === id && trade.side === 'buy') trade.manual = true;
-    for (const [pid, p] of this.pending) if (p.symbol === id && p.side === 'buy') this.pending.delete(pid); // decided now
-    logger.warn(`[MANUAL] opened ${id}: ${pos.qty.toFixed(6)} @ ${price} (value ${v.toFixed(2)}, ${preview.leverage}x, stop ${(stop * 100).toFixed(2)}%)`);
+    for (const [pid, p] of this.pending) if (p.symbol === id && isEntry(p.side)) this.pending.delete(pid); // decided now
+    logger.warn(`[MANUAL] opened ${short ? 'a short on ' : ''}${id}: ${pos.qty.toFixed(6)} @ ${price} (value ${v.toFixed(2)}, ${preview.leverage}x, stop ${(stop * 100).toFixed(2)}%)`);
     this.#alertNewTrades();
     this.saveSoon();
     this.#emit();

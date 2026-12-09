@@ -123,7 +123,7 @@ api.beforeEntry(({ asset }) => (asset.endsWith('DOGE/USDT') ? { allow: false, re
 ```
 
 ### direction(fn)
-Which way an asset may trade: `fn(asset)` returns `'long'`, `'short'` or `'both'` (anything else, or an error, = long). The first hook with a valid answer wins. Paper trading and backtests only: the core always answers long for an asset that trades real money. A short opens where the strategy would sell a long and covers where it would buy (`src/strategy/direction.js`); the stop, take-profit, trailing stop and liquidation are mirrored in the core executor.
+While at least one plugin registers it, the **Open a position** form offers **Sell short** too (paper; `canShort` in `GET /api/open`, `short: true` in `POST /api/open`). Which way an asset may trade: `fn(asset)` returns `'long'`, `'short'` or `'both'` (anything else, or an error, = long). The first hook with a valid answer wins. Paper trading and backtests only: the core always answers long for an asset that trades real money. A short opens where the strategy would sell a long and covers where it would buy (`src/strategy/direction.js`); the stop, take-profit, trailing stop and liquidation are mirrored in the core executor.
 ```js
 api.direction((asset) => (asset.id === 'binance:BTC/USDT' ? 'both' : 'long'));
 ```
@@ -256,7 +256,7 @@ own tests).
 | paper-reset | yes | Reset statistics / Start a fresh paper account (its dialog on the Plugins tab, `/reset_stats`, `/fresh_account`); paper only |
 | notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset; its settings dialog on the Plugins tab |
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
-| trade-cfd | no | long and short (CFD-style) in paper and backtests, and leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long |
+| trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long |
 | stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the positions table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
 ## Which calls the core uses already
