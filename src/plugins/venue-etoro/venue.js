@@ -1,17 +1,19 @@
 import { TtlCache, sleep } from '../../brokers/util.js';
 import { marketState } from '../../calendar/exchanges.js';
+import { forexMarketOpen } from '../../exchange/forex.js';
 import { EtoroClient, KEYS } from './client.js';
-import { INTERVALS, parseEtoro } from './ids.js';
+import { INTERVALS, cfdMarket, parseEtoro } from './ids.js';
 import { readCandles, readSearch } from './replies.js';
 import { DemoChecks } from './demoChecks.js';
 import { loadList } from './list.js';
 
 /**
- * The eToro venue: prices, search and the market clock for etoro:AAPL and etoro:BTC/USD.
+ * The eToro venue: prices, search and the market clock for etoro:AAPL, etoro:BTC/USD and the CFD markets (etoro:cfd:SPX500).
  * Real orders are in broker.js (added by liveBroker); the Configuration card is in card.js.
  *
  * Prices come from the demo key pair when it is there, else from the real one (both read the same market data).
- * Stocks follow the NYSE calendar (src/calendar/exchanges.js, holidays included); crypto never closes.
+ * Stocks follow the NYSE calendar (src/calendar/exchanges.js, holidays included); crypto never closes; CFD markets
+ * are taken as open Sunday 17:00 to Friday 17:00 New York (eToro's daily breaks and holidays are not modelled).
  */
 const env = (k) => (process.env[k] || '').trim();
 const CANDLE_REFRESH_MS = 30_000; // eToro allows 60 reads a minute, shared by every asset
@@ -22,8 +24,8 @@ export class EtoroVenue {
     this.id = 'etoro';
     this.name = 'eToro';
     this.type = 'stock';
-    this.syntax = 'etoro:AAPL or etoro:BTC/USD';
-    this.note = 'US stocks and ETFs, and crypto written as BTC/USD, all in dollars. Prices come from the eToro public API with your demo keys.';
+    this.syntax = 'etoro:AAPL, etoro:BTC/USD or etoro:cfd:SPX500';
+    this.note = 'US stocks and ETFs, crypto written as BTC/USD, and CFD markets in dollars written as cfd:SPX500, cfd:GOLD or cfd:EURUSD (paper only). Prices come from the eToro public API with your demo keys.';
     this.warning = 'eToro: the bot was built from eToro\'s public API documentation, and some answers could not be checked. Real money stays locked until a Test connection on the demo keys and one full demo trade have worked.';
     this.confirmText = 'ETORO REAL MONEY';
     this.presets = ['AAPL', 'SPY', 'BTC/USD', 'ETH/USD'];
@@ -37,7 +39,8 @@ export class EtoroVenue {
       list: [
         ['AAPL', 'Apple (demo)', 'stock'], ['MSFT', 'Microsoft (demo)', 'stock'], ['NVDA', 'NVIDIA (demo)', 'stock'], ['SPY', 'SPDR S&P 500 ETF (demo)', 'stock'],
         ['BTC/USD', 'Bitcoin (demo)', 'crypto'], ['ETH/USD', 'Ethereum (demo)', 'crypto'],
-      ].map(([symbol, name, type]) => ({ id: `etoro:${symbol}`, symbol, base: symbol.split('/')[0], quote: 'USD', type, name, exchange: null, volume24h: null, volumeUsd: null, active: true })),
+        ['cfd:SPX500', 'US 500 index (demo)', 'cfd', 'index'], ['cfd:GOLD', 'Gold (demo)', 'cfd', 'commodity'], ['cfd:EURUSD', 'EUR/USD (demo)', 'cfd', 'forex'],
+      ].map(([symbol, name, type, market]) => ({ id: `etoro:${symbol}`, symbol, base: symbol.replace(/^cfd:/, '').split('/')[0], quote: 'USD', type, ...(market ? { market } : {}), name, exchange: null, volume24h: null, volumeUsd: null, active: true })),
     };
     Object.assign(this, { fetchFn, now, wait, requestId, makeBroker, checks });
     this.clients = {};
@@ -111,11 +114,12 @@ export class EtoroVenue {
 
   async clock(asset) {
     if (asset?.type === 'crypto') return { isOpen: true, nextOpen: null };
+    if (asset?.type === 'cfd') return { isOpen: forexMarketOpen(this.now()), nextOpen: null };
     const s = marketState('XNYS', this.now());
     return { isOpen: s.open, nextOpen: s.open ? null : s.opensAt };
   }
 
-  /** Name or ticker search. "BTC/USD" (or any X/USD) looks up the coin and offers its crypto id. */
+  /** Name or ticker search. "BTC/USD" (or any X/USD) looks up the coin and offers its crypto id; a known CFD symbol gets its cfd: id. */
   async search(text) {
     const t = String(text).trim();
     const coin = /^([A-Za-z0-9]{2,10})\s*\/\s*USD$/i.exec(t);
@@ -124,7 +128,7 @@ export class EtoroVenue {
       : { searchText: t, fields: SEARCH_FIELDS, pageSize: 20 });
     return readSearch(body)
       .map(r => {
-        const id = coin ? `${r.symbol}/USD` : r.symbol;
+        const id = coin ? `${r.symbol}/USD` : cfdMarket(r.symbol) ? `cfd:${r.symbol}` : r.symbol;
         return { spec: `etoro:${id}`, symbol: id, exchange: '', currency: 'USD', name: r.name };
       })
       .filter(r => { try { parseEtoro(r.symbol); return true; } catch { return false; } });
@@ -141,8 +145,8 @@ export class EtoroVenue {
   }
 
   /**
-   * Paper fees (an estimate, from eToro's published fees): no commission on US stocks and ETFs (the spread is
-   * in the price), 1% each way on crypto. ETORO_FEE_PCT replaces both.
+   * Paper fees (an estimate, from eToro's published fees): no commission on US stocks, ETFs and CFDs (the spread is
+   * in the price; CFD overnight fees are not counted), 1% each way on crypto. ETORO_FEE_PCT replaces all of them.
    */
   fees(asset) {
     const set = env('ETORO_FEE_PCT');

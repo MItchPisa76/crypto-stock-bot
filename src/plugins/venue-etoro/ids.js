@@ -1,18 +1,44 @@
 /**
  * eToro asset ids. Only what the bot can price and size safely for now:
- *   etoro:AAPL      a US stock or ETF, in dollars (class shares like BRK.B allowed)
- *   etoro:BTC/USD   a crypto, in dollars (eToro's own symbol is BTC)
- * Other exchanges (symbols like BARC.L or BMW.DE) are refused: their currency and calendar are not known here.
+ *   etoro:AAPL         a US stock or ETF, in dollars (class shares like BRK.B allowed)
+ *   etoro:BTC/USD      a crypto, in dollars (eToro's own symbol is BTC)
+ *   etoro:cfd:SPX500   a CFD market priced in dollars: a US index or a commodity from CFD_MARKETS,
+ *                      or a currency pair ending in USD (etoro:cfd:EURUSD). Paper and backtests only.
+ * Other exchanges (symbols like BARC.L or BMW.DE) and CFDs priced in another currency (GER40, USDJPY) are
+ * refused: their currency is not known here.
  */
 const STOCK = /^[A-Z][A-Z0-9]{0,9}(\.[ABC])?$/;
 const COIN = /^([A-Z0-9]{2,10})\/USD$/;
+const CFD = /^CFD:([A-Z0-9.]{2,12})$/;
+const USD_PAIR = /^[A-Z]{3}USD$/;
+
+/** eToro's symbols for the CFD markets priced in dollars (from eToro's site; unverified in the API, docs/brokers-plan.md §10). */
+export const CFD_MARKETS = {
+  SPX500: 'index', NSDQ100: 'index', DJ30: 'index',
+  GOLD: 'commodity', SILVER: 'commodity', OIL: 'commodity', NATGAS: 'commodity', COPPER: 'commodity', PLATINUM: 'commodity', PALLADIUM: 'commodity',
+};
+
+/** An eToro CFD symbol -> 'index' | 'commodity' | 'forex', or null when its currency is not known to be dollars. */
+export function cfdMarket(etoroSymbol) {
+  const s = String(etoroSymbol).toUpperCase();
+  if (CFD_MARKETS[s]) return CFD_MARKETS[s];
+  if (USD_PAIR.test(s) && s !== 'USDUSD') return 'forex';
+  return null;
+}
 
 export function parseEtoro(rest) {
   const s = String(rest).trim().toUpperCase();
+  const cfd = CFD.exec(s);
+  if (cfd) {
+    const market = cfdMarket(cfd[1]);
+    if (!market) throw new Error(`eToro CFDs the bot can price in dollars: ${Object.keys(CFD_MARKETS).join(', ')} and currency pairs ending in USD (etoro:cfd:EURUSD)`);
+    const symbol = `cfd:${cfd[1]}`;
+    return { symbol, exchange: null, currency: 'USD', key: symbol, wholeShares: false, type: 'cfd', market, etoroSymbol: cfd[1] };
+  }
   const coin = COIN.exec(s);
   if (coin) return { symbol: s, exchange: null, currency: 'USD', key: s, wholeShares: false, type: 'crypto', etoroSymbol: coin[1] };
   if (STOCK.test(s)) return { symbol: s, exchange: null, currency: 'USD', key: s, wholeShares: false, type: 'stock', etoroSymbol: s };
-  throw new Error('eToro ids look like etoro:AAPL (US stocks and ETFs) or etoro:BTC/USD (crypto)');
+  throw new Error('eToro ids look like etoro:AAPL (US stocks and ETFs), etoro:BTC/USD (crypto) or etoro:cfd:SPX500 (CFDs in dollars)');
 }
 
 /** The bot's candle sizes -> eToro's interval names. Only OneDay is shown in eToro's docs; the others are unverified. */

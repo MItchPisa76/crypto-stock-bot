@@ -200,6 +200,7 @@ export function calendarFor(asset) {
   if (!asset) return null;
   if (asset.type === 'crypto') return null;
   if (asset.type === 'forex') return 'FX';
+  if (asset.type === 'cfd') return asset.market === 'forex' ? 'FX' : null; // CFD indices and commodities: no holiday rules here
   const ex = String(asset.exchange || '').toUpperCase();
   if (/^(XMIL|MIL|BIT|BVME|MTA|MI)$/.test(ex) || /MILAN|ITALIA/.test(ex)) return 'XMIL';
   if (/^(XETR|XETRA|IBIS|ETR|DE|GER|FWB|XFRA|FRA)$/.test(ex) || /XETRA|FRANKFURT/.test(ex)) return 'XETR';

@@ -62,6 +62,7 @@ export class LiveDesk {
   /** Why an asset cannot be switched to real money right now, or null. */
   blockedReason(asset) {
     if (asset.type === 'forex') return this.opts.enabled ? 'Real money is not available for forex.' : this.venueBlockedReason(asset.venue);
+    if (asset.type === 'cfd') return 'Real money is not available for CFDs yet: paper only.';
     const reason = this.venueBlockedReason(asset.venue);
     if (reason) return reason;
     if (!this.venues.has(asset.venue)) return `${platformName(asset.venue)} is set to paper. Switch it to real money on the Configuration tab first.`;

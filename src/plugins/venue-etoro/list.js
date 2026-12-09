@@ -1,5 +1,5 @@
 import { toNum, toText } from '../../brokers/util.js';
-import { parseEtoro } from './ids.js';
+import { cfdMarket, parseEtoro } from './ids.js';
 import { ShapeError, arrayAt, pick } from './replies.js';
 
 /**
@@ -10,9 +10,9 @@ import { ShapeError, arrayAt, pick } from './replies.js';
  * 2. GET /api/v1/market-data/instruments?instrumentTypeIds=...: every instrument of those types in one answer
  *    (`instrumentDisplayDatas`). If that gives nothing usable, the search route page by page
  *    (`pageSize`, `pageNumber`, required `fields`; answer `{ totalItems, items }`), most viewed first.
- * Kept: US stocks and ETFs (a plain ticker, see ids.js) and crypto (as BTC/USD); hidden, internal and delisted
- * instruments are left out. Everything else eToro offers (other exchanges, forex, indices, commodities)
- * cannot be added yet, so it is not listed. An empty result is an error that says what eToro sent.
+ * Kept: US stocks and ETFs (a plain ticker, see ids.js), crypto (as BTC/USD) and the CFD markets priced in dollars
+ * (indices, commodities and currencies, as cfd:SPX500, see ids.js); hidden, internal and delisted instruments are
+ * left out. Everything else eToro offers (other exchanges, CFDs in other currencies) cannot be added yet, so it is not listed. An empty result is an error that says what eToro sent.
  */
 const FIELDS = 'instrumentId,internalSymbolFull,displayname,instrumentTypeID,internalExchangeName,isHiddenFromClient,isDelisted,isBuyEnabled,currentRate';
 const PAGE_SIZE = 1000;
@@ -21,11 +21,11 @@ const MAX_ROWS = 20_000;
 const ITEMS = ['instrumentDisplayDatas', 'items', 'results', 'data.instrumentDisplayDatas', 'data.items', 'data'];
 const TYPE_ID = ['instrumentTypeID', 'instrumentTypeId', 'InstrumentTypeID'];
 
-/** instrument-types answer -> { stock: Set(ids), crypto: Set(ids) } (ETFs count as stocks). */
+/** instrument-types answer -> { stock: Set(ids), crypto: Set(ids), cfd: Set(ids) } (ETFs count as stocks; indices, commodities and currencies as CFDs). */
 export function readTypes(body) {
   const rows = arrayAt(body, ['instrumentTypes', 'data.instrumentTypes', 'data', '']);
   if (!rows) throw new ShapeError('instrument types');
-  const out = { stock: new Set(), crypto: new Set(), names: [] };
+  const out = { stock: new Set(), crypto: new Set(), cfd: new Set(), names: [] };
   for (const r of rows) {
     const id = toNum(pick(r, ['instrumentTypeID', 'instrumentTypeId', 'InstrumentTypeID']));
     const name = toText(pick(r, ['instrumentTypeDescription', 'InstrumentTypeDescription', 'description', 'name']), 40).toLowerCase();
@@ -33,6 +33,7 @@ export function readTypes(body) {
     out.names.push(`${id} ${name}`);
     if (/^(stocks?|etfs?)$/.test(name)) out.stock.add(id);
     else if (/^crypto/.test(name)) out.crypto.add(id);
+    else if (/^(indices|index|indexes|commodit|currenc|forex)/.test(name)) out.cfd.add(id);
   }
   if (!out.stock.size && !out.crypto.size) throw new ShapeError('instrument types');
   return out;
@@ -46,16 +47,17 @@ export function listRows(body, types) {
   for (const r of items) {
     if (pick(r, ['isHiddenFromClient']) === true || pick(r, ['isDelisted']) === true || pick(r, ['isInternalInstrument']) === true) continue;
     const typeId = toNum(pick(r, TYPE_ID));
-    const kind = types.stock.has(typeId) ? 'stock' : types.crypto.has(typeId) ? 'crypto' : null;
+    const kind = types.stock.has(typeId) ? 'stock' : types.crypto.has(typeId) ? 'crypto' : types.cfd?.has(typeId) ? 'cfd' : null;
     const raw = toText(pick(r, ['internalSymbolFull', 'InternalSymbolFull', 'symbolFull', 'SymbolFull']), 20).toUpperCase();
     if (!kind || !raw) continue;
-    const symbol = kind === 'crypto' ? `${raw}/USD` : raw;
+    if (kind === 'cfd' && !cfdMarket(raw)) continue; // a CFD priced in another currency (GER40, USDJPY)
+    const symbol = kind === 'crypto' ? `${raw}/USD` : kind === 'cfd' ? `cfd:${raw}` : raw;
     try {
       if (parseEtoro(symbol).type !== kind) continue; // e.g. a stock on another exchange (BARC.L)
     } catch { continue; }
     const last = toNum(pick(r, ['currentRate']));
     rows.push({
-      id: `etoro:${symbol}`, symbol, base: raw, quote: 'USD', type: kind,
+      id: `etoro:${symbol}`, symbol, base: raw, quote: 'USD', type: kind, ...(kind === 'cfd' ? { market: cfdMarket(raw) } : {}),
       instrumentId: toNum(pick(r, ['instrumentId', 'instrumentID', 'InstrumentID'])), // so adding it needs no second lookup
       name: toText(pick(r, ['displayname', 'displayName', 'instrumentDisplayName', 'InstrumentDisplayName']), 80) || null,
       exchange: kind === 'stock' ? toText(pick(r, ['internalExchangeName']), 20) || null : null,
@@ -70,7 +72,7 @@ export function listRows(body, types) {
 /** The whole list: the instruments route first, the search pages if it gives nothing usable. */
 export async function loadList(client) {
   const types = readTypes(await client.get('/api/v1/market-data/instrument-types'));
-  const ids = [...types.stock, ...types.crypto].join(',');
+  const ids = [...types.stock, ...types.crypto, ...types.cfd].join(',');
   const seen = { count: 0, sample: null };
   const first = await client.get('/api/v1/market-data/instruments', { instrumentTypeIds: ids }).then(b => listRows(b, types), () => null);
   if (first) Object.assign(seen, { count: first.count, sample: first.sample });
@@ -79,11 +81,11 @@ export async function loadList(client) {
   if (!assets.length) ({ assets, cut } = await searchPages(client, types, seen));
   if (!assets.length) {
     const keys = seen.sample && typeof seen.sample === 'object' ? Object.keys(seen.sample).slice(0, 12).join(', ') : 'none';
-    throw Object.assign(new Error(`eToro sent ${seen.count} instruments, but none is a US stock, ETF or coin the bot can add (types found: ${types.names.join('; ') || 'none'}; fields of the first one: ${keys}). You can still type an asset yourself.`), { plain: true });
+    throw Object.assign(new Error(`eToro sent ${seen.count} instruments, but none is a US stock, ETF, coin or dollar CFD the bot can add (types found: ${types.names.join('; ') || 'none'}; fields of the first one: ${keys}). You can still type an asset yourself.`), { plain: true });
   }
   return {
     assets, volume: false,
-    note: `US stocks, ETFs and crypto the bot can trade on eToro, all in dollars.${cut ? ' The list was cut short: type an asset yourself if it is missing.' : ''}`,
+    note: `US stocks, ETFs and crypto the bot can trade on eToro, and CFD markets for paper trading, all in dollars.${cut ? ' The list was cut short: type an asset yourself if it is missing.' : ''}`,
   };
 }
 

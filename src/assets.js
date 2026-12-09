@@ -9,11 +9,12 @@ import { registerCurrency } from './utils/money.js';
 const STOCK_VENUE = 'alpaca';
 const FOREX_VENUE = 'oanda';
 const FOREX_ALIASES = ['oanda', 'forex', 'fx'];
+const VENUE_TYPES = ['stock', 'crypto', 'cfd']; // what a broker venue's parse may answer
 
 /**
  * "binance:BTC/USDT" | "kraken:ETH/USD" | "BTC/USDT" (default exchange) | "alpaca:AAPL" | "AAPL"
  * | "oanda:EUR/USD" (also "forex:EURUSD", "fx:EUR_USD")
- * -> { id, venue, symbol, type: 'crypto' | 'stock' | 'forex' }
+ * -> { id, venue, symbol, type: 'crypto' | 'stock' | 'forex' | 'cfd' } ('cfd' only from a venue, e.g. etoro:cfd:SPX500)
  */
 export function parseAsset(spec) {
   let venue;
@@ -32,8 +33,11 @@ export function parseAsset(spec) {
   const broker = getVenue(venue);
   if (broker) {
     const p = broker.parse(symbol, spec);
-    // a venue may mark an asset as crypto (eToro coins); everything else on a broker venue is a stock
-    const asset = { id: `${broker.id}:${p.key}`, venue: broker.id, symbol: p.symbol, type: p.type === 'crypto' ? 'crypto' : 'stock', exchange: p.exchange || null, currency: p.currency || null, wholeShares: p.wholeShares !== false };
+    // a venue may mark an asset as crypto (eToro coins) or as a CFD market (eToro indices, commodities, currencies,
+    // with `market` saying which); everything else on a broker venue is a stock
+    const type = VENUE_TYPES.includes(p.type) ? p.type : 'stock';
+    const asset = { id: `${broker.id}:${p.key}`, venue: broker.id, symbol: p.symbol, type, exchange: p.exchange || null, currency: p.currency || null, wholeShares: p.wholeShares !== false };
+    if (type === 'cfd') asset.market = p.market || null;
     if (asset.currency) registerCurrency(asset.id, asset.currency);
     return asset;
   }
