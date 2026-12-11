@@ -34,6 +34,7 @@ const inRange = (v, min, max) => { const n = toNum(v); return n !== null && n >=
 
 const CRYPTO_SYMBOL = /^[A-Z0-9][A-Z0-9._-]{0,24}\/[A-Z0-9][A-Z0-9._-]{0,15}$/;
 const STOCK_SYMBOL = /^[A-Z][A-Z0-9.]{0,9}$/;
+const CFD_SYMBOL = /^cfd:[A-Z0-9.]{2,12}$/; // a venue's CFD market (etoro:cfd:OIL)
 const STABLE = new Set(['USD', 'USDT', 'USDC', 'FDUSD', 'TUSD', 'DAI', 'USDE', 'PYUSD', 'USDP', 'BUSD']);
 
 const timeout = (p, ms, what) => Promise.race([
@@ -229,7 +230,7 @@ export class MarketCatalog {
       const c = JSON.parse(fs.readFileSync(f, 'utf8'));
       if (c?.v !== LIST_VERSION || !Number.isFinite(c?.updatedAt) || !Array.isArray(c?.assets)) return null;
       // the file is ours, but it is checked like exchange data
-      const assets = c.assets.filter(r => r && typeof r.id === 'string' && r.id === `${exchange}:${r.symbol}` && (CRYPTO_SYMBOL.test(r.symbol) || STOCK_SYMBOL.test(r.symbol)));
+      const assets = c.assets.filter(r => r && typeof r.id === 'string' && r.id === `${exchange}:${r.symbol}` && (CRYPTO_SYMBOL.test(r.symbol) || STOCK_SYMBOL.test(r.symbol) || CFD_SYMBOL.test(r.symbol)));
       return { at: c.updatedAt < this.staleBefore ? -Infinity : c.updatedAt, data: { ...c, assets } };
     } catch { return null; }
   }

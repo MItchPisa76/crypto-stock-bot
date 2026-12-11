@@ -270,7 +270,7 @@ Verified in the guides:
 - Stop-loss of a position: `PATCH /api/v2/trading/[demo/]positions/{positionId}` with `stopLossRate`, answer 202.
 
 Unverified for the list: the type names (matched as stocks / ETF / crypto, and indices / commodities / currencies for the CFD markets) and the largest page size (the bot asks for 1000).
-Unverified for the CFD markets: eToro's symbols for them (`SPX500`, `NSDQ100`, `DJ30`, `GOLD`, `SILVER`, `OIL`, `NATGAS`, `COPPER`, `PLATINUM`, `PALLADIUM`, from eToro's site; `CFD_MARKETS` in `ids.js`) and that they are priced in dollars; a symbol eToro spells differently is simply not listed. Their trading hours (taken as Sunday 17:00 to Friday 17:00 New York).
+Unverified for the CFD markets: eToro's symbols for them (`SPX500`, `NSDQ100`, `DJ30`, `GOLD`, `SILVER`, `OIL`, `EUROOIL` (eToro writes EuroOIL), `NATGAS`, `COPPER`, `PLATINUM`, `PALLADIUM`, from eToro's site; `CFD_MARKETS` in `ids.js`) and that they are priced in dollars; a symbol eToro spells differently is simply not listed. Their trading hours (taken as Sunday 17:00 to Friday 17:00 New York).
 
 Unverified (the bot reads them carefully and stops when an answer does not fit, see `replies.js`):
 - The exact fields of the rates, candles and portfolio answers (examples disagree: `lastExecution` / `lastPrice`,
