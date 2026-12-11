@@ -15,7 +15,16 @@ const USD_PAIR = /^[A-Z]{3}USD$/;
 /** eToro's symbols for the CFD markets priced in dollars (from eToro's site; unverified in the API, docs/brokers-plan.md §10). */
 export const CFD_MARKETS = {
   SPX500: 'index', NSDQ100: 'index', DJ30: 'index',
-  GOLD: 'commodity', SILVER: 'commodity', OIL: 'commodity', NATGAS: 'commodity', COPPER: 'commodity', PLATINUM: 'commodity', PALLADIUM: 'commodity',
+  GOLD: 'commodity', SILVER: 'commodity', OIL: 'commodity', EUROOIL: 'commodity', NATGAS: 'commodity', COPPER: 'commodity', PLATINUM: 'commodity', PALLADIUM: 'commodity',
+};
+
+/** eToro's own spelling where it is not all capitals (sent when looking a symbol up). */
+const SPELLING = { EUROOIL: 'EuroOIL' };
+
+/** Plain words for the add dialog's search, where eToro's own name does not say them (eToro calls OIL just "Oil"). */
+export const CFD_WORDS = {
+  OIL: 'Crude oil, WTI', EUROOIL: 'Brent crude oil', NATGAS: 'Natural gas',
+  SPX500: 'S&P 500', NSDQ100: 'Nasdaq 100', DJ30: 'Dow Jones 30',
 };
 
 /** An eToro CFD symbol -> 'index' | 'commodity' | 'forex', or null when its currency is not known to be dollars. */
@@ -33,7 +42,7 @@ export function parseEtoro(rest) {
     const market = cfdMarket(cfd[1]);
     if (!market) throw new Error(`eToro CFDs the bot can price in dollars: ${Object.keys(CFD_MARKETS).join(', ')} and currency pairs ending in USD (etoro:cfd:EURUSD)`);
     const symbol = `cfd:${cfd[1]}`;
-    return { symbol, exchange: null, currency: 'USD', key: symbol, wholeShares: false, type: 'cfd', market, etoroSymbol: cfd[1] };
+    return { symbol, exchange: null, currency: 'USD', key: symbol, wholeShares: false, type: 'cfd', market, etoroSymbol: SPELLING[cfd[1]] || cfd[1] };
   }
   const coin = COIN.exec(s);
   if (coin) return { symbol: s, exchange: null, currency: 'USD', key: s, wholeShares: false, type: 'crypto', etoroSymbol: coin[1] };

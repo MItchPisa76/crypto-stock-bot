@@ -1,5 +1,5 @@
 import { toNum, toText } from '../../brokers/util.js';
-import { cfdMarket, parseEtoro } from './ids.js';
+import { CFD_WORDS, cfdMarket, parseEtoro } from './ids.js';
 import { ShapeError, arrayAt, pick } from './replies.js';
 
 /**
@@ -59,7 +59,7 @@ export function listRows(body, types) {
     rows.push({
       id: `etoro:${symbol}`, symbol, base: raw, quote: 'USD', type: kind, ...(kind === 'cfd' ? { market: cfdMarket(raw) } : {}),
       instrumentId: toNum(pick(r, ['instrumentId', 'instrumentID', 'InstrumentID'])), // so adding it needs no second lookup
-      name: toText(pick(r, ['displayname', 'displayName', 'instrumentDisplayName', 'InstrumentDisplayName']), 80) || null,
+      name: withWords(toText(pick(r, ['displayname', 'displayName', 'instrumentDisplayName', 'InstrumentDisplayName']), 80) || null, kind === 'cfd' ? CFD_WORDS[raw] : null),
       exchange: kind === 'stock' ? toText(pick(r, ['internalExchangeName']), 20) || null : null,
       volume24h: null, volumeUsd: null,
       active: pick(r, ['isBuyEnabled']) !== false,
@@ -67,6 +67,13 @@ export function listRows(body, types) {
     });
   }
   return { rows, total: toNum(pick(body, ['totalItems', 'total'])), count: items.length, sample: items[0] };
+}
+
+/** eToro's name plus plain words when they add something ("Oil · Crude oil, WTI"), so the search finds them. */
+function withWords(name, words) {
+  if (!words) return name;
+  if (!name) return words;
+  return name.toLowerCase() === words.toLowerCase() ? name : `${name} · ${words}`;
 }
 
 /** The whole list: the instruments route first, the search pages if it gives nothing usable. */
@@ -85,8 +92,16 @@ export async function loadList(client) {
   }
   return {
     assets, volume: false,
-    note: `US stocks, ETFs and crypto the bot can trade on eToro, and CFD markets for paper trading, all in dollars.${cut ? ' The list was cut short: type an asset yourself if it is missing.' : ''}`,
+    note: `US stocks, ETFs and crypto the bot can trade on eToro, and CFD markets for paper trading, all in dollars. ${cfdNote(assets, types)}${cut ? ' The list was cut short: type an asset yourself if it is missing.' : ''}`,
   };
+}
+
+/** How many CFD markets came in, or why none did (eToro sent no instrument type the bot reads as a CFD). */
+function cfdNote(assets, types) {
+  const n = assets.filter(r => r.type === 'cfd').length;
+  if (n) return `${n} CFD markets (search for cfd, oil, gold…).`;
+  if (!types.cfd.size) return `No CFD markets: eToro's instrument types were ${types.names.join('; ') || 'none'}.`;
+  return 'No CFD markets priced in dollars came in.';
 }
 
 function unique(rows) {

@@ -39,7 +39,7 @@ export class EtoroVenue {
       list: [
         ['AAPL', 'Apple (demo)', 'stock'], ['MSFT', 'Microsoft (demo)', 'stock'], ['NVDA', 'NVIDIA (demo)', 'stock'], ['SPY', 'SPDR S&P 500 ETF (demo)', 'stock'],
         ['BTC/USD', 'Bitcoin (demo)', 'crypto'], ['ETH/USD', 'Ethereum (demo)', 'crypto'],
-        ['cfd:SPX500', 'US 500 index (demo)', 'cfd', 'index'], ['cfd:GOLD', 'Gold (demo)', 'cfd', 'commodity'], ['cfd:EURUSD', 'EUR/USD (demo)', 'cfd', 'forex'],
+        ['cfd:SPX500', 'US 500 index (demo)', 'cfd', 'index'], ['cfd:GOLD', 'Gold (demo)', 'cfd', 'commodity'], ['cfd:OIL', 'Crude oil, WTI (demo)', 'cfd', 'commodity'], ['cfd:EURUSD', 'EUR/USD (demo)', 'cfd', 'forex'],
       ].map(([symbol, name, type, market]) => ({ id: `etoro:${symbol}`, symbol, base: symbol.replace(/^cfd:/, '').split('/')[0], quote: 'USD', type, ...(market ? { market } : {}), name, exchange: null, volume24h: null, volumeUsd: null, active: true })),
     };
     Object.assign(this, { fetchFn, now, wait, requestId, makeBroker, checks });
@@ -77,7 +77,7 @@ export class EtoroVenue {
 
   /** The search by symbol, then the v2 instruments route by symbol (the search index misses some instruments). */
   async #lookUp(etoroSymbol, client) {
-    const exact = (body) => readSearch(body).find(r => r.symbol === etoroSymbol) || null;
+    const exact = (body) => readSearch(body).find(r => r.symbol === etoroSymbol.toUpperCase()) || null; // answers are read in capitals
     const hit = exact(await client.get('/api/v1/market-data/search', { internalSymbolFull: etoroSymbol, fields: SEARCH_FIELDS, pageSize: 5 }));
     if (hit) return hit;
     try {
