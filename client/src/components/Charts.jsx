@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { price as fmtPrice, clock, dateTime, money, day } from '../format.js'
-import { activeStop, stopMoves, stopSteps, STOP_KIND_NAMES } from '../stops.js'
+import { activeStop, stopMoves, stopSteps, stopKindName } from '../stops.js'
 
 export function niceTicks(min, max, count = 5) {
   const span = max - min || 1
@@ -181,7 +181,7 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
           <g>
             <path d={stepPath(steps, x, y)} style={{ stroke: 'var(--loss)', fill: 'none' }} strokeWidth="2" />
             <text x={w - R - 8} y={y(nowStop.price) - 5} textAnchor="end" style={{ fill: 'var(--loss)', fontWeight: 600, stroke: 'var(--panel)', strokeWidth: 4, paintOrder: 'stroke' }}>
-              {STOP_KIND_NAMES[nowStop.kind]} {fmtPrice(nowStop.price)}
+              {stopKindName(nowStop.kind, position.short)} {fmtPrice(nowStop.price)}
             </text>
           </g>
         )}
@@ -191,10 +191,12 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
           if (i < 0) return null
           const cx = x(i)
           const cy = y(m.price)
-          const up = m.side === 'buy'
-          const color = up ? 'var(--gain)' : m.pnl >= 0 ? 'var(--gain)' : 'var(--loss)'
+          const entry = m.side === 'buy' // trades keep side 'buy' = entry, 'sell' = exit; a short sells first
+          const up = entry !== !!m.short // the triangle points up for a purchase (a long's buy, a short's buy-back)
+          const color = entry ? 'var(--gain)' : m.pnl >= 0 ? 'var(--gain)' : 'var(--loss)'
           const d = up ? `M${cx} ${cy - 3} l7 12 h-14 z` : `M${cx} ${cy + 3} l7 -12 h-14 z`
-          return <path key={k} d={d} style={{ fill: color, stroke: 'var(--panel)' }} strokeWidth="1.5"><title>{up ? 'Bought' : 'Sold'} at {fmtPrice(m.price)}</title></path>
+          const what = m.short ? (entry ? 'Sold short' : 'Bought back') : entry ? 'Bought' : 'Sold'
+          return <path key={k} d={d} style={{ fill: color, stroke: 'var(--panel)' }} strokeWidth="1.5"><title>{what} at {fmtPrice(m.price)}</title></path>
         })}
 
         {/* RSI strip */}

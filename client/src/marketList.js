@@ -6,7 +6,7 @@ export function filterRows(rows, { q = '', quote = '', spotOnly = true } = {}) {
   return rows.filter((r) =>
     (!spotOnly || (r.active && r.type !== 'leveraged'))
     && (!quote || r.quote === quote)
-    && (!t || r.symbol.includes(t) || (r.base || '').includes(t) || (r.name || '').toUpperCase().includes(t)))
+    && (!t || r.symbol.toUpperCase().includes(t) || (r.base || '').includes(t) || (r.name || '').toUpperCase().includes(t)))
 }
 
 export function sortRows(rows, by = 'volume') {

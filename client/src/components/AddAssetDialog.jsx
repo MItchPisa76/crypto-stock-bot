@@ -281,7 +281,7 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
   }
   const d = list.data
   const active = shown[activeIdx]
-  const mixed = rows.some((r) => r.type === 'crypto') // a broker list with stocks and crypto (eToro)
+  const mixed = rows.some((r) => r.type === 'crypto' || r.type === 'cfd') // a broker list with stocks, crypto and CFDs (eToro)
   const thing = mixed ? 'assets' : kind === 'stock' ? 'stocks' : kind === 'forex' ? 'pairs' : 'markets'
   const openNow = isOpenNow(d.hours)
   return (
@@ -293,7 +293,7 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
         <span>Search {rows.length.toLocaleString('en-US')} {thing} on {name}</span>
         <input
           type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
-          placeholder={mixed ? 'Ticker, company or coin, for example AAPL or BTC' : kind === 'stock' ? 'Ticker or company, for example AAPL' : kind === 'forex' ? 'EUR, USD/JPY…' : 'Coin, for example BTC'}
+          placeholder={mixed ? 'Ticker, company, coin or market, for example AAPL, BTC or GOLD' : kind === 'stock' ? 'Ticker or company, for example AAPL' : kind === 'forex' ? 'EUR, USD/JPY…' : 'Coin, for example BTC'}
           role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
           aria-activedescendant={active ? optId(venue, active.id) : undefined}
           autoComplete="off" spellCheck="false" autoFocus
@@ -348,6 +348,7 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
                   {added ? <span className="chip">Added</span>
                     : !r.active ? <span className="chip chip--warn">Not trading</span>
                       : r.type === 'leveraged' ? <span className="chip chip--warn">Leveraged token</span>
+                        : r.type === 'cfd' ? <span className="chip" title="A contract on the price: paper trading and backtests only for now">CFD · paper</span>
                         : d.hours && !d.hours.always && openNow !== null ? <span className={`chip ${openNow ? 'chip--gain' : ''}`}>{openNow ? 'Open' : 'Closed'}</span> : null}
                 </span>
                 {subtitle(r, kind) && <small>{subtitle(r, kind)}</small>}
@@ -379,9 +380,11 @@ function priceText(v) {
 }
 const plain = (v) => Number(v).toLocaleString(undefined, { maximumSignificantDigits: 6 })
 const feeText = (f) => `${(f * 100).toFixed(f * 100 < 0.1 ? 3 : 2).replace(/0+$/, '').replace(/\.$/, '')}%`
+const CFD_MARKET = { index: 'index CFD', commodity: 'commodity CFD', forex: 'currency CFD' }
 /** Second line: the name, then where it trades. */
 function subtitle(r, kind) {
   if (r.type === 'crypto') return [r.name, 'crypto'].filter(Boolean).join(' · ')
+  if (r.type === 'cfd') return [r.name, CFD_MARKET[r.market] || 'CFD'].filter(Boolean).join(' · ')
   if (kind === 'stock') return [r.name, r.exchange].filter(Boolean).join(' · ')
   if (kind === 'forex') return r.name || ''
   return [r.name, r.quote && `in ${r.quote}`].filter(Boolean).join(' · ')
@@ -389,7 +392,7 @@ function subtitle(r, kind) {
 /** Third line: the facts that matter before buying. */
 function details(r, hours) {
   const out = []
-  if (hours) out.push(hours.always ? 'open 24/7' : r.type === 'forex' ? 'Sun 17:00–Fri 17:00 New York' : 'Mon–Fri 9:30–16:00 New York')
+  if (hours) out.push(hours.always || r.type === 'crypto' ? 'open 24/7' : r.type === 'forex' || r.type === 'cfd' ? 'Sun 17:00–Fri 17:00 New York' : 'Mon–Fri 9:30–16:00 New York')
   if (num(r.takerFee)) out.push(`fee ${feeText(r.takerFee)}`)
   if (num(r.minCost)) out.push(`min order ${plain(r.minCost)} ${r.quote}`)
   else if (num(r.minAmount)) out.push(`min order ${plain(r.minAmount)} ${r.base}`)

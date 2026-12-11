@@ -13,29 +13,33 @@ const TYPES = { instrumentTypes: [
 ] };
 const item = (instrumentId, internalSymbolFull, instrumentTypeID, extra = {}) => ({ instrumentId, internalSymbolFull, displayname: `${internalSymbolFull} name`, instrumentTypeID, ...extra });
 
-test('readTypes: stocks and ETFs are stocks, crypto by its name; an unknown answer is refused', () => {
+test('readTypes: stocks and ETFs are stocks, crypto by its name, currencies are CFDs; an unknown answer is refused', () => {
   const t = readTypes(TYPES);
   assert.deepEqual([...t.stock].sort(), [5, 6]);
   assert.deepEqual([...t.crypto], [10]);
+  assert.deepEqual([...t.cfd], [1]);
   assert.throws(() => readTypes({ nothing: true }), /instrument types/);
-  assert.throws(() => readTypes({ instrumentTypes: [{ instrumentTypeID: 1, instrumentTypeDescription: 'Currencies' }] }), /instrument types/);
+  assert.throws(() => readTypes({ instrumentTypes: [{ instrumentTypeID: 2, instrumentTypeDescription: 'Bonds' }] }), /instrument types/);
 });
 
-test('listRows: keeps US stocks, ETFs and coins the bot can add; leaves out the rest', () => {
-  const { rows, total } = listRows({ totalItems: 9, items: [
+test('listRows: keeps US stocks, ETFs, coins and dollar CFDs the bot can add; leaves out the rest', () => {
+  const { rows, total } = listRows({ totalItems: 10, items: [
     item(1001, 'AAPL', 5, { internalExchangeName: 'NASDAQ', currentRate: 190.5 }),
     item(3000, 'SPY', 6),
     item(100000, 'BTC', 10, { currentRate: 65000 }),
-    item(2, 'EURUSD', 1),                                  // forex: not addable
+    item(2, 'EURUSD', 1),                                  // a currency CFD in dollars: addable
+    item(3, 'USDJPY', 1),                                  // priced in yen: not addable
     item(4000, 'BARC.L', 5),                               // London: not addable
     item(4001, 'OLD', 5, { isDelisted: true }),
     item(4002, 'HIDE', 5, { isHiddenFromClient: true }),
     item(4003, 'NOBUY', 5, { isBuyEnabled: false }),
     { instrumentTypeID: 5, displayname: 'no symbol' },
   ] }, readTypes(TYPES));
-  assert.equal(total, 9);
-  assert.deepEqual(rows.map(r => r.id), ['etoro:AAPL', 'etoro:SPY', 'etoro:BTC/USD', 'etoro:NOBUY']);
-  const [aapl, , btc, nobuy] = rows;
+  assert.equal(total, 10);
+  assert.deepEqual(rows.map(r => r.id), ['etoro:AAPL', 'etoro:SPY', 'etoro:BTC/USD', 'etoro:cfd:EURUSD', 'etoro:NOBUY']);
+  const [aapl, , btc, eurusd, nobuy] = rows;
+  assert.equal(eurusd.type, 'cfd');
+  assert.equal(eurusd.market, 'forex');
   assert.equal(aapl.type, 'stock');
   assert.equal(aapl.exchange, 'NASDAQ');
   assert.equal(aapl.last, 190.5);
@@ -105,7 +109,7 @@ test('marketList: the instruments route first (one read, filtered by type), no s
     const out = await venue.marketList();
     assert.deepEqual(out.assets.map(r => `${r.id} ${r.name}`), ['etoro:AAPL Apple', 'etoro:BTC/USD Bitcoin']);
     const call = fake.calls.find(c => c.path === '/api/v1/market-data/instruments');
-    assert.equal(call.query.instrumentTypeIds, '5,6,10');
+    assert.equal(call.query.instrumentTypeIds, '5,6,10,1');
     assert.ok(!fake.calls.some(c => c.path === '/api/v1/market-data/search'));
   } finally { restore(); }
 });
@@ -115,7 +119,7 @@ test('marketList: nothing usable from either route = a plain error that says wha
   try {
     const fake = fakeEtoro({
       'GET /api/v1/market-data/instrument-types': TYPES,
-      'GET /api/v1/market-data/instruments': { instrumentDisplayDatas: [{ instrumentID: 2, instrumentTypeID: 1, symbolFull: 'EURUSD' }] },
+      'GET /api/v1/market-data/instruments': { instrumentDisplayDatas: [{ instrumentID: 3, instrumentTypeID: 1, symbolFull: 'USDJPY' }] },
       'GET /api/v1/market-data/search': { totalItems: 0, items: [] },
     });
     const venue = new EtoroVenue({ fetchFn: fake.fetchFn, wait: noWait });

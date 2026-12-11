@@ -39,6 +39,7 @@ export function stopDistance(risk, candles, price) {
  * Only for showing it (dashboard, Telegram): the executor and the live desk keep their own checks.
  */
 export function activeStop(p) {
+  if (p.short) return shortStop(p); // the mirror, as the paper executor's #markShort
   let best = p.stop > 0 ? { price: p.stop, kind: 'stop-loss' } : null;
   if (p.trailingStopPct > 0 && p.highest > 0) {
     const trail = p.highest * (1 - p.trailingStopPct);
@@ -47,6 +48,20 @@ export function activeStop(p) {
   if (p.runHigh > 0 && p.takeProfit > 0) {
     const run = Math.max(p.takeProfit, p.runHigh * (1 - (p.takeProfitRunPct || 0)));
     if (!best || run >= best.price) best = { price: run, kind: 'take-profit-run' };
+  }
+  return best;
+}
+
+/** A short's stop: the lowest of the fixed stop, the trailing stop (lowest plus trailingStopPct) and the run level. */
+function shortStop(p) {
+  let best = p.stop > 0 ? { price: p.stop, kind: 'stop-loss' } : null;
+  if (p.trailingStopPct > 0 && p.lowest > 0) {
+    const trail = p.lowest * (1 + p.trailingStopPct);
+    if (!best || trail < best.price) best = { price: trail, kind: 'trailing-stop' };
+  }
+  if (p.runLow > 0 && p.takeProfit > 0) {
+    const run = Math.min(p.takeProfit, p.runLow * (1 + (p.takeProfitRunPct || 0)));
+    if (!best || run <= best.price) best = { price: run, kind: 'take-profit-run' };
   }
   return best;
 }

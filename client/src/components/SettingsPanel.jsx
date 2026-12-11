@@ -158,7 +158,7 @@ const LIMITED_BY = {
   group: 'the most-in-one-market limit is reached first',
 }
 
-const MARKET = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex' }
+const MARKET = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex', cfd: 'CFD' }
 
 /** What the next paper buy of the shown asset would be, and why. */
 function NextBuy({ sizing }) {
