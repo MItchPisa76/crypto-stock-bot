@@ -23,15 +23,11 @@ export function quotesOf(rows) {
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 export const volumeText = (v, quote) => (v === null || v === undefined ? '' : `${compact.format(v)} ${quote}`)
 
-// lists already downloaded in this browser tab (the server keeps them ~1 hour too)
-const lists = new Map()
-const CLIENT_TTL = 10 * 60_000
+// Asked from the server every time the dialog needs it: the server keeps each list about an hour and downloads
+// it again after every start, so a browser tab left open across a restart never shows the old list.
 export async function loadMarketList(venue, { refresh = false } = {}) {
-  const hit = lists.get(venue)
-  if (hit && !refresh && Date.now() - hit.at < CLIENT_TTL) return hit.data
   const data = await api.get(`/api/markets/${encodeURIComponent(venue)}${refresh ? '?refresh=1' : ''}`)
   // an old saved list with nothing in it is no list: show why the download failed (with Try again)
   if (data?.stale && !data.assets?.length) throw new Error(data.message || 'The list could not be downloaded.')
-  lists.set(venue, { at: Date.now(), data })
   return data
 }
