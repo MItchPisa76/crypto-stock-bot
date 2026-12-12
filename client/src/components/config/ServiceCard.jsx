@@ -1,13 +1,12 @@
 import { useState } from 'react'
 import { Dialog } from '../Controls.jsx'
+import { isRealMoneyKey } from './realMoney.js'
 
 /**
  * One service's settings (keys, Test connection, paper / real money switch, logins, actions).
  * Shown in its Settings dialog on the Connections tab and, for the dashboard password, on the Configuration tab.
  */
 const SOURCE_TEXT = { saved: 'Saved here', env: 'From .env', unset: 'Not set' }
-/** Real-money keys (every name with LIVE_), the only ones behind the master password: same rule as src/secrets/keyRing.js. */
-export const isRealMoneyKey = (env) => /(^|_)LIVE_/.test(String(env))
 const SOURCE_CHIP = { saved: 'chip--gain', env: '', unset: 'chip--warn' }
 
 /** One setting: status (never the secret itself), Replace / Remove, and the input while editing. */
