@@ -285,14 +285,21 @@ export function normalizeSpeed(raw) {
 }
 
 /**
- * "Fees covered" rings: where each position's break-even price (gain = buy + sell fees) sits on the shared
- * scale. Positions with the same fees and targets share one ring; radii closer than 3 px are merged.
+ * Where a position's "Fees covered" price (break-even: the gain pays the buy and sell fees) sits on the shared
+ * scale: the radius of the amber mark on its own line, or null when there is none (no break-even, e.g. real money).
+ * Each position has its own: how far it is from the buy ring depends on its fees compared with its take-profit.
  */
+export function feeRadius(p) {
+  if (!(mirrorPrice(p, p.breakEven) > p.entry)) return null // a short's break-even is below its entry (mirrored: above)
+  return radiusFor(p, p.breakEven)
+}
+
+/** The same points grouped into shared rings (radii closer than 3 px merged): [{ r, symbols }], smallest first. */
 export function feeRings(positions) {
   const out = []
   for (const p of positions) {
-    if (!(mirrorPrice(p, p.breakEven) > p.entry)) continue // a short's break-even is below its entry
-    const r = radiusFor(p, p.breakEven)
+    const r = feeRadius(p)
+    if (r === null) continue
     const near = out.find(x => Math.abs(x.r - r) < 3)
     if (near) near.symbols.push(p.symbol)
     else out.push({ r, symbols: [p.symbol] })

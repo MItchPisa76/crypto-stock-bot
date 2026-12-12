@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, speedMode, LIGHTNING_DEFAULTS, RINGS, SPEED_DEFAULTS, feeRings, SPEED_LIMITS, bodyRadius, normalizeSpeed, spacedPhases, toneOf, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces, trailsShown } from './orbit.js'
+import { candleTurn, speedMode, LIGHTNING_DEFAULTS, RINGS, SPEED_DEFAULTS, feeRadius, SPEED_LIMITS, bodyRadius, normalizeSpeed, spacedPhases, toneOf, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces, trailsShown } from './orbit.js'
 import { useLocalState } from '../../../../client/src/hooks.js'
 import { dirSign, pct, priceIn, splitId } from '../../../../client/src/format.js'
 import { stopKindName } from '../../../../client/src/stops.js'
@@ -257,7 +257,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     <div className="orbit">
       <div className="orbit__bar">
         <p className="group__hint" style={{ margin: 0 }}>
-          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss the bot really uses now (a trailing stop follows the price up), the same rings for every position. When a stop has climbed above the buy price, a short red mark on the position's line shows where it sits. Past the amber dashed ring the gain covers the buy and sell fees. The positions share the circle at equal distances and all turn together: one turn lasts one candle (the longest candle size here) unless you pick a custom speed. A light green planet is in profit, but the gain does not cover the fees yet. A bigger planet has a longer estimated time to its take-profit or stop-loss. Point at one for that time, its highest and lowest price since the buy and its trend (only its trail stays visible meanwhile); click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. A short (sold first) is drawn the same way: it moves out towards its take-profit when the price falls and in towards its stop when the price rises. Lightning, Trail and Speed below change the view.
+          Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss the bot really uses now (a trailing stop follows the price up), the same rings for every position. When a stop has climbed above the buy price, a short red mark on the position's line shows where it sits. The short amber mark on a position's line is where its gain covers the buy and sell fees: each position has its own, as its fees and take-profit differ. The positions share the circle at equal distances and all turn together: one turn lasts one candle (the longest candle size here) unless you pick a custom speed. A light green planet is in profit, but the gain does not cover the fees yet. A bigger planet has a longer estimated time to its take-profit or stop-loss. Point at one for that time, its highest and lowest price since the buy and its trend (only its trail stays visible meanwhile); click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. A short (sold first) is drawn the same way: it moves out towards its take-profit when the price falls and in towards its stop when the price rises. Lightning, Trail and Speed below change the view.
         </p>
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
@@ -273,14 +273,6 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         <text x="300" y={300 - RINGS.target - 6} className="orbit__ringlabel orbit__ringlabel--target">Take-profit</text>
         <text x="300" y={300 - RINGS.buy - 6} className="orbit__ringlabel">Buy price</text>
         <text x="300" y={300 - RINGS.stop - 6} className="orbit__ringlabel orbit__ringlabel--stop">Stop-loss</text>
-        {/* where the gain covers the buy and sell fees, per position (shared when the fees match) */}
-        {feeRings(open).map((ring, i) => (
-          <g key={`fees-${i}`} pointerEvents="none">
-            <circle cx="300" cy="300" r={ring.r} className="orbit__ring orbit__ring--fees" />
-            {i === 0 && <text x="300" y={300 + ring.r + 13} className="orbit__ringlabel orbit__ringlabel--fees">Fees covered</text>}
-          </g>
-        ))}
-
         <circle cx="300" cy="300" r={RINGS.core - 12} className="orbit__core" />
         <text x="300" y="297" className="orbit__corelabel">{open.length} open</text>
         <text x="300" y="311" className="orbit__corelabel orbit__corelabel--small">{idle.length} watching</text>
@@ -324,11 +316,17 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           const raised = raisedStopRadius(p)
           const turn = Math.atan2(q.x - 300, 300 - q.y) / (2 * Math.PI)
           const mark = raised ? [point(raised, turn - 0.012), point(raised, turn + 0.012)] : null
+          // where the gain covers the buy and sell fees: an amber mark across the position's own line (each its own),
+          // 44 px long so its ends still show when the planet sits on it
+          const feeR = feeRadius(p)
+          const feeHalf = feeR ? 22 / (2 * Math.PI * feeR) : 0
+          const feeMark = feeR ? [point(feeR, turn - feeHalf), point(feeR, turn + feeHalf)] : null
           return (
             <g key={p.symbol} className={`orbit__planet ${tone} ${p.symbol === selected ? 'is-selected' : ''}`} onClick={() => (onPosition ? onPosition(p.symbol) : onSelect?.(p.symbol))} onKeyDown={(e) => { if (e.key === 'Enter') onPosition?.(p.symbol) }} style={{ cursor: 'pointer' }}
               onMouseEnter={() => setHover(p.symbol)} onMouseLeave={() => setHover((h) => (h === p.symbol ? null : h))}
               onFocus={() => setHover(p.symbol)} onBlur={() => setHover((h) => (h === p.symbol ? null : h))} tabIndex={0}
               aria-label={`${name}: ${pct(change, 2, true)}, ${zoneOf(p, now)}`}>
+              {feeMark && <line x1={feeMark[0].x} y1={feeMark[0].y} x2={feeMark[1].x} y2={feeMark[1].y} className="orbit__feemark"><title>{`Fees covered at ${priceIn(p.breakEven, p.symbol)}`}</title></line>}
               {mark && <line x1={mark[0].x} y1={mark[0].y} x2={mark[1].x} y2={mark[1].y} className="orbit__stopmark"><title>{stopText(p)}</title></line>}
               <circle cx={q.x} cy={q.y} r={size} className={p.live ? 'orbit__body orbit__body--real' : 'orbit__body'} />
               <Lightning x={q.x} y={q.y} flash={flashes[p.symbol]} still={paused} prefs={lightning} />
