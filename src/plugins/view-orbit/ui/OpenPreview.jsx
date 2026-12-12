@@ -3,10 +3,13 @@
  * middle ring and the stop-loss, trailing stop, take-profit, fees covered and liquidation at their real distances
  * (preview.js). The planet is the live price: it moves in and out with the live updates while the form is open.
  * Where the asset can be sold short (trade-cfd) or is a CFD, the action is shown: Buy (long) or Sell (short).
- * Redrawn on every change of the form.
+ * Redrawn on every change of the form. The planet leaves a tail of the live price since the form opened
+ * (or since the asset or the direction was changed).
  */
+import { useRef } from 'react'
 import { pct, priceIn, splitId } from '../../../../client/src/format.js'
-import { PREVIEW, livePlace, previewLevels, previewRadii } from './preview.js'
+import { PREVIEW, livePlace, previewLevels, previewRadii, previewTail } from './preview.js'
+import { tailScale, trailPieces } from './orbit.js'
 import './orbit.css'
 
 const RING_CLASS = { target: 'orbit__ring--target', fees: 'orbit__ring--fees', stop: 'orbit__ring--stop', trail: 'orbit__ring--stop', liq: 'orbit__ring--stop' }
@@ -20,6 +23,14 @@ export default function OpenPreview({ draft }) {
   const r = live ? live.r : PREVIEW.buy
   const tone = live?.gain === true ? 'orbitprev__planet--gain' : live?.gain === false ? 'orbitprev__planet--loss' : ''
   const showAction = draft.canShort || name.startsWith('cfd:')
+  // the live prices since the form opened for this asset and direction (a new choice starts again)
+  const seen = useRef({ key: '', since: 0, list: [] })
+  const now = Date.now()
+  const key = `${draft.assetId}|${draft.short ? 's' : 'l'}`
+  if (seen.current.key !== key) seen.current = { key, since: now, list: [] }
+  const lastSeen = seen.current.list[seen.current.list.length - 1]
+  if (draft.livePrice > 0 && (!lastSeen || lastSeen.price !== draft.livePrice)) seen.current.list.push({ t: now, price: draft.livePrice })
+  const tail = previewTail([...seen.current.list, ...(draft.livePrice > 0 ? [{ t: now, price: draft.livePrice }] : [])], { now, since: seen.current.since, draft, levels, tailScale })
   return (
     <div className="orbitprev">
       {showAction && (
@@ -33,6 +44,9 @@ export default function OpenPreview({ draft }) {
         ))}
         <circle r={PREVIEW.buy} className="orbit__ring" />
         <g className="orbitprev__spin">
+          <g className={`orbit__trail ${live?.gain === true ? 'orbit__trail--gain' : live?.gain === false ? 'orbit__trail--loss' : ''}`} pointerEvents="none">
+            {trailPieces(tail).map((piece, k) => <path key={k} d={piece.d} style={{ opacity: piece.opacity }} />)}
+          </g>
           <line x1={PREVIEW.buy} y1="0" x2={r} y2="0" className="orbitprev__move" />
           <circle cx={r} cy="0" r="9" className={`orbitprev__planet ${tone}`}><title>{`Live price ${priceIn(draft.livePrice || draft.price, draft.assetId)}`}</title></circle>
         </g>

@@ -38,13 +38,14 @@ function SpeedPanel({ prefs, onChange, mode, onMode, candle }) {
 function TrailPanel({ prefs, onChange, turnMs }) {
   return (
     <details className="orbit__custom" open>
-      <summary>Trail: {prefs.length ? `${prefs.length}°` : 'off'}</summary>
+      <summary>Tail of the assets you watch: {prefs.length ? `${prefs.length}°` : 'off'}</summary>
       <div className="orbit__customgrid">
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>Length
           <input type="range" min="0" max={TRAIL_MAX} step="15" value={prefs.length} onChange={(e) => onChange({ length: Number(e.target.value) })} aria-label="Trail length in degrees of the orbit" />
           <span>{prefs.length ? `${prefs.length}° of the orbit (${Math.round(trailMs(prefs.length, turnMs) / 1000)} s)` : 'Off'}</span>
         </label>
         <div><button type="button" className="btn btn--small btn--quiet" onClick={() => onChange({ length: 90 })}>Back to default</button></div>
+        <p className="group__hint" style={{ margin: 0 }}>An open position's tail always covers its whole life, from when it opened (squeezed into most of a turn when longer). In the Open a position form the tail starts when the form opens.</p>
       </div>
     </details>
   )
@@ -107,7 +108,7 @@ export default function OrbitSettings({ status }) {
         The positions share the circle at equal distances and all turn together: one turn lasts one candle (the longest candle size here) unless you pick a custom speed. A light green planet is in profit, but the gain does not cover the fees yet. A bigger planet has a longer estimated time to its take-profit or stop-loss.
       </p>
       <p className="group__hint">
-        Point at a planet for that time, its highest and lowest price since the buy and its trend (only its trail stays visible meanwhile); click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. A short (sold first) is drawn the same way: it moves out towards its take-profit when the price falls and in towards its stop when the price rises.
+        Each body leaves a tail of its past prices, placed on the same rings and turning with it: an open position's from when it opened, an asset you only watch for the tail angle above (above its gray dot = it was higher then, inside = lower). Point at a planet for its time to the target or stop, its highest and lowest price since the buy and its trend (only its tail stays visible meanwhile); click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. A short (sold first) is drawn the same way: it moves out towards its take-profit when the price falls and in towards its stop when the price rises.
       </p>
     </div>
   )

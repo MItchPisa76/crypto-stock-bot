@@ -22,7 +22,7 @@ test('the handle is frozen and offers only its listed functions (no live desk, r
   assert.deepEqual(Object.keys(h).sort(), [
     'accountLine', 'alertChannels', 'assetState', 'assets', 'closePaper', 'closePosition', 'demo', 'equity', 'equityPoints',
     'freshPaperAccount', 'haltState', 'isLive', 'newsEnabled', 'newsFor', 'onUpdate', 'openPositions', 'panic', 'paperAccount',
-    'paperPositions', 'pendingApprovals', 'portfolioLimits', 'realMoneySummary', 'realTrades', 'resetPaperStats', 'riskState', 'running',
+    'paperPositions', 'pendingApprovals', 'portfolioLimits', 'priceHistory', 'realMoneySummary', 'realTrades', 'resetPaperStats', 'riskState', 'running',
     'saveSoon', 'setMode',
   ]);
   for (const k of Object.keys(h)) assert.equal(typeof h[k], 'function', k);
@@ -51,6 +51,12 @@ test('views are copies: changing them does not change the trader', () => {
   t.live.trades.push({ side: 'sell', symbol: BTC, price: 100, qty: 1, fee: 0.1, pnl: 1, reason: 'signal', time: 1, live: true });
   h.realTrades()[0].price = 1;
   assert.equal(t.live.trades[0].price, 100); // real trades are copies too
+  t.state[BTC].priceHistory = [100, 200, 300, 400, 500].map((time, i) => ({ time, price: 10 + i, open: 1 }));
+  assert.deepEqual(h.priceHistory(BTC, 250), [{ t: 300, price: 12 }, { t: 400, price: 13 }, { t: 500, price: 14 }]);
+  assert.deepEqual(h.priceHistory(BTC, 0, 2).map((p) => p.t), [100, 400, 500]); // thinned, the newest kept
+  h.priceHistory(BTC)[0].price = 0;
+  assert.equal(t.state[BTC].priceHistory[0].price, 10);
+  assert.deepEqual(h.priceHistory('nope:X'), []);
 });
 
 test('actions: setMode is checked by the settings, panic closes and halts, closePosition closes one', () => {

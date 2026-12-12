@@ -67,3 +67,4 @@
 .orbitprev__item--loss span:first-child { color: var(--loss); }
 .orbitprev__item--active { font-weight: 600; }
 .orbit__settings .orbit__panels { flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.orbit__trail--idle path { stroke-width: 2; }
