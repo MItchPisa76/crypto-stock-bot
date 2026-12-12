@@ -1,4 +1,4 @@
-// One table for open positions and closed trades (the Portfolio tab): rows, filters and sorting.
+// One table for open positions and closed trades (the Portfolio view): rows, filters and sorting.
 // Pure helpers, tested in test/ledger.test.js.
 import { dirSign, splitId } from './format.js'
 
