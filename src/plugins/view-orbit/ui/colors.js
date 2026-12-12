@@ -5,4 +5,6 @@ export const COLORS = [
   { var: '--warn', label: 'Fees covered mark, real-money ring' },
   { var: '--grid-major', label: 'Buy-price ring' },
   { var: '--ink-3', label: 'Watched assets' },
+  { var: '--fast', label: 'Fast average orbit' },
+  { var: '--slow', label: 'Slow average orbit' },
 ]

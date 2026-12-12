@@ -363,3 +363,35 @@ export function oneAsset(status, id) {
     positions: (status?.positions || []).filter((p) => p.symbol === id),
   }
 }
+
+// The strategy's fast and slow lines (its averages) as their own orbits next to the price: on/off in the chart's
+// bar and the Settings dialog, kept in the browser (usePrefs.js). Both off by default.
+export const AVERAGES = [['fast', 'Fast average'], ['slow', 'Slow average']]
+export function normalizeAverages(raw) {
+  let o = raw
+  if (typeof raw === 'string') { try { o = JSON.parse(raw || '{}') } catch { o = {} } }
+  if (!o || typeof o !== 'object') o = {}
+  return { fast: o.fast === true, slow: o.slow === true }
+}
+
+/**
+ * One line of the strategy from the server's points ({ t, price, fast, slow }) as [{ t, price }] from `since` on.
+ * A line changes once per candle, so it starts with the value it had at `since` (the last one before, moved to
+ * `since`): a window shorter than a candle still has its line.
+ */
+export function lineSeries(points = [], key, since = 0) {
+  const all = (points || []).filter((p) => p[key] > 0).map((p) => ({ t: p.t, price: p[key] }))
+  const before = all.filter((p) => p.t < since).at(-1)
+  return [...(before ? [{ t: since, price: before.price }] : []), ...all.filter((p) => p.t >= since)]
+}
+
+/**
+ * An average's orbit: its past values drawn like the price tail (same time scale and price scale), ending at its
+ * latest value. Returns { points, head } (head = where the latest value sits) or null without values.
+ */
+export function averagePath(series, { now, since, turnMs, turns, radiusOf, c = 300 }) {
+  const latest = series[series.length - 1]
+  if (!latest) return null
+  const headR = radiusOf(latest.price)
+  return { points: tailPoints(series.slice(0, -1), { now, since, turnMs, turns, radiusOf, headR, c }), head: point(headR, turns, c) }
+}
