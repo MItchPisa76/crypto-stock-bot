@@ -3,12 +3,15 @@
  * never import each other): graph paper, the open position's entry / stop / target, the moving stop, trade markers
  * and the hover card. On top of that, each with its own on/off button (prefs.js): red / green candles, Bollinger
  * bands, a trend channel, EMA 20 / 50, MACD (else RSI) in the lower strip, and volume bars.
+ * The price scale (zoom.js): auto zoom fits it to the candles; the wheel or a drag on the price axis, or the
+ * + / − / Fit buttons, zoom and move it; prices past the edge get an arrow tag at the edge.
  */
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { price as fmtPrice, clock, dateTime } from '../../../../client/src/format.js'
 import { activeStop, stopMoves, stopSteps, stopKindName } from '../../../../client/src/stops.js'
 import { niceTicks, useWidth } from '../../../../client/src/components/Charts.jsx'
 import { bollinger, ema, macd, trendChannel, trendWord } from './indicators.js'
+import { NO_ZOOM, fitRange, isFitted, offScale, panBy, scaleValues, viewRange, zoomBy } from './zoom.js'
 
 /** Axis labels with as many decimals as the tick step needs (copied from chart-line). */
 const axisFmt = (ticks) => {
@@ -49,9 +52,14 @@ function bandArea(bands, x, y) {
 
 const label = { fontWeight: 600, stroke: 'var(--panel)', strokeWidth: 4, paintOrder: 'stroke' }
 
-export function CandleChart({ data, position, markers, symbolKey, tools, stopLine = false }) {
+export function CandleChart({ data, position, markers, symbolKey, tools, autoZoom = true, stopLine = false }) {
   const [ref, w] = useWidth()
   const [hover, setHover] = useState(null)
+  // the user's zoom and pan on top of the fitted scale; back to fitted for another asset or another fit
+  const [view, setView] = useState(NO_ZOOM)
+  useEffect(() => setView(NO_ZOOM), [symbolKey, autoZoom])
+  const svgRef = useRef(null)
+  const drag = useRef(null)
   const H = 330
   const LOW_H = 84
   const GAP = 20
@@ -73,12 +81,11 @@ export function CandleChart({ data, position, markers, symbolKey, tools, stopLin
   const nowStop = steps ? activeStop(position) : null
   const hasVolume = tools.volume && data.some((d) => d.volume > 0)
 
-  const calc = useMemo(() => {
+  // the fitted range: the candles only with auto zoom, else everything drawn (zoom.js)
+  const fit = useMemo(() => {
     if (n < 2) return null
     const vals = []
     data.forEach((d, i) => {
-      vals.push(d.price)
-      if (tools.candles) { if (d.high != null) vals.push(d.high); if (d.low != null) vals.push(d.low) }
       if (bands?.[i]) vals.push(bands[i].upper, bands[i].lower)
       if (ema20?.[i] != null) vals.push(ema20[i])
       if (ema50?.[i] != null) vals.push(ema50[i])
@@ -90,13 +97,24 @@ export function CandleChart({ data, position, markers, symbolKey, tools, stopLin
       if (position.takeProfit) vals.push(position.takeProfit)
       if (steps) for (const v of steps) if (v !== null) vals.push(v)
     }
-    let min = Math.min(...vals)
-    let max = Math.max(...vals)
-    const pad = (max - min || max * 0.01) * 0.08
-    min -= pad
-    max += pad
-    return { min, max }
-  }, [data, position, n, steps, tools.candles, bands, ema20, ema50, channel])
+    return fitRange(scaleValues({ data, useHighLow: tools.candles, extras: vals, autoZoom }))
+  }, [data, position, n, steps, tools.candles, bands, ema20, ema50, channel, autoZoom])
+  const calc = viewRange(fit, view)
+
+  // wheel over the price axis zooms (a listener that may stop the page from scrolling, so not React's onWheel)
+  const axisFrom = w - 78
+  useEffect(() => {
+    const svg = svgRef.current
+    if (!svg) return undefined
+    const onWheel = (e) => {
+      const rect = svg.getBoundingClientRect()
+      if (e.clientX - rect.left < axisFrom || e.clientY - rect.top > H) return
+      e.preventDefault()
+      setView((v) => zoomBy(v, e.deltaY < 0 ? 1.15 : 1 / 1.15))
+    }
+    svg.addEventListener('wheel', onWheel, { passive: false })
+    return () => svg.removeEventListener('wheel', onWheel)
+  }, [axisFrom, fit])
 
   if (!calc) return <div className="chart__empty">Waiting for the first candles to arrive.</div>
 
@@ -133,11 +151,49 @@ export function CandleChart({ data, position, markers, symbolKey, tools, stopLin
     setHover(Math.min(n - 1, Math.max(0, i)))
   }
   const h = hover !== null ? data[hover] : null
+
+  // drag the price axis up or down to move the scale; double-click it to fit again
+  const onAxisDown = (e) => {
+    drag.current = { y0: e.clientY, view0: view }
+    e.currentTarget.setPointerCapture?.(e.pointerId)
+  }
+  const onAxisMove = (e) => {
+    if (!drag.current) return
+    e.stopPropagation()
+    setView(panBy(drag.current.view0, (e.clientY - drag.current.y0) / plotH))
+  }
+  const onAxisUp = () => { drag.current = null }
+  // the position's levels; one past the edge gets an arrow tag at that edge instead of its line, stacked one under
+  // the other (above: under the trend text; below: from the bottom up)
+  const levels = position
+    ? [
+      [position.entry, 'In', 'var(--ink-2)', ''],
+      [position.stop, steps ? 'First stop' : 'Stop', 'var(--loss)', steps ? '2 5' : '5 4'],
+      [position.takeProfit, 'Target', 'var(--gain)', '5 4'],
+      ...(steps && nowStop ? [[nowStop.price, stopKindName(nowStop.kind, position.short), 'var(--loss)', null]] : []),
+    ].filter(([v]) => v)
+    : []
+  const edgeY = {}
+  let above = T + (channel ? 32 : 14)
+  let below = T + plotH - 6
+  for (const [v, name] of levels) {
+    const side = offScale(v, calc)
+    if (side === 'above') { edgeY[name] = above; above += 16 }
+    if (side === 'below') { edgeY[name] = below; below -= 16 }
+  }
+  const clipId = `cc-plot-${String(symbolKey).replace(/[^\w-]/g, '_')}`
+  const edgeTag = (v) => `${offScale(v, calc) === 'above' ? '↑' : '↓'} `
   const lastMac = mac ? mac[n - 1] : null
 
   return (
-    <div className="chart" ref={ref}>
+    <div className="chart candles__wrap" ref={ref}>
+      <div className="candles__zoom" role="group" aria-label="Price scale">
+        <button type="button" title="Zoom in on the prices" aria-label="Zoom in" onClick={() => setView((v) => zoomBy(v, 1.5))}>+</button>
+        <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => setView((v) => zoomBy(v, 1 / 1.5))}>−</button>
+        {!isFitted(view) && <button type="button" title={autoZoom ? 'Fit the scale to the candles again' : 'Fit the scale to everything again'} onClick={() => setView(NO_ZOOM)}>Fit</button>}
+      </div>
       <svg
+        ref={svgRef}
         width={w}
         height={H + GAP + LOW_H + 6}
         role="img"
@@ -152,6 +208,7 @@ export function CandleChart({ data, position, markers, symbolKey, tools, stopLin
           <pattern id="gc-major" width="80" height="80" patternUnits="userSpaceOnUse">
             <path d="M80 0H0V80" fill="none" style={{ stroke: 'var(--grid-major)' }} strokeWidth="1" />
           </pattern>
+          <clipPath id={clipId}><rect x={L} y={T} width={plotW} height={plotH} /></clipPath>
         </defs>
         <rect x={L} y={T} width={plotW} height={plotH} fill="url(#gc-minor)" />
         <rect x={L} y={T} width={plotW} height={plotH} fill="url(#gc-major)" />
@@ -172,6 +229,7 @@ export function CandleChart({ data, position, markers, symbolKey, tools, stopLin
           </g>
         )}
 
+        <g clipPath={`url(#${clipId})`}>
         {bands && (
           <g className="candles__bands" pointerEvents="none">
             <path d={bandArea(bands, x, y)} className="candles__bandfill" />
@@ -215,22 +273,20 @@ export function CandleChart({ data, position, markers, symbolKey, tools, stopLin
 
         {position && (
           <g>
-            {[
-              [position.entry, 'In', 'var(--ink-2)', ''],
-              [position.stop, steps ? 'First stop' : 'Stop', 'var(--loss)', steps ? '2 5' : '5 4'],
-              [position.takeProfit, 'Target', 'var(--gain)', '5 4'],
-            ].filter(([v]) => v).map(([v, name, color, dash]) => (
-              <g key={name}>
-                <line x1={L} x2={w - R} y1={y(v)} y2={y(v)} style={{ stroke: color }} strokeWidth="1.3" strokeDasharray={dash} />
-                <text x={L + 8} y={y(v) - 5} style={{ fill: color, ...label }}>{name} {fmtPrice(v)}</text>
-              </g>
-            ))}
+            {levels.filter(([, , , dash]) => dash !== null).map(([v, name, color, dash]) => (offScale(v, calc)
+              ? <text key={name} x={L + 8} y={edgeY[name]} style={{ fill: color, ...label }}>{edgeTag(v)}{name} {fmtPrice(v)}</text>
+              : (
+                <g key={name}>
+                  <line x1={L} x2={w - R} y1={y(v)} y2={y(v)} style={{ stroke: color }} strokeWidth="1.3" strokeDasharray={dash} />
+                  <text x={L + 8} y={y(v) - 5} style={{ fill: color, ...label }}>{name} {fmtPrice(v)}</text>
+                </g>
+              )))}
           </g>
         )}
         {steps && nowStop && (
           <g>
             <path d={stepPath(steps, x, y)} style={{ stroke: 'var(--loss)', fill: 'none' }} strokeWidth="2" />
-            <text x={w - R - 8} y={y(nowStop.price) - 5} textAnchor="end" style={{ fill: 'var(--loss)', ...label }}>{stopKindName(nowStop.kind, position.short)} {fmtPrice(nowStop.price)}</text>
+            <text x={offScale(nowStop.price, calc) ? L + 8 : w - R - 8} y={offScale(nowStop.price, calc) ? edgeY[stopKindName(nowStop.kind, position.short)] : y(nowStop.price) - 5} textAnchor={offScale(nowStop.price, calc) ? 'start' : 'end'} style={{ fill: 'var(--loss)', ...label }}>{offScale(nowStop.price, calc) ? edgeTag(nowStop.price) : ''}{stopKindName(nowStop.kind, position.short)} {fmtPrice(nowStop.price)}</text>
           </g>
         )}
 
@@ -246,6 +302,13 @@ export function CandleChart({ data, position, markers, symbolKey, tools, stopLin
           const what = m.short ? (entry ? 'Sold short' : 'Bought back') : entry ? 'Bought' : 'Sold'
           return <path key={k} d={d} style={{ fill: color, stroke: 'var(--panel)' }} strokeWidth="1.5"><title>{what} at {fmtPrice(m.price)}</title></path>
         })}
+        </g>
+
+        <rect x={w - R} y={T} width={R} height={plotH} className="candles__axis"
+          onPointerDown={onAxisDown} onPointerMove={onAxisMove} onPointerUp={onAxisUp} onPointerCancel={onAxisUp}
+          onDoubleClick={() => setView(NO_ZOOM)}>
+          <title>Wheel to zoom the prices, drag to move them, double-click to fit</title>
+        </rect>
 
         {mac ? (
           <g>

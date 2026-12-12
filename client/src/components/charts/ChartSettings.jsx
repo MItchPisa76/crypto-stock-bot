@@ -1,11 +1,12 @@
 /**
  * The settings form of a chart plugin (its Settings dialog on the Plugins tab): show this chart under the asset,
  * and switch each of its tools on or off. The choices are kept in this browser and the chart follows at once.
- * tools = [{ id, label, title }], values = { [id]: bool }, onToggle(id); isDefault = shown when nothing is chosen.
+ * tools = [{ id, label, title }], values = { [id]: bool }, onToggle(id); isDefault = shown when nothing is chosen;
+ * children = the plugin's own extra sections, after the tools.
  */
 import { useChartChoice } from '../../chartChoice.js'
 
-export default function ChartSettings({ chartId, label, isDefault = false, tools, values, onToggle }) {
+export default function ChartSettings({ chartId, label, isDefault = false, tools, values, onToggle, children }) {
   const [chosen, choose] = useChartChoice()
   const shown = chosen === chartId || (!chosen && isDefault)
   return (
@@ -26,6 +27,7 @@ export default function ChartSettings({ chartId, label, isDefault = false, tools
           <p className="group__hint">Kept in this browser; the same switches are in the row above the chart.</p>
         </>
       )}
+      {children}
     </>
   )
 }
