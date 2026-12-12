@@ -32,8 +32,10 @@ const UI_VERSION = __APP_VERSION__
 // the theme button cycles light -> warm -> dark
 const NEXT_THEME = { light: 'warm', warm: 'dark', dark: 'light' }
 
-// tabs that were joined into Portfolio: a saved choice or a shortcut with the old id opens Portfolio
-const OLD_TABS = { positions: 'portfolio', account: 'portfolio', trades: 'portfolio' }
+// tabs that were joined into others: a saved choice or a shortcut with the old id opens the new place
+const OLD_TABS = { positions: 'portfolio', account: 'portfolio', trades: 'portfolio', configuration: 'settings' }
+// shortcuts that open a tab and scroll to a section inside it, not to the tab row
+const SECTIONS = { configuration: 'section-configuration' }
 
 const TABS = [
   { id: 'portfolio', label: 'Portfolio' }, // account value chart + open positions + closed trades
@@ -42,7 +44,6 @@ const TABS = [
   { id: 'news', label: 'News' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'connections', label: 'Connections' },
-  { id: 'configuration', label: 'Configuration' },
   { id: 'backtest', label: 'Backtest results' },
   { id: 'plugins', label: 'Plugins' },
 ]
@@ -53,11 +54,11 @@ export default function App() {
   const tab = OLD_TABS[savedTab] || savedTab
   const setTab = useCallback((id) => setSavedTab(OLD_TABS[id] || id), [setSavedTab])
   // the tabs sit under the chart: show the tab, then scroll to it
-  const openTab = useCallback((id) => {
-    id = OLD_TABS[id] || id
+  const openTab = useCallback((name) => {
+    const id = OLD_TABS[name] || name
     setTab(id)
     const go = (behavior) => {
-      const row = document.getElementById(`tab-${id}`)?.closest('.tabs')
+      const row = SECTIONS[name] ? document.getElementById(SECTIONS[name]) : document.getElementById(`tab-${id}`)?.closest('.tabs')
       if (!row) return
       const bar = document.querySelector('.topbar')
       const covered = bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0 // the top bar wraps to 1-3 rows
@@ -336,6 +337,12 @@ export default function App() {
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
                 />
               )}
+              {tab === 'settings' && (
+                <section className="settings__section" id="section-configuration" aria-labelledby="section-configuration-title">
+                  <h3 className="settings__section-title" id="section-configuration-title">Configuration</h3>
+                  <Configuration onToast={setToast} onConnections={() => openTab('connections')} />
+                </section>
+              )}
               {tab === 'news' && (
                 <NewsPanel
                   symbols={status.symbols} busy={busy} now={now}
@@ -357,7 +364,6 @@ export default function App() {
                 />
               )}
               {tab === 'calendar' && <CalendarPanel status={status} symbol={symbol} pair={pair} busy={busy} onToast={setToast} />}
-              {tab === 'configuration' && <Configuration onToast={setToast} onConnections={() => openTab('connections')} />}
               {tab === 'strategies' && <StrategiesPanel busy={busy} onToast={setToast} onPlugins={() => setTab('plugins')} />}
               {tab === 'plugins' && <PluginsPanel status={status} busy={busy} onToast={setToast} actions={pluginActions} />}
               {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={setStrategy} />}

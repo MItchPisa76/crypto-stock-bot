@@ -44,7 +44,7 @@ export class EtoroBroker {
       const locked = this.venue.checks.missing();
       if (locked) throw new Error(locked);
     }
-    if (!this.api.hasKeys()) throw new Error(`Add the eToro ${this.sandbox ? 'demo' : 'real-money'} API key and user key on the Configuration tab first`);
+    if (!this.api.hasKeys()) throw new Error(`Add the eToro ${this.sandbox ? 'demo' : 'real-money'} API key and user key in the Configuration section of the Settings tab first`);
     return true;
   }
 

@@ -68,7 +68,7 @@ class StocksExchange {
   }
 
   /** { isOpen, nextOpen, nextClose } - cached for 60 s. */
-  /** Forget the client so new keys (Configuration tab) are used on the next call. */
+  /** Forget the client so new keys (Configuration, on the Settings tab) are used on the next call. */
   reset() {
     this.client = null;
     this.clockCache = null;

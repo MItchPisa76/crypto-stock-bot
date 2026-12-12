@@ -119,7 +119,7 @@ export class WebullClient {
 
   async request(method, path, { query = {}, body = null, retry = true } = {}) {
     const { key, secret, token, names } = this.keys();
-    if (!key || !secret) throw new Error(`Add ${names.join(' and ')} on the Configuration tab first`);
+    if (!key || !secret) throw new Error(`Add ${names.join(' and ')} in the Configuration section of the Settings tab first`);
     registerSecret(secret);
     const host = hostFor(this.env);
     const gate = this.gate(path);
@@ -193,7 +193,7 @@ export class WebullVenue {
   dataClient() {
     if (env(KEYS.test.key) && env(KEYS.test.secret)) return this.client('test');
     if (env(KEYS.live.key) && env(KEYS.live.secret)) return this.client('live');
-    throw new Error('Add the Webull test app key and secret on the Configuration tab first');
+    throw new Error('Add the Webull test app key and secret in the Configuration section of the Settings tab first');
   }
 
   parse(rest) { return parseWebull(rest); }
@@ -284,7 +284,7 @@ export class WebullVenue {
     return { ok: true, detail: status === 'NORMAL' ? 'Token created and active.' : 'Token created and saved. Approve it in the Webull app within 5 minutes (Menu, Messages, OpenAPI Notifications), then use Test connection.' };
   }
 
-  /** Configuration tab: the account list and, with 2FA, the token status (read-only). */
+  /** Configuration section (Settings tab): the account list and, with 2FA, the token status (read-only). */
   async test() {
     const parts = [];
     let ok = false;
@@ -326,7 +326,7 @@ export class WebullBroker {
   async check() {
     if (this.account) return true;
     const want = env(KEYS[this.env].account);
-    if (!this.sandbox && !want) throw new Error('Add WEBULL_LIVE_ACCOUNT_ID on the Configuration tab before real money');
+    if (!this.sandbox && !want) throw new Error('Add WEBULL_LIVE_ACCOUNT_ID in the Configuration section of the Settings tab before real money');
     const list = (await this.api.get('/trading/accounts/list')) || [];
     const usable = (Array.isArray(list) ? list : []).filter(a => typeof a?.account_id === 'string' && /^(INDIVIDUAL_CASH|INDIVIDUAL_MARGIN)$/.test(a.account_class || 'INDIVIDUAL_CASH'));
     const a = want ? usable.find(x => x.account_id === want) : usable[0];

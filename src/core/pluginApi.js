@@ -71,7 +71,7 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
       return () => getPluginSetting(section) ?? structuredClone(defaults);
     },
 
-    /** A card on the Configuration tab (keys, passwords): the service format of src/secrets/catalog.js. */
+    /** A card in the Configuration section of the Settings tab (keys, passwords): the service format of src/secrets/catalog.js. */
     configCard(service) { registry.configCards.push({ plugin: name, service }); adds(`configuration card ${service.id}`); },
 
     /** A dashboard tab or panel; the client shows it only while the plugin is enabled. */

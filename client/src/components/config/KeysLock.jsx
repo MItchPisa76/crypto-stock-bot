@@ -2,7 +2,7 @@ import { PasswordForm } from './PasswordForm.jsx'
 
 /**
  * The master password form for the real-money keys (the only ones behind it): unlock them after each start, or
- * choose the password (none yet; only where `create` is allowed, the Configuration tab). Nothing otherwise.
+ * choose the password (none yet; only where `create` is allowed, the Configuration section of the Settings tab). Nothing otherwise.
  */
 export function KeysLock({ data, toast, load, create = false }) {
   if (!data) return null

@@ -1,5 +1,5 @@
 /**
- * What the Configuration tab can manage: one entry per service, one field per setting (its .env name).
+ * What the Configuration section of the Settings tab can manage: one entry per service, one field per setting (its .env name).
  *
  * secret:   true -> write-only; the server only ever says "saved" plus the last 4 characters
  * required: needed for the service to work at all (optional fields are marked as such)

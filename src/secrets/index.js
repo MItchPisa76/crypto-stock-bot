@@ -9,7 +9,7 @@ import { allServices, fieldByEnv, secretEnvNames } from './catalog.js';
 import { registerSecret } from './redact.js';
 
 /**
- * Saved settings over .env: a value saved in the Configuration tab beats the same name in .env,
+ * Saved settings over .env: a value saved in the Configuration section of the Settings tab beats the same name in .env,
  * and deleting it brings the .env value back. Values are put into process.env (that is where every
  * module already reads its keys) and the credential fields of `config` are read again.
  */
@@ -181,7 +181,7 @@ export function exportToEnv(file = '.env') {
   const names = new Set(saved.map(([n]) => n));
   const kept = lines.filter(l => !names.has((/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=/.exec(l) || [])[1]));
   while (kept.length && kept.at(-1) === '') kept.pop();
-  const out = [...kept, '', `# Exported from the Configuration tab on ${new Date().toISOString().slice(0, 10)}`, ...saved.map(([n, v]) => `${n}=${envQuote(v)}`), ''];
+  const out = [...kept, '', `# Exported from the Configuration section of the Settings tab on ${new Date().toISOString().slice(0, 10)}`, ...saved.map(([n, v]) => `${n}=${envQuote(v)}`), ''];
   fs.writeFileSync(file, out.join('\n'), { mode: 0o600 });
   return saved.map(([n]) => n);
 }

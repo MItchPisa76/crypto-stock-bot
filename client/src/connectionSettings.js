@@ -6,7 +6,7 @@
  * alerts:email / alerts:telegram -> the email / telegram service.
  */
 
-// services that are not a connection: they stay on the Configuration tab
+// services that are not a connection: they stay in the Configuration section of the Settings tab
 export const NOT_CONNECTIONS = ['dashboard']
 
 /** The service for one connection row (its id), or null. */

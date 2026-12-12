@@ -349,7 +349,7 @@ table.pick tr.muted td { color: var(--ink-2); }
 .news__when { color: var(--ink-2); margin-right: 4px; }
 .news__setup p { margin: 0 0 8px; }
 
-/* Configuration tab */
+/* Configuration section (Settings tab) */
 .cfg { display: grid; gap: 16px; }
 .cfg__intro { display: grid; gap: 8px; }
 .cfg__intro .group__hint { margin: 0; max-width: 80ch; }
@@ -493,3 +493,7 @@ th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sor
 .ledger__actions { display: flex; gap: 4px; justify-content: flex-end; }
 .ledger__more { color: var(--ink-2); font-size: 13px; }
 .acct__dot--on { filter: drop-shadow(0 0 3px var(--ink)); }
+
+/* the Configuration section at the bottom of the Settings tab (master password, dashboard password, Export) */
+.settings__section { margin-top: 40px; padding-top: 22px; border-top: 1px solid var(--rule); }
+.settings__section-title { font-size: 20px; font-weight: 700; margin: 0 0 12px; }

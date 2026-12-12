@@ -28,7 +28,7 @@ export class LiveDesk {
     this.brokerFor = brokerFor;
     this.now = now;
     this.assets = new Set(); // ids switched to real money
-    this.venues = new Set(); // platforms switched to real money (Configuration tab); a second lock on top of the asset switch
+    this.venues = new Set(); // platforms switched to real money (Configuration, on the Settings tab); a second lock on top of the asset switch
     this.positions = {};
     this.trades = [];
     this.daily = { day: dayKey(now()), realized: 0 };
@@ -47,11 +47,11 @@ export class LiveDesk {
     if (venue === 'oanda') return 'Real money is not available for forex.';
     if (!hasLiveKeys(venue, this.opts.sandbox)) {
       const broker = getVenue(venue);
-      if (broker) return `Add ${broker.liveKeys(this.opts.sandbox).missing.join(', ')} on the Configuration tab or in .env.`;
+      if (broker) return `Add ${broker.liveKeys(this.opts.sandbox).missing.join(', ')} in the Configuration section of the Settings tab or in .env.`;
       const n = liveKeyNames(venue);
       return venue === 'alpaca' && this.opts.sandbox
-        ? 'Add ALPACA_API_KEY and ALPACA_SECRET_KEY (paper account) on the Configuration tab or in .env.'
-        : `Add ${n.key} and ${n.secret} on the Configuration tab or in .env.`;
+        ? 'Add ALPACA_API_KEY and ALPACA_SECRET_KEY (paper account) in the Configuration section of the Settings tab or in .env.'
+        : `Add ${n.key} and ${n.secret} in the Configuration section of the Settings tab or in .env.`;
     }
     // a venue may add its own veto (eToro: real money waits for the demo checks); it can never lift one of the above
     const veto = getVenue(venue)?.liveVeto?.(this.opts.sandbox);
@@ -65,7 +65,7 @@ export class LiveDesk {
     if (asset.type === 'cfd') return 'Real money is not available for CFDs yet: paper only.';
     const reason = this.venueBlockedReason(asset.venue);
     if (reason) return reason;
-    if (!this.venues.has(asset.venue)) return `${platformName(asset.venue)} is set to paper. Switch it to real money on the Configuration tab first.`;
+    if (!this.venues.has(asset.venue)) return `${platformName(asset.venue)} is set to paper. Switch it to real money in the Configuration section of the Settings tab first.`;
     return null;
   }
 
@@ -116,7 +116,7 @@ export class LiveDesk {
   canBuy(id) {
     this.#rollDay();
     if (!this.opts.enabled) return { ok: false, reason: 'real money is off (LIVE_TRADING)' };
-    if (!this.venues.has(venueOf(id))) return { ok: false, reason: `${platformName(venueOf(id))} is set to paper (Configuration tab)` };
+    if (!this.venues.has(venueOf(id))) return { ok: false, reason: `${platformName(venueOf(id))} is set to paper (Configuration, on the Settings tab)` };
     if (!this.assets.has(id)) return { ok: false, reason: 'not switched to real money' };
     if (this.busy.has(id)) return { ok: false, reason: 'an order is already in progress' };
     if (this.positions[id]) return { ok: false, reason: 'position already open' };
