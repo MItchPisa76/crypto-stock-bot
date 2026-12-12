@@ -1,0 +1,39 @@
+import { Fragment } from 'react'
+import { Dialog } from './Controls.jsx'
+import { dateTime, moneyIn, pct, priceIn, signedIn, splitId, tone, REASONS } from '../format.js'
+
+/** The details of one closed trade (Inspect on the Portfolio table), with Show in chart. */
+export default function TradeDialog({ trade: t, open, onClose, onShow }) {
+  if (!t) return <Dialog open={false} onClose={onClose} title="" actions={null} />
+  const { symbol, venue } = splitId(t.symbol)
+  const rows = [
+    ['Money', t.live ? 'Real money' : 'Paper'],
+    ...(t.short ? [['Direction', 'Short: sold first, bought back later']] : []),
+    ['Opened', t.entryTime ? dateTime(t.entryTime) : '–'],
+    ['Closed', dateTime(t.exitAt ?? t.exitTime)],
+    ['Size', t.qty?.toFixed(t.qty < 1 ? 5 : 3) ?? '–'],
+    [t.short ? 'Sold at' : 'Bought at', priceIn(t.entry, t.symbol)],
+    [t.short ? 'Bought back at' : 'Sold at', priceIn(t.exit, t.symbol)],
+    ['Profit', <span key="pnl" className={tone(t.pnl)}>{signedIn(t.pnl, t.symbol, t.ccy)} ({pct(t.pnlPct * (t.leverage || 1), 2, true)})</span>],
+    ['Fees', moneyIn(t.fees ?? 0, t.symbol, 2, t.ccy)],
+    ['Leverage', `${t.leverage || 1}x`],
+    ['Ended by', REASONS[t.reason] || t.reason || '–'],
+  ]
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={`${symbol} on ${venue}, closed trade`}
+      actions={
+        <>
+          <button className="btn btn--quiet" onClick={onClose}>Done</button>
+          <button className="btn" onClick={onShow}>Show in chart</button>
+        </>
+      }
+    >
+      <dl className="params">
+        {rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
+      </dl>
+    </Dialog>
+  )
+}

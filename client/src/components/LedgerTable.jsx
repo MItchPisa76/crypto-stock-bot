@@ -1,0 +1,139 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { dateTime, moneyIn, pct, priceIn, signedIn, tone, REASONS } from '../format.js'
+import { FILTER_DEFAULTS, assetsIn, filterRows, ledgerRows, nextSort, sortRows } from '../ledger.js'
+import { FeeCell, StopCell } from './Tables.jsx'
+
+const SHOWN = 200 // closed rows drawn at most (open rows always)
+
+const reasonTone = (r) => (r === 'stop-loss' || r === 'liquidation' ? 'chip--loss' : r === 'take-profit' || r === 'take-profit-run' ? 'chip--gain' : '')
+
+/** One select of the filter bar. */
+function Pick({ label, value, options, onChange }) {
+  return (
+    <label className="ledger__pick">
+      <span>{label}</span>
+      <select value={value} onChange={(e) => onChange(e.target.value)}>
+        {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+      </select>
+    </label>
+  )
+}
+
+/** A header that sorts: click = biggest first, again = the other way, a third time = back to the normal order. */
+function SortTh({ col, sort, onSort, num, title, children }) {
+  const on = sort?.col === col
+  return (
+    <th className={num ? 'num' : undefined} title={title} aria-sort={on ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}>
+      <button type="button" className="ledger__sort" onClick={() => onSort(nextSort(sort, col))}>
+        {children}<span className="ledger__arrow" aria-hidden="true">{on ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</span>
+      </button>
+    </th>
+  )
+}
+
+/**
+ * Open positions and closed trades in one table, with filters, sorting and an Actions column.
+ * `highlight` = the key of the row to mark (a dot pointed at on the account chart); `picked` = the key to scroll to.
+ * onHover(key | null) / onPick(row) tell the chart which trade a row is; onInspect / onClose / onShow are the actions.
+ */
+export default function LedgerTable({ positions = [], trades = [], symbols = [], currentStop = false, busy, highlight, picked, onHover, onPick, onInspect, onClose, onShow }) {
+  const [filters, setFilters] = useState(FILTER_DEFAULTS)
+  const [sort, setSort] = useState(null)
+  const last = useMemo(() => Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice])), [symbols])
+  const all = useMemo(() => ledgerRows(positions, trades, last), [positions, trades, last])
+  const rows = useMemo(() => sortRows(filterRows(all, filters), sort), [all, filters, sort])
+  const assets = useMemo(() => assetsIn(all), [all])
+  const shown = useMemo(() => {
+    let closed = 0
+    return rows.filter((r) => r.kind === 'open' || closed++ < SHOWN)
+  }, [rows])
+
+  // a dot clicked on the chart: show its row (clear a filter that hides it) and scroll to it
+  const body = useRef(null)
+  useEffect(() => {
+    if (!picked) return
+    if (!rows.some((r) => r.key === picked) && all.some((r) => r.key === picked)) { setFilters(FILTER_DEFAULTS); return }
+    body.current?.querySelector(`[data-key="${CSS.escape(picked)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [picked, rows, all])
+
+  const set = (k) => (v) => setFilters((f) => ({ ...f, [k]: v }))
+  const filtered = Object.keys(FILTER_DEFAULTS).some((k) => filters[k] !== FILTER_DEFAULTS[k])
+
+  if (!all.length) {
+    return (
+      <div className="empty">
+        <strong>No positions or trades yet</strong>
+        When the bot buys something, or you open a position yourself, it shows up here with its size, stop-loss and target, and stays here with its profit once it closes.
+      </div>
+    )
+  }
+  return (
+    <>
+      <div className="ledger__filters">
+        <Pick label="Show" value={filters.status} onChange={set('status')} options={[['all', 'Open and closed'], ['open', 'Open only'], ['closed', 'Closed only']]} />
+        <Pick label="Asset" value={filters.asset} onChange={set('asset')} options={[['all', 'All assets'], ...assets]} />
+        <Pick label="Direction" value={filters.side} onChange={set('side')} options={[['all', 'Long and short'], ['long', 'Long'], ['short', 'Short']]} />
+        <Pick label="Result" value={filters.result} onChange={set('result')} options={[['all', 'Gains and losses'], ['win', 'Gains'], ['loss', 'Losses']]} />
+        {(filtered || sort) && <button type="button" className="linklike" onClick={() => { setFilters(FILTER_DEFAULTS); setSort(null) }}>Clear</button>}
+        <span className="ledger__count">{rows.length} of {all.length}</span>
+      </div>
+      {!rows.length ? <div className="empty">Nothing matches these filters.</div> : (
+        <div className="tablewrap">
+          <table className="ledger">
+            <thead>
+              <tr>
+                <SortTh col="asset" sort={sort} onSort={setSort}>Asset</SortTh>
+                <SortTh col="opened" sort={sort} onSort={setSort}>Opened</SortTh>
+                <SortTh col="closed" sort={sort} onSort={setSort}>Closed</SortTh>
+                <th className="num">Size</th>
+                <th className="num" title="Bought at (a short: sold at)">Entry</th>
+                <th className="num" title="Now for an open position; sold at (a short: bought back at) for a closed trade">Now / exit</th>
+                <SortTh col="pnl" sort={sort} onSort={setSort} num>Profit</SortTh>
+                <SortTh col="pnlPct" sort={sort} onSort={setSort} num title="Change with the leverage">Change</SortTh>
+                <SortTh col="fees" sort={sort} onSort={setSort} num title="Open: paid on the buy and about what selling now would cost. Closed: paid on the buy and the sell">Fees</SortTh>
+                <th title="Open: the stop-loss and target. Closed: what ended the trade">Stop, target / ended by</th>
+                <th className="num">Actions</th>
+              </tr>
+            </thead>
+            <tbody ref={body}>
+              {shown.map((r) => (
+                <tr
+                  key={r.key} data-key={r.key}
+                  className={`ledger__row${r.kind === 'open' ? ' ledger__row--open' : ''}${highlight === r.key ? ' ledger__row--on' : ''}`}
+                  onMouseEnter={() => onHover?.(r.key)} onMouseLeave={() => onHover?.(null)}
+                  onClick={(e) => { if (!e.target.closest('button')) onPick?.(r) }}
+                >
+                  <td>
+                    <strong>{r.asset}</strong>
+                    {r.short && <> <span className="chip chip--warn" title="Sold first, bought back to close: gains when the price falls">Short</span></>}
+                    {r.live && <> <span className="chip chip--real">Real</span></>}
+                    {r.manual && <> <span className="chip">By you</span></>}
+                  </td>
+                  <td>{r.openedAt ? dateTime(r.openedAt) : '–'}</td>
+                  <td>{r.kind === 'open' ? <span className="chip chip--gain">Open</span> : dateTime(r.closedAt)}</td>
+                  <td className="num">{r.qty?.toFixed(r.qty < 1 ? 5 : 3) ?? '–'}</td>
+                  <td className="num">{priceIn(r.entry, r.symbol)}</td>
+                  <td className="num">{priceIn(r.exit, r.symbol)}</td>
+                  <td className={`num ${tone(r.pnl)}`}>{signedIn(r.pnl, r.symbol, r.trade?.ccy)}</td>
+                  <td className={`num ${tone(r.pnl)}`}>{pct(r.pnlPct, 1, true)}</td>
+                  <td className="num">{r.kind === 'open' ? <FeeCell p={r.position} /> : moneyIn(r.fees ?? 0, r.symbol, 2, r.trade?.ccy)}</td>
+                  <td>
+                    {r.kind === 'open'
+                      ? <>Stop <StopCell p={r.position} current={currentStop} />, target {r.position.takeProfit ? priceIn(r.position.takeProfit, r.symbol) : 'off'}{r.position.liquidation ? <div className="cell__sub">{r.leverage}x, liquidated near {priceIn(r.position.liquidation, r.symbol)}</div> : null}</>
+                      : <span className={`chip ${reasonTone(r.reason)}`}>{REASONS[r.reason] || r.reason}</span>}
+                  </td>
+                  <td className="num ledger__actions">
+                    <button type="button" className="btn btn--small btn--quiet" onClick={() => onInspect?.(r)} title="All the properties">Inspect</button>
+                    <button type="button" className="btn btn--small btn--quiet" onClick={() => onShow?.(r)} title="Show this asset in the chart above">Chart</button>
+                    {r.kind === 'open' && <button type="button" className="btn btn--small" disabled={busy} onClick={() => onClose?.(r)}>Close</button>}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {rows.length > shown.length && <p className="ledger__more">The newest {SHOWN} closed trades are shown; filter or sort to find older ones.</p>}
+        </div>
+      )}
+    </>
+  )
+}

@@ -476,3 +476,20 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .strats__under { margin-top: 14px; }
 .strats__under > summary { cursor: pointer; }
 .version__up { align-self: flex-end; margin: 0 4px 2px -6px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+
+/* ---------- portfolio tab: account chart + one table of positions and trades ---------- */
+.portfolio__bar { align-items: center; justify-content: space-between; margin-top: 26px; }
+.portfolio__title { font-size: 17px; font-weight: 700; margin: 0; }
+.ledger__filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 18px; margin-bottom: 10px; font-size: 13px; }
+.ledger__pick { display: grid; gap: 3px; color: var(--ink-2); }
+.ledger__pick select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 6px; }
+.ledger__count { margin-left: auto; color: var(--ink-2); }
+.ledger__sort { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: pointer; }
+.ledger__sort:hover { color: var(--ink); }
+th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sort { color: var(--ink); }
+.ledger__row { cursor: pointer; }
+.ledger__row--open td:first-child { box-shadow: inset 3px 0 0 var(--gain); padding-left: 8px; }
+.ledger__row:hover td, .ledger__row--on td { background: var(--warn-bg); }
+.ledger__actions { display: flex; gap: 4px; justify-content: flex-end; }
+.ledger__more { color: var(--ink-2); font-size: 13px; }
+.acct__dot--on { filter: drop-shadow(0 0 3px var(--ink)); }
