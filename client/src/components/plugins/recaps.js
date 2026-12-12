@@ -74,11 +74,14 @@ const RECAPS = {
   'trade-cfd': cfd,
 }
 
-/** The recap line of plugin `name`, or null. */
-export function pluginRecap(name, data) {
-  const fn = RECAPS[name]
+/**
+ * The recap line of plugin `name`, or null. `ui` = the plugins' own dashboard code (client/src/pluginUi.js
+ * PLUGIN_UI): a plugin whose ui/index.jsx exports `recap(data)` writes its own line (chart plugins).
+ */
+export function pluginRecap(name, data, ui = {}) {
+  const fn = RECAPS[name] || ui[name]?.recap
   return fn ? fn(data) : null
 }
 
-/** True when the dashboard has a settings dialog for this plugin. */
-export const hasSettings = (name) => name in RECAPS
+/** True when the dashboard has a settings dialog for this plugin: a form here, or the plugin's own `settings`. */
+export const hasSettings = (name, ui = {}) => name in RECAPS || typeof ui[name]?.settings === 'function'
