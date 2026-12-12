@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { candleTurn, speedMode, LIGHTNING_DEFAULTS, RINGS, SPEED_DEFAULTS, feeRings, SPEED_LIMITS, bodyRadius, normalizeSpeed, spacedPhases, toneOf, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces, trailsShown } from '../orbit.js'
-import { useLocalState } from '../hooks.js'
-import { dirSign, pct, priceIn, splitId } from '../format.js'
-import { stopKindName } from '../stops.js'
+import './orbit.css'
+import { candleTurn, speedMode, LIGHTNING_DEFAULTS, RINGS, SPEED_DEFAULTS, feeRings, SPEED_LIMITS, bodyRadius, normalizeSpeed, spacedPhases, toneOf, durationText, etaTo, flashLevel, normalizeLightning, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, TRAIL_MAX, addTrailPoint, normalizeTrail, trailMs, trailPieces, trailsShown } from './orbit.js'
+import { useLocalState } from '../../../../client/src/hooks.js'
+import { dirSign, pct, priceIn, splitId } from '../../../../client/src/format.js'
+import { stopKindName } from '../../../../client/src/stops.js'
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 

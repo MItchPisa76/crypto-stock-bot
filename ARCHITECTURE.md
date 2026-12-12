@@ -13,6 +13,7 @@ flowchart TD
   %% ───────────── entry points and dashboard ─────────────
   subgraph ENTRY["Entry points"]
     CLIENT["[UI] React dashboard"]
+    PLUGUI["[UI-PLUGINS] Plugin dashboard parts"]
     SERVER["[CORE-SERVER] Server + API"]
     BOT["[CORE-BOT] Headless bot"]
     BTCLI["[CORE-BTCLI] Backtest CLI"]
@@ -80,11 +81,14 @@ flowchart TD
     end
     subgraph G_DISP["Display"]
       P_STOP["[PLUGIN-STOPDISPLAY] Stop display"]
+      P_ORBIT["[PLUGIN-ORBIT] Orbit view"]
     end
   end
 
   %% ───────────── how they connect ─────────────
   CLIENT -->|"HTTP + SSE"| SERVER
+  CLIENT --> PLUGUI
+  PLUGUI -->|"ui/index.jsx"| P_ORBIT
   SERVER --> BOOT
   BOT --> BOOT
   BTCLI --> BACKTEST
@@ -138,6 +142,7 @@ flowchart TD
 
   %% ───────────── links to the code ─────────────
   click CLIENT "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/client/src"
+  click PLUGUI "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/client/src/pluginUi.js"
   click SERVER "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/src/server.js"
   click BOT "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/src/index.js"
   click BTCLI "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/src/backtest.js"
@@ -184,6 +189,7 @@ flowchart TD
   click P_RESET "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/paper-reset"
   click P_CFD "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/trade-cfd"
   click P_STOP "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/stop-display"
+  click P_ORBIT "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/view-orbit"
 ```
 
 ## Reference
@@ -195,7 +201,8 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
-| `[UI]` | [client/src](client/src) | React 18 + Vite dashboard: charts, tabs (Connections, Configuration, Plugins, Strategies, Orbit…), dialogs. | CORE-SERVER (HTTP + SSE) |
+| `[UI]` | [client/src](client/src) | React 18 + Vite dashboard: charts, tabs (Connections, Configuration, Plugins, Strategies…), dialogs. | CORE-SERVER (HTTP + SSE), UI-PLUGINS |
+| `[UI-PLUGINS]` | [client/src/pluginUi.js](client/src/pluginUi.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs only while `GET /api/plugins` lists it. | PLUGIN-ORBIT (and any plugin with `ui/`) |
 | `[CORE-SERVER]` | [src/server.js](src/server.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL |
 | `[CORE-BOT]` | [src/index.js](src/index.js) | Runs the bot without the web server. | PM-BOOT, CORE-TRADER, CORE-SETTINGS |
 | `[CORE-BTCLI]` | [src/backtest.js](src/backtest.js) | `npm run backtest` / `walkforward` / `compare` command line. | CORE-BACKTEST, CORE-STRAT, CORE-NEWS, CORE-CAL, CORE-EVENTS |
@@ -256,6 +263,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | `[PLUGIN-MARKETCLOSE]` | [src/plugins/market-close](src/plugins/market-close) | Sells paper positions before the market closes; blocks buys then. | PM-API, CORE-CAL |
 | `[PLUGIN-PAPERRESET]` | [src/plugins/paper-reset](src/plugins/paper-reset) | Reset paper statistics or start a fresh paper account. | PM-API |
 | `[PLUGIN-CFD]` | [src/plugins/trade-cfd](src/plugins/trade-cfd) | Long and short in paper and backtests, leverage for stocks. | PM-API |
+| `[PLUGIN-ORBIT]` | [src/plugins/view-orbit](src/plugins/view-orbit) | The Orbit tab: positions as planets around their buy price, stop / take-profit / fees-covered rings (`api.tab` + `ui/`). | PM-API, UI (helpers in `client/src`) |
 | `[PLUGIN-STOPDISPLAY]` | [src/plugins/stop-display](src/plugins/stop-display) | Shows the stop the bot really sells at (chart, table, Telegram). | PM-API, CORE-RISK |
 
 ## Keeping this file true

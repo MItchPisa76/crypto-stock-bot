@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RINGS, radiusFor, zoneOf, bounds, point } from '../client/src/orbit.js';
+import { RINGS, radiusFor, zoneOf, bounds, point } from '../ui/orbit.js';
 
 const pos = { entry: 100, stop: 98, takeProfit: 104 };
 
@@ -35,7 +35,7 @@ test('orbit: words and points', () => {
 });
 
 test('orbit lightning: direction since the last refresh, fade, Telegram-like colors', async () => {
-  const { trendOf, flashLevel, BOLT_COLORS, FLASH_MS } = await import('../client/src/orbit.js');
+  const { trendOf, flashLevel, BOLT_COLORS, FLASH_MS } = await import('../ui/orbit.js');
   assert.equal(trendOf(100, 101), 'up');
   assert.equal(trendOf(100, 99), 'down');
   assert.equal(trendOf(100, 100, 'down'), 'down', 'no change keeps the last direction');
@@ -49,7 +49,7 @@ test('orbit lightning: direction since the last refresh, fade, Telegram-like col
 });
 
 test('orbit lightning settings: defaults, saved values, broken or out-of-range values', async () => {
-  const { normalizeLightning, LIGHTNING_DEFAULTS, flashLevel } = await import('../client/src/orbit.js');
+  const { normalizeLightning, LIGHTNING_DEFAULTS, flashLevel } = await import('../ui/orbit.js');
   assert.deepEqual(normalizeLightning(''), LIGHTNING_DEFAULTS);
   assert.deepEqual(normalizeLightning('{oops'), LIGHTNING_DEFAULTS);
   assert.deepEqual(normalizeLightning(null), LIGHTNING_DEFAULTS);
@@ -61,7 +61,7 @@ test('orbit lightning settings: defaults, saved values, broken or out-of-range v
 });
 
 test('orbit trail: length setting, points kept for the chosen time, jumps restart it, fading pieces', async () => {
-  const { normalizeTrail, trailMs, addTrailPoint, trailPieces, TRAIL_DEFAULTS } = await import('../client/src/orbit.js');
+  const { normalizeTrail, trailMs, addTrailPoint, trailPieces, TRAIL_DEFAULTS } = await import('../ui/orbit.js');
   assert.deepEqual(normalizeTrail(''), TRAIL_DEFAULTS);
   assert.deepEqual(normalizeTrail('{"length":180}'), { length: 180 });
   assert.deepEqual(normalizeTrail({ length: 999 }), { length: 360 });
@@ -86,7 +86,7 @@ test('orbit trail: length setting, points kept for the chosen time, jumps restar
 });
 
 test('orbit card: ETA to the take-profit or stop-loss at the current pace, durations in words', async () => {
-  const { etaTo, durationText, RINGS } = await import('../client/src/orbit.js');
+  const { etaTo, durationText, RINGS } = await import('../ui/orbit.js');
   const p = { entry: 100, stop: 95, takeProfit: 110 };
   assert.deepEqual(etaTo(p, 105, 0.5), { target: 'take-profit', minutes: 10 });
   assert.deepEqual(etaTo(p, 100, -1), { target: 'stop-loss', minutes: 5 });
@@ -104,7 +104,7 @@ test('orbit card: ETA to the take-profit or stop-loss at the current pace, durat
 });
 
 test('each position keeps a fixed phase from its id, spread over the circle', async () => {
-  const { phaseOf } = await import('../client/src/orbit.js');
+  const { phaseOf } = await import('../ui/orbit.js');
   const ids = ['binance:BTC/USDT', 'binance:ETH/USDT', 'alpaca:AAPL', 'kraken:SOL/USD', 'oanda:EUR/USD'];
   for (const id of ids) {
     const p = phaseOf(id);
@@ -115,7 +115,7 @@ test('each position keeps a fixed phase from its id, spread over the circle', as
 });
 
 test('planet size grows with the ETA, within limits; no ETA keeps the usual size', async () => {
-  const { bodyRadius, BODY } = await import('../client/src/orbit.js');
+  const { bodyRadius, BODY } = await import('../ui/orbit.js');
   assert.equal(bodyRadius(null), BODY.normal);
   assert.equal(bodyRadius(undefined), BODY.normal);
   const sizes = [0, 1, 10, 60, 600, 1440, 10_080].map(bodyRadius);
@@ -126,7 +126,7 @@ test('planet size grows with the ETA, within limits; no ETA keeps the usual size
 });
 
 test('speed: one turn in 180 s by default, kept between 30 s and 15 min, broken values fall back', async () => {
-  const { normalizeSpeed, SPEED_DEFAULTS } = await import('../client/src/orbit.js');
+  const { normalizeSpeed, SPEED_DEFAULTS } = await import('../ui/orbit.js');
   assert.deepEqual(normalizeSpeed(''), SPEED_DEFAULTS);
   assert.deepEqual(normalizeSpeed('{bad'), SPEED_DEFAULTS);
   assert.deepEqual(normalizeSpeed({ turnSeconds: null }), SPEED_DEFAULTS);
@@ -137,7 +137,7 @@ test('speed: one turn in 180 s by default, kept between 30 s and 15 min, broken 
 });
 
 test('fees covered: break-even rings sit just above the buy ring, shared when fees match; stop ring is smaller', async () => {
-  const { feeRings, RINGS, radiusFor } = await import('../client/src/orbit.js');
+  const { feeRings, RINGS, radiusFor } = await import('../ui/orbit.js');
   assert.ok(RINGS.stop < 85 && RINGS.min < RINGS.stop && RINGS.core < RINGS.min);
   const a = { symbol: 'a', entry: 100, stop: 90, takeProfit: 120, breakEven: 100.2 };
   const b = { symbol: 'b', entry: 50, stop: 45, takeProfit: 60, breakEven: 50.1 };
@@ -150,7 +150,7 @@ test('fees covered: break-even rings sit just above the buy ring, shared when fe
 });
 
 test('paper break-even: the price where selling covers both fees and slippage', async () => {
-  const { default: PaperExecutor } = await import('../src/executor/paper.js');
+  const { default: PaperExecutor } = await import('../../../executor/paper.js');
   const ex = new PaperExecutor(10_000, { feePct: 0.001, slippagePct: 0 });
   ex.open('x', 100, { qty: 10 });
   const be = ex.breakEven('x');
@@ -164,7 +164,7 @@ test('paper break-even: the price where selling covers both fees and slippage', 
 });
 
 test('equal spacing: positions sit at equal distances in the order of their ids, whatever order they come in', async () => {
-  const { spacedPhases } = await import('../client/src/orbit.js');
+  const { spacedPhases } = await import('../ui/orbit.js');
   assert.deepEqual(spacedPhases(['c', 'a', 'b']), { a: 0, b: 1 / 3, c: 2 / 3 });
   assert.deepEqual(spacedPhases(['b', 'a']), spacedPhases(['a', 'b']));
   assert.deepEqual(spacedPhases(['x']), { x: 0 });
@@ -174,7 +174,7 @@ test('equal spacing: positions sit at equal distances in the order of their ids,
 });
 
 test('planet color: loss below the buy price, light green until the fees are covered, then gain', async () => {
-  const { toneOf } = await import('../client/src/orbit.js');
+  const { toneOf } = await import('../ui/orbit.js');
   const p = { entry: 100, breakEven: 100.4 };
   assert.equal(toneOf(p, 99), 'loss');
   assert.equal(toneOf(p, 100), 'fees', 'at the buy price the fees are not covered yet');
@@ -187,7 +187,7 @@ test('planet color: loss below the buy price, light green until the fees are cov
 });
 
 test('trail on hover: all trails normally, only the pointed position\'s trail while pointing', async () => {
-  const { trailsShown } = await import('../client/src/orbit.js');
+  const { trailsShown } = await import('../ui/orbit.js');
   const open = [{ symbol: 'a' }, { symbol: 'b' }, { symbol: 'c' }];
   assert.deepEqual(trailsShown(open, null), open);
   assert.deepEqual(trailsShown(open, 'b'), [{ symbol: 'b' }]);
@@ -200,7 +200,7 @@ test('rings: stop < buy < take-profit, with the buy ring nearer the stop than th
 });
 
 test('stop ring = the stop the bot really uses: a trailing stop below the buy price moves the scale', async () => {
-  const { activeStop, radiusFor, zoneOf, bounds } = await import('../client/src/orbit.js');
+  const { activeStop, radiusFor, zoneOf, bounds } = await import('../ui/orbit.js');
   const p = { entry: 100, stop: 90, takeProfit: 120, trailingStopPct: 0.05, highest: 104 }; // trailing 98.8 > fixed 90
   assert.deepEqual(activeStop(p), { price: 104 * 0.95, kind: 'trailing-stop' });
   assert.equal(bounds(p).stop, 104 * 0.95);
@@ -211,7 +211,7 @@ test('stop ring = the stop the bot really uses: a trailing stop below the buy pr
 });
 
 test('a stop raised above the buy price: a mark on the position line, the buy-to-stop scale falls back', async () => {
-  const { raisedStopRadius, radiusFor, bounds } = await import('../client/src/orbit.js');
+  const { raisedStopRadius, radiusFor, bounds } = await import('../ui/orbit.js');
   const p = { entry: 100, stop: 95, takeProfit: 120, trailingStopPct: 0.05, highest: 110 }; // trailing 104.5 > buy
   assert.equal(raisedStopRadius(p), radiusFor(p, 104.5));
   assert.ok(raisedStopRadius(p) > RINGS.buy && raisedStopRadius(p) < RINGS.target, 'between the buy and take-profit rings');
@@ -222,7 +222,7 @@ test('a stop raised above the buy price: a mark on the position line, the buy-to
 });
 
 test('ETA to the stop counts to the stop the bot really uses', async () => {
-  const { etaTo } = await import('../client/src/orbit.js');
+  const { etaTo } = await import('../ui/orbit.js');
   const p = { entry: 100, stop: 90, takeProfit: 120, trailingStopPct: 0.05, highest: 110 }; // stop 104.5
   assert.deepEqual(etaTo(p, 106, -0.5), { target: 'stop-loss', minutes: 3 });
   assert.deepEqual(etaTo({ ...p, trailingStopPct: 0 }, 106, -0.5), { target: 'stop-loss', minutes: 32 }, 'fixed stop as before');
@@ -230,14 +230,14 @@ test('ETA to the stop counts to the stop the bot really uses', async () => {
 });
 
 test('buy price ring is the small one (120) and the fee rings still sit just above it', async () => {
-  const { feeRings } = await import('../client/src/orbit.js');
+  const { feeRings } = await import('../ui/orbit.js');
   assert.equal(RINGS.buy, 120);
   const rings = feeRings([{ entry: 100, stop: 98, takeProfit: 104, breakEven: 100.4 }]);
   assert.ok(rings[0].r > RINGS.buy && rings[0].r < RINGS.buy + 30, `fee ring at ${rings[0].r}`);
 });
 
 test('speed by default: one turn lasts one candle of the longest size on the orbit', async () => {
-  const { candleMs, candleTurn, speedMode } = await import('../client/src/orbit.js');
+  const { candleMs, candleTurn, speedMode } = await import('../ui/orbit.js');
   assert.equal(candleMs('5m'), 300_000);
   assert.equal(candleMs('4h'), 4 * 3_600_000);
   assert.equal(candleMs('1d'), 86_400_000);

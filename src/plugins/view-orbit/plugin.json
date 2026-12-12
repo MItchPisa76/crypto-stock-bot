@@ -1,0 +1,8 @@
+{
+  "name": "view-orbit",
+  "version": "1.0.0",
+  "description": "The Orbit tab: every open position as a planet circling its buy price, with rings for the stop, the take-profit and the price where fees are covered; click a planet for its properties, or a gray asset to open a position.",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}
