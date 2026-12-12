@@ -98,7 +98,7 @@ export default function Connections({ connections, now, busy, onCheck, onToast }
   const openFor = (list, title = null) => setOpen({ services: list, title })
   return (
     <div className="conns">
-      {/* after each start the saved keys are locked: unlock them here (the bot uses .env values until then) */}
+      {/* after each start the real-money keys are locked: unlock them here (the other saved keys are already in use) */}
       <KeysLock data={secrets.data} toast={toast} load={secrets.load} />
       {secrets.error && <p className="group__hint">Settings are not available from this browser: {secrets.error}</p>}
       <div className="conns__head">
