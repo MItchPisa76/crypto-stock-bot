@@ -21,7 +21,7 @@ This makes `src/plugins/strategy-my-idea/` with a working example (buy above a m
 | `test/contract.test.js` | nothing: it runs the rules every strategy must follow |
 | `plugin.json` | the description shown on the Plugins tab |
 
-Then run `npm test`, try it with `npm run backtest -- --synthetic --strategy my-idea` (or real history:
+Then run its tests (`node --test src/plugins/strategy-<id>/test/`), try it with `npm run backtest -- --synthetic --strategy my-idea` (or real history:
 `npm run backtest -- --asset binance:BTC/USDT --tf 1h --strategy my-idea`), restart the bot and choose it
 for an asset under the chart (its defaults for every asset are on the Strategies tab). **Compare strategies** in Backtest results puts it next to the others.
 
@@ -43,7 +43,7 @@ for an asset under the chart (its defaults for every asset are on the Strategies
 
 Describe the idea in plain words, for example: *"Make a strategy that buys when the price closes above the
 upper Bollinger band and sells when it closes back below the middle band; options: period and width."*
-Claude Code should run `npm run strategy:new -- <id>`, change the rule, options and tests, run `npm test`
+Claude Code should run `npm run strategy:new -- <id>`, change the rule, options and tests, run its own tests
 and a backtest, and update the plugin table in `docs/plugins.md` and the README if the strategy is bundled.
 A backtest that looks good on one asset and period is not proof: compare it on several assets, the most
 recent third (Compare strategies shows it) and with `npm run walkforward`.

@@ -5,7 +5,7 @@ These rules come before any task. If a task conflicts with them, say so in your 
 
 1. A human must be able to edit this project. Small files, one clear job each, plain names, short comments that say why, no clever tricks, no hidden global state. When in doubt, choose the simpler and more explicit code. Someone new should find where to change something in a few minutes.
 2. Everything must keep working as in the previous version. Same behaviour, same API responses, same settings and .env names, same saved files. A change that alters behaviour must be requested explicitly and written in the plan.
-3. Tests come with each new sub-version, and I decide when we bump it. Do not bump the version number, and do not write the batch of new tests for a release, until I say "bump to the next sub-version". Until then, work in small commits and keep the existing tests passing (run them before each commit). When I do say it, add or update tests for everything that changed since the last sub-version, run the whole suite, bump the version in package.json and client/package.json together, and update the docs. Never weaken, skip or delete a test to make it pass. Tests need no network and no real keys.
+3. Tests come with each new sub-version, and I decide when we bump it. Do not bump the version number, and do not write the batch of new tests for a release, until I say "bump to the next sub-version". Until then, work in small commits and run only the tests the change needs before each commit: the tests of the changed files and plugins, and every test that imports a changed module (find them with grep). The whole suite runs only for a version bump. When I do say it, add or update tests for everything that changed since the last sub-version, run the whole suite, bump the version in package.json and client/package.json together, and update the docs. Never weaken, skip or delete a test to make it pass. Tests need no network and no real keys.
 4. The base is small. The core only does the essential work: assets and feeds, strategy runner, paper executor, risk manager, settings and state, server shell, plugin loader, logging, config and the secrets store.
 5. Every extra feature is a plugin, so the user can add or remove features. A plugin lives in its own directory under src/plugins/<name>/ with plugin.json, index.js, its own code and its own tests. The core never imports from a plugin directly; it only loads what plugins.json enables. If a plugin is removed or disabled, the bot still runs and the feature is simply absent.
 6. Every server is a plugin too: each exchange, broker and data source (Binance, Kraken, Alpaca, OANDA, IBKR, Saxo, Webull, and any new one) registers through the same venue interface.
@@ -22,7 +22,7 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), stocks (Alpaca, 
 - `npm run dev` – backend auto-restart + Vite hot reload (http://localhost:5173)
 - `npm run stop` – stops the running bot (also one in the background after /reset) via `data/bot.pid` (`src/pidFile.js`; busy port at start = plain message, nothing started)
 - `npm run demo` – synthetic market data, no keys or network
-- `npm test` – the tests in `test/` and `src/plugins/*/test/` (keep green; version in root and `client/package.json` must match). `test/refactor_*.test.js` compare with snapshots in `test/fixtures/refactor/` (rewrite only with `UPDATE_SNAPSHOTS=1` when a change in output was asked for; list items merge as a union, `test/snapshot_union.test.js`)
+- `npm test` – the whole suite, `test/` and `src/plugins/*/test/` (only for a version bump; otherwise `node --test <files>` for the tests a change needs; version in root and `client/package.json` must match). `test/refactor_*.test.js` compare with snapshots in `test/fixtures/refactor/` (rewrite only with `UPDATE_SNAPSHOTS=1` when a change in output was asked for; list items merge as a union, `test/snapshot_union.test.js`)
 - `npm run backtest` / `npm run walkforward` / `npm run compare` – see README
 - `npm run calendars:check` – holiday rules vs reference data (+ Alpaca calendar with keys); lists the coming holidays
 - `npm run build` – build the dashboard into `client/dist`
@@ -68,7 +68,7 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), stocks (Alpaca, 
 - `notify-email` – email alerts (`email.js`: SMTP via nodemailer, Gmail default); registers the `email` notifier (the trader's `notifier`), settings section `email` `{ on, events, daily }` and route `POST /api/email/test`; off -> no email section in Plugins-tab dialog or status, daily summary by Telegram only
 
 ## New strategies
-`npm run strategy:new -- <id>` scaffolds `src/plugins/strategy-<id>/` (rule file, `OPTIONS`, contract test + own tests; the script is tested in `test/strategy_scaffold.test.js`); guide `docs/strategies.md`. Rules: closes only, buy/sell/hold, every default has an option, `register` calls only `api.addStrategy`, imports only the core. Run `npm test` and a backtest before committing.
+`npm run strategy:new -- <id>` scaffolds `src/plugins/strategy-<id>/` (rule file, `OPTIONS`, contract test + own tests; the script is tested in `test/strategy_scaffold.test.js`); guide `docs/strategies.md`. Rules: closes only, buy/sell/hold, every default has an option, `register` calls only `api.addStrategy`, imports only the core. Run the strategy's own tests and a backtest before committing.
 
 ## Conventions
 - Config priority: defaults/env < `bot.config.json` < per-asset overrides < runtime settings. Keys: `.env` < saved in the Configuration section of the Settings tab.
@@ -76,4 +76,4 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), stocks (Alpaca, 
 - Never commit `.env`, API keys or tokens. Live-order code exists only in `src/live/*`, the broker classes in `src/brokers/*` and the `broker.js` of venue plugins (`venue-etoro`); don't extend it, loosen its limits or enable it by default without an explicit request.
 - Dashboard copy is plain language, sentence case. UI changes: rebuild and check in a browser (Playwright is available).
 - Commits end with the `Co-Authored-By` line; open PRs against `main`.
-- When a change is finished and tests pass: push and open a PR against main, then wait for the user (no merge, no version bump until asked).
+- When a change is finished and its tests pass: push and open a PR against main, then wait for the user (no merge, no version bump until asked).
