@@ -16,7 +16,9 @@ import { loadList } from './list.js';
  * are taken as open Sunday 17:00 to Friday 17:00 New York (eToro's daily breaks and holidays are not modelled).
  */
 const env = (k) => (process.env[k] || '').trim();
-const CANDLE_REFRESH_MS = 30_000; // eToro allows 60 reads a minute, shared by every asset
+// eToro allows 60 reads a minute, shared by every asset: the client paces reads ~1 s apart, so with n eToro
+// assets each gets a new price about every n seconds. The short cache only saves a second read of the same candles.
+const CANDLE_REFRESH_MS = 1_000;
 const SEARCH_FIELDS = 'instrumentId,internalSymbolFull,displayname';
 
 export class EtoroVenue {
@@ -28,6 +30,7 @@ export class EtoroVenue {
     this.note = 'US stocks and ETFs, crypto written as BTC/USD, and CFD markets in dollars written as cfd:SPX500, cfd:GOLD or cfd:EURUSD (paper only). Prices come from the eToro public API with your demo keys.';
     this.warning = 'eToro: the bot was built from eToro\'s public API documentation, and some answers could not be checked. Real money stays locked until a Test connection on the demo keys and one full demo trade have worked.';
     this.confirmText = 'ETORO REAL MONEY';
+    this.refreshFloorMs = 1_000; // one read a second, shared by the eToro assets (client.js paces them)
     this.presets = ['AAPL', 'SPY', 'BTC/USD', 'ETH/USD'];
     this.demo = {
       currency: 'USD',

@@ -9,6 +9,19 @@ const NAMES = { ibkr: 'Interactive Brokers', saxo: 'Saxo', webull: 'Webull', bin
 /** The name shown for a venue: `names` = the platforms' own names (eToro...), then the built-in ones. */
 export const venueLabel = (v, names = {}) => names[v] || NAMES[v] || v.charAt(0).toUpperCase() + v.slice(1);
 
+/**
+ * How a polled platform gets its prices: the asked pace and, when its request limit makes the polls wait
+ * (eToro: one read a second shared by its assets), the real one, from the slowest asset.
+ */
+export function pollText(healths) {
+  const asked = healths.find(h => h?.intervalMs)?.intervalMs;
+  if (!asked) return 'Asks for new prices every few seconds';
+  const secs = (ms) => { const n = Math.round(ms / 100) / 10; return n === 1 ? '1 second' : `${n} seconds`; };
+  const real = Math.max(0, ...healths.map(h => h?.actualMs || 0));
+  const text = `Asks for new prices every ${secs(asked)}`;
+  return real > asked * 1.3 ? `${text}; in practice about every ${secs(real)} (the platform's request limit, shared by its assets)` : text;
+}
+
 /** A short plain-language reason for a raw network / exchange error (the raw text stays available as `detail`). */
 export function explainError(message) {
   if (!message) return null;
@@ -79,7 +92,7 @@ export function summarizeConnections({ feeds = [], running, demo, checks = {}, l
     const check = checks[venue] || null;
     const how = demo ? 'Made-up prices (demo)'
       : kinds.has('stream') ? 'Live stream' + (venue === 'binance' && binanceTestnet ? ' from the Binance testnet' : '')
-        : list[0].health?.intervalMs ? `Asks for new prices every ${Math.round(list[0].health.intervalMs / 1000)} seconds` : 'Asks for new prices every few seconds';
+        : pollText(list.map(f => f.health));
     const lastAt = Math.max(0, ...assets.map(a => a.lastMessageAt || 0)) || null;
     const raw = assets.find(a => a.error && a.state === 'down')?.error || null;
     services.push({

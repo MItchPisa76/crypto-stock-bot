@@ -6,6 +6,25 @@ import { forexMarketOpen } from '../exchange/forex.js';
 import { getVenue } from '../brokers/index.js';
 
 /**
+ * The fastest this feed may poll, per platform (its request limits): a broker venue says its own
+ * (`refreshFloorMs`, else 3 s); Alpaca stocks 3 s (200 calls a minute for all assets); other crypto exchanges
+ * (ccxt also paces its own calls) and OANDA forex 1 s.
+ */
+export function refreshFloorMs(asset) {
+  const venue = getVenue(asset.venue);
+  if (venue) return venue.refreshFloorMs > 0 ? venue.refreshFloorMs : 3000;
+  if (asset.type === 'stock') return 3000;
+  return 1000;
+}
+
+/** Median of a list of numbers (null when empty). */
+const median = (xs) => {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  return s[Math.floor(s.length / 2)];
+};
+
+/**
  * Candle feed for venues without a WebSocket client here (all ccxt exchanges except Binance,
  * Alpaca stocks and OANDA forex). It polls closed candles and emits each new one once.
  * Same interface as CryptoWebSocket so the Trader treats them alike.
@@ -16,7 +35,9 @@ export class PollingFeed {
     this.symbolName = asset.id;
     this.timeframe = timeframe;
     this.tfMs = timeframeToMs(timeframe);
-    this.intervalMs = intervalMs || 5000;
+    this.intervalMs = Math.max(refreshFloorMs(asset), intervalMs || 5000);
+    this.gaps = []; // ms between the last answers: the real pace when the platform's limit makes polls wait
+    this.lastAnswerAt = null;
     this.tickCallbacks = [];
 
     this.klineCallbacks = [];
@@ -42,9 +63,10 @@ export class PollingFeed {
   onTick(cb) { this.tickCallbacks.push(cb); }
   clearCallbacks() { this.klineCallbacks = []; this.reconnectCallbacks = []; this.tickCallbacks = []; }
 
-  /** Poll faster or slower. Never below 3 s: REST endpoints rate-limit (Alpaca: 200 calls/min). */
+  /** Poll faster or slower, never faster than the platform allows (refreshFloorMs). */
   setRefreshMs(ms) {
-    this.intervalMs = Math.max(3000, ms);
+    this.intervalMs = Math.max(refreshFloorMs(this.asset), ms);
+    this.gaps = [];
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = setInterval(() => this.#tick(), this.intervalMs);
@@ -64,6 +86,7 @@ export class PollingFeed {
       reconnectAttempts: this.errors,
       kind: 'polling',
       intervalMs: this.intervalMs,
+      actualMs: this.gaps.length >= 3 ? median(this.gaps) : null, // the real pace, once there are a few answers
       lastError: this.lastError,
       marketClosed: this.marketClosed,
       nextOpen: this.marketClosed ? this.nextOpen : null,
@@ -133,6 +156,8 @@ export class PollingFeed {
       this.errors = 0;
       this.lastError = null;
       this.lastMessageAt = Date.now();
+      if (this.lastAnswerAt) this.gaps = [...this.gaps, this.lastMessageAt - this.lastAnswerAt].slice(-5);
+      this.lastAnswerAt = this.lastMessageAt;
       if (wasDown) this.reconnectCallbacks.forEach(cb => { try { cb(); } catch { /* ignore */ } });
 
       const livePrice = forming ? forming.close : candles.length ? candles[candles.length - 1].close : null
