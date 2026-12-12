@@ -209,7 +209,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 |---|---|---|---|
 | `[UI]` | [client/src](client/src) | React 18 + Vite dashboard: charts, tabs (Connections, Configuration, Plugins, Strategies…), dialogs. | CORE-SERVER (HTTP + SSE), UI-PLUGINS |
 | `[UI-PLUGINS]` | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel`, e.g. in the Open a position form) and chart tools (`api.chart`, picker above the chart) only while `GET /api/plugins` lists it. | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES (and any plugin with `ui/`) |
-| `[CORE-SERVER]` | [src/server.js](src/server.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL |
+| `[CORE-SERVER]` | [src/server.js](src/server.js), [src/pidFile.js](src/pidFile.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). `pidFile.js`: `data/bot.pid` for `npm run stop` and the busy-port message. | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL |
 | `[CORE-BOT]` | [src/index.js](src/index.js) | Runs the bot without the web server. | PM-BOOT, CORE-TRADER, CORE-SETTINGS |
 | `[CORE-BTCLI]` | [src/backtest.js](src/backtest.js) | `npm run backtest` / `walkforward` / `compare` command line. | CORE-BACKTEST, CORE-STRAT, CORE-NEWS, CORE-CAL, CORE-EVENTS |
 
@@ -239,7 +239,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | `[CORE-BACKTEST]` | [src/backtest](src/backtest) | Backtester reusing strategy, risk and executor; compare and walk-forward. | CORE-STRAT, CORE-EXEC, CORE-RISK, CORE-EXCH, CORE-NEWS |
 | `[CORE-NOTIFY]` | [src/notify](src/notify) | Shared alert batching, hourly cap and status for the alert plugins. | CORE-SETTINGS |
 | `[CORE-LOG]` | [src/logger.js](src/logger.js) | Logging (secrets redacted). | — |
-| `[CORE-UTILS]` | [src/utils](src/utils) | Money formatting, time zones, trend, time helpers. | — |
+| `[CORE-UTILS]` | [src/utils](src/utils), [src/version.js](src/version.js) | Money formatting, time zones, trend, time helpers; `version.js`: the app version from package.json. | — |
 
 ### Plugin manager
 
@@ -263,7 +263,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | `[PLUGIN-BREAKOUT]` | [src/plugins/strategy-breakout](src/plugins/strategy-breakout) | Breakout strategy (group strategies). | PM-API, CORE-STRAT |
 | `[PLUGIN-DIP]` | [src/plugins/strategy-dip](src/plugins/strategy-dip) | Buy-the-dip strategy (group strategies). | PM-API, CORE-STRAT |
 | `[PLUGIN-ETORO]` | [src/plugins/venue-etoro](src/plugins/venue-etoro) | eToro venue: stocks, crypto, CFD markets, list, Test connection, demo checks, orders for the live desk. | PM-API, CORE-BROKERS, CORE-CAL, CORE-EXCH, CORE-SECRETS |
-| `[PLUGIN-TELEGRAM]` | [src/plugins/notify-telegram](src/plugins/notify-telegram) | Telegram alerts, profit alerts with Close, chat commands, `/reset` update. | PM-API, CORE-NOTIFY, CORE-SETTINGS, CORE-STRAT, CORE-ASSETS, CORE-SECRETS |
+| `[PLUGIN-TELEGRAM]` | [src/plugins/notify-telegram](src/plugins/notify-telegram) | Telegram alerts, profit alerts with Close, chat commands, `/reset` update. | PM-API, CORE-NOTIFY, CORE-SETTINGS, CORE-STRAT, CORE-ASSETS, CORE-SECRETS, CORE-UTILS (version) |
 | `[PLUGIN-EMAIL]` | [src/plugins/notify-email](src/plugins/notify-email) | Email alerts over SMTP. | PM-API, CORE-NOTIFY |
 | `[PLUGIN-DAILY]` | [src/plugins/daily-summary](src/plugins/daily-summary) | End-of-day summary by email and Telegram. | PM-API, CORE-SETTINGS |
 | `[PLUGIN-MARKETCLOSE]` | [src/plugins/market-close](src/plugins/market-close) | Sells paper positions before the market closes; blocks buys then. | PM-API, CORE-CAL |
