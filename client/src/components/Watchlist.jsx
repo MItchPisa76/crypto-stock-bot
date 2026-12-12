@@ -1,11 +1,38 @@
 import { priceIn, pct, splitId, venueName, tone, dirSign } from '../format.js'
 import { calendarText } from './Calendar.jsx'
+import { useState } from 'react'
+import { keepKnown, toggleId } from '../assetSelection.js'
+import StrategyForSelected from './StrategyForSelected.jsx'
 
-export default function Watchlist({ symbols, positions, selected, onSelect, onAdd }) {
+/**
+ * The asset list. "Select" turns on check boxes: a click then picks assets instead of showing one, and the bar
+ * under the list gives all the picked assets the same strategy (onApplyStrategy).
+ */
+export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy }) {
   const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
+  const [picking, setPicking] = useState(false)
+  const [picked, setPicked] = useState([])
+  const order = symbols.map((s) => s.symbol)
+  const chosen = keepKnown(picked, order)
+  const stop = () => { setPicking(false); setPicked([]) }
   return (
     <nav className="watch" aria-label="Assets">
-      <h2 className="watch__title">Assets</h2>
+      <div className="watch__head">
+        <h2 className="watch__title">Assets</h2>
+        {onApplyStrategy && symbols.length > 1 && (
+          <button type="button" className="linklike" aria-pressed={picking} onClick={() => (picking ? stop() : setPicking(true))}>
+            {picking ? 'Done' : 'Select'}
+          </button>
+        )}
+      </div>
+      {picking && (
+        <div className="watch__picktools">
+          <span>{chosen.length} of {order.length} selected</span>
+          <button type="button" className="linklike" onClick={() => setPicked(chosen.length === order.length ? [] : order)}>
+            {chosen.length === order.length ? 'Select none' : 'Select all'}
+          </button>
+        </div>
+      )}
       <ul className="watch__list">
         {symbols.map((s) => {
           const { venue, symbol } = splitId(s.symbol)
@@ -13,7 +40,10 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
           const pnl = pos && s.lastPrice ? ((s.lastPrice - pos.entry) / pos.entry) * 100 * pos.leverage * dirSign(pos) : null
           return (
             <li key={s.symbol}>
-              <button className="asset" aria-current={selected === s.symbol} onClick={() => onSelect(s.symbol)}>
+              <button className={`asset${picking ? ' asset--picking' : ''}`} aria-current={!picking && selected === s.symbol}
+                aria-pressed={picking ? chosen.includes(s.symbol) : undefined}
+                onClick={() => (picking ? setPicked(toggleId(chosen, s.symbol, order)) : onSelect(s.symbol))}>
+                {picking && <input type="checkbox" className="asset__check" checked={chosen.includes(s.symbol)} readOnly tabIndex={-1} aria-hidden="true" />}
                 <span className={`dot ${s.error ? 'dot--off' : s.connected ? 'dot--on' : 'dot--warn'}`} aria-hidden="true" />
                 <span className="asset__name">{symbol}{s.live && <> <span className="chip chip--real" title="Trades with real money">Real</span></>}</span>
                 <span className="asset__price">{s.lastPrice ? priceIn(s.lastPrice, s.symbol) : '–'}</span>
@@ -40,7 +70,9 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
           )
         })}
       </ul>
-      <div className="watch__add"><button className="btn btn--small" onClick={onAdd}>Add asset</button></div>
+      {picking
+        ? <StrategyForSelected ids={chosen} busy={busy} onApply={async (name, label) => { await onApplyStrategy(chosen, name, label) }} />
+        : <div className="watch__add"><button className="btn btn--small" onClick={onAdd}>Add asset</button></div>}
     </nav>
   )
 }
