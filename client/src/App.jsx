@@ -165,6 +165,9 @@ export default function App() {
   const updatedAgo = updatedAt ? Math.max(0, Math.round((now - updatedAt) / 1000)) : null
   const [fastLabel, slowLabel] = status.strategy?.lines || ['Fast average', 'Slow average']
   const strategyLabel = status.strategy?.label
+  // a position's dialog, and the Open a position form for one asset (plugin tabs and charts may call them)
+  const showPosition = (id) => { setSelected(id); setShowPos(id) }
+  const openPositionFor = (id) => { setSelected(id); setBuyFor(id); setBuyOpen(true) }
   // one strategy for several assets picked in the asset list, one after the other
   const applyToSelected = (ids, name, label) => act(null, async () => {
     const result = await applyStrategy(ids, name, (id, n) => api.post('/api/assets/strategy', { id, name: n }))
@@ -282,7 +285,7 @@ export default function App() {
             {calendarText(selectedRow?.calendar) && (
               <p className={`calnote ${selectedRow.calendar.allow ? 'calnote--small' : ''}`} role="status">Last buy signal ({clock(selectedRow.calendar.at)}): {calendarText(selectedRow.calendar)}</p>
             )}
-            {chart && <chart.Component status={status} symbol={symbol} position={position} markers={markers} fastLabel={fastLabel} slowLabel={slowLabel} />}
+            {chart && <chart.Component status={status} symbol={symbol} position={position} markers={markers} fastLabel={fastLabel} slowLabel={slowLabel} onShowPosition={showPosition} onOpenPosition={openPositionFor} />}
             {charts && !charts.length && <p className="group__hint">No chart: switch on a chart plugin (such as Line chart) on the Plugins tab and restart the bot.</p>}
             <AssetStrategy assetId={symbol} pair={pair} current={status.strategy?.name} busy={busy} onToast={setToast} onStrategies={() => openTab('strategies')} onBacktest={() => openTab('backtest')} />
           </section>
@@ -312,8 +315,7 @@ export default function App() {
               {pluginTab && (
                 <pluginTab.Component
                   status={status} selected={symbol} onSelect={setSelected} busy={busy} onToast={setToast}
-                  onShowPosition={(id) => { setSelected(id); setShowPos(id) }}
-                  onOpenPosition={(id) => { setSelected(id); setBuyFor(id); setBuyOpen(true) }}
+                  onShowPosition={showPosition} onOpenPosition={openPositionFor}
                 />
               )}
               {tab === 'trades' && <TradesTable trades={trades} onlyThis={false} symbolKey={symbol} />}

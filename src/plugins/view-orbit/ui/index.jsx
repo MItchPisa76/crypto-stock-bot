@@ -5,6 +5,7 @@
  */
 import OrbitView from './Orbit.jsx'
 import OpenPreview from './OpenPreview.jsx'
+import { oneAsset } from './orbit.js'
 
 function OrbitTab({ status, selected, onSelect, onShowPosition, onOpenPosition }) {
   return (
@@ -15,4 +16,15 @@ function OrbitTab({ status, selected, onSelect, onShowPosition, onOpenPosition }
   )
 }
 
-export default { tabs: { orbit: OrbitTab }, panels: { 'open-position': OpenPreview } }
+/** In the chart switch: the orbit of the shown asset alone, to watch one trade. */
+function OrbitChart({ status, symbol, onShowPosition, onOpenPosition }) {
+  const one = oneAsset(status, symbol)
+  return (
+    <OrbitView
+      positions={one.positions} symbols={one.symbols} selected={symbol} onSelect={() => {}}
+      onPosition={onShowPosition} onNew={onOpenPosition}
+    />
+  )
+}
+
+export default { tabs: { orbit: OrbitTab }, charts: { orbit: { Component: OrbitChart } }, panels: { 'open-position': OpenPreview } }

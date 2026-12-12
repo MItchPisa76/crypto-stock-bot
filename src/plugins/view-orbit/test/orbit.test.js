@@ -264,3 +264,13 @@ test('fees covered: one mark per position on its own line, none without a break-
   assert.equal(feeRadius(short), radiusFor(short, 99.8));
   assert.equal(feeRadius({ ...short, breakEven: 100.2 }), null);
 });
+
+test('the orbit in the chart switch: only the shown asset and its position', async () => {
+  const { oneAsset } = await import('../ui/orbit.js');
+  const status = {
+    symbols: [{ symbol: 'binance:BTC/USDT' }, { symbol: 'etoro:cfd:OIL' }],
+    positions: [{ symbol: 'etoro:cfd:OIL', entry: 70 }, { symbol: 'binance:BTC/USDT', entry: 90000 }],
+  };
+  assert.deepEqual(oneAsset(status, 'etoro:cfd:OIL'), { symbols: [{ symbol: 'etoro:cfd:OIL' }], positions: [{ symbol: 'etoro:cfd:OIL', entry: 70 }] });
+  assert.deepEqual(oneAsset({}, 'x'), { symbols: [], positions: [] });
+});

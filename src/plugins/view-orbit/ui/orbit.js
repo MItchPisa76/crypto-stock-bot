@@ -306,3 +306,11 @@ export function feeRings(positions) {
   }
   return out.sort((a, b) => a.r - b.r)
 }
+
+/** The status cut down to one asset (the orbit in the chart switch): its watched entry and its open position, if any. */
+export function oneAsset(status, id) {
+  return {
+    symbols: (status?.symbols || []).filter((s) => s.symbol === id),
+    positions: (status?.positions || []).filter((p) => p.symbol === id),
+  }
+}
