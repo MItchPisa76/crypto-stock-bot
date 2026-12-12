@@ -10,7 +10,8 @@ const pctText = (v) => (v ? String(Math.round(v * 10000) / 100) : '0')
  * Open a paper position by hand at the latest price. Defaults come from the bot: the size it would pick
  * and the asset's stop-loss, take-profit and trailing stop. With the trade-cfd plugin it can also sell short
  * (and use leverage on stocks); the server says what is allowed (canShort, canLeverage).
- * previews: plugin panels for this form (the view-orbit plugin's orbit preview); each gets `draft`, the form's values.
+ * previews: plugin panels for this form (the view-orbit plugin's orbit preview); each gets `draft`, the form's values
+ * (plus `livePrice`, the asset's latest price from the live updates, and `canShort`).
  */
 export default function OpenPositionDialog({ open, onClose, onOpened, symbols, initial, previews = [] }) {
   const [id, setId] = useState(initial)
@@ -166,7 +167,8 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
               <p.Component
                 key={p.id + p.label}
                 draft={{
-                  assetId: id, price: info.price, short, leverage, value: v || 0,
+                  assetId: id, price: info.price, short, leverage, value: v || 0, canShort: !!info.canShort,
+                  livePrice: symbols.find((s) => s.symbol === id)?.lastPrice || null, // moves with the live updates; price stays the form's
                   stopPct: Math.max(0, stopPct || 0), takeProfitPct: Math.max(0, Number(target) / 100 || 0),
                   trailPct: Math.max(0, Number(trail) / 100 || 0), feePct: info.feePct || 0, liquidationPrice: info.liquidationPrice || null,
                 }}

@@ -38,6 +38,15 @@ export function previewLevels({ price, short = false, stopPct = 0, takeProfitPct
  * beyond the scale it is drawn at the inner edge, `far: true`; its price stays in the list.
  */
 export function previewRadii(levels) {
+  const scale = previewScale(levels)
+  return levels.map((l) => {
+    const r = PREVIEW.buy + (l.side === 'gain' ? 1 : -1) * Math.abs(l.pct) * scale
+    return r < PREVIEW.min - 8 ? { ...l, r: PREVIEW.min - 8, far: true } : { ...l, r }
+  })
+}
+
+/** Pixels per 100% of price move: the farthest level on either side just fits (0 when there is no level). */
+export function previewScale(levels) {
   const hasStop = levels.some((l) => l.key === 'stop' || l.key === 'trail')
   const sized = levels.filter((l) => !(hasStop && l.key === 'liq'))
   const dist = (side) => Math.max(0, ...sized.filter((l) => l.side === side).map((l) => Math.abs(l.pct)))
@@ -45,9 +54,22 @@ export function previewRadii(levels) {
   const down = dist('loss')
   const room = [up > 0 ? (PREVIEW.max - PREVIEW.buy) / up : Infinity, down > 0 ? (PREVIEW.buy - PREVIEW.min) / down : Infinity]
   const k = Math.min(...room)
-  const scale = Number.isFinite(k) ? k : 0
-  return levels.map((l) => {
-    const r = PREVIEW.buy + (l.side === 'gain' ? 1 : -1) * Math.abs(l.pct) * scale
-    return r < PREVIEW.min - 8 ? { ...l, r: PREVIEW.min - 8, far: true } : { ...l, r }
-  })
+  return Number.isFinite(k) ? k : 0
+}
+
+/** With no stop or take-profit to set the scale, a 2% move reaches the edge (so the live price still moves). */
+const FALLBACK_SCALE = (PREVIEW.max - PREVIEW.buy) / 0.02
+
+/**
+ * Where the live price sits while the form is open: the middle ring is the form's price (from when the dialog
+ * opened or the asset, leverage or direction changed), the planet moves out as the trade would gain (up for a
+ * buy, down for a short) and in as it would lose, on the same scale as the rings. Returns { r, pct, gain }
+ * (pct = the move in the trade's favour), or null without both prices. Kept just inside and outside the drawing.
+ */
+export function livePlace({ price, livePrice, short = false }, levels) {
+  if (!(price > 0) || !(livePrice > 0)) return null
+  const pct = ((livePrice - price) / price) * (short ? -1 : 1)
+  const scale = previewScale(levels) || FALLBACK_SCALE
+  const r = Math.min(PREVIEW.max + 6, Math.max(PREVIEW.min - 8, PREVIEW.buy + pct * scale))
+  return { r, pct, gain: pct > 0 ? true : pct < 0 ? false : null }
 }

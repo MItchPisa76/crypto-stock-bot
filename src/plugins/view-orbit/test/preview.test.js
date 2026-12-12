@@ -53,3 +53,28 @@ test('radii: a far liquidation does not squeeze the rings; it is drawn at the ed
   assert.equal(r.liq.r, PREVIEW.min - 8);
   near(r.liq.price, 199, 'its price stays as it is');
 });
+
+test('live price: the planet moves out as the trade would gain and in as it would lose, on the rings\' scale', async () => {
+  const { livePlace, previewScale } = await import('../ui/preview.js');
+  const levels = previewLevels({ price: 100, stopPct: 0.05, takeProfitPct: 0.1 });
+  const k = previewScale(levels);
+  assert.equal(livePlace({ price: 100, livePrice: 100 }, levels).r, PREVIEW.buy);
+  const up = livePlace({ price: 100, livePrice: 101 }, levels);
+  near(up.r, PREVIEW.buy + 0.01 * k, 'long, price up');
+  assert.equal(up.gain, true);
+  const short = livePlace({ price: 100, livePrice: 101, short: true }, levels);
+  near(short.r, PREVIEW.buy - 0.01 * k, 'short, price up = towards its stop');
+  assert.equal(short.gain, false);
+  // at the take-profit price the planet is on the take-profit ring
+  const r = byKey(previewRadii(levels));
+  near(livePlace({ price: 100, livePrice: 110 }, levels).r, r.target.r, 'on the take-profit ring');
+});
+
+test('live price: kept just inside and outside the drawing; nothing without both prices; moves with no rings too', async () => {
+  const { livePlace } = await import('../ui/preview.js');
+  const levels = previewLevels({ price: 100, stopPct: 0.05, takeProfitPct: 0.1 });
+  assert.equal(livePlace({ price: 100, livePrice: 150 }, levels).r, PREVIEW.max + 6);
+  assert.equal(livePlace({ price: 100, livePrice: 50 }, levels).r, PREVIEW.min - 8);
+  assert.equal(livePlace({ price: 100, livePrice: null }, levels), null);
+  assert.ok(livePlace({ price: 100, livePrice: 101 }, []).r > PREVIEW.buy);
+});
