@@ -24,6 +24,7 @@ import Configuration from './components/Configuration.jsx'
 import { useChartChoice } from './chartChoice.js'
 import { usePluginParts } from './pluginUi.js'
 import PluginsPanel from './components/PluginsPanel.jsx'
+import { applyStrategy, applyText } from './assetSelection.js'
 
 // Injected by Vite from the root package.json at build time.
 const UI_VERSION = __APP_VERSION__
@@ -164,6 +165,11 @@ export default function App() {
   const updatedAgo = updatedAt ? Math.max(0, Math.round((now - updatedAt) / 1000)) : null
   const [fastLabel, slowLabel] = status.strategy?.lines || ['Fast average', 'Slow average']
   const strategyLabel = status.strategy?.label
+  // one strategy for several assets picked in the asset list, one after the other
+  const applyToSelected = (ids, name, label) => act(null, async () => {
+    const result = await applyStrategy(ids, name, (id, n) => api.post('/api/assets/strategy', { id, name: n }))
+    setToast({ text: applyText(result, label), error: result.failed.length > 0 })
+  })
   const setStrategy = (name) => act(`${pair} now uses ${STRATEGY_CHOICES.find((c) => c.value === name)?.name.toLowerCase() || name}`, () => api.post('/api/assets/strategy', { id: status.symbol, name }))
 
   return (
@@ -189,7 +195,8 @@ export default function App() {
       />
 
       <div className="body">
-        <Watchlist symbols={status.symbols} positions={status.positions} selected={symbol} onSelect={setSelected} onAdd={() => setAddOpen(true)} />
+        <Watchlist symbols={status.symbols} positions={status.positions} selected={symbol} onSelect={setSelected} onAdd={() => setAddOpen(true)}
+          busy={busy} onApplyStrategy={applyToSelected} />
 
         <main className="main">
           {status.risk?.halted && (

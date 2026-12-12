@@ -1,3 +1,4 @@
+import { dateTime, sinceText } from '../format.js'
 import { HoldButton, Segmented } from './Controls.jsx'
 
 const BEHAVIORS = [
@@ -21,6 +22,10 @@ export default function TopBar({ version, serverVersion, status, online, config,
         <span className="brand">MitchMoneyMaker</span>
         <span className="version" title={`Dashboard version ${version}, built with React`}>v{version}</span>
       </span>
+      {/* how long the bot has run, level with the version line */}
+      {status?.startedAt && (
+        <span className="version version__up" title={`The bot started ${dateTime(status.startedAt)}`}>up {sinceText(Date.now() - status.startedAt)}</span>
+      )}
       {serverVersion && serverVersion !== version && (
         <span className="pill pill--demo" title={`The bot is v${serverVersion} but this dashboard was built for v${version}. Run npm run build.`}>
           Rebuild needed
