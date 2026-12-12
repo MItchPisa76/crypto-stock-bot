@@ -1,6 +1,7 @@
 /**
  * Dashboard parts that plugins bring: a plugin may ship src/plugins/<name>/ui/index.jsx, whose default export
- * says what it adds ({ tabs: { <tab id>: Component }, charts: { <chart id>: { Component, Legend } } }). Vite finds those files when the dashboard is built;
+ * says what it adds ({ tabs: { <tab id>: Component }, charts: { <chart id>: { Component, Legend } },
+ * panels: { <place>: Component } }). Vite finds those files when the dashboard is built;
  * a part is shown only while the server says its plugin is loaded (GET /api/plugins), so switching the plugin
  * off on the Plugins tab removes it after the restart.
  *
@@ -8,6 +9,9 @@
  * onOpenPosition(id), busy, onToast(toast).
  * A chart tool (api.chart) and its Legend get: status, symbol (the shown asset id), position (its open position or
  * null), markers (its buys and sells), fastLabel, slowLabel (the strategy's two line names).
+ * A panel (api.panel) shows in a named place of the dashboard. The one place so far is 'open-position', in the
+ * Open a position form: it gets `draft` = { assetId, price, short, leverage, value, stopPct, takeProfitPct,
+ * trailPct, feePct, liquidationPrice } (fractions, 0.02 = 2%), new on every change of the form.
  */
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
@@ -35,6 +39,14 @@ export function pluginCharts(view) {
   })
 }
 
+/** The panels of the loaded plugins, in their order: [{ id, label, Component }] (id = the place they show in). */
+export function pluginPanels(view) {
+  return partsOf(view, 'panel', (ui, id) => {
+    const Component = ui.panels?.[id]
+    return Component ? { Component } : null
+  })
+}
+
 /** What the server lists with this kind, joined with the plugin's dashboard code; parts without code are left out. */
 function partsOf(view, kind, pick) {
   const out = []
@@ -47,13 +59,13 @@ function partsOf(view, kind, pick) {
   return out.sort((a, b) => a.order - b.order)
 }
 
-/** GET /api/plugins once (plugins change only with a restart): { tabs, charts }, both null until it answers. */
+/** GET /api/plugins once (plugins change only with a restart): { tabs, charts, panels }, all null until it answers. */
 export function usePluginParts() {
-  const [parts, setParts] = useState({ tabs: null, charts: null })
+  const [parts, setParts] = useState({ tabs: null, charts: null, panels: null })
   useEffect(() => {
     api.get('/api/plugins')
-      .then((view) => setParts({ tabs: pluginTabs(view), charts: pluginCharts(view) }))
-      .catch(() => setParts({ tabs: [], charts: [] }))
+      .then((view) => setParts({ tabs: pluginTabs(view), charts: pluginCharts(view), panels: pluginPanels(view) }))
+      .catch(() => setParts({ tabs: [], charts: [], panels: [] }))
   }, [])
   return parts
 }

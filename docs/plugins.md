@@ -208,6 +208,17 @@ own ones in `order`, and passes each tab `status`, `selected`, `onSelect(id)`, `
 `client/src/` and React; its CSS sits next to it (`ui/orbit.css`). A tab whose plugin is off is not shown, and a
 saved choice of that tab falls back to Positions. Rebuild the dashboard (`npm start` does) after adding one.
 
+### panel({ id, label, order }) in a dashboard place
+A panel shows in a named place of the dashboard; `id` is the place. Its code is `panels: { <place>: Component }` in
+`ui/index.jsx`. The one place so far is `open-position`, the Open a position form: the component gets `draft` =
+`{ assetId, price, short, leverage, value, stopPct, takeProfitPct, trailPct, feePct, liquidationPrice }` (fractions,
+0.02 = 2%), new on every change of the form. `view-orbit` uses it for its orbit preview:
+
+```js
+api.panel({ id: 'open-position', label: 'Orbit preview' }); // index.js
+export default { tabs: { orbit: OrbitTab }, panels: { 'open-position': OpenPreview } } // ui/index.jsx
+```
+
 ### chart({ id, label, order })
 A chart tool for the asset shown above the tabs. Its dashboard code is `charts: { <id>: { Component, Legend } }` in
 `ui/index.jsx` (`Legend` is optional and sits in the chart's header row):
@@ -290,7 +301,7 @@ own tests).
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
 | chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI; other chart plugins join it in a picker |
-| view-orbit | yes | the Orbit tab (`api.tab` + `ui/`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; its geometry `ui/orbit.js` is tested in its `test/` |
+| view-orbit | yes | the Orbit tab (`api.tab` + `ui/`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; and the orbit preview in the Open a position form (`api.panel` `open-position`, rings at real distances, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
 | stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the positions table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
 ## Which calls the core uses already
@@ -308,4 +319,5 @@ own tests).
 | direction, leverage | now (first used by `trade-cfd`) |
 | tab (with `ui/index.jsx`) | now (first used by `view-orbit`) |
 | chart (with `ui/index.jsx`) | now (first used by `chart-line`) |
-| afterExit, on/emit, panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |
+| panel `open-position` (with `ui/index.jsx`) | now (first used by `view-orbit`) |
+| afterExit, on/emit, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

@@ -62,7 +62,7 @@ export default function App() {
     setTimeout(() => go('auto'), 900) // the tab may load and move things meanwhile
   }, [setTab])
   // tabs that plugins add (Orbit...), after the core tabs; a saved tab of a plugin that is now off falls back to Positions
-  const { tabs: extraTabs, charts } = usePluginParts()
+  const { tabs: extraTabs, charts, panels } = usePluginParts()
   // chart tools from plugins (chart-line...): the chosen one, else the first
   const [chartId, setChartId] = useLocalState('bot-chart-tool', '')
   const chart = charts?.find((c) => c.id === chartId) || charts?.[0] || null
@@ -368,6 +368,7 @@ export default function App() {
       </Dialog>
 
       <OpenPositionDialog
+        previews={(panels || []).filter((p) => p.id === 'open-position')}
         open={buyOpen}
         onClose={() => { setBuyOpen(false); setBuyFor(null) }}
         symbols={status.symbols}
