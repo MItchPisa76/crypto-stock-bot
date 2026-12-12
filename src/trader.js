@@ -29,6 +29,8 @@ import { runBeforeEntry } from './core/plugins/hooks.js';
 import { entrySignal, positionSignal, directionFor } from './strategy/direction.js';
 import { traderHandle } from './core/traderHandle.js';
 
+/** Open, high, low and volume of a candle for the chart points (candle charts); a missing one = the close / null. */
+const ohlcOf = (c) => ({ open: c.open ?? c.close, high: c.high ?? c.close, low: c.low ?? c.close, volume: Number.isFinite(c.volume) ? c.volume : null });
 const MAX_HISTORY = 200;
 const GROUP_NAME = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex' };
 
@@ -475,7 +477,7 @@ export class Trader {
     for (let i = histStart; i < candles.length; i++) {
       const slice = st.closes.slice(0, i + 1);
       const ind = indicatorLines(slice, strategy);
-      st.priceHistory.push({ time: candles[i].timestamp, price: st.closes[i], ...ind });
+      st.priceHistory.push({ time: candles[i].timestamp, price: st.closes[i], ...ohlcOf(candles[i]), ...ind });
     }
     st.lastPrice = st.closes[st.closes.length - 1];
     logger.info(`[${id}] loaded ${st.closes.length} historical candles (${st.timeframe})`);
@@ -541,7 +543,7 @@ export class Trader {
     this.risk.update(this.executor.getEquity(), candle.timestamp);
 
     const ind = indicatorLines(st.closes, params.strategy);
-    st.priceHistory.push({ time: candle.timestamp, price: candle.close, ...ind });
+    st.priceHistory.push({ time: candle.timestamp, price: candle.close, ...ohlcOf(candle), ...ind });
     if (st.priceHistory.length > MAX_HISTORY) st.priceHistory.shift();
 
     this.#expirePending();
