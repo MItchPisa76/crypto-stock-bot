@@ -156,8 +156,13 @@ test('login: authorize address with a random state, code exchange, tokens only i
 test('login refused without app keys or with locked secrets', () => {
   const { auth } = setup({ loggedIn: [] });
   assert.throws(() => auth.loginUrl('live'), /Add SAXO_LIVE_APP_KEY and SAXO_LIVE_APP_SECRET/);
+  // real-money (live) tokens stay behind the master password; simulation tokens no longer need it
+  process.env.SAXO_LIVE_APP_KEY = 'live-app-key-123456';
+  process.env.SAXO_LIVE_APP_SECRET = 'live-app-secret-123456';
   const locked = new SaxoAuth({ store: () => ({ unlocked: false }) });
-  assert.throws(() => locked.loginUrl('sim'), /master password/);
+  try {
+    assert.throws(() => locked.loginUrl('live'), /master password/);
+  } finally { delete process.env.SAXO_LIVE_APP_KEY; delete process.env.SAXO_LIVE_APP_SECRET; }
   assert.throws(() => auth.loginUrl('paper'), /Unknown Saxo environment/);
 });
 

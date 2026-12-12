@@ -124,9 +124,10 @@ test('api: create, save is write-only, source and masking, remove brings .env ba
   assert.equal(tg().source, 'env');
   assert.ok(!r.text.includes('from-dot-env-token'));
 
-  r = await s.call('POST', '/api/secrets/save', { env: 'ANTHROPIC_API_KEY', value: SECRET });
+  // real-money keys still need the master password; the others no longer do (keyRing.js)
+  r = await s.call('POST', '/api/secrets/save', { env: 'ALPACA_LIVE_API_KEY', value: SECRET });
   assert.equal(r.status, 400);
-  assert.match(r.json.message, /master password first/);
+  assert.match(r.json.message, /master password/);
 
   r = await s.call('POST', '/api/secrets/create', { password: 'correct horse battery', confirm: 'different' });
   assert.match(r.json.message, /not the same/);

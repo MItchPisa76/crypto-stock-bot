@@ -6,10 +6,12 @@ import { Dialog } from '../Controls.jsx'
  * Shown in its Settings dialog on the Connections tab and, for the dashboard password, on the Configuration tab.
  */
 const SOURCE_TEXT = { saved: 'Saved here', env: 'From .env', unset: 'Not set' }
+/** Real-money keys (every name with LIVE_), the only ones behind the master password: same rule as src/secrets/keyRing.js. */
+export const isRealMoneyKey = (env) => /(^|_)LIVE_/.test(String(env))
 const SOURCE_CHIP = { saved: 'chip--gain', env: '', unset: 'chip--warn' }
 
 /** One setting: status (never the secret itself), Replace / Remove, and the input while editing. */
-function Field({ f, locked, onSave, onRemove }) {
+function Field({ f, locked, waitsForUnlock, onSave, onRemove }) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState('')
   const [busy, setBusy] = useState(false)
@@ -28,6 +30,7 @@ function Field({ f, locked, onSave, onRemove }) {
         <span className={`chip ${SOURCE_CHIP[f.source]}`}>{SOURCE_TEXT[f.source]}</span>
         {shown && <code className="cfg__value">{shown}</code>}
       </div>
+      {waitsForUnlock && <div className="cfg__hint">Real-money key: it needs the master password (set or unlock it on the Configuration tab) before you can change it.</div>}
       <div className="cfg__hint">
         {f.hint}{f.link && <> <a href={f.link} target="_blank" rel="noreferrer noopener">Where do I get this?</a></>}
         {f.apply === 'restart' && <span> Takes effect after a restart.</span>}
@@ -102,7 +105,7 @@ function PlatformSwitch({ name, p, onSwitch }) {
 }
 
 /** Broker logins in the browser (Saxo): the redirect address to register, and Log in / Log out per environment. */
-function Logins({ s, locked, demo, onLogin, onLogout }) {
+function Logins({ s, locked, realLocked, demo, onLogin, onLogout }) {
   const { redirectUri, logins } = s.oauth
   return (
     <div className="cfg__logins">
@@ -113,14 +116,14 @@ function Logins({ s, locked, demo, onLogin, onLogout }) {
           <span className={`chip ${l.loggedIn ? 'chip--gain' : 'chip--warn'}`}>{l.loggedIn ? 'Logged in' : 'Not logged in'}</span>
           {l.loggedIn
             ? <button className="btn btn--small" onClick={() => onLogout(s.id, env)}>Log out</button>
-            : <button className="btn btn--small" disabled={locked || demo || !l.appKeys} title={!l.appKeys ? 'Save the app key and secret first' : undefined} onClick={() => onLogin(s.id, env)}>Log in to {l.label}</button>}
+            : <button className="btn btn--small" disabled={locked || (env === 'live' && realLocked) || demo || !l.appKeys} title={!l.appKeys ? 'Save the app key and secret first' : env === 'live' && realLocked ? 'Unlock the real-money keys first' : undefined} onClick={() => onLogin(s.id, env)}>Log in to {l.label}</button>}
         </div>
       ))}
     </div>
   )
 }
 
-export function ServiceCard({ s, locked, demo, picker, onSave, onRemove, onTest, onSwitch, onLogin, onLogout, onAction, actionResult, test }) {
+export function ServiceCard({ s, locked, realLocked, demo, picker, onSave, onRemove, onTest, onSwitch, onLogin, onLogout, onAction, actionResult, test }) {
   return (
     <section className="cfg__card" aria-labelledby={`svc-${s.id}`}>
       <div className="cfg__head">
@@ -130,8 +133,11 @@ export function ServiceCard({ s, locked, demo, picker, onSave, onRemove, onTest,
       <p className="group__hint">{s.about}</p>
       {s.warning && <p className="cfg__warning" role="note">{s.warning}</p>}
       {s.platform && <PlatformSwitch name={s.name.replace(/ \(.*\)$/, '')} p={s.platform} onSwitch={(on, confirm) => onSwitch(s.platform.venue, on, confirm)} />}
-      {s.fields.map((f) => <Field key={f.env} f={f} locked={locked} onSave={onSave} onRemove={onRemove} />)}
-      {s.oauth && <Logins s={s} locked={locked} demo={demo} onLogin={onLogin} onLogout={onLogout} />}
+      {s.fields.map((f) => {
+        const waits = !locked && realLocked && isRealMoneyKey(f.env)
+        return <Field key={f.env} f={f} locked={locked || waits} waitsForUnlock={waits} onSave={onSave} onRemove={onRemove} />
+      })}
+      {s.oauth && <Logins s={s} locked={locked} realLocked={realLocked} demo={demo} onLogin={onLogin} onLogout={onLogout} />}
       {s.actions?.length > 0 && (
         <div className="cfg__test">
           {s.actions.map((a) => <button key={a.id} className="btn btn--small" disabled={locked || actionResult?.busy} onClick={() => onAction(s.id, a.id)}>{a.label}</button>)}

@@ -54,7 +54,7 @@ app.use((req, res, next) => {
 
 // Saved keys (data/secrets.enc.json): unlocked with the master password on the Configuration tab (no terminal prompt).
 initSecrets();
-if (getStore().state === 'locked' && !config.demo) logger.warn('Saved keys are locked: .env values are used until you unlock them on the Configuration tab');
+if (getStore().state === 'locked' && !config.demo) logger.warn('Saved real-money keys are locked: unlock them on the Configuration tab to trade real money (the other saved keys are in use)');
 
 // plugins (src/plugins/*, chosen in plugins.json / .env) load before the trader, so their venues are known
 const plugins = await startPlugins();
@@ -181,17 +181,11 @@ app.get('/api/markets/:exchange', listLimit, async (req, res) => {
   }
   try {
     const data = await catalog.list(exchange, { refresh: req.query.refresh === '1' });
-    res.json({ success: true, ...data, ...(data.message ? { message: withLockHint(data.message) } : {}), assets: markAdded(data.assets, trader.assets.map(a => a.id)), hours: await hoursOf(exchange), server: serverOf(exchange) });
+    res.json({ success: true, ...data, ...(data.message ? { message: data.message } : {}), assets: markAdded(data.assets, trader.assets.map(a => a.id)), hours: await hoursOf(exchange), server: serverOf(exchange) });
   } catch (err) {
-    res.status(502).json({ success: false, exchange, message: withLockHint(err.message) });
+    res.status(502).json({ success: false, exchange, message: err.message });
   }
 });
-
-// keys saved on the Configuration tab are used only once unlocked: say so when a list could not be read
-function withLockHint(message) {
-  if (getStore()?.state !== 'locked') return message;
-  return `${message} Your saved keys are locked: unlock them on the Configuration tab with your master password.`;
-}
 
 // When the market is open (not cached: it changes) and where its prices come from
 async function hoursOf(exchange) {

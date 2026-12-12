@@ -1,6 +1,10 @@
 import fs from 'fs';
+import path from 'path';
 import config from '../config.js';
+import logger from '../logger.js';
 import { SecretStore } from './store.js';
+import { LocalStore } from './localStore.js';
+import { KeyRing } from './keyRing.js';
 import { allServices, fieldByEnv, secretEnvNames } from './catalog.js';
 import { registerSecret } from './redact.js';
 
@@ -47,11 +51,12 @@ function registerKnown() {
     registerSecret(process.env[name]);
     if (original.has(name)) registerSecret(original.get(name));
   }
-  if (store?.unlocked) for (const [name, v] of store.entries()) if (fieldByEnv(name)?.secret) registerSecret(v);
+  if (store) for (const [name, v] of store.entries()) if (fieldByEnv(name)?.secret) registerSecret(v);
 }
 
+/** Put every readable saved value into process.env: the local keys from the start, real-money ones once unlocked. */
 function applySaved() {
-  if (!store?.unlocked) return;
+  if (!store) return;
   for (const [name, value] of store.entries()) if (fieldByEnv(name)) setEnv(name, value);
   refreshConfig();
   registerKnown();
@@ -59,10 +64,17 @@ function applySaved() {
 
 export function getStore() { return store; }
 
-/** Set up the store: an encrypted file, or memory only in demo mode (nothing is written). */
+/**
+ * Set up the saved keys (keyRing.js): real-money keys in the master-password file, the others in
+ * secrets.local.json next to it, in use from the start. Memory only in demo mode (nothing is written).
+ */
 export function initSecrets({ file = process.env.SECRETS_FILE || 'data/secrets.enc.json', demo = config.demo, kdf } = {}) {
-  store = demo ? new SecretStore({ file: null }) : new SecretStore({ file, ...(kdf ? { kdf } : {}) });
+  const master = demo ? new SecretStore({ file: null }) : new SecretStore({ file, ...(kdf ? { kdf } : {}) });
+  const local = new LocalStore({ file: demo ? null : path.join(path.dirname(file), 'secrets.local.json') });
+  if (local.error) logger.warn(`Saved keys: ${local.error}. Keys from .env are used instead.`);
+  store = new KeyRing({ master, local });
   if (demo) store.create('demo-mode-no-password');
+  applySaved(); // the keys without a password are in use right away
   registerKnown();
   return store;
 }
@@ -71,7 +83,8 @@ export function onSecretsChange(fn) { listeners.add(fn); return () => listeners.
 const changed = (names) => { for (const fn of listeners) { try { fn(names); } catch { /* a listener must not break saving */ } } };
 
 export function unlockSecrets(password) {
-  store.unlock(password);
+  const moved = store.unlock(password);
+  if (moved.length) logger.info(`Saved keys: ${moved.join(', ')} no longer need the master password (only real-money keys do)`);
   applySaved();
   changed(store.names());
 }
@@ -155,7 +168,7 @@ const envQuote = (v) => (/^[A-Za-z0-9_@.:/+=,-]*$/.test(v) ? v : `"${v.replace(/
  * The caller asks for a typed confirmation first.
  */
 export function exportToEnv(file = '.env') {
-  if (!store?.unlocked) throw new Error('Unlock the secrets first');
+  if (!store || store.state === 'locked') throw new Error('Unlock the real-money keys first, so they are written too');
   const saved = store.entries().filter(([name]) => fieldByEnv(name));
   if (!saved.length) throw new Error('Nothing is saved yet');
   const lines = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').split(/\r?\n/) : [];

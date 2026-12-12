@@ -16,7 +16,10 @@ export function useSecrets(toast) {
   }, [])
   useEffect(() => { load() }, [load])
 
-  const locked = !data || data.state !== 'unlocked' || !data.canSave
+  // only real-money keys wait for the master password (src/secrets/keyRing.js); the others can be saved any time
+  const canSave = !!data?.canSave
+  const realLocked = !data || data.state !== 'unlocked'
+  const locked = !canSave
 
   const save = async (f, value) => {
     try {
@@ -64,7 +67,7 @@ export function useSecrets(toast) {
 
   /** The props a ServiceCard needs for service `s`. */
   const cardProps = (s) => ({
-    s, locked, demo: data?.demo, test: tests[s.id], actionResult: tests[`${s.id}#action`],
+    s, locked, realLocked, demo: data?.demo, test: tests[s.id], actionResult: tests[`${s.id}#action`],
     onSave: save, onRemove: remove, onTest: test, onSwitch: switchPlatform, onLogin: login, onLogout: logout, onAction: runAction,
   })
 

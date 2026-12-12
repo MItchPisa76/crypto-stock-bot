@@ -90,8 +90,8 @@ test('trader: status lists connections; check now times every venue, also while 
 });
 
 test('keys not in use yet are not called refused; platforms show their own name', () => {
-  assert.equal(explainError('Add the eToro demo API key and user key on the Configuration tab first'), 'No API keys in use yet: add them, or unlock the saved keys, on the Configuration tab');
-  assert.equal(explainError('Add ETORO_API_KEY and ETORO_USER_KEY on the Configuration tab first'), 'No API keys in use yet: add them, or unlock the saved keys, on the Configuration tab');
+  assert.equal(explainError('Add the eToro demo API key and user key on the Configuration tab first'), 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock on the Configuration tab)');
+  assert.equal(explainError('Add ETORO_API_KEY and ETORO_USER_KEY on the Configuration tab first'), 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock on the Configuration tab)');
   assert.equal(explainError('eToro refused the keys (HTTP 401): check the API key and the user key'), 'The server refused the API keys', 'a real refusal stays a refusal');
   const feeds = [{ id: 'etoro:AAPL', venue: 'etoro', type: 'stock', health: null, error: 'x' }];
   assert.equal(summarizeConnections({ feeds, running: true, names: { etoro: 'eToro' }, now: NOW }).services[0].name, 'eToro');

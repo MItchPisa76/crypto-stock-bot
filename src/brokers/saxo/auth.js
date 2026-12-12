@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import config from '../../config.js';
 import { getStore } from '../../secrets/index.js';
+import { isRealMoney } from '../../secrets/keyRing.js';
 import { registerSecret } from '../../secrets/redact.js';
 import { fetchWithTimeout, toNum } from '../util.js';
 
@@ -51,7 +52,7 @@ export class SaxoAuth {
     const { key, names } = this.appKeys(e);
     if (!key || !this.appKeys(e).secret) throw new Error(`Add ${names.join(' and ')} first`);
     const s = this.store();
-    if (!s?.unlocked) throw new Error('Saxo tokens are kept encrypted: set or unlock the master password first');
+    if (!s || (isRealMoney(TOKEN_NAME[e]) && !s.unlocked)) throw new Error('Saxo real-money tokens are kept behind the master password: set or unlock it first'); // simulation tokens need no unlock
     const state = crypto.randomBytes(24).toString('base64url');
     for (const [k, v] of this.pending) if (this.now() - v.at > 10 * 60_000) this.pending.delete(k);
     this.pending.set(state, { env: e, at: this.now() });
