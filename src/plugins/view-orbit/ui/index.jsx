@@ -4,17 +4,17 @@
  * `panels['open-position']` gets `draft`: what the Open a position form holds now.
  * `settings` = its Settings dialog on the Plugins tab (how to read it, Lightning, Trail, Speed); `recap` = the "Now:" line.
  */
-import Orbits from './Orbits.jsx'
+import OrbitView from './Orbit.jsx'
 import OpenPreview from './OpenPreview.jsx'
 import OrbitSettings from './OrbitSettings.jsx'
-import { longTurnText, oneAsset } from './orbit.js'
+import { oneAsset } from './orbit.js'
 import { savedPrefs } from './usePrefs.js'
 import { COLORS } from './colors.js'
 
 /** In the Portfolio view: every open position and watched asset. */
 function PortfolioOrbit({ status, selected, onSelect, onShowPosition, onOpenPosition }) {
   return (
-    <Orbits
+    <OrbitView
       positions={status.positions || []} symbols={status.symbols || []} selected={selected} onSelect={onSelect}
       onPosition={onShowPosition} onNew={onOpenPosition}
     />
@@ -25,7 +25,7 @@ function PortfolioOrbit({ status, selected, onSelect, onShowPosition, onOpenPosi
 function OrbitChart({ status, symbol, onShowPosition, onOpenPosition }) {
   const one = oneAsset(status, symbol)
   return (
-    <Orbits
+    <OrbitView
       positions={one.positions} symbols={one.symbols} selected={symbol} onSelect={() => {}}
       onPosition={onShowPosition} onNew={onOpenPosition}
     />
@@ -36,8 +36,7 @@ function OrbitChart({ status, symbol, onShowPosition, onOpenPosition }) {
 function recap() {
   const p = savedPrefs()
   const speed = p.mode === 'candles' ? 'one turn per candle' : `one turn in ${p.speed.turnSeconds} s`
-  const period = p.period === 'short' ? 'short orbit' : p.period === 'long' ? `long orbit (one turn per ${longTurnText(p.longHours)})` : `short and long orbits (long: one turn per ${longTurnText(p.longHours)})`
-  return `${period}, ${speed}, tail of watched assets ${p.trail.length ? `${p.trail.length}°` : 'off'}, lightning ${p.lightning.on ? 'on' : 'off'}`
+  return `${speed}, tail of watched assets ${p.trail.length ? `${p.trail.length}°` : 'off'}, lightning ${p.lightning.on ? 'on' : 'off'}`
 }
 
 export default { colors: COLORS, charts: { orbit: { Component: OrbitChart } }, panels: { 'open-position': OpenPreview, 'portfolio-chart': PortfolioOrbit }, settings: OrbitSettings, recap }

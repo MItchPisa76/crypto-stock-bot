@@ -127,16 +127,12 @@ function InfoCard({ p, at, now, trend }) {
   )
 }
 
-/**
- * One orbit. `period` 'short' = one turn per candle (or the custom speed), 'long' = one turn per `longHours` hours
- * (Settings); `title` names it when two are shown side by side (Orbits.jsx).
- */
-export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew, period = 'short', title = null }) {
+export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew }) {
   const [paused, setPaused] = useState(reducedMotion)
   const [hover, setHover] = useState(null) // open position under the mouse: the view holds still meanwhile
   const t = useClock(!paused && !hover)
   const flashes = useFlashes(symbols)
-  const { lightning, speed, mode, trail: trailPrefs, longHours } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
+  const { lightning, speed, mode, trail: trailPrefs } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
   const last = Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice]))
   const open = [...positions].sort((a, b) => (a.openedAt ?? 0) - (b.openedAt ?? 0))
   const targets = Object.fromEntries(open.map((p) => [p.symbol, radiusFor(p, last[p.symbol])]))
@@ -147,8 +143,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const bySymbol = Object.fromEntries(symbols.map((s) => [s.symbol, s]))
   const candle = candleTurn(symbols, new Set(positions.map((p) => p.symbol)))
   // one turn = one candle of the longest size on the orbit (the custom speed when chosen, or while no size is known)
-  const shortMs = mode === 'candles' && candle ? candle.ms : speed.turnSeconds * 1000
-  const turnMs = period === 'long' ? longHours * 3600_000 : shortMs
+  const turnMs = mode === 'candles' && candle ? candle.ms : speed.turnSeconds * 1000
   const spin = useSpin(t, turnMs)
   // while the mouse is on a position everything holds still (also against price moves), so the card stays put
   const frozen = useRef({})
@@ -183,7 +178,6 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   return (
     <div className="orbit" style={colors}>
       <div className="orbit__bar">
-        {title && <span className="orbit__title">{title}</span>}
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
       <svg viewBox="0 0 600 600" className="orbit__svg" role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
