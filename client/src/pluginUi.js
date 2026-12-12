@@ -15,56 +15,19 @@
  */
 import { useEffect, useState } from 'react'
 import { api } from './api.js'
+import { pluginCharts, pluginNameOf, pluginPanels, pluginTabs } from './pluginParts.js'
 
 const found = import.meta.glob('../../src/plugins/*/ui/index.jsx', { eager: true })
 
 /** { 'view-orbit': { tabs: {...} }, ... }: the plugin name is the folder name. */
-export const PLUGIN_UI = Object.fromEntries(
-  Object.entries(found).map(([file, mod]) => [file.split('/').at(-3), mod.default || {}]),
-)
-
-/** The tabs of the loaded plugins that have a dashboard part, in their order: [{ id, label, Component }]. */
-export function pluginTabs(view) {
-  return partsOf(view, 'tab', (ui, id) => {
-    const Component = ui.tabs?.[id]
-    return Component ? { Component } : null
-  })
-}
-
-/** The chart tools of the loaded plugins, in their order: [{ id, label, Component, Legend }]. */
-export function pluginCharts(view) {
-  return partsOf(view, 'chart', (ui, id) => {
-    const chart = ui.charts?.[id]
-    return chart?.Component ? { Component: chart.Component, Legend: chart.Legend || null } : null
-  })
-}
-
-/** The panels of the loaded plugins, in their order: [{ id, label, Component }] (id = the place they show in). */
-export function pluginPanels(view) {
-  return partsOf(view, 'panel', (ui, id) => {
-    const Component = ui.panels?.[id]
-    return Component ? { Component } : null
-  })
-}
-
-/** What the server lists with this kind, joined with the plugin's dashboard code; parts without code are left out. */
-function partsOf(view, kind, pick) {
-  const out = []
-  for (const p of view?.plugins || []) {
-    for (const t of p.tabs || []) {
-      const part = t.kind === kind ? pick(PLUGIN_UI[p.name] || {}, t.id) : null
-      if (part) out.push({ id: t.id, label: t.label, order: t.order ?? 100, ...part })
-    }
-  }
-  return out.sort((a, b) => a.order - b.order)
-}
+export const PLUGIN_UI = Object.fromEntries(Object.entries(found).map(([file, mod]) => [pluginNameOf(file), mod.default || {}]))
 
 /** GET /api/plugins once (plugins change only with a restart): { tabs, charts, panels }, all null until it answers. */
 export function usePluginParts() {
   const [parts, setParts] = useState({ tabs: null, charts: null, panels: null })
   useEffect(() => {
     api.get('/api/plugins')
-      .then((view) => setParts({ tabs: pluginTabs(view), charts: pluginCharts(view), panels: pluginPanels(view) }))
+      .then((view) => setParts({ tabs: pluginTabs(view, PLUGIN_UI), charts: pluginCharts(view, PLUGIN_UI), panels: pluginPanels(view, PLUGIN_UI) }))
       .catch(() => setParts({ tabs: [], charts: [], panels: [] }))
   }, [])
   return parts

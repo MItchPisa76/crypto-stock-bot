@@ -202,7 +202,7 @@ function OrbitTab({ status, selected, onSelect, onShowPosition, onOpenPosition }
 export default { tabs: { orbit: OrbitTab } }
 ```
 
-The dashboard finds these files when it is built (`client/src/pluginUi.js`, `import.meta.glob`), lists the tabs after its
+The dashboard finds these files when it is built (`client/src/pluginUi.js`, `import.meta.glob`; the joins with `GET /api/plugins` are in `client/src/pluginParts.js`), lists the tabs after its
 own ones in `order`, and passes each tab `status`, `selected`, `onSelect(id)`, `onShowPosition(id)`,
 `onOpenPosition(id)`, `busy` and `onToast`. Plugin dashboard code may import the dashboard's helpers from
 `client/src/` and React; its CSS sits next to it (`ui/orbit.css`). A tab whose plugin is off is not shown, and a

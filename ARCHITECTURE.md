@@ -205,7 +205,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
 | `[UI]` | [client/src](client/src) | React 18 + Vite dashboard: charts, tabs (Connections, Configuration, Plugins, Strategies…), dialogs. | CORE-SERVER (HTTP + SSE), UI-PLUGINS |
-| `[UI-PLUGINS]` | [client/src/pluginUi.js](client/src/pluginUi.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel`, e.g. in the Open a position form) and chart tools (`api.chart`, picker above the chart) only while `GET /api/plugins` lists it. | PLUGIN-ORBIT, PLUGIN-CHARTLINE (and any plugin with `ui/`) |
+| `[UI-PLUGINS]` | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel`, e.g. in the Open a position form) and chart tools (`api.chart`, picker above the chart) only while `GET /api/plugins` lists it. | PLUGIN-ORBIT, PLUGIN-CHARTLINE (and any plugin with `ui/`) |
 | `[CORE-SERVER]` | [src/server.js](src/server.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL |
 | `[CORE-BOT]` | [src/index.js](src/index.js) | Runs the bot without the web server. | PM-BOOT, CORE-TRADER, CORE-SETTINGS |
 | `[CORE-BTCLI]` | [src/backtest.js](src/backtest.js) | `npm run backtest` / `walkforward` / `compare` command line. | CORE-BACKTEST, CORE-STRAT, CORE-NEWS, CORE-CAL, CORE-EVENTS |
