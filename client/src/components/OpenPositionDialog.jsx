@@ -57,10 +57,15 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
   if (!levels.includes(ceiling) && ceiling > 1) levels.push(ceiling)
   const leverage = info?.leverage || 1
 
+  // the live price from the dashboard's live updates (the form's own price is from when it asked the server);
+  // the buy itself always fills at the bot's latest price. Liquidation scales with the price at the same leverage.
+  const now = symbols.find((s) => s.symbol === id)?.lastPrice || info?.price
+  const liquidation = info?.liquidationPrice && info?.price ? info.liquidationPrice * (now / info.price) : null
+
   const v = Number(value)
   const stopPct = Number(stop) / 100
   const ready = info?.ok && v > 0 && Number.isFinite(stopPct) && !(short && Number(target) >= 100)
-  const qty = ready ? v / info.price : 0
+  const qty = ready ? v / now : 0
   const fee = ready ? v * info.feePct : 0
   const lossAtStop = ready ? v * stopPct + 2 * fee : 0
   const tooBig = ready && v > info.maxValue
@@ -87,8 +92,8 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
   const name = splitId(id || '').symbol
   const verb = short ? 'Sell short' : 'Buy'
   const liqLine = short
-    ? `Uses ${money(margin)} of your cash as margin. If the price rises to ${priceIn(info?.liquidationPrice, id)} the position is closed and the margin is lost. `
-    : `Uses ${money(margin)} of your cash as margin; the rest is borrowed. If the price falls to ${priceIn(info?.liquidationPrice, id)} the position is closed and the margin is lost. `
+    ? `Uses ${money(margin)} of your cash as margin. If the price rises to ${priceIn(liquidation, id)} the position is closed and the margin is lost. `
+    : `Uses ${money(margin)} of your cash as margin; the rest is borrowed. If the price falls to ${priceIn(liquidation, id)} the position is closed and the margin is lost. `
   return (
     <Dialog
       open={open}
@@ -114,7 +119,7 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
         {info?.ok && (
           <>
             <p className="group__hint" style={{ margin: 0 }}>
-              Paper trade at the latest price, {priceIn(info.price, id)}. Cash available {money(info.cash)}.
+              Paper trade at the latest price, {priceIn(now, id)} (updates live). Cash available {money(info.cash)}.
             </p>
             <div className="field">
               <span>Direction</span>
@@ -168,7 +173,7 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
                 key={p.id + p.label}
                 draft={{
                   assetId: id, price: info.price, short, leverage, value: v || 0, canShort: !!info.canShort,
-                  livePrice: symbols.find((s) => s.symbol === id)?.lastPrice || null, // moves with the live updates; price stays the form's
+                  livePrice: now, // moves with the live updates; price stays the one the form got (the preview's middle ring)
                   stopPct: Math.max(0, stopPct || 0), takeProfitPct: Math.max(0, Number(target) / 100 || 0),
                   trailPct: Math.max(0, Number(trail) / 100 || 0), feePct: info.feePct || 0, liquidationPrice: info.liquidationPrice || null,
                 }}
@@ -177,8 +182,8 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
             {ready && !tooBig && (
               <p className="group__hint" style={{ margin: 0 }}>
                 {short ? 'Sells' : 'Buys'} about {qty.toPrecision(4)} {name.split('/')[0]} (fee about {money(fee)}).{' '}
-                {short && stopPct > 0 && `Stop-loss at ${priceIn(info.price * (1 + stopPct), id)}${Number(target) > 0 ? `, take-profit at ${priceIn(info.price * (1 - Number(target) / 100), id)}` : ''}. `}
-                {(leverage > 1 || (short && info.liquidationPrice)) && liqLine}
+                {short && stopPct > 0 && `Stop-loss at ${priceIn(now * (1 + stopPct), id)}${Number(target) > 0 ? `, take-profit at ${priceIn(now * (1 - Number(target) / 100), id)}` : ''}. `}
+                {(leverage > 1 || (short && liquidation)) && liqLine}
                 {stopPct > 0
                   ? `If the stop-loss is hit you lose about ${money(lossAtStop)} (${((lossAtStop / info.equity) * 100).toFixed(1)}% of the account).`
                   : `No stop-loss: nothing limits the loss on this position${short ? ' (a short can lose more than its value if the price keeps rising)' : ''}.`}
