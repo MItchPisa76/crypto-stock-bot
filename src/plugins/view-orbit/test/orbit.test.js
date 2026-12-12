@@ -252,3 +252,15 @@ test('speed by default: one turn lasts one candle of the longest size on the orb
   assert.equal(speedMode('custom'), 'custom');
   assert.equal(speedMode('weird'), 'candles');
 });
+
+test('fees covered: one mark per position on its own line, none without a break-even or past it for a short', async () => {
+  const { feeRadius, radiusFor, RINGS } = await import('../ui/orbit.js');
+  const near = { entry: 100, stop: 90, takeProfit: 120, breakEven: 100.2 };
+  const far = { entry: 10, stop: 9, takeProfit: 12, breakEven: 10.5 };
+  assert.equal(feeRadius(near), radiusFor(near, 100.2));
+  assert.ok(feeRadius(near) > RINGS.buy && feeRadius(near) < feeRadius(far), 'bigger fees for the take-profit = farther out');
+  assert.equal(feeRadius({ entry: 5 }), null);
+  const short = { short: true, entry: 100, stop: 105, takeProfit: 90, breakEven: 99.8 };
+  assert.equal(feeRadius(short), radiusFor(short, 99.8));
+  assert.equal(feeRadius({ ...short, breakEven: 100.2 }), null);
+});
