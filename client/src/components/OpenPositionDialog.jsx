@@ -10,8 +10,9 @@ const pctText = (v) => (v ? String(Math.round(v * 10000) / 100) : '0')
  * Open a paper position by hand at the latest price. Defaults come from the bot: the size it would pick
  * and the asset's stop-loss, take-profit and trailing stop. With the trade-cfd plugin it can also sell short
  * (and use leverage on stocks); the server says what is allowed (canShort, canLeverage).
+ * previews: plugin panels for this form (the view-orbit plugin's orbit preview); each gets `draft`, the form's values.
  */
-export default function OpenPositionDialog({ open, onClose, onOpened, symbols, initial }) {
+export default function OpenPositionDialog({ open, onClose, onOpened, symbols, initial, previews = [] }) {
   const [id, setId] = useState(initial)
   const [info, setInfo] = useState(null)
   const [value, setValue] = useState('')
@@ -161,6 +162,16 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
                 <input type="number" min="0" max="50" step="0.1" value={trail} onChange={(e) => setTrail(e.target.value)} />
               </label>
             </div>
+            {previews.map((p) => (
+              <p.Component
+                key={p.id + p.label}
+                draft={{
+                  assetId: id, price: info.price, short, leverage, value: v || 0,
+                  stopPct: Math.max(0, stopPct || 0), takeProfitPct: Math.max(0, Number(target) / 100 || 0),
+                  trailPct: Math.max(0, Number(trail) / 100 || 0), feePct: info.feePct || 0, liquidationPrice: info.liquidationPrice || null,
+                }}
+              />
+            ))}
             {ready && !tooBig && (
               <p className="group__hint" style={{ margin: 0 }}>
                 {short ? 'Sells' : 'Buys'} about {qty.toPrecision(4)} {name.split('/')[0]} (fee about {money(fee)}).{' '}
