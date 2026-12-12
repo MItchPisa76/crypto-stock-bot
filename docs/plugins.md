@@ -5,6 +5,9 @@ strategies, paper executor, risk, settings and state, the server shell, secrets,
 feature is a plugin you can switch off. This page explains how plugins are found and switched on, what a
 plugin folder holds, and every call of the plugin API with an example.
 
+The diagram of the core, the plugin manager and every plugin is in [ARCHITECTURE.md](../ARCHITECTURE.md): a new,
+removed or renamed plugin gets its box, `click` line and table row there in the same commit.
+
 > **Status.** The loader, the API, `GET /api/plugins` and plugin routes work now. The features (alerts,
 > news, calendar, venues, ...) still live in the core and move into plugins one pull request at a time; the
 > table at the end says which API calls the core already uses.
@@ -249,8 +252,6 @@ A real one: `src/plugins/market-close/` (a settings section, an entry check, a t
 own tests).
 
 ## Plugins in this repository
-Each plugin also has a box and a row in [ARCHITECTURE.md](../ARCHITECTURE.md); add, rename or remove it there in the same commit.
-
 
 | Plugin | On by default | What it adds |
 |---|---|---|
