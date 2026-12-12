@@ -7,8 +7,10 @@ import StrategyForSelected from './StrategyForSelected.jsx'
 /**
  * The asset list. "Select" turns on check boxes: a click then picks assets instead of showing one, and the bar
  * under the list gives all the picked assets the same strategy (onApplyStrategy).
+ * The Portfolio button on top (onPortfolio) shows the account value and the positions history on the board instead
+ * of one asset; `portfolio` = that view is shown.
  */
-export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy }) {
+export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy, portfolio = false, onPortfolio, openPositions = 0 }) {
   const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState([])
@@ -17,6 +19,12 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
   const stop = () => { setPicking(false); setPicked([]) }
   return (
     <nav className="watch" aria-label="Assets">
+      {onPortfolio && (
+        <button type="button" className="asset watch__portfolio" aria-current={portfolio} onClick={onPortfolio}>
+          <span className="asset__name">Portfolio</span>
+          <span className="asset__sub">Account value and positions history{openPositions ? `, ${openPositions} open` : ''}</span>
+        </button>
+      )}
       <div className="watch__head">
         <h2 className="watch__title">Assets</h2>
         {onApplyStrategy && symbols.length > 1 && (

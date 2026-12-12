@@ -6,6 +6,8 @@ import { useMemo, useState } from 'react'
 import { price as fmtPrice, clock, dateTime } from '../../../../client/src/format.js'
 import { activeStop, stopMoves, stopSteps, stopKindName } from '../../../../client/src/stops.js'
 import { niceTicks, useWidth } from '../../../../client/src/components/Charts.jsx'
+import { usePluginColors } from '../../../../client/src/usePluginColors.js'
+import { COLORS } from './colors.js'
 
 /** Axis labels with as many decimals as the tick step needs. */
 const axisFmt = (ticks) => {
@@ -108,8 +110,9 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
   }
   const h = hover !== null ? data[hover] : null
 
+  const colors = usePluginColors('chart-line', COLORS)
   return (
-    <div className="chart" ref={ref}>
+    <div className="chart" ref={ref} style={colors}>
       <svg
         width={w}
         height={H + (show.rsi ? GAP + RSI_H : 0) + 6}

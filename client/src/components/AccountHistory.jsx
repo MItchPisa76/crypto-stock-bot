@@ -60,7 +60,7 @@ function indexAt(points, t) {
  * arrow keys and +/- on the keyboard. Follows the latest value until you scroll away.
  */
 /**
- * Linked with the table under it (Portfolio tab): `highlight` = the key of a trade to ring (a row is pointed at),
+ * Linked with the table under it (Portfolio view): `highlight` = the key of a trade to ring (a row is pointed at),
  * `focus` = { key, time } of a trade picked in the table (the view moves to it), `onTradeHover(key | null)` and
  * `onTradePick(key)` when a dot is pointed at or clicked. Keys from ledger.js tradeKey.
  */

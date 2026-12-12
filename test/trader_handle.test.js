@@ -57,6 +57,8 @@ test('views are copies: changing them does not change the trader', () => {
   h.priceHistory(BTC)[0].price = 0;
   assert.equal(t.state[BTC].priceHistory[0].price, 10);
   assert.deepEqual(h.priceHistory('nope:X'), []);
+  t.state[BTC].priceHistory = [{ time: 1, price: 10, smaFast: 9, smaSlow: 8 }, { time: 2, price: 11, smaFast: null }];
+  assert.deepEqual(h.priceHistory(BTC), [{ t: 1, price: 10, fast: 9, slow: 8 }, { t: 2, price: 11 }]); // the strategy's lines when known
 });
 
 test('actions: setMode is checked by the settings, panic closes and halts, closePosition closes one', () => {

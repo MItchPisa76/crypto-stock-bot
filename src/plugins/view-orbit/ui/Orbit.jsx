@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, LIGHTNING_DEFAULTS, RINGS, feeRadius, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove } from './orbit.js'
+import { candleTurn, LIGHTNING_DEFAULTS, RINGS, feeRadius, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useOrbitPrefs } from './usePrefs.js'
 import { dirSign, pct, priceIn, splitId } from '../../../../client/src/format.js'
 import { stopKindName } from '../../../../client/src/stops.js'
+import { usePluginColors } from '../../../../client/src/usePluginColors.js'
+import { COLORS } from './colors.js'
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -130,7 +132,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const [hover, setHover] = useState(null) // open position under the mouse: the view holds still meanwhile
   const t = useClock(!paused && !hover)
   const flashes = useFlashes(symbols)
-  const { lightning, speed, mode, trail: trailPrefs } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
+  const { lightning, speed, mode, trail: trailPrefs, averages, setAverages } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
   const last = Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice]))
   const open = [...positions].sort((a, b) => (a.openedAt ?? 0) - (b.openedAt ?? 0))
   const targets = Object.fromEntries(open.map((p) => [p.symbol, radiusFor(p, last[p.symbol])]))
@@ -156,11 +158,14 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const nowMs = Date.now()
   const idleMs = trailMs(trailPrefs.length, turnMs)
   const idleTurns = (i) => i / Math.max(shownIdle.length, 1) + 0.5 / Math.max(shownIdle.length, 1)
+  const anyAverage = averages.fast || averages.slow
+  // a watched asset's average orbits cover the tail angle, or a quarter turn while its tail is off
+  const idleWindow = idleMs > 0 ? idleMs : anyAverage ? turnMs / 4 : 0
   const want = {
-    ...(idleMs > 0 ? Object.fromEntries(shownIdle.map((s) => [s.symbol, nowMs - idleMs])) : {}),
+    ...(idleWindow > 0 ? Object.fromEntries(shownIdle.map((s) => [s.symbol, nowMs - idleWindow])) : {}),
     ...Object.fromEntries(open.map((p) => [p.symbol, p.openedAt ?? nowMs])),
   }
-  const series = useTails(want, symbols)
+  const { series, lines } = useTails(want, symbols)
   const tailOf = (id) => {
     const p = open.find((x) => x.symbol === id)
     const s = series(id)
@@ -171,10 +176,30 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     const m = maxMove(s, cur)
     return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, cur, m), headR: RINGS.buy })
   }
+  // the strategy's fast / slow line of one asset as its own orbit, on the same scales as its price
+  const averageOf = (id, key) => {
+    const p = open.find((x) => x.symbol === id)
+    const line = lines(id, key)
+    if (p) return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: phases[id] + turnNow, radiusOf: (price) => radiusFor(p, price) })
+    const i = shownIdle.findIndex((x) => x.symbol === id)
+    const cur = last[id]
+    if (i < 0 || !(cur > 0) || want[id] === undefined) return null
+    const m = maxMove([...series(id), ...line], cur)
+    return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, cur, m) })
+  }
+  // which assets show their average orbits: all, or only the position pointed at
+  const averageIds = hover ? [hover] : [...open.map((p) => p.symbol), ...shownIdle.map((s) => s.symbol)]
 
+  const colors = usePluginColors('view-orbit', COLORS)
   return (
-    <div className="orbit">
+    <div className="orbit" style={colors}>
       <div className="orbit__bar">
+        {AVERAGES.map(([key, label]) => (
+          <button key={key} type="button" className="btn btn--small orbit__avgbtn" aria-pressed={averages[key]} onClick={() => setAverages({ ...averages, [key]: !averages[key] })}
+            title={`Show the strategy's ${label.toLowerCase()} of each asset as its own orbit`}>
+            <i className={`orbit__swatch orbit__swatch--${key}`} aria-hidden="true" />{label}
+          </button>
+        ))}
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
       <svg viewBox="0 0 600 600" className="orbit__svg" role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
@@ -209,6 +234,17 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
             {trailPieces(tailOf(s.symbol)).map((piece, k) => <path key={k} d={piece.d} style={{ opacity: piece.opacity }} />)}
           </g>
         ))}
+        {/* the strategy's fast / slow average of each asset as its own orbit (on/off in the bar) */}
+        {AVERAGES.filter(([key]) => averages[key]).map(([key]) => averageIds.map((id) => {
+          const path = averageOf(id, key)
+          if (!path) return null
+          return (
+            <g key={`avg-${key}-${id}`} className={`orbit__avg orbit__avg--${key}`} pointerEvents="none">
+              {trailPieces(path.points, 12, 0.85).map((piece, k) => <path key={k} d={piece.d} style={{ opacity: piece.opacity }} />)}
+              <circle cx={path.head.x} cy={path.head.y} r="3.5" />
+            </g>
+          )
+        }))}
         {/* pointing at a position shows only its own tail */}
         {trailsShown(open, hover).map((p) => {
           const now = last[p.symbol]

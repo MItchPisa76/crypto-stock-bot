@@ -182,7 +182,7 @@ current().greeting; // 'hi'
 ### onTrader(fn)
 Called once the trader is built, with a narrow handle (`src/core/traderHandle.js`): `running()`,
 `demo()`, `paperPositions()`, `closePaper(id, reason)`, and read-only copies for reports: `paperAccount()`,
-`equityPoints(from, to)`, `priceHistory(id, since, max)` (an asset's closing prices), `realMoneySummary()` (no orders, keys or limits), `realTrades()` (the real-money trades, copies), `haltState()`, `alertChannels()`
+`equityPoints(from, to)`, `priceHistory(id, since, max)` (an asset's closing prices, with the strategy's lines as `fast` / `slow` when known), `realMoneySummary()` (no orders, keys or limits), `realTrades()` (the real-money trades, copies), `haltState()`, `alertChannels()`
 (send a message, no tokens) and `saveSoon()`. For chat commands: `assets()`, `assetState(id)`, `isLive(id)`,
 `openPositions()` (paper and real, read only), `pendingApprovals()`, `equity()`, `riskState()`,
 `portfolioLimits()`, `newsEnabled()`, `newsFor(asset)`, `onUpdate(fn)` (after every dashboard update), and three actions the connected Telegram chat could always
@@ -207,27 +207,26 @@ A dashboard tab or panel; the dashboard shows it only while the plugin is on. Th
 dashboard code in `src/plugins/<name>/ui/index.jsx`, whose default export names a component per tab id:
 
 ```jsx
-// src/plugins/view-orbit/ui/index.jsx
-import OrbitView from './Orbit.jsx'
-function OrbitTab({ status, selected, onSelect, onShowPosition, onOpenPosition }) { /* ... */ }
-export default { tabs: { orbit: OrbitTab } }
+// src/plugins/<name>/ui/index.jsx (an example: no plugin has a tab now; view-orbit had one until it moved into the Portfolio view)
+function StatsTab({ status, selected, onSelect, onShowPosition, onOpenPosition }) { /* ... */ }
+export default { tabs: { stats: StatsTab } }
 ```
 
 The dashboard finds these files when it is built (`client/src/pluginUi.js`, `import.meta.glob`; the joins with `GET /api/plugins` are in `client/src/pluginParts.js`), lists the tabs after its
 own ones in `order`, and passes each tab `status`, `selected`, `onSelect(id)`, `onShowPosition(id)`,
 `onOpenPosition(id)`, `busy` and `onToast`. Plugin dashboard code may import the dashboard's helpers from
 `client/src/` and React; its CSS sits next to it (`ui/orbit.css`). A tab whose plugin is off is not shown, and a
-saved choice of that tab falls back to Portfolio. Rebuild the dashboard (`npm start` does) after adding one.
+saved choice of that tab falls back to Settings. Rebuild the dashboard (`npm start` does) after adding one.
 
 ### panel({ id, label, order }) in a dashboard place
 A panel shows in a named place of the dashboard; `id` is the place. Its code is `panels: { <place>: Component }` in
-`ui/index.jsx`. The one place so far is `open-position`, the Open a position form: the component gets `draft` =
+`ui/index.jsx`. The places: `portfolio-chart` (a chart in the Portfolio view's switch, next to **Account value**, named by its `label`; it gets `status`, `selected`, `onSelect(id)`, `onShowPosition(id)`, `onOpenPosition(id)`; `view-orbit`'s Orbit), `portfolio-trade` (see `trade-history`) and `open-position`, the Open a position form: the component gets `draft` =
 `{ assetId, price, short, leverage, value, stopPct, takeProfitPct, trailPct, feePct, liquidationPrice }` (fractions,
 0.02 = 2%), new on every change of the form. `view-orbit` uses it for its orbit preview:
 
 ```js
 api.panel({ id: 'open-position', label: 'Orbit preview' }); // index.js
-export default { tabs: { orbit: OrbitTab }, panels: { 'open-position': OpenPreview } } // ui/index.jsx
+export default { panels: { 'open-position': OpenPreview, 'portfolio-chart': PortfolioOrbit } } // ui/index.jsx
 ```
 
 ### chart({ id, label, order })
@@ -250,6 +249,14 @@ tab; it gets `status`, `busy` and `onToast`) and `recap(data)` (the plugin row's
 forms in `client/src/components/plugins/` come first. The chart plugins use them for their own choices (which chart is
 shown, which tools it draws) through the shared form `client/src/components/charts/ChartSettings.jsx`; choices kept in
 the browser use `useSharedLocal` from `client/src/hooks.js`, so the dialog and the chart's buttons stay in step.
+
+`ui/index.jsx` may also export `colors`: the theme colors it draws with, `[{ var: '--gain', label: 'Gain: …' }]`
+(the plugins keep them in `ui/colors.js`). Its **Settings** dialog then gets a **Colors** part (a color picker each,
+**Theme** to put one back, **Reset colors**; `client/src/components/plugins/PluginColors.jsx`), also when the plugin has
+no other settings. A changed color replaces that variable only inside the plugin's own parts: put
+`style={usePluginColors('<name>', COLORS)}` (`client/src/usePluginColors.js`) on their root elements. Kept in this
+browser (`bot-colors` = `{ <plugin>: { <var>: '#rrggbb' } }`, checked by `client/src/pluginColors.js`). Used by
+`view-orbit`, `chart-line`, `chart-candles` and `trade-history`.
 
 ### notifier(id, { notify(event, text), status() })
 An alert channel. The `email` notifier (from `notify-email`) is the trader's email channel: trades,
@@ -320,8 +327,9 @@ own tests).
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
 | chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI, each switchable (row above the chart and its Settings dialog); other chart plugins join the chart switch |
+| trade-history | yes | in the Portfolio view, a click on a closed trade draws its price from a little before the open to a little after the close, with the buy and sell prices (`api.panel` `portfolio-trade` + `ui/`); the prices from `GET /api/trade-history` (`history.js`: the bot's memory, else the exchange read only, else memory with a note) |
 | chart-candles | yes | the candle chart next to it in the chart switch (`api.chart` + `ui/`): red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD, volume, each with an on/off button; auto zoom of the price scale and zoom / move by hand |
-| view-orbit | yes | the Orbit tab (`api.tab` + `ui/`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; the same orbit for the shown asset alone in the chart switch (`api.chart` `orbit`, order 3, `oneAsset`); its `ui` `settings` (how to read it, Lightning, Tail, Speed) and `recap`; the past prices behind the tails (`onTrader` + `GET /api/orbit/tails`, handle `priceHistory`); and the orbit preview in the Open a position form (`api.panel` `open-position`, rings at real distances, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
+| view-orbit | yes | the Orbit chart of the Portfolio view (`api.panel` `portfolio-chart` + `ui/`; no tab; Fast / Slow average buttons draw the strategy's two lines as their own orbits): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; the same orbit for the shown asset alone in the chart switch (`api.chart` `orbit`, order 3, `oneAsset`); its `ui` `settings` (how to read it, Lightning, Tail, Speed) and `recap`; the past prices behind the tails (`onTrader` + `GET /api/orbit/tails`, handle `priceHistory`); and the orbit preview in the Open a position form (`api.panel` `open-position`, rings at real distances, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
 | live-twin | no | paper vs real money: a paper twin of each real-money trade (its own paper account, opened at the signal price with the paper slippage, fee, stop and targets, fed the same prices; the core `PaperExecutor` with a quiet `logger`), compared per unit (`compare.js`); a trade that differs more than the limits (settings section `liveTwin` `{ pricePct, feePts, pnlPts, alert }`) is marked **Paper ≠ real** in the Portfolio table and Inspect says why (slippage or a late fill, fee rate, stop gap, an exit only one made, a failed real order). Status field `liveTwin`, `GET /api/live-twin`, saved key `liveTwin`, optional alert per flagged trade. Display only |
 | stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the Portfolio table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
@@ -339,7 +347,9 @@ own tests).
 | chatInfo | now (first used by `stop-display`) |
 | direction, leverage | now (first used by `trade-cfd`) |
 | liveOrder | now (first used by `live-twin`) |
-| tab (with `ui/index.jsx`) | now (first used by `view-orbit`) |
+| tab (with `ui/index.jsx`) | now (first used by `view-orbit`, which moved to the panel `portfolio-chart`) |
+| panel `portfolio-chart` (with `ui/index.jsx`) | now (first used by `view-orbit`) |
 | chart (with `ui/index.jsx`) | now (first used by `chart-line`) |
 | panel `open-position` (with `ui/index.jsx`) | now (first used by `view-orbit`) |
+| panel `portfolio-trade` (with `ui/index.jsx`) | now (first used by `trade-history`; gets `trade` = a closed row of `client/src/ledger.js` and `onBack`) |
 | afterExit, on/emit, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

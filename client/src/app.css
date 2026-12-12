@@ -78,6 +78,8 @@
 .asset[aria-current='true'] { background: var(--panel); border-left-color: var(--ink); }
 .asset__name { font-weight: 600; font-size: 15px; }
 .asset__sub { grid-column: 2; font-size: 12.5px; color: var(--ink-3); }
+.watch__portfolio { grid-template-columns: 1fr; margin-bottom: 10px; border-bottom: 1px solid var(--rule); }
+.watch__portfolio .asset__sub { grid-column: 1; }
 .asset__price { text-align: right; font-weight: 600; }
 .asset__tag { grid-column: 3; justify-self: end; font-size: 12.5px; }
 .asset__err { grid-column: 1 / -1; font-size: 12.5px; color: var(--loss); margin-top: 4px; }
@@ -479,6 +481,7 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 
 /* ---------- portfolio tab: account chart + one table of positions and trades ---------- */
 .portfolio__bar { align-items: center; justify-content: space-between; margin-top: 26px; }
+.portfolio__switch { margin: 0 0 12px; }
 .portfolio__title { font-size: 17px; font-weight: 700; margin: 0; }
 .ledger__filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 18px; margin-bottom: 10px; font-size: 13px; }
 .ledger__pick { display: grid; gap: 3px; color: var(--ink-2); }
@@ -501,3 +504,9 @@ th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sor
 /* paper vs real money notes in Inspect (live-twin plugin) */
 .twin { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 14px; }
 .twin__list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); }
+/* the Colors part of a plugin's Settings dialog (components/plugins/PluginColors.jsx) */
+.colors { border: 1px solid var(--rule); border-radius: 10px; padding: 10px 14px 14px; margin: 16px 0 0; }
+.colors legend { font-weight: 600; padding: 0 6px; }
+.colors__list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.colors__row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.colors__row input[type="color"] { width: 36px; height: 26px; padding: 0; border: 1px solid var(--rule); border-radius: 6px; background: none; flex: none; }

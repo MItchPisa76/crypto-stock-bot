@@ -12,6 +12,8 @@ import { activeStop, stopMoves, stopSteps, stopKindName } from '../../../../clie
 import { niceTicks, useWidth } from '../../../../client/src/components/Charts.jsx'
 import { bollinger, ema, macd, trendChannel, trendWord } from './indicators.js'
 import { NO_ZOOM, fitRange, isFitted, offScale, panBy, scaleValues, viewRange, zoomBy } from './zoom.js'
+import { usePluginColors } from '../../../../client/src/usePluginColors.js'
+import { COLORS } from './colors.js'
 
 /** Axis labels with as many decimals as the tick step needs (copied from chart-line). */
 const axisFmt = (ticks) => {
@@ -185,8 +187,9 @@ export function CandleChart({ data, position, markers, symbolKey, tools, autoZoo
   const edgeTag = (v) => `${offScale(v, calc) === 'above' ? '↑' : '↓'} `
   const lastMac = mac ? mac[n - 1] : null
 
+  const colors = usePluginColors('chart-candles', COLORS)
   return (
-    <div className="chart candles__wrap" ref={ref}>
+    <div className="chart candles__wrap" ref={ref} style={colors}>
       <div className="candles__zoom" role="group" aria-label="Price scale">
         <button type="button" title="Zoom in on the prices" aria-label="Zoom in" onClick={() => setView((v) => zoomBy(v, 1.5))}>+</button>
         <button type="button" title="Zoom out" aria-label="Zoom out" onClick={() => setView((v) => zoomBy(v, 1 / 1.5))}>−</button>

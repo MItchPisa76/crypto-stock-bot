@@ -61,11 +61,16 @@ export function traderHandle(trader) {
     },
     /** The real-money trades (buys and sells, newest last), copies: { side, symbol, price, qty, fee, pnl, reason, time }. */
     realTrades: () => structuredClone(trader.live.trades),
-    /** One asset's closing prices since `since` (ms), oldest first, at most `max` (evenly thinned): [{ t, price }] copies. */
+    /**
+     * One asset's closing prices since `since` (ms), oldest first, at most `max` (evenly thinned): [{ t, price }] copies,
+     * with the strategy's fast and slow lines at that candle as `fast` / `slow` when it has them.
+     */
     priceHistory: (id, since = 0, max = 400) => {
       const list = (trader.state[id]?.priceHistory || []).filter((p) => p.time >= since);
       const step = Math.max(1, Math.ceil(list.length / max));
-      return list.filter((_, i) => i % step === 0 || i === list.length - 1).map((p) => ({ t: p.time, price: p.price }));
+      return list.filter((_, i) => i % step === 0 || i === list.length - 1).map((p) => ({
+        t: p.time, price: p.price, ...(p.smaFast != null ? { fast: p.smaFast } : {}), ...(p.smaSlow != null ? { slow: p.smaSlow } : {}),
+      }));
     },
     /** True when this asset trades with real money. */
     isLive: (id) => trader.live.isLive(id),

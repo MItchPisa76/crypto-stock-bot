@@ -87,6 +87,7 @@ flowchart TD
       P_ORBIT["[PLUGIN-ORBIT] Orbit view"]
       P_CHART["[PLUGIN-CHARTLINE] Line chart"]
       P_CANDLE["[PLUGIN-CANDLES] Candles chart"]
+      P_THIST["[PLUGIN-TRADEHISTORY] Trade history chart"]
     end
   end
 
@@ -96,6 +97,7 @@ flowchart TD
   PLUGUI -->|"ui/index.jsx"| P_ORBIT
   PLUGUI -->|"ui/index.jsx"| P_CHART
   PLUGUI -->|"ui/index.jsx"| P_CANDLE
+  PLUGUI -->|"ui/index.jsx"| P_THIST
   SERVER --> BOOT
   BOT --> BOOT
   BTCLI --> BACKTEST
@@ -148,6 +150,7 @@ flowchart TD
   P_STOP --> RISK
   P_TWIN --> EXEC
   TRADER -->|"liveOrder"| P_TWIN
+  P_THIST --> EXCH
 
   %% ───────────── links to the code ─────────────
   click CLIENT "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/client/src"
@@ -204,6 +207,7 @@ flowchart TD
   click P_ORBIT "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/view-orbit"
   click P_CHART "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/chart-line"
   click P_CANDLE "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/chart-candles"
+  click P_THIST "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/trade-history"
 ```
 
 ## Reference
@@ -215,8 +219,8 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
-| `[UI]` | [client/src](client/src) | React 18 + Vite dashboard: charts, tabs (Connections, Configuration, Plugins, Strategies…), dialogs. | CORE-SERVER (HTTP + SSE), UI-PLUGINS |
-| `[UI-PLUGINS]` | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel`, e.g. in the Open a position form) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`) and recap line (`recap`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES (and any plugin with `ui/`) |
+| `[UI]` | [client/src](client/src) | React 18 + Vite dashboard: the asset list with the Portfolio button (account value + positions history on the board, `components/Portfolio.jsx`), charts, tabs (Settings, Connections, Plugins, Strategies…), dialogs. | CORE-SERVER (HTTP + SSE), UI-PLUGINS |
+| `[UI-PLUGINS]` | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel` in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`), recap line (`recap`) and the theme colors you can change for its own parts (`colors`; `pluginColors.js`, `usePluginColors.js`, `components/plugins/PluginColors.jsx`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY (and any plugin with `ui/`) |
 | `[CORE-SERVER]` | [src/server.js](src/server.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL |
 | `[CORE-BOT]` | [src/index.js](src/index.js) | Runs the bot without the web server. | PM-BOOT, CORE-TRADER, CORE-SETTINGS |
 | `[CORE-BTCLI]` | [src/backtest.js](src/backtest.js) | `npm run backtest` / `walkforward` / `compare` command line. | CORE-BACKTEST, CORE-STRAT, CORE-NEWS, CORE-CAL, CORE-EVENTS |
@@ -280,9 +284,10 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | `[PLUGIN-PAPERRESET]` | [src/plugins/paper-reset](src/plugins/paper-reset) | Reset paper statistics or start a fresh paper account. | PM-API |
 | `[PLUGIN-CFD]` | [src/plugins/trade-cfd](src/plugins/trade-cfd) | Long and short in paper and backtests, leverage for stocks. | PM-API |
 | `[PLUGIN-LIVETWIN]` | [src/plugins/live-twin](src/plugins/live-twin) | Paper vs real money: a paper twin of each real trade (its own paper account), compared per unit; flags a trade that differs and says why (slippage, late fill, fees, stop gap, different exit). Display only. Told about real orders by `api.liveOrder`. | PM-API, PM-HANDLE, CORE-EXEC |
-| `[PLUGIN-ORBIT]` | [src/plugins/view-orbit](src/plugins/view-orbit) | The Orbit tab: positions as planets around their buy price, stop / take-profit / fees-covered rings (`api.tab` + `ui/`); its Settings dialog with the view's Lightning / Tail / Speed choices (`ui/OrbitSettings.jsx`, `ui/usePrefs.js`); tails of past prices from `GET /api/orbit/tails` (`tails.js`, trader handle `priceHistory`); the orbit preview of the chosen asset in the Open a position form (`api.panel` `open-position`); the shown asset's orbit in the chart switch (`api.chart` `orbit`). | PM-API, PM-HANDLE, UI (helpers in `client/src`) |
+| `[PLUGIN-ORBIT]` | [src/plugins/view-orbit](src/plugins/view-orbit) | The Orbit chart of the Portfolio view (switch Account value / Orbit; Fast / Slow average orbits from the strategy's lines): positions as planets around their buy price, stop / take-profit / fees-covered rings (`api.panel` `portfolio-chart` + `ui/`); its Settings dialog with the view's Lightning / Tail / Speed choices (`ui/OrbitSettings.jsx`, `ui/usePrefs.js`); tails of past prices from `GET /api/orbit/tails` (`tails.js`, trader handle `priceHistory`); the orbit preview of the chosen asset in the Open a position form (`api.panel` `open-position`); the shown asset's orbit in the chart switch (`api.chart` `orbit`). | PM-API, PM-HANDLE, UI (helpers in `client/src`) |
 | `[PLUGIN-CHARTLINE]` | [src/plugins/chart-line](src/plugins/chart-line) | The line chart under the asset: price, the strategy's lines, buys and sells, stop / take-profit, RSI (`api.chart` + `ui/`). | PM-API, UI (helpers in `client/src`) |
 | `[PLUGIN-CANDLES]` | [src/plugins/chart-candles](src/plugins/chart-candles) | The candle chart, next to the line chart in the chart switch: red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD (else RSI), volume, each with an on/off button kept in the browser; price scale with auto zoom (fits the candles) and zoom / move by hand (`api.chart` + `ui/`; candle data from `status.priceHistory` open / high / low / volume). | PM-API, UI (helpers in `client/src`) |
+| `[PLUGIN-TRADEHISTORY]` | [src/plugins/trade-history](src/plugins/trade-history) | In the Portfolio view, a click on a closed trade draws its price from a little before the open to a little after the close, with the buy and sell prices (`api.panel` `portfolio-trade` + `ui/`); the prices from `GET /api/trade-history` (`history.js`: the bot's memory, else the exchange read only via `exchange/data.js` `fetchClosedCandles`, else memory with a note). | PM-API, PM-HANDLE, CORE-EXCH, UI (helpers in `client/src`) |
 | `[PLUGIN-STOPDISPLAY]` | [src/plugins/stop-display](src/plugins/stop-display) | Shows the stop the bot really sells at (chart, table, Telegram). | PM-API, CORE-RISK |
 
 ## Keeping this file true

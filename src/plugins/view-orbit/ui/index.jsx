@@ -1,6 +1,6 @@
 /**
  * Dashboard parts of the view-orbit plugin, found by client/src/pluginUi.js.
- * `tabs.orbit` gets the dashboard's props (see pluginUi.js): the status and the actions it may call.
+ * `panels['portfolio-chart']` = the Orbit in the Portfolio view's chart switch; it gets the status and the actions it may call.
  * `panels['open-position']` gets `draft`: what the Open a position form holds now.
  * `settings` = its Settings dialog on the Plugins tab (how to read it, Lightning, Trail, Speed); `recap` = the "Now:" line.
  */
@@ -9,8 +9,10 @@ import OpenPreview from './OpenPreview.jsx'
 import OrbitSettings from './OrbitSettings.jsx'
 import { oneAsset } from './orbit.js'
 import { savedPrefs } from './usePrefs.js'
+import { COLORS } from './colors.js'
 
-function OrbitTab({ status, selected, onSelect, onShowPosition, onOpenPosition }) {
+/** In the Portfolio view: every open position and watched asset. */
+function PortfolioOrbit({ status, selected, onSelect, onShowPosition, onOpenPosition }) {
   return (
     <OrbitView
       positions={status.positions || []} symbols={status.symbols || []} selected={selected} onSelect={onSelect}
@@ -34,7 +36,8 @@ function OrbitChart({ status, symbol, onShowPosition, onOpenPosition }) {
 function recap() {
   const p = savedPrefs()
   const speed = p.mode === 'candles' ? 'one turn per candle' : `one turn in ${p.speed.turnSeconds} s`
-  return `${speed}, tail of watched assets ${p.trail.length ? `${p.trail.length}°` : 'off'}, lightning ${p.lightning.on ? 'on' : 'off'}`
+  const avg = [p.averages.fast && 'fast', p.averages.slow && 'slow'].filter(Boolean)
+  return `${speed}, average orbits ${avg.length ? avg.join(' and ') : 'off'}, tail of watched assets ${p.trail.length ? `${p.trail.length}°` : 'off'}, lightning ${p.lightning.on ? 'on' : 'off'}`
 }
 
-export default { tabs: { orbit: OrbitTab }, charts: { orbit: { Component: OrbitChart } }, panels: { 'open-position': OpenPreview }, settings: OrbitSettings, recap }
+export default { colors: COLORS, charts: { orbit: { Component: OrbitChart } }, panels: { 'open-position': OpenPreview, 'portfolio-chart': PortfolioOrbit }, settings: OrbitSettings, recap }

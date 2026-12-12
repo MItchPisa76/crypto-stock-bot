@@ -2,7 +2,7 @@
  * The Orbit plugin's Settings dialog on the Plugins tab: how to read the view, and its Lightning, Trail and Speed
  * choices (saved in this browser, usePrefs.js). The view itself only keeps Pause.
  */
-import { LIGHTNING_DEFAULTS, SPEED_DEFAULTS, SPEED_LIMITS, TRAIL_MAX, candleTurn, trailMs } from './orbit.js'
+import { AVERAGES, LIGHTNING_DEFAULTS, SPEED_DEFAULTS, SPEED_LIMITS, TRAIL_MAX, candleTurn, trailMs } from './orbit.js'
 import { useOrbitPrefs } from './usePrefs.js'
 
 const turnText = (s) => (s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`)
@@ -30,6 +30,25 @@ function SpeedPanel({ prefs, onChange, mode, onMode, candle }) {
           </label>
         )}
         <div><button type="button" className="btn btn--small btn--quiet" onClick={() => { onMode('candles'); onChange(SPEED_DEFAULTS) }}>Back to default</button></div>
+      </div>
+    </details>
+  )
+}
+
+/** Fast / slow average: the strategy's two lines of each asset drawn as their own orbits (dashed, with a dot now). */
+function AveragesPanel({ prefs, onChange }) {
+  const on = AVERAGES.filter(([k]) => prefs[k]).map(([, label]) => label.toLowerCase())
+  return (
+    <details className="orbit__custom" open>
+      <summary>Average orbits: {on.length ? on.join(' and ') : 'off'}</summary>
+      <div className="orbit__customgrid">
+        {AVERAGES.map(([key, label]) => (
+          <label key={key} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+            <input type="checkbox" checked={prefs[key]} onChange={(e) => onChange({ ...prefs, [key]: e.target.checked })} />
+            <i className={`orbit__swatch orbit__swatch--${key}`} aria-hidden="true" />{label}
+          </label>
+        ))}
+        <p className="group__hint" style={{ margin: 0 }}>Each asset's {AVERAGES.map(([, l]) => l.toLowerCase()).join(' and ')} of its strategy (the two lines of the line chart) drawn as their own dashed orbits, on the same scale as its price: the dot is the value now, the line its past over the same time as the price tail. When the price planet is outside a line, the price is above that average. Also switchable above the orbit.</p>
       </div>
     </details>
   )
@@ -97,6 +116,7 @@ export default function OrbitSettings({ status }) {
     <div className="orbit__settings">
       <div className="orbit__panels">
         <LightningPanel prefs={p.lightning} onChange={p.setLightning} />
+        <AveragesPanel prefs={p.averages} onChange={p.setAverages} />
         <TrailPanel prefs={p.trail} turnMs={turnMs} onChange={p.setTrail} />
         <SpeedPanel prefs={p.speed} onChange={p.setSpeed} mode={p.mode} onMode={p.setMode} candle={candle} />
       </div>
