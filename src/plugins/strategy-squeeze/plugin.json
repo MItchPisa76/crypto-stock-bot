@@ -1,0 +1,8 @@
+{
+  "name": "strategy-squeeze",
+  "version": "1.0.0",
+  "description": "Squeeze breakout: waits for a quiet market (narrow Bollinger bands) and trades the first close outside the bands with the trend; made with oil in mind",
+  "group": "strategies",
+  "needs": [],
+  "enabledByDefault": true
+}

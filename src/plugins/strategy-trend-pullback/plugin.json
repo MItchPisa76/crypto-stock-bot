@@ -1,0 +1,8 @@
+{
+  "name": "strategy-trend-pullback",
+  "version": "1.0.0",
+  "description": "Trend pullback: trades only with a clear trend and after a pullback has ended; a chop filter keeps it out of sideways markets",
+  "group": "strategies",
+  "needs": [],
+  "enabledByDefault": true
+}

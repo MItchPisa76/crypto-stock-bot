@@ -301,7 +301,7 @@ own tests).
 
 | Plugin | On by default | What it adds |
 |---|---|---|
-| strategy-crossover, strategy-breakout, strategy-dip | yes | the three strategies (Strategies section); with all three off the assets only watch prices |
+| strategy-crossover, strategy-breakout, strategy-dip, strategy-trend-pullback, strategy-squeeze | yes | the strategies (Strategies section); with all of them off the assets only watch prices |
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; settings dialog on the Plugins tab |
 | daily-summary | yes | end-of-day summary by email and Telegram, its settings dialog on the Plugins tab, `/api/daily-summary` |
 | paper-reset | yes | Reset statistics / Start a fresh paper account (its dialog on the Plugins tab, `/reset_stats`, `/fresh_account`); paper only |
@@ -318,7 +318,7 @@ own tests).
 | Call | Used by the core since |
 |---|---|
 | route, `GET /api/plugins` | now |
-| addVenue, addStrategy | now (addStrategy by the three strategy plugins; addVenue first by `venue-etoro`) |
+| addVenue, addStrategy | now (addStrategy by the strategy plugins; addVenue first by `venue-etoro`) |
 | configCard | now (first used by `venue-etoro`) |
 | beforeEntry, setting, onTrader | now (first used by `market-close`) |
 | notifier, setting `restore` | now (first used by `notify-email`) |

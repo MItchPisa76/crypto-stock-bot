@@ -65,6 +65,8 @@ flowchart TD
       P_CROSS["[PLUGIN-CROSSOVER] Crossover"]
       P_BREAK["[PLUGIN-BREAKOUT] Breakout"]
       P_DIP["[PLUGIN-DIP] Buy dips"]
+      P_TPULL["[PLUGIN-TRENDPULLBACK] Trend pullback"]
+      P_SQUEEZE["[PLUGIN-SQUEEZE] Squeeze breakout"]
     end
     subgraph G_CONN["Connections"]
       P_ETORO["[PLUGIN-ETORO] eToro venue"]
@@ -185,6 +187,8 @@ flowchart TD
   click P_CROSS "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/strategy-crossover"
   click P_BREAK "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/strategy-breakout"
   click P_DIP "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/strategy-dip"
+  click P_TPULL "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/strategy-trend-pullback"
+  click P_SQUEEZE "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/strategy-squeeze"
   click P_ETORO "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/venue-etoro"
   click P_TG "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/notify-telegram"
   click P_MAIL "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/notify-email"
@@ -262,6 +266,8 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | `[PLUGIN-CROSSOVER]` | [src/plugins/strategy-crossover](src/plugins/strategy-crossover) | Moving-average crossover strategy (group strategies). | PM-API, CORE-STRAT |
 | `[PLUGIN-BREAKOUT]` | [src/plugins/strategy-breakout](src/plugins/strategy-breakout) | Breakout strategy (group strategies). | PM-API, CORE-STRAT |
 | `[PLUGIN-DIP]` | [src/plugins/strategy-dip](src/plugins/strategy-dip) | Buy-the-dip strategy (group strategies). | PM-API, CORE-STRAT |
+| `[PLUGIN-TRENDPULLBACK]` | [src/plugins/strategy-trend-pullback](src/plugins/strategy-trend-pullback) | Trend pullback strategy (group strategies): slow EMA trend with slope, chop filter (efficiency ratio), entry after an RSI pullback ends; mirrored for shorts. | PM-API, CORE-STRAT |
+| `[PLUGIN-SQUEEZE]` | [src/plugins/strategy-squeeze](src/plugins/strategy-squeeze) | Squeeze breakout strategy (group strategies), made with oil in mind: narrow Bollinger bands, then the first close outside them with the trend; mirrored for shorts. | PM-API, CORE-STRAT |
 | `[PLUGIN-ETORO]` | [src/plugins/venue-etoro](src/plugins/venue-etoro) | eToro venue: stocks, crypto, CFD markets, list, Test connection, demo checks, orders for the live desk. | PM-API, CORE-BROKERS, CORE-CAL, CORE-EXCH, CORE-SECRETS |
 | `[PLUGIN-TELEGRAM]` | [src/plugins/notify-telegram](src/plugins/notify-telegram) | Telegram alerts, profit alerts with Close, chat commands, `/reset` update. | PM-API, CORE-NOTIFY, CORE-SETTINGS, CORE-STRAT, CORE-ASSETS, CORE-SECRETS |
 | `[PLUGIN-EMAIL]` | [src/plugins/notify-email](src/plugins/notify-email) | Email alerts over SMTP. | PM-API, CORE-NOTIFY |
