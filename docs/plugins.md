@@ -207,10 +207,9 @@ A dashboard tab or panel; the dashboard shows it only while the plugin is on. Th
 dashboard code in `src/plugins/<name>/ui/index.jsx`, whose default export names a component per tab id:
 
 ```jsx
-// src/plugins/view-orbit/ui/index.jsx
-import OrbitView from './Orbit.jsx'
-function OrbitTab({ status, selected, onSelect, onShowPosition, onOpenPosition }) { /* ... */ }
-export default { tabs: { orbit: OrbitTab } }
+// src/plugins/<name>/ui/index.jsx (an example: no plugin has a tab now; view-orbit had one until it moved into the Portfolio view)
+function StatsTab({ status, selected, onSelect, onShowPosition, onOpenPosition }) { /* ... */ }
+export default { tabs: { stats: StatsTab } }
 ```
 
 The dashboard finds these files when it is built (`client/src/pluginUi.js`, `import.meta.glob`; the joins with `GET /api/plugins` are in `client/src/pluginParts.js`), lists the tabs after its
@@ -221,13 +220,13 @@ saved choice of that tab falls back to Settings. Rebuild the dashboard (`npm sta
 
 ### panel({ id, label, order }) in a dashboard place
 A panel shows in a named place of the dashboard; `id` is the place. Its code is `panels: { <place>: Component }` in
-`ui/index.jsx`. The one place so far is `open-position`, the Open a position form: the component gets `draft` =
+`ui/index.jsx`. The places: `portfolio-chart` (a chart in the Portfolio view's switch, next to **Account value**, named by its `label`; it gets `status`, `selected`, `onSelect(id)`, `onShowPosition(id)`, `onOpenPosition(id)`; `view-orbit`'s Orbit), `portfolio-trade` (see `trade-history`) and `open-position`, the Open a position form: the component gets `draft` =
 `{ assetId, price, short, leverage, value, stopPct, takeProfitPct, trailPct, feePct, liquidationPrice }` (fractions,
 0.02 = 2%), new on every change of the form. `view-orbit` uses it for its orbit preview:
 
 ```js
 api.panel({ id: 'open-position', label: 'Orbit preview' }); // index.js
-export default { tabs: { orbit: OrbitTab }, panels: { 'open-position': OpenPreview } } // ui/index.jsx
+export default { panels: { 'open-position': OpenPreview, 'portfolio-chart': PortfolioOrbit } } // ui/index.jsx
 ```
 
 ### chart({ id, label, order })
@@ -322,7 +321,7 @@ own tests).
 | chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI, each switchable (row above the chart and its Settings dialog); other chart plugins join the chart switch |
 | trade-history | yes | in the Portfolio view, a click on a closed trade draws its price from a little before the open to a little after the close, with the buy and sell prices (`api.panel` `portfolio-trade` + `ui/`); the prices from `GET /api/trade-history` (`history.js`: the bot's memory, else the exchange read only, else memory with a note) |
 | chart-candles | yes | the candle chart next to it in the chart switch (`api.chart` + `ui/`): red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD, volume, each with an on/off button; auto zoom of the price scale and zoom / move by hand |
-| view-orbit | yes | the Orbit tab (`api.tab` + `ui/`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; the same orbit for the shown asset alone in the chart switch (`api.chart` `orbit`, order 3, `oneAsset`); its `ui` `settings` (how to read it, Lightning, Tail, Speed) and `recap`; the past prices behind the tails (`onTrader` + `GET /api/orbit/tails`, handle `priceHistory`); and the orbit preview in the Open a position form (`api.panel` `open-position`, rings at real distances, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
+| view-orbit | yes | the Orbit chart of the Portfolio view (`api.panel` `portfolio-chart` + `ui/`; no tab): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; the same orbit for the shown asset alone in the chart switch (`api.chart` `orbit`, order 3, `oneAsset`); its `ui` `settings` (how to read it, Lightning, Tail, Speed) and `recap`; the past prices behind the tails (`onTrader` + `GET /api/orbit/tails`, handle `priceHistory`); and the orbit preview in the Open a position form (`api.panel` `open-position`, rings at real distances, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
 | live-twin | no | paper vs real money: a paper twin of each real-money trade (its own paper account, opened at the signal price with the paper slippage, fee, stop and targets, fed the same prices; the core `PaperExecutor` with a quiet `logger`), compared per unit (`compare.js`); a trade that differs more than the limits (settings section `liveTwin` `{ pricePct, feePts, pnlPts, alert }`) is marked **Paper ≠ real** in the Portfolio table and Inspect says why (slippage or a late fill, fee rate, stop gap, an exit only one made, a failed real order). Status field `liveTwin`, `GET /api/live-twin`, saved key `liveTwin`, optional alert per flagged trade. Display only |
 | stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the Portfolio table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
@@ -340,7 +339,8 @@ own tests).
 | chatInfo | now (first used by `stop-display`) |
 | direction, leverage | now (first used by `trade-cfd`) |
 | liveOrder | now (first used by `live-twin`) |
-| tab (with `ui/index.jsx`) | now (first used by `view-orbit`) |
+| tab (with `ui/index.jsx`) | now (first used by `view-orbit`, which moved to the panel `portfolio-chart`) |
+| panel `portfolio-chart` (with `ui/index.jsx`) | now (first used by `view-orbit`) |
 | chart (with `ui/index.jsx`) | now (first used by `chart-line`) |
 | panel `open-position` (with `ui/index.jsx`) | now (first used by `view-orbit`) |
 | panel `portfolio-trade` (with `ui/index.jsx`) | now (first used by `trade-history`; gets `trade` = a closed row of `client/src/ledger.js` and `onBack`) |

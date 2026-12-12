@@ -32,9 +32,9 @@ test('api.tab, api.panel and api.chart are listed by GET /api/plugins with their
   assert.deepEqual(p.adds, ['tab one', 'panel open-position', 'chart bars']);
 });
 
-test('view-orbit says it brings the Orbit tab, the Open a position preview and the one-asset orbit chart; chart-line the line chart', () => {
+test('view-orbit says it brings the Portfolio orbit, the Open a position preview and the one-asset orbit chart; chart-line the line chart', () => {
   const orbit = pluginsView({ registry: load('view-orbit', registerOrbit), off: [] }).plugins[0].tabs;
-  assert.deepEqual(orbit.map(t => [t.kind, t.id]), [['tab', 'orbit'], ['panel', 'open-position'], ['chart', 'orbit']]);
+  assert.deepEqual(orbit.map(t => [t.kind, t.id]), [['panel', 'portfolio-chart'], ['panel', 'open-position'], ['chart', 'orbit']]);
   assert.equal(orbit.find(t => t.kind === 'chart').order, 3, 'after the line and candles charts');
   const line = pluginsView({ registry: load('chart-line', registerLine), off: [] }).plugins[0].tabs;
   assert.deepEqual(line.map(t => [t.kind, t.id, t.order]), [['chart', 'line', 1]]);
