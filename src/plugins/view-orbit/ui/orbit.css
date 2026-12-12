@@ -1,5 +1,5 @@
 /* Orbit view */
-.orbit__bar { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
+.orbit__bar { display: flex; gap: 12px; align-items: flex-start; justify-content: flex-end; margin-bottom: 8px; }
 .orbit__svg { display: block; width: 100%; max-width: 620px; margin: 0 auto; overflow: visible; }
 .orbit__ring { fill: none; stroke: var(--grid-major); stroke-width: 1.2; }
 .orbit__ring--target { stroke: var(--gain); stroke-dasharray: 2 5; }
@@ -66,3 +66,4 @@
 .orbitprev__item--gain span:first-child { color: var(--gain); }
 .orbitprev__item--loss span:first-child { color: var(--loss); }
 .orbitprev__item--active { font-weight: 600; }
+.orbit__settings .orbit__panels { flex-direction: column; gap: 6px; margin-bottom: 14px; }

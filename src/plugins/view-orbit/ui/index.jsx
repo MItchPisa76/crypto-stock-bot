@@ -2,10 +2,13 @@
  * Dashboard parts of the view-orbit plugin, found by client/src/pluginUi.js.
  * `tabs.orbit` gets the dashboard's props (see pluginUi.js): the status and the actions it may call.
  * `panels['open-position']` gets `draft`: what the Open a position form holds now.
+ * `settings` = its Settings dialog on the Plugins tab (how to read it, Lightning, Trail, Speed); `recap` = the "Now:" line.
  */
 import OrbitView from './Orbit.jsx'
 import OpenPreview from './OpenPreview.jsx'
+import OrbitSettings from './OrbitSettings.jsx'
 import { oneAsset } from './orbit.js'
+import { savedPrefs } from './usePrefs.js'
 
 function OrbitTab({ status, selected, onSelect, onShowPosition, onOpenPosition }) {
   return (
@@ -27,4 +30,11 @@ function OrbitChart({ status, symbol, onShowPosition, onOpenPosition }) {
   )
 }
 
-export default { tabs: { orbit: OrbitTab }, charts: { orbit: { Component: OrbitChart } }, panels: { 'open-position': OpenPreview } }
+/** "Now:" line on the Plugins tab. */
+function recap() {
+  const p = savedPrefs()
+  const speed = p.mode === 'candles' ? 'one turn per candle' : `one turn in ${p.speed.turnSeconds} s`
+  return `${speed}, trail ${p.trail.length ? `${p.trail.length}°` : 'off'}, lightning ${p.lightning.on ? 'on' : 'off'}`
+}
+
+export default { tabs: { orbit: OrbitTab }, charts: { orbit: { Component: OrbitChart } }, panels: { 'open-position': OpenPreview }, settings: OrbitSettings, recap }

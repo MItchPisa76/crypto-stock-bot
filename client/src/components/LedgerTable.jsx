@@ -35,8 +35,9 @@ function SortTh({ col, sort, onSort, num, title, children }) {
  * Open positions and closed trades in one table, with filters, sorting and an Actions column.
  * `highlight` = the key of the row to mark (a dot pointed at on the account chart); `picked` = the key to scroll to.
  * onHover(key | null) / onPick(row) tell the chart which trade a row is; onInspect / onClose / onShow are the actions.
+ * `twins` = real trades compared with their paper twin by key (live-twin plugin): a flagged one gets a Paper ≠ real mark.
  */
-export default function LedgerTable({ positions = [], trades = [], symbols = [], currentStop = false, busy, highlight, picked, onHover, onPick, onInspect, onClose, onShow }) {
+export default function LedgerTable({ positions = [], trades = [], symbols = [], twins = {}, currentStop = false, busy, highlight, picked, onHover, onPick, onInspect, onClose, onShow }) {
   const [filters, setFilters] = useState(FILTER_DEFAULTS)
   const [sort, setSort] = useState(null)
   const last = useMemo(() => Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice])), [symbols])
@@ -107,6 +108,7 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
                     <strong>{r.asset}</strong>
                     {r.short && <> <span className="chip chip--warn" title="Sold first, bought back to close: gains when the price falls">Short</span></>}
                     {r.live && <> <span className="chip chip--real">Real</span></>}
+                    {twins[r.key]?.findings?.length > 0 && <> <span className="chip chip--warn" title={twins[r.key].findings[0].text}>Paper ≠ real</span></>}
                     {r.manual && <> <span className="chip">By you</span></>}
                   </td>
                   <td>{r.openedAt ? dateTime(r.openedAt) : '–'}</td>

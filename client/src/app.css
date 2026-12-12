@@ -497,3 +497,7 @@ th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sor
 /* the Configuration section at the bottom of the Settings tab (master password, dashboard password, Export) */
 .settings__section { margin-top: 40px; padding-top: 22px; border-top: 1px solid var(--rule); }
 .settings__section-title { font-size: 20px; font-weight: 700; margin: 0 0 12px; }
+
+/* paper vs real money notes in Inspect (live-twin plugin) */
+.twin { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 14px; }
+.twin__list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); }

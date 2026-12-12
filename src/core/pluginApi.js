@@ -83,6 +83,13 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
     /** A notifier channel: { notify(event, text), status() }. */
     notifier(id, notifier) { registry.notifiers.push({ plugin: name, id, notifier }); adds(`notifier ${id}`); },
 
+    /**
+     * Told about each real-money order the bot places from a signal, read only: fn({ phase: 'placed' | 'filled' | 'failed',
+     * id, side, signalPrice, plan, result, error, at }). result = the real position (buy) or the sell trade. plan = the paper assumptions for the same order (stop, take-profit,
+     * trailing, fee and slippage). A copy: the order itself cannot be changed from here.
+     */
+    liveOrder(f) { registry.liveOrders.push({ plugin: name, fn: fn(f, 'liveOrder') }); adds('real-money order watch'); },
+
     /** A line in the Connections view: fn() -> [{ id, label, ok, detail }]. */
     connection(f) { registry.connections.push({ plugin: name, fn: fn(f, 'connection') }); adds('connection status'); },
 
