@@ -1,0 +1,20 @@
+/* chart-candles plugin */
+.candles__up line, .candles__up rect { stroke: var(--gain); fill: var(--gain); }
+.candles__down line, .candles__down rect { stroke: var(--loss); fill: var(--loss); }
+.candles__up line, .candles__down line { stroke-width: 1.2; }
+.candles__vol--up { fill: var(--gain); opacity: .2; }
+.candles__vol--down { fill: var(--loss); opacity: .2; }
+.candles__bandfill { fill: var(--warn); opacity: .07; }
+.candles__band { fill: none; stroke: var(--warn); stroke-width: 1.2; opacity: .8; }
+.candles__band--mid { stroke-dasharray: 4 4; opacity: .6; }
+.candles__channel--mid { stroke: var(--ink-2); stroke-width: 1.6; }
+.candles__channel--edge { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 6 4; }
+.candles__channeltext { fill: var(--ink-2); font-size: 12px; }
+.candles__ema20, .candles__ema50, .candles__macd, .candles__signal { fill: none; stroke-width: 1.6; }
+.candles__ema20 { stroke: var(--fast); }
+.candles__ema50 { stroke: var(--slow); }
+.candles__macd { stroke: var(--price); }
+.candles__signal { stroke: var(--warn); stroke-dasharray: 3 3; }
+.candles__tools { display: flex; flex-wrap: wrap; gap: 4px; }
+.candles__tool { font: inherit; font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--ink-3); cursor: pointer; }
+.candles__tool[aria-pressed='true'] { background: var(--panel-2); color: var(--ink); border-color: var(--ink-3); font-weight: 600; }

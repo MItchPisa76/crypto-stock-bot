@@ -1,0 +1,8 @@
+{
+  "name": "chart-candles",
+  "version": "1.0.0",
+  "description": "A candle chart under the asset, next to the line chart in the picker: red and green candles, Bollinger bands, a trend channel, EMA 20 / 50, MACD and volume, each with its own on/off button.",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}
