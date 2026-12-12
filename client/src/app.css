@@ -130,7 +130,13 @@
 .board__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; margin-bottom: 8px; }
 .board__title { font-size: 20px; font-weight: 700; }
 .board__price { font-family: 'Instrument Serif', Georgia, serif; font-size: 28px; }
+.chartbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 8px; }
+.chartbar__switch button { font-size: 14px; padding: 5px 14px; }
+.chartbar__one { font-size: 13px; color: var(--ink-2); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-left: auto; font-size: 13px; color: var(--ink-2); }
+.legend__toggle { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 999px; padding: 1px 8px; cursor: pointer; }
+.legend__toggle:hover { border-color: var(--rule); }
+.legend__toggle[aria-pressed='false'] { opacity: .45; text-decoration: line-through; }
 .legend i { display: inline-block; width: 16px; height: 3px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .chart { width: 100%; touch-action: pan-y; }
 .chart svg { display: block; overflow: visible; }

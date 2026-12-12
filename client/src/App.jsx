@@ -21,6 +21,7 @@ import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
 import { CalendarPanel, TodayStrip, calendarText } from './components/Calendar.jsx'
 import Configuration from './components/Configuration.jsx'
+import { useChartChoice } from './chartChoice.js'
 import { usePluginParts } from './pluginUi.js'
 import PluginsPanel from './components/PluginsPanel.jsx'
 
@@ -64,7 +65,7 @@ export default function App() {
   // tabs that plugins add (Orbit...), after the core tabs; a saved tab of a plugin that is now off falls back to Positions
   const { tabs: extraTabs, charts, panels } = usePluginParts()
   // chart tools from plugins (chart-line...): the chosen one, else the first
-  const [chartId, setChartId] = useLocalState('bot-chart-tool', '')
+  const [chartId, setChartId] = useChartChoice()
   const chart = charts?.find((c) => c.id === chartId) || charts?.[0] || null
   const allTabs = [...TABS, ...(extraTabs || [])]
   const pluginTab = extraTabs?.find((t) => t.id === tab)
@@ -250,15 +251,22 @@ export default function App() {
               )}
               {updatedAgo !== null && <span className="board__age" title="Time since the last price update">Updated {updatedAgo < 2 ? 'just now' : `${updatedAgo}s ago`}</span>}
               <button className="btn btn--small btn--quiet" onClick={() => setRemoving(true)}>Remove from list</button>
-              {charts?.length > 1 && (
-                <div className="seg seg--small" role="radiogroup" aria-label="Chart">
-                  {charts.map((c) => (
-                    <button key={c.id} type="button" role="radio" aria-checked={chart?.id === c.id} onClick={() => setChartId(c.id)}>{c.label}</button>
-                  ))}
-                </div>
-              )}
-              {chart?.Legend && <chart.Legend status={status} symbol={symbol} position={position} markers={markers} fastLabel={fastLabel} slowLabel={slowLabel} />}
             </div>
+            {/* the chart switch (Line / Candles...) and the shown chart's legend or tool buttons, in one row above it */}
+            {chart && (
+              <div className="chartbar">
+                {charts.length > 1 ? (
+                  <div className="seg chartbar__switch" role="radiogroup" aria-label="Chart">
+                    {charts.map((c) => (
+                      <button key={c.id} type="button" role="radio" aria-checked={chart.id === c.id} onClick={() => setChartId(c.id)} title={`Show the ${c.label.toLowerCase()} (settings: Plugins tab)`}>{c.label}</button>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="chartbar__one">{chart.label} <button type="button" className="linklike" onClick={() => openTab('plugins')}>More charts</button></span>
+                )}
+                {chart.Legend && <chart.Legend status={status} symbol={symbol} position={position} markers={markers} fastLabel={fastLabel} slowLabel={slowLabel} />}
+              </div>
+            )}
             {problem && (
               <p className="calnote calnote--error" role="alert">
                 {problem} <button type="button" className="linklike" onClick={() => openTab('connections')}>See connections</button>
