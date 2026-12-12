@@ -84,6 +84,7 @@ export class Trader {
     events = null, // economic and earnings calendars for the calendar rules (data/events/*.csv|ics, Finnhub)
     plugins = null, // what the loaded plugins registered (src/core/plugins/registry.js); null = no plugins
   } = {}) {
+    this.startedAt = Date.now(); // when this bot process started (shown next to the version on the dashboard)
     this.demo = demo;
     this.persist = persist;
     this.stateFile = stateFile;
@@ -1583,6 +1584,7 @@ export class Trader {
       timeframeOptions: settings.timeframeOptions[st.asset.type] || settings.timeframeOptions.crypto,
       strategy: describeStrategy(getAssetParams(st.asset).strategy),
       updatedAt: st.lastTickAt || st.lastCandleTime,
+      startedAt: this.startedAt,
       startingEquity: this.executor.startingEquity,
       restored: this.restored,
       limits: (({ maxDailyLossPct, maxDrawdownPct, maxOpenPositions, maxGroupExposurePct }) => ({ maxDailyLossPct, maxDrawdownPct, maxOpenPositions, maxGroupExposurePct }))(this.portfolioLimits()),
