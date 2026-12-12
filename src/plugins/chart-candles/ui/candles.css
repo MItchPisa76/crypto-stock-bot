@@ -18,3 +18,8 @@
 .candles__tools { display: flex; flex-wrap: wrap; gap: 4px; }
 .candles__tool { font: inherit; font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--ink-3); cursor: pointer; }
 .candles__tool[aria-pressed='true'] { background: var(--panel-2); color: var(--ink); border-color: var(--ink-3); font-weight: 600; }
+.candles__wrap { position: relative; }
+.candles__zoom { position: absolute; top: 14px; right: 6px; display: flex; gap: 2px; z-index: 1; }
+.candles__zoom button { font: inherit; font-size: 12px; min-width: 22px; padding: 1px 6px; border-radius: 6px; border: 1px solid var(--rule); background: var(--panel); color: var(--ink-2); cursor: pointer; }
+.candles__zoom button:hover { color: var(--ink); border-color: var(--ink-3); }
+.candles__axis { fill: transparent; cursor: ns-resize; touch-action: none; }
