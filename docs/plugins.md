@@ -323,7 +323,7 @@ own tests).
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; settings dialog on the Plugins tab |
 | daily-summary | yes | end-of-day summary by email and Telegram, its settings dialog on the Plugins tab, `/api/daily-summary` |
 | paper-reset | yes | Reset statistics / Start a fresh paper account (its dialog on the Plugins tab, `/reset_stats`, `/fresh_account`); paper only |
-| notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset; its settings dialog on the Plugins tab |
+| notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset (under `npm start` the update runs in its terminal); its settings dialog on the Plugins tab |
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
 | chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI, each switchable (row above the chart and its Settings dialog); other chart plugins join the chart switch |
