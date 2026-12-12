@@ -1,5 +1,5 @@
 // Orbit view geometry (no React here, so the tests can import it).
-import { activeStop } from './stops.js'
+import { activeStop } from '../../../../client/src/stops.js'
 //
 // Every open position sits on the same scale, whatever its prices:
 //   inner ring  = its stop-loss

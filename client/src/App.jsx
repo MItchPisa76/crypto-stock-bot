@@ -22,7 +22,7 @@ import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
 import { CalendarPanel, TodayStrip, calendarText } from './components/Calendar.jsx'
 import Configuration from './components/Configuration.jsx'
-import OrbitView from './components/Orbit.jsx'
+import { usePluginTabs } from './pluginUi.js'
 import PluginsPanel from './components/PluginsPanel.jsx'
 
 // Injected by Vite from the root package.json at build time.
@@ -43,7 +43,6 @@ const TABS = [
   { id: 'configuration', label: 'Configuration' },
   { id: 'backtest', label: 'Backtest results' },
   { id: 'plugins', label: 'Plugins' },
-  { id: 'orbit', label: 'Orbit' },
 ]
 
 export default function App() {
@@ -63,6 +62,11 @@ export default function App() {
     requestAnimationFrame(() => go('smooth'))
     setTimeout(() => go('auto'), 900) // the tab may load and move things meanwhile
   }, [setTab])
+  // tabs that plugins add (Orbit...), after the core tabs; a saved tab of a plugin that is now off falls back to Positions
+  const extraTabs = usePluginTabs()
+  const allTabs = [...TABS, ...(extraTabs || [])]
+  const pluginTab = extraTabs?.find((t) => t.id === tab)
+  useEffect(() => { if (extraTabs && !allTabs.some((t) => t.id === tab)) setTab('positions') }, [extraTabs, tab]) // eslint-disable-line react-hooks/exhaustive-deps
   const [theme, setTheme] = useLocalState('bot-theme', '')
   const [restoredSeen, setRestoredSeen] = useLocalState('bot-restored-seen', 0)
   const { status, online } = useLiveStatus(selected || undefined)
@@ -264,7 +268,7 @@ export default function App() {
 
           <section>
             <div className="tabs" role="tablist" aria-label="Details">
-              {TABS.map((t) => (
+              {allTabs.map((t) => (
                 <button key={t.id} className="tab" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`panel-${t.id}`} onClick={() => setTab(t.id)}>
                   {t.label}{t.id === 'positions' && status.openPositions ? ` (${status.openPositions})` : ''}{t.id === 'connections' && status.connections?.problems ? ` (${status.connections.problems})` : ''}{t.id === 'news' && status.news?.enabled && Object.values(status.news.scores || {}).some((x) => x?.block) ? ' (!)' : ''}
                 </button>
@@ -284,11 +288,11 @@ export default function App() {
                   onClose={(p) => act(`Closed ${splitId(p.symbol).symbol}`, () => api.post('/api/close', { symbol: p.symbol }))}
                 />
               )}
-              {tab === 'orbit' && (
-                <OrbitView
-                  positions={status.positions || []} symbols={status.symbols || []} selected={symbol} onSelect={setSelected}
-                  onPosition={(id) => { setSelected(id); setShowPos(id) }}
-                  onNew={(id) => { setSelected(id); setBuyFor(id); setBuyOpen(true) }}
+              {pluginTab && (
+                <pluginTab.Component
+                  status={status} selected={symbol} onSelect={setSelected} busy={busy} onToast={setToast}
+                  onShowPosition={(id) => { setSelected(id); setShowPos(id) }}
+                  onOpenPosition={(id) => { setSelected(id); setBuyFor(id); setBuyOpen(true) }}
                 />
               )}
               {tab === 'trades' && <TradesTable trades={trades} onlyThis={false} symbolKey={symbol} />}

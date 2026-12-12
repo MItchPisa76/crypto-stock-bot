@@ -10,7 +10,11 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(version),
   },
+  // plugins keep their dashboard parts in ../src/plugins/*/ui (client/src/pluginUi.js): let Vite read them,
+  // and resolve their React imports from client/node_modules like the rest of the dashboard
+  resolve: { dedupe: ['react', 'react-dom'] },
   server: {
+    fs: { allow: ['..'] },
     port: 5173,
     proxy: {
       '/api': 'http://localhost:3000'

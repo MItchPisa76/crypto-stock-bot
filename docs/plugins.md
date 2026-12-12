@@ -192,7 +192,21 @@ Settings for keys and passwords (the **Settings** dialog of its row on the Conne
 The card joins the dashboard when the plugin loads (and is absent while the plugin is off): on the platform's connection row, or under **Not in use yet** while nothing uses it. A venue's card is matched to its rows by `platform` (= the venue id).
 
 ### tab({ id, label, order }) / panel({ id, label, order })
-A dashboard tab or panel; the dashboard shows it only while the plugin is on.
+A dashboard tab or panel; the dashboard shows it only while the plugin is on. The tab's content is the plugin's own
+dashboard code in `src/plugins/<name>/ui/index.jsx`, whose default export names a component per tab id:
+
+```jsx
+// src/plugins/view-orbit/ui/index.jsx
+import OrbitView from './Orbit.jsx'
+function OrbitTab({ status, selected, onSelect, onShowPosition, onOpenPosition }) { /* ... */ }
+export default { tabs: { orbit: OrbitTab } }
+```
+
+The dashboard finds these files when it is built (`client/src/pluginUi.js`, `import.meta.glob`), lists the tabs after its
+own ones in `order`, and passes each tab `status`, `selected`, `onSelect(id)`, `onShowPosition(id)`,
+`onOpenPosition(id)`, `busy` and `onToast`. Plugin dashboard code may import the dashboard's helpers from
+`client/src/` and React; its CSS sits next to it (`ui/orbit.css`). A tab whose plugin is off is not shown, and a
+saved choice of that tab falls back to Positions. Rebuild the dashboard (`npm start` does) after adding one.
 
 ### notifier(id, { notify(event, text), status() })
 An alert channel. The `email` notifier (from `notify-email`) is the trader's email channel: trades,
@@ -262,6 +276,7 @@ own tests).
 | notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset; its settings dialog on the Plugins tab |
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
+| view-orbit | yes | the Orbit tab (`api.tab` + `ui/`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; its geometry `ui/orbit.js` is tested in its `test/` |
 | stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the positions table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
 ## Which calls the core uses already
@@ -277,4 +292,5 @@ own tests).
 | chatCommand | now (Telegram commands of plugins) |
 | chatInfo | now (first used by `stop-display`) |
 | direction, leverage | now (first used by `trade-cfd`) |
-| afterExit, on/emit, tab/panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |
+| tab (with `ui/index.jsx`) | now (first used by `view-orbit`) |
+| afterExit, on/emit, panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

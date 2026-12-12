@@ -439,53 +439,6 @@ dialog.dialog--wide { max-width: 580px; width: min(580px, calc(100vw - 24px)); }
 td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .ftable td:first-child { white-space: normal; min-width: 180px; max-width: 300px; }
 
-/* Orbit view */
-.orbit__bar { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
-.orbit__svg { display: block; width: 100%; max-width: 620px; margin: 0 auto; overflow: visible; }
-.orbit__ring { fill: none; stroke: var(--grid-major); stroke-width: 1.2; }
-.orbit__ring--target { stroke: var(--gain); stroke-dasharray: 2 5; }
-.orbit__ring--stop { stroke: var(--loss); stroke-dasharray: 2 5; }
-.orbit__stopmark { stroke: var(--loss); stroke-width: 3; stroke-linecap: round; }
-.orbit__ringlabel { font-size: 11px; fill: var(--ink-3); text-anchor: middle; }
-.orbit__ringlabel--target { fill: var(--gain); }
-.orbit__ringlabel--stop { fill: var(--loss); }
-.orbit__ring--fees { stroke: var(--warn); stroke-dasharray: 6 4; stroke-width: 1; }
-.orbit__ringlabel--fees { fill: var(--warn); }
-.orbit__core { fill: var(--panel-2); stroke: var(--rule); }
-.orbit__corelabel { font-size: 12px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
-.orbit__corelabel--small { font-size: 10px; font-weight: 400; fill: var(--ink-2); }
-.orbit__idle circle { fill: var(--ink-3); }
-.orbit__idle text { font-size: 9px; fill: var(--ink-2); text-anchor: middle; }
-.orbit__body { fill: var(--ink-3); stroke: var(--panel); stroke-width: 2; }
-.orbit__planet--gain .orbit__body { fill: var(--gain); }
-.orbit__planet--loss .orbit__body { fill: var(--loss); }
-/* in profit, fees not covered yet: a lighter green */
-.orbit__planet--fees .orbit__body { fill: color-mix(in srgb, var(--gain) 35%, #a6e3a1); }
-.orbit__planet--fees .orbit__pct { fill: var(--gain); }
-.orbit__body--real { stroke: var(--warn); stroke-width: 3; }
-.orbit__planet.is-selected .orbit__body { stroke: var(--ink); stroke-width: 2.5; }
-.orbit__name { font-size: 12px; font-weight: 600; fill: var(--ink); }
-.orbit__pct { font-size: 11px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
-.orbit__planet--gain .orbit__pct { fill: var(--gain); }
-.orbit__planet--loss .orbit__pct { fill: var(--loss); }
-.orbit__custom { margin: 0 0 8px; font-size: 13px; }
-.orbit__custom summary { cursor: pointer; color: var(--ink-2); }
-.orbit__customgrid { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 10px 0 4px; }
-.orbit__customgrid input[type="color"] { width: 34px; height: 24px; padding: 0; border: 1px solid var(--rule); background: none; }
-.orbit__panels { display: flex; flex-wrap: wrap; gap: 0 24px; align-items: flex-start; }
-.orbit__trail path { fill: none; stroke: var(--ink-3); stroke-width: 3; stroke-linecap: butt; stroke-linejoin: round; }
-.orbit__trail--gain path { stroke: var(--gain); }
-.orbit__trail--loss path { stroke: var(--loss); }
-.orbit__idle circle { fill: var(--ink-3); opacity: 0.75; }
-.orbit__idle text { fill: var(--ink-3); }
-.orbit__planet:focus { outline: none; }
-.orbit__planet:focus-visible .orbit__body { stroke: var(--focus); stroke-width: 3; }
-.orbit__card rect { fill: var(--panel); stroke: var(--rule); filter: drop-shadow(0 6px 14px rgba(0,0,0,0.18)); }
-.orbit__card text { font-size: 12px; fill: var(--ink); font-variant-numeric: tabular-nums; }
-.orbit__card .orbit__cardtitle { font-weight: 700; font-size: 13px; }
-.orbit__card .orbit__cardgain { fill: var(--gain); }
-.orbit__card .orbit__cardloss { fill: var(--loss); }
-.orbit__card .orbit__cardsmall { fill: var(--ink-2); font-size: 11px; }
 /* Plugins tab: one-line recap of a plugin's settings */
 .conn__recap { font-size: 13px; margin-top: 6px; }
 .conn__side .btn { margin-top: 4px; }
