@@ -73,3 +73,35 @@ export function livePlace({ price, livePrice, short = false }, levels) {
   const r = Math.min(PREVIEW.max + 6, Math.max(PREVIEW.min - 8, PREVIEW.buy + pct * scale))
   return { r, pct, gain: pct > 0 ? true : pct < 0 ? false : null }
 }
+
+/** The preview turns once every 24 s (orbit.css .orbitprev__spin): the tail maps time to angle at that speed. */
+export const PREVIEW_TURN_MS = 24_000
+
+/**
+ * The tail of the live price in the preview, since the form opened: points { x, y } around the centre (0, 0),
+ * oldest first, ending at the planet (which sits at angle 0, on the right). The group turns clockwise, so the
+ * past lies counter-clockwise behind it. Times map to angles like the Orbit view (orbit.js tailScale).
+ */
+export function previewTail(samples, { now, since, draft, levels, tailScale }) {
+  const k = tailScale(now - since, PREVIEW_TURN_MS)
+  if (!k) return []
+  const polar = []
+  for (const p of samples) {
+    if (p.t < since || p.t > now) continue
+    const place = livePlace({ price: draft.price, livePrice: p.price, short: draft.short }, levels)
+    if (place) polar.push({ r: place.r, deg: (now - p.t) * k })
+  }
+  // fill the gaps along the circle (a live update can come seconds after the last), as in the Orbit view
+  const out = []
+  polar.forEach((to, i) => {
+    const from = polar[i - 1] || to
+    const steps = i === 0 ? 1 : Math.max(1, Math.ceil(Math.abs(to.deg - from.deg) / 3))
+    for (let j = 1; j <= steps; j++) {
+      const f = j / steps
+      const r = from.r + (to.r - from.r) * f
+      const a = ((from.deg + (to.deg - from.deg) * f) * Math.PI) / 180
+      out.push({ x: r * Math.cos(a), y: -r * Math.sin(a) })
+    }
+  })
+  return out
+}

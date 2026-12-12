@@ -1,7 +1,8 @@
 // The orbit preview in the Open a position form: real distances from the price, one scale for both sides.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { previewLevels, previewRadii, PREVIEW } from '../ui/preview.js';
+import { previewLevels, previewRadii, previewTail, livePlace, PREVIEW, PREVIEW_TURN_MS } from '../ui/preview.js';
+import { tailScale } from '../ui/orbit.js';
 
 const byKey = (list) => Object.fromEntries(list.map(l => [l.key, l]));
 const near = (a, b, msg) => assert.ok(Math.abs(a - b) < 1e-9, `${msg}: ${a} vs ${b}`);
@@ -77,4 +78,18 @@ test('live price: kept just inside and outside the drawing; nothing without both
   assert.equal(livePlace({ price: 100, livePrice: 50 }, levels).r, PREVIEW.min - 8);
   assert.equal(livePlace({ price: 100, livePrice: null }, levels), null);
   assert.ok(livePlace({ price: 100, livePrice: 101 }, []).r > PREVIEW.buy);
+});
+
+test('tail of the live price since the form opened: behind the planet, out for a gain, in for a loss', () => {
+  const draft = { price: 100, short: false, stopPct: 0.05, takeProfitPct: 0.1, feePct: 0.001 };
+  const levels = previewLevels(draft);
+  const samples = [{ t: 0, price: 99 }, { t: PREVIEW_TURN_MS / 4, price: 101 }, { t: PREVIEW_TURN_MS / 2, price: 100 }];
+  const tail = previewTail(samples, { now: PREVIEW_TURN_MS / 2, since: 0, draft, levels, tailScale });
+  near(tail[0].x, -livePlace({ price: 100, livePrice: 99 }, levels).r, 'half a turn ago = opposite side');
+  const top = -livePlace({ price: 100, livePrice: 101 }, levels).r;
+  assert.ok(tail.some((p) => Math.abs(p.y - top) < 1e-9 && Math.abs(p.x) < 1e-9), 'a quarter turn ago = above (counter-clockwise behind)');
+  near(tail.at(-1).x, PREVIEW.buy, 'now = the planet, on the middle ring at the form price');
+  assert.equal(tail.length, 1 + 30 + 30, 'the gaps filled in 3-degree steps');
+  assert.ok(livePlace({ price: 100, livePrice: 101 }, levels).r > PREVIEW.buy);
+  assert.deepEqual(previewTail(samples, { now: 0, since: 0, draft, levels, tailScale }), [], 'nothing before the form opened');
 });

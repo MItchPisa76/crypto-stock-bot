@@ -61,6 +61,12 @@ export function traderHandle(trader) {
     },
     /** The real-money trades (buys and sells, newest last), copies: { side, symbol, price, qty, fee, pnl, reason, time }. */
     realTrades: () => structuredClone(trader.live.trades),
+    /** One asset's closing prices since `since` (ms), oldest first, at most `max` (evenly thinned): [{ t, price }] copies. */
+    priceHistory: (id, since = 0, max = 400) => {
+      const list = (trader.state[id]?.priceHistory || []).filter((p) => p.time >= since);
+      const step = Math.max(1, Math.ceil(list.length / max));
+      return list.filter((_, i) => i % step === 0 || i === list.length - 1).map((p) => ({ t: p.time, price: p.price }));
+    },
     /** True when this asset trades with real money. */
     isLive: (id) => trader.live.isLive(id),
     /** Open positions, paper and real money, each with `live` and its latest price `last` (copies). */

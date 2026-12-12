@@ -60,21 +60,14 @@ test('orbit lightning settings: defaults, saved values, broken or out-of-range v
   assert.equal(flashLevel(750, false, 1500), 0.5, 'the fade follows the chosen duration');
 });
 
-test('orbit trail: length setting, points kept for the chosen time, jumps restart it, fading pieces', async () => {
-  const { normalizeTrail, trailMs, addTrailPoint, trailPieces, TRAIL_DEFAULTS } = await import('../ui/orbit.js');
+test('orbit trail: length setting and fading pieces', async () => {
+  const { normalizeTrail, trailMs, trailPieces, TRAIL_DEFAULTS } = await import('../ui/orbit.js');
   assert.deepEqual(normalizeTrail(''), TRAIL_DEFAULTS);
   assert.deepEqual(normalizeTrail('{"length":180}'), { length: 180 });
   assert.deepEqual(normalizeTrail({ length: 999 }), { length: 360 });
   assert.deepEqual(normalizeTrail({ length: -5 }), { length: 0 });
   assert.deepEqual(normalizeTrail('{bad'), TRAIL_DEFAULTS);
   assert.equal(trailMs(90, 90_000), 22_500, 'a quarter turn of a 90 s orbit');
-
-  const list = [];
-  for (let t = 0; t <= 1000; t += 20) addTrailPoint(list, { t, x: t / 100, y: 0 }, 500);
-  assert.ok(list.length >= 6 && list.length <= 8, `about 500 ms of points every 80 ms (${list.length})`);
-  assert.ok(list[0].t >= 500);
-  addTrailPoint(list, { t: 1100, x: 200, y: 200 }, 500);
-  assert.equal(list.length, 1, 'a jump starts again');
 
   assert.deepEqual(trailPieces([{ t: 0, x: 0, y: 0 }]), []);
   const pts = Array.from({ length: 25 }, (_, i) => ({ t: i, x: i, y: 0 }));
@@ -83,6 +76,34 @@ test('orbit trail: length setting, points kept for the chosen time, jumps restar
   assert.ok(pieces[0].opacity < pieces.at(-1).opacity, 'fades towards the oldest end');
   assert.equal(pieces.at(-1).opacity, 0.6);
   assert.match(pieces[0].d, /^M0\.0,0\.0L1\.0,0\.0/);
+});
+
+test('orbit tails: time true to the orbit speed, squeezed past 330 degrees, ending on the body', async () => {
+  const { tailScale, tailPoints, mergeSeries, idleRadius, maxMove, point, RINGS, TAIL_MAX_DEG } = await import('../ui/orbit.js');
+  assert.equal(tailScale(30_000, 120_000), 360 / 120_000, 'a quarter turn of time: drawn as a quarter turn');
+  assert.equal(tailScale(600_000, 120_000), TAIL_MAX_DEG / 600_000, 'five turns of time: squeezed into 330 degrees');
+  assert.equal(tailScale(0, 120_000), 0);
+
+  assert.deepEqual(mergeSeries([{ t: 1, price: 10 }, { t: 3, price: 12 }], [{ t: 2, price: 11 }, { t: 3, price: 13 }, { t: 0, price: 9 }], 1).map((p) => [p.t, p.price]),
+    [[1, 10], [2, 11], [3, 13]], 'merged by time, live wins a tie, older than since dropped');
+
+  const series = [{ t: 0, price: 100 }, { t: 30_000, price: 110 }];
+  const pts = tailPoints(series, { now: 60_000, since: 0, turnMs: 240_000, turns: 0.5, radiusOf: (p) => p, headR: 120 });
+  const close = (a, b) => assert.ok(Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9, JSON.stringify([a, b]));
+  const has = (q) => assert.ok(pts.some((x) => Math.abs(x.x - q.x) < 1e-9 && Math.abs(x.y - q.y) < 1e-9), JSON.stringify(q));
+  close(pts[0], point(100, 0.5 - 0.25)); // a minute ago = a quarter turn behind (counter-clockwise)
+  has(point(110, 0.5 - 0.125));
+  close(pts.at(-1), point(120, 0.5)); // ends on the body
+  // the gaps are filled along the circle: no step longer than about 3 degrees, so nothing cuts across the orbit
+  for (let i = 1; i < pts.length; i++) assert.ok(Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) < 120 * (3.5 * Math.PI / 180), `step ${i}`);
+  assert.equal(pts.length, 1 + 15 + 15, '45 degrees per gap in 3-degree steps');
+  assert.deepEqual(tailPoints([], { now: 1, since: 0, turnMs: 10, turns: 0, radiusOf: (p) => p, headR: 1 }), []);
+
+  assert.equal(idleRadius(100, 100, 0.02), RINGS.buy, 'today\'s price sits on the buy ring');
+  assert.ok(idleRadius(102, 100, 0.02) > RINGS.buy && idleRadius(98, 100, 0.02) < RINGS.buy, 'higher before = outside, lower = inside');
+  assert.equal(idleRadius(102, 100, 0.02) - RINGS.buy, (RINGS.buy - RINGS.stop) * 0.7, 'the biggest move uses most of the room');
+  assert.ok(idleRadius(100.1, 100, 0.001) - RINGS.buy < (RINGS.buy - RINGS.stop) * 0.2, 'tiny moves are not blown up (0.5% at least)');
+  assert.equal(maxMove([{ price: 98 }, { price: 101 }], 100), 0.02);
 });
 
 test('orbit card: ETA to the take-profit or stop-loss at the current pace, durations in words', async () => {

@@ -151,18 +151,67 @@ export function normalizeTrail(raw) {
 /** How long a trail of `deg` degrees lasts, for one turn every `turnMs`. */
 export const trailMs = (deg, turnMs) => (deg / 360) * turnMs
 
-/**
- * Add a point { t, x, y } to a trail and drop the ones older than `maxAge` (ms). A point closer than
- * `minGap` ms to the last one is skipped, so the trail does not grow with the frame rate. A jump of more than
- * `maxJump` px (positions moved to new places when one opened or closed) starts the trail again. Returns the list.
- */
-export function addTrailPoint(list, pt, maxAge, minGap = 80, maxJump = 60) {
-  let lastPt = list[list.length - 1]
-  if (lastPt && Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y) > maxJump) { list.length = 0; lastPt = undefined }
-  if (!lastPt || pt.t - lastPt.t >= minGap) list.push(pt)
-  while (list.length && pt.t - list[0].t > maxAge) list.shift()
-  return list
+// ---- tails: the price path behind each body ----
+// An open position's tail covers its whole life (since it opened); an asset you only watch covers the time of
+// the trail angle option. Times map to angles as the orbit turns (one turn per turnMs), squeezed into
+// TAIL_MAX_DEG when longer, so a tail never wraps over itself.
+export const TAIL_MAX_DEG = 330
+
+/** Degrees per millisecond for a tail that covers `spanMs`. 0 when there is nothing to draw. */
+export function tailScale(spanMs, turnMs, maxDeg = TAIL_MAX_DEG) {
+  if (!(spanMs > 0) || !(turnMs > 0)) return 0
+  return Math.min(360 / turnMs, maxDeg / spanMs)
 }
+
+/** Price points from the server (candle closes) and from the live updates, oldest first, from `since` on. */
+export function mergeSeries(a = [], b = [], since = 0) {
+  const byT = new Map()
+  for (const p of [...a, ...b]) if (p && p.t >= since && p.price > 0) byT.set(p.t, p)
+  return [...byT.values()].sort((x, y) => x.t - y.t)
+}
+
+/**
+ * The tail of one body as points { x, y }, oldest first, ending at the body. The body sits at `turns` (0 = top)
+ * and the orbit turns clockwise, so the past lies counter-clockwise behind it. radiusOf(price) places each price;
+ * headR = the body's radius now (the tail ends exactly on it).
+ */
+export function tailPoints(series, { now, since, turnMs, turns, radiusOf, headR, c = 300 }) {
+  const k = tailScale(now - since, turnMs)
+  const pts = series.filter((p) => p.t >= since && p.t < now)
+  if (!k || !pts.length) return []
+  // each point as { r, turns }; then the gaps are filled in small steps along the circle (prices are minutes
+  // apart, and a straight line between two far points would cut across the orbit)
+  const polar = pts.map((p) => ({ r: radiusOf(p.price), a: turns - ((now - p.t) * k) / 360 }))
+  polar.push({ r: headR, a: turns })
+  const out = [point(polar[0].r, polar[0].a, c)]
+  for (let i = 1; i < polar.length; i++) {
+    const from = polar[i - 1]
+    const to = polar[i]
+    const steps = Math.max(1, Math.ceil(Math.abs(to.a - from.a) * 360 / TAIL_STEP_DEG))
+    for (let j = 1; j <= steps; j++) {
+      const f = j / steps
+      out.push(point(from.r + (to.r - from.r) * f, from.a + (to.a - from.a) * f, c))
+    }
+  }
+  return out
+}
+
+/** The largest angle between two drawn points of a tail (degrees). */
+export const TAIL_STEP_DEG = 3
+
+/**
+ * Where a past price of an asset you only watch sits: it is drawn on the buy ring at today's price, so a past
+ * price is above (outside) or below (inside) it, scaled so the biggest move in its tail (at least 0.5%) uses
+ * most of the room between the buy and stop rings.
+ */
+export function idleRadius(price, current, maxMove) {
+  if (!(price > 0) || !(current > 0)) return RINGS.buy
+  const room = (RINGS.buy - RINGS.stop) * 0.7
+  return RINGS.buy + ((price - current) / current / Math.max(maxMove, 0.005)) * room
+}
+
+/** The biggest move (as a fraction) between today's price and any price of a series. */
+export const maxMove = (series, current) => Math.max(0, ...series.map((p) => Math.abs(p.price - current) / current))
 
 /** Split a trail into pieces, oldest first, each with an opacity that grows towards the planet. */
 export function trailPieces(list, pieces = 12, maxOpacity = 0.6) {

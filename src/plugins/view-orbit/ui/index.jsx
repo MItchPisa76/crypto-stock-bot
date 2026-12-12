@@ -34,7 +34,7 @@ function OrbitChart({ status, symbol, onShowPosition, onOpenPosition }) {
 function recap() {
   const p = savedPrefs()
   const speed = p.mode === 'candles' ? 'one turn per candle' : `one turn in ${p.speed.turnSeconds} s`
-  return `${speed}, trail ${p.trail.length ? `${p.trail.length}°` : 'off'}, lightning ${p.lightning.on ? 'on' : 'off'}`
+  return `${speed}, tail of watched assets ${p.trail.length ? `${p.trail.length}°` : 'off'}, lightning ${p.lightning.on ? 'on' : 'off'}`
 }
 
 export default { tabs: { orbit: OrbitTab }, charts: { orbit: { Component: OrbitChart } }, panels: { 'open-position': OpenPreview }, settings: OrbitSettings, recap }

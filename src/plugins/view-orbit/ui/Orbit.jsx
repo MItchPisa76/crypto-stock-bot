@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, LIGHTNING_DEFAULTS, RINGS, feeRadius, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, addTrailPoint, trailMs, trailPieces, trailsShown } from './orbit.js'
+import { candleTurn, LIGHTNING_DEFAULTS, RINGS, feeRadius, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove } from './orbit.js'
+import { useTails } from './useTails.js'
 import { useOrbitPrefs } from './usePrefs.js'
 import { dirSign, pct, priceIn, splitId } from '../../../../client/src/format.js'
 import { stopKindName } from '../../../../client/src/stops.js'
@@ -124,18 +125,6 @@ function InfoCard({ p, at, now, trend }) {
   )
 }
 
-/** The trails: the real path of each position over the last `lengthMs`, recorded as the view draws. */
-function useTrails(points, t, lengthMs) {
-  const trails = useRef({})
-  const out = {}
-  for (const [id, q] of Object.entries(points)) {
-    const list = trails.current[id] || []
-    out[id] = lengthMs > 0 ? addTrailPoint(list, { t, x: q.x, y: q.y }, lengthMs) : []
-  }
-  trails.current = out // closed positions drop their trail
-  return out
-}
-
 export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew }) {
   const [paused, setPaused] = useState(reducedMotion)
   const [hover, setHover] = useState(null) // open position under the mouse: the view holds still meanwhile
@@ -159,8 +148,29 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const phases = spacedPhases(open.map((p) => p.symbol)) // equal distances on the circle
   const fresh = Object.fromEntries(open.map((p) => [p.symbol, point(radii[p.symbol] ?? RINGS.buy, phases[p.symbol] + spin)]))
   const places = hover ? Object.fromEntries(open.map((p) => [p.symbol, frozen.current[p.symbol] || fresh[p.symbol]])) : fresh
-  if (!hover) frozen.current = fresh
-  const trails = useTrails(places, t, trailMs(trailPrefs.length, turnMs))
+  const frozenSpin = useRef(0)
+  if (!hover) { frozen.current = fresh; frozenSpin.current = spin }
+  const turnNow = hover ? frozenSpin.current : spin
+
+  // tails: an open position's covers its whole life; a watched asset's covers the trail angle option (0 = none)
+  const nowMs = Date.now()
+  const idleMs = trailMs(trailPrefs.length, turnMs)
+  const idleTurns = (i) => i / Math.max(shownIdle.length, 1) + 0.5 / Math.max(shownIdle.length, 1)
+  const want = {
+    ...(idleMs > 0 ? Object.fromEntries(shownIdle.map((s) => [s.symbol, nowMs - idleMs])) : {}),
+    ...Object.fromEntries(open.map((p) => [p.symbol, p.openedAt ?? nowMs])),
+  }
+  const series = useTails(want, symbols)
+  const tailOf = (id) => {
+    const p = open.find((x) => x.symbol === id)
+    const s = series(id)
+    if (p) return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: phases[id] + turnNow, radiusOf: (price) => radiusFor(p, price), headR: radii[id] ?? RINGS.buy })
+    const i = shownIdle.findIndex((x) => x.symbol === id)
+    const cur = last[id]
+    if (i < 0 || !(cur > 0) || !(idleMs > 0)) return []
+    const m = maxMove(s, cur)
+    return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, cur, m), headR: RINGS.buy })
+  }
 
   return (
     <div className="orbit">
@@ -179,7 +189,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         <text x="300" y="311" className="orbit__corelabel orbit__corelabel--small">{idle.length} watching</text>
         {shownIdle.map((s, i) => {
           // gray, on the buy price ring, spaced evenly and turning with the positions
-          const q = point(RINGS.buy, i / Math.max(shownIdle.length, 1) + 0.5 / Math.max(shownIdle.length, 1) + spin)
+          const q = point(RINGS.buy, idleTurns(i) + turnNow)
           const name = splitId(s.symbol).symbol
           return (
             <g key={s.symbol} className="orbit__idle" onClick={() => (onNew ? onNew(s.symbol) : onSelect?.(s.symbol))} style={{ cursor: 'pointer' }}
@@ -193,13 +203,19 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         })}
         {idle.length > shownIdle.length && <text x="300" y={300 + RINGS.core + 6} className="orbit__corelabel orbit__corelabel--small">+{idle.length - shownIdle.length} more not shown</text>}
 
-        {/* pointing at a position shows only its own trail */}
+        {/* the watched assets' tails (hidden while pointing at a position) */}
+        {!hover && shownIdle.map((s) => (
+          <g key={`tail-${s.symbol}`} className="orbit__trail orbit__trail--idle" pointerEvents="none">
+            {trailPieces(tailOf(s.symbol)).map((piece, k) => <path key={k} d={piece.d} style={{ opacity: piece.opacity }} />)}
+          </g>
+        ))}
+        {/* pointing at a position shows only its own tail */}
         {trailsShown(open, hover).map((p) => {
           const now = last[p.symbol]
           const up = now ? (p.short ? now <= p.entry : now >= p.entry) : null
           return (
             <g key={`trail-${p.symbol}`} className={`orbit__trail ${up === null ? '' : up ? 'orbit__trail--gain' : 'orbit__trail--loss'}`} pointerEvents="none">
-              {trailPieces(trails[p.symbol] || []).map((piece, k) => <path key={k} d={piece.d} style={{ opacity: piece.opacity }} />)}
+              {trailPieces(tailOf(p.symbol)).map((piece, k) => <path key={k} d={piece.d} style={{ opacity: piece.opacity }} />)}
             </g>
           )
         })}
