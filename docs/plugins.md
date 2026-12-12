@@ -249,6 +249,8 @@ A real one: `src/plugins/market-close/` (a settings section, an entry check, a t
 own tests).
 
 ## Plugins in this repository
+Each plugin also has a box and a row in [ARCHITECTURE.md](../ARCHITECTURE.md); add, rename or remove it there in the same commit.
+
 
 | Plugin | On by default | What it adds |
 |---|---|---|
