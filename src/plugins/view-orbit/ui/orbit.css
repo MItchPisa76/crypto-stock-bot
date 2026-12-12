@@ -1,6 +1,11 @@
 /* Orbit view */
 .orbit__bar { display: flex; gap: 12px; align-items: flex-start; justify-content: flex-end; margin-bottom: 8px; }
 .orbit__svg { display: block; width: 100%; max-width: 620px; margin: 0 auto; overflow: visible; }
+/* zoomed in: what lies outside the shown part is cut off, and the view can be dragged */
+.orbit__svg--zoomed { overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.orbit__svg--zoomed:active { cursor: grabbing; }
+.orbit__zoom { display: inline-flex; align-items: center; gap: 4px; }
+.orbit__zoomtext { min-width: 2.5em; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .orbit__ring { fill: none; stroke: var(--grid-major); stroke-width: 1.2; }
 .orbit__ring--target { stroke: var(--gain); stroke-dasharray: 2 5; }
 .orbit__ring--stop { stroke: var(--loss); stroke-dasharray: 2 5; }

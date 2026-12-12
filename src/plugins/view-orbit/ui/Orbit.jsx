@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
 import { candleTurn, LIGHTNING_DEFAULTS, RINGS, feeRadius, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath } from './orbit.js'
 import { useTails } from './useTails.js'
+import { useZoom } from './useZoom.js'
+import { isZoomed, viewBoxOf, zoomOf, zoomText, MAX_ZOOM } from './zoom.js'
 import { useOrbitPrefs } from './usePrefs.js'
 import { dirSign, pct, priceIn, splitId } from '../../../../client/src/format.js'
 import { stopKindName } from '../../../../client/src/stops.js'
@@ -130,6 +132,8 @@ function InfoCard({ p, at, now, trend }) {
 export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew }) {
   const [paused, setPaused] = useState(reducedMotion)
   const [hover, setHover] = useState(null) // open position under the mouse: the view holds still meanwhile
+  const zoom = useZoom()
+  const zoomed = isZoomed(zoom.view)
   const t = useClock(!paused && !hover)
   const flashes = useFlashes(symbols)
   const { lightning, speed, mode, trail: trailPrefs, averages, setAverages } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
@@ -200,9 +204,15 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
             <i className={`orbit__swatch orbit__swatch--${key}`} aria-hidden="true" />{label}
           </button>
         ))}
+        <span className="orbit__zoom" role="group" aria-label="Zoom">
+          <button type="button" className="btn btn--small" onClick={zoom.zoomOut} disabled={!zoomed} title="Zoom out" aria-label="Zoom out">−</button>
+          <span className="orbit__zoomtext" title="Zoom: the mouse wheel zooms where the mouse is, drag to move, double click to fit">{zoomText(zoom.view)}</span>
+          <button type="button" className="btn btn--small" onClick={zoom.zoomIn} disabled={zoomOf(zoom.view) >= MAX_ZOOM - 0.001} title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" className="btn btn--small" onClick={zoom.fit} disabled={!zoomed} title="Show the whole orbit">Fit</button>
+        </span>
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
-      <svg viewBox="0 0 600 600" className="orbit__svg" role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
+      <svg ref={zoom.svg} {...zoom.handlers} viewBox={viewBoxOf(zoom.view)} className={`orbit__svg${zoomed ? ' orbit__svg--zoomed' : ''}`} role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
         <circle cx="300" cy="300" r={RINGS.target} className="orbit__ring orbit__ring--target" />
         <circle cx="300" cy="300" r={RINGS.buy} className="orbit__ring orbit__ring--buy" />
         <circle cx="300" cy="300" r={RINGS.stop} className="orbit__ring orbit__ring--stop" />
