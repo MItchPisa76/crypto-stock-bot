@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
 import { candleTurn, LIGHTNING_DEFAULTS, RINGS, feeRadius, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath } from './orbit.js'
 import { useTails } from './useTails.js'
+import { useZoom } from './useZoom.js'
+import { isZoomed, viewBoxOf, zoomOf, zoomText, MAX_ZOOM } from './zoom.js'
 import { useOrbitPrefs } from './usePrefs.js'
 import { dirSign, pct, priceIn, splitId } from '../../../../client/src/format.js'
 import { stopKindName } from '../../../../client/src/stops.js'
@@ -96,6 +98,9 @@ function stopText(p) {
   return `${stopKindName(s.kind, p.short)} ${priceIn(s.price, p.symbol)}${moved}`
 }
 
+/** The short ETA line under a planet's name: "Take-profit in ~12 min", "Stop in ~2 h 5 min". */
+const etaLabel = (eta) => `${eta.target === 'take-profit' ? 'Take-profit' : 'Stop'} in ${durationText(eta.minutes).replace(/^about /, '~')}`
+
 /** Details of an open position, shown while the mouse is on it. */
 function InfoCard({ p, at, now, trend }) {
   if (!p) return null
@@ -130,6 +135,8 @@ function InfoCard({ p, at, now, trend }) {
 export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew }) {
   const [paused, setPaused] = useState(reducedMotion)
   const [hover, setHover] = useState(null) // open position under the mouse: the view holds still meanwhile
+  const zoom = useZoom()
+  const zoomed = isZoomed(zoom.view)
   const t = useClock(!paused && !hover)
   const flashes = useFlashes(symbols)
   const { lightning, speed, mode, trail: trailPrefs, averages, setAverages } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
@@ -200,9 +207,15 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
             <i className={`orbit__swatch orbit__swatch--${key}`} aria-hidden="true" />{label}
           </button>
         ))}
+        <span className="orbit__zoom" role="group" aria-label="Zoom">
+          <button type="button" className="btn btn--small" onClick={zoom.zoomOut} disabled={!zoomed} title="Zoom out" aria-label="Zoom out">−</button>
+          <span className="orbit__zoomtext" title="Zoom: the mouse wheel zooms where the mouse is, drag to move, double click to fit">{zoomText(zoom.view)}</span>
+          <button type="button" className="btn btn--small" onClick={zoom.zoomIn} disabled={zoomOf(zoom.view) >= MAX_ZOOM - 0.001} title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" className="btn btn--small" onClick={zoom.fit} disabled={!zoomed} title="Show the whole orbit">Fit</button>
+        </span>
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
-      <svg viewBox="0 0 600 600" className="orbit__svg" role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
+      <svg ref={zoom.svg} {...zoom.handlers} viewBox={viewBoxOf(zoom.view)} className={`orbit__svg${zoomed ? ' orbit__svg--zoomed' : ''}`} role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
         <circle cx="300" cy="300" r={RINGS.target} className="orbit__ring orbit__ring--target" />
         <circle cx="300" cy="300" r={RINGS.buy} className="orbit__ring orbit__ring--buy" />
         <circle cx="300" cy="300" r={RINGS.stop} className="orbit__ring orbit__ring--stop" />
@@ -283,8 +296,10 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
               {mark && <line x1={mark[0].x} y1={mark[0].y} x2={mark[1].x} y2={mark[1].y} className="orbit__stopmark"><title>{stopText(p)}</title></line>}
               <circle cx={q.x} cy={q.y} r={size} className={p.live ? 'orbit__body orbit__body--real' : 'orbit__body'} />
               <Lightning x={q.x} y={q.y} flash={flashes[p.symbol]} still={paused} prefs={lightning} />
-              <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y - 2} textAnchor={right ? 'start' : 'end'} className="orbit__name">{name}</text>
-              <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y + 12} textAnchor={right ? 'start' : 'end'} className="orbit__pct">{pct(change, 2, true)}</text>
+              {/* name, then the ETA under it (when there is one), then the change: the three lines centred on the planet */}
+              <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y + (eta ? -9 : -2)} textAnchor={right ? 'start' : 'end'} className="orbit__name">{name}</text>
+              {eta && <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y + 4} textAnchor={right ? 'start' : 'end'} className={`orbit__eta orbit__eta--${eta.target === 'take-profit' ? 'gain' : 'loss'}`}>{etaLabel(eta)}</text>}
+              <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y + (eta ? 17 : 12)} textAnchor={right ? 'start' : 'end'} className="orbit__pct">{pct(change, 2, true)}</text>
             </g>
           )
         })}

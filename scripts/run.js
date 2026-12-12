@@ -8,6 +8,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runUpdate, saveSteps } from './updateSteps.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const client = path.join(root, 'client');
@@ -30,6 +31,11 @@ Settings live in .env / bot.config.json (see .env.example).`);
 }
 
 const run = (cmd, a, cwd = root) => spawnSync(cmd, a, { cwd, stdio: 'inherit', shell: isWin });
+// For the Telegram update: output shown here as usual, or captured (git pull) so Telegram can quote it.
+const runStep = (cmd, a, cwd, { capture } = {}) => {
+  const r = spawnSync(cmd, a, { cwd, stdio: capture ? 'pipe' : 'inherit', shell: isWin, encoding: 'utf8', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } });
+  return { status: r.error ? 1 : r.status, output: capture ? `${r.stdout || ''}${r.stderr || ''}${r.error ? r.error.message : ''}` : '' };
+};
 
 function newest(dir) {
   let t = 0;
@@ -60,10 +66,14 @@ const env = { ...process.env };
 if (has('--demo')) env.DEMO = 'true';
 const port = env.PORT || '3000';
 const children = [];
-const spawnChild = (cmd, a, cwd, e = env) => {
-  const c = spawn(cmd, a, { cwd, env: e, stdio: 'inherit', shell: isWin });
+let restarting = null; // the bot being stopped for an update: its exit starts the new one instead of stopping all
+const spawnChild = (cmd, a, cwd, e = env, extra = {}) => {
+  const c = spawn(cmd, a, { cwd, env: e, stdio: 'inherit', shell: isWin, ...extra });
   children.push(c);
-  c.on('exit', (code) => { if (!shuttingDown) { console.log(`\n${a.join(' ')} stopped (code ${code}).`); shutdown(code ?? 1); } });
+  c.on('exit', (code) => {
+    if (c === restarting) { restarting = null; children.splice(children.indexOf(c), 1); startBot(); return; }
+    if (!shuttingDown) { console.log(`\n${a.join(' ')} stopped (code ${code}).`); shutdown(code ?? 1); }
+  });
   return c;
 };
 
@@ -76,8 +86,27 @@ function shutdown(code = 0) {
 process.on('SIGINT', () => shutdown(0));
 process.on('SIGTERM', () => shutdown(0));
 
+// A normal run starts the bot with a message channel, so Telegram's /reset can ask for an update here, in this
+// terminal: the steps run while the bot keeps trading; only if all worked is the bot stopped (it saves its
+// state) and started again. A dev run (--watch) has no channel, so /reset there uses its own script.
+function startBot() {
+  if (dev) return spawnChild(process.execPath, ['--watch', 'src/server.js'], root);
+  const bot = spawnChild(process.execPath, ['src/server.js'], root, { ...env, BOT_RUN_LOOP: '1' }, { stdio: ['inherit', 'inherit', 'inherit', 'ipc'], shell: false });
+  bot.on('message', (m) => {
+    if (m?.type !== 'update' || shuttingDown) return;
+    step('Update asked from Telegram (/reset)');
+    const r = runUpdate({ root, npm, run: runStep });
+    if (!r.ok) { try { bot.send({ type: 'update-failed', step: r.failed, tail: r.tail }); } catch { /* bot gone */ } return; }
+    saveSteps(root, r.lines);
+    step('Update done: restarting the bot');
+    restarting = bot;
+    bot.kill('SIGTERM');
+  });
+  return bot;
+}
+
 step(dev ? 'Starting bot (auto-restart) + dashboard (hot reload)' : 'Starting bot and dashboard');
-spawnChild(process.execPath, [...(dev ? ['--watch'] : []), 'src/server.js'], root);
+startBot();
 if (dev) spawnChild(npm, ['run', 'dev', '--prefix', 'client'], root);
 
 const url = `http://localhost:${dev ? 5173 : port}`;

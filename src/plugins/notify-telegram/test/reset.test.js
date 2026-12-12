@@ -153,3 +153,36 @@ test('the bash script: a leftover copy of the bot on the port is stopped too; an
   assert.match(r.log, /still in use, so npm start would fail/);
   assert.equal(sb.calls().filter(c => c.includes('start')).length, 1, 'no npm start the second time');
 });
+
+test('started by npm start: /reset asks npm start for the update, a failure comes back to Telegram', () => {
+  const root = tmp();
+  fs.mkdirSync(path.join(root, '.git'));
+  const sent = [];
+  let listener = null;
+  const parent = { send: (m) => sent.push(m), on: (fn) => { listener = fn; } };
+  const f = fakeSpawn();
+  const fails = [];
+  const reply = startReset({ root, parent, spawnImpl: f.impl, platform: 'win32', onFail: (t) => fails.push(t) });
+  assert.match(reply, /Updating now in the terminal where npm start runs/);
+  assert.deepEqual(sent, [{ type: 'update' }]);
+  assert.equal(f.calls.length, 0, 'no bash script; works on Windows too');
+  assert.ok(fs.existsSync(path.join(root, 'data', 'reset.json')));
+  assert.match(startReset({ root, parent }), /already running/);
+  listener({ type: 'update-failed', step: 'npm install', tail: 'npm ERR! https://me:ghp_secret@registry.example/x' });
+  assert.equal(fails.length, 1);
+  assert.match(fails[0], /Update failed at npm install\. The bot keeps running the current version/);
+  assert.doesNotMatch(fails[0], /ghp_secret/);
+  assert.ok(!fs.existsSync(path.join(root, 'data', 'reset.json')), 'no "restarted" message after a failure');
+  assert.match(startReset({ root, parent, onFail: (t) => fails.push(t) }), /Updating now/, 'can ask again');
+  assert.match(startReset({ root: tmp(), parent }), /not a git clone/);
+});
+
+test('afterReset lists the steps npm start wrote into the marker', () => {
+  const root = tmp();
+  fs.mkdirSync(path.join(root, 'data'));
+  fs.writeFileSync(path.join(root, 'data', 'reset.json'), JSON.stringify({ at: Date.now(), steps: ['- git pull', '  Updating 1a2b..3c4d', '- build the dashboard'] }));
+  fs.writeFileSync(path.join(root, 'data', 'reset.log'), '[2026-01-01 10:00:00] old log line\n');
+  const msg = afterReset({ root, version: '1.0.0' });
+  assert.match(msg, /version 1\.0\.0\.\n- git pull\n  Updating 1a2b\.\.3c4d\n- build the dashboard$/);
+  assert.doesNotMatch(msg, /old log line/);
+});
