@@ -363,3 +363,13 @@ export function oneAsset(status, id) {
     positions: (status?.positions || []).filter((p) => p.symbol === id),
   }
 }
+
+// Short / long period (Settings dialog and the switch on the chart, kept in the browser): the short orbit turns
+// once per candle (or the custom speed), the long one once per LONG_TURNS hours; "both" draws them side by side.
+export const PERIODS = [['short', 'Short'], ['long', 'Long'], ['both', 'Both']]
+export const periodOf = (raw) => (PERIODS.some(([v]) => v === raw) ? raw : 'short')
+export const LONG_TURNS = [[1, '1 hour'], [4, '4 hours'], [24, '1 day'], [168, '1 week']]
+export const longHoursOf = (raw) => (LONG_TURNS.some(([h]) => h === Number(raw)) ? Number(raw) : 24)
+export const longTurnText = (hours) => LONG_TURNS.find(([h]) => h === hours)?.[1] || `${hours} hours`
+/** The orbits to draw for a period choice: ['short'], ['long'] or both. */
+export const orbitsFor = (period) => (period === 'both' ? ['short', 'long'] : [periodOf(period)])

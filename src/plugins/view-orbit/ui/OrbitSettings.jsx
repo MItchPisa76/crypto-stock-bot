@@ -2,7 +2,7 @@
  * The Orbit plugin's Settings dialog on the Plugins tab: how to read the view, and its Lightning, Trail and Speed
  * choices (saved in this browser, usePrefs.js). The view itself only keeps Pause.
  */
-import { LIGHTNING_DEFAULTS, SPEED_DEFAULTS, SPEED_LIMITS, TRAIL_MAX, candleTurn, trailMs } from './orbit.js'
+import { LIGHTNING_DEFAULTS, LONG_TURNS, PERIODS, SPEED_DEFAULTS, SPEED_LIMITS, TRAIL_MAX, candleTurn, longTurnText, trailMs } from './orbit.js'
 import { useOrbitPrefs } from './usePrefs.js'
 
 const turnText = (s) => (s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`)
@@ -30,6 +30,30 @@ function SpeedPanel({ prefs, onChange, mode, onMode, candle }) {
           </label>
         )}
         <div><button type="button" className="btn btn--small btn--quiet" onClick={() => { onMode('candles'); onChange(SPEED_DEFAULTS) }}>Back to default</button></div>
+      </div>
+    </details>
+  )
+}
+
+/** Period: the short orbit (one turn per candle), the long one (one turn per hours/days/a week) or both side by side. */
+function PeriodPanel({ period, onPeriod, longHours, onLongHours }) {
+  const row = { display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }
+  return (
+    <details className="orbit__custom" open>
+      <summary>Period: {period === 'both' ? 'short and long orbits' : `${period} orbit`}</summary>
+      <div className="orbit__customgrid">
+        {PERIODS.map(([v, label]) => (
+          <label key={v} style={row}>
+            <input type="radio" name="orbit-period" checked={period === v} onChange={() => onPeriod(v)} />
+            {label}{v === 'short' ? ': one turn per candle (or the custom speed below)' : v === 'long' ? `: one turn per ${longTurnText(longHours)}` : ': the two orbits side by side'}
+          </label>
+        ))}
+        <label style={row}>One turn of the long orbit
+          <select value={longHours} onChange={(e) => onLongHours(Number(e.target.value))}>
+            {LONG_TURNS.map(([h, text]) => <option key={h} value={h}>{text}</option>)}
+          </select>
+        </label>
+        <p className="group__hint" style={{ margin: 0 }}>Planets sit at the same distances on both; the long orbit turns slower, so its tails cover a longer time. The switch above the orbit changes this too.</p>
       </div>
     </details>
   )
@@ -97,6 +121,7 @@ export default function OrbitSettings({ status }) {
     <div className="orbit__settings">
       <div className="orbit__panels">
         <LightningPanel prefs={p.lightning} onChange={p.setLightning} />
+        <PeriodPanel period={p.period} onPeriod={p.setPeriod} longHours={p.longHours} onLongHours={p.setLongHours} />
         <TrailPanel prefs={p.trail} turnMs={turnMs} onChange={p.setTrail} />
         <SpeedPanel prefs={p.speed} onChange={p.setSpeed} mode={p.mode} onMode={p.setMode} candle={candle} />
       </div>

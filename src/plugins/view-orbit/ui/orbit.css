@@ -68,3 +68,7 @@
 .orbitprev__item--active { font-weight: 600; }
 .orbit__settings .orbit__panels { flex-direction: column; gap: 6px; margin-bottom: 14px; }
 .orbit__trail--idle path { stroke-width: 2; }
+/* Short / Long / Both switch (Orbits.jsx); two orbits side by side, one under the other when narrow */
+.orbits__switch { margin-bottom: 8px; }
+.orbits__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+.orbit__title { margin-right: auto; font-size: 13px; font-weight: 600; color: var(--ink-2); }
