@@ -3,6 +3,7 @@ import PaperReset from '../PaperReset.jsx'
 import { DailySummary, EmailAlerts, TelegramAlerts } from './AlertSettings.jsx'
 import StopDisplay from './StopDisplay.jsx'
 import TradeCfd from './TradeCfd.jsx'
+import { PLUGIN_UI } from '../../pluginUi.js'
 
 /**
  * The settings form of one plugin, shown in its dialog on the Plugins tab.
@@ -25,7 +26,10 @@ export default function PluginSettings({ name, status, busy, onToast, actions })
       return <TradeCfd symbols={status.symbols} busy={busy} onToast={onToast} />
     case 'paper-reset':
       return <PaperReset status={status} busy={busy} onToast={onToast} />
-    default:
-      return <p className="group__hint">This plugin has no settings.</p>
+    default: {
+      // a plugin may bring its own form in its ui/index.jsx (`settings`), e.g. the chart plugins
+      const Own = PLUGIN_UI[name]?.settings
+      return Own ? <Own status={status} busy={busy} onToast={onToast} /> : <p className="group__hint">This plugin has no settings.</p>
+    }
   }
 }

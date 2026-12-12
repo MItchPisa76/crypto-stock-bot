@@ -1,32 +1,18 @@
 /**
- * Dashboard parts of the chart-candles plugin, found by client/src/pluginUi.js: the Candles chart in the picker
- * above the chart. Its on/off buttons (prefs.js) sit in the chart's header row (the Legend) and are kept in this browser.
+ * Dashboard parts of the chart-candles plugin, found by client/src/pluginUi.js: the Candles chart in the chart switch,
+ * its on/off buttons in the row above it (the Legend), its Settings dialog on the Plugins tab and its recap line.
+ * The choices are kept in this browser (prefs.js) and shared by all three at once (useSharedLocal).
  */
-import { useEffect, useState } from 'react'
+import { useSharedLocal } from '../../../../client/src/hooks.js'
+import ChartSettings from '../../../../client/src/components/charts/ChartSettings.jsx'
 import { CandleChart } from './CandleChart.jsx'
-import { PREFS_KEY, TOOLS, normalizePrefs } from './prefs.js'
+import { PREFS_KEY, TOOLS, normalizePrefs, toolsRecap } from './prefs.js'
 import './candles.css'
 
-const read = () => { try { return normalizePrefs(localStorage.getItem(PREFS_KEY)) } catch { return normalizePrefs(null) } }
-
-/**
- * The tools that are on. The buttons (header row) and the chart are two components, so a change is saved in this
- * browser and announced with a window event; every user of this hook reads it again.
- */
 function useTools() {
-  const [tools, setTools] = useState(read)
-  useEffect(() => {
-    const again = () => setTools(read())
-    window.addEventListener(PREFS_KEY, again)
-    window.addEventListener('storage', again) // another tab changed it
-    return () => { window.removeEventListener(PREFS_KEY, again); window.removeEventListener('storage', again) }
-  }, [])
-  const toggle = (id) => {
-    const next = { ...read(), [id]: !read()[id] }
-    try { localStorage.setItem(PREFS_KEY, JSON.stringify(next)) } catch { /* private mode: this page only */ }
-    setTools(next)
-    window.dispatchEvent(new Event(PREFS_KEY))
-  }
+  const [raw, setRaw] = useSharedLocal(PREFS_KEY, '{}')
+  const tools = normalizePrefs(raw)
+  const toggle = (id) => setRaw(JSON.stringify({ ...tools, [id]: !tools[id] }))
   return [tools, toggle]
 }
 
@@ -35,7 +21,7 @@ function Candles({ status, symbol, position, markers }) {
   return <CandleChart data={status.priceHistory} position={position} markers={markers} symbolKey={symbol} tools={tools} stopLine={!!status.stopDisplay?.chart} />
 }
 
-/** The tools' on/off buttons, in the chart's header row. */
+/** The tools' on/off buttons, in the row above the chart. */
 function ToolButtons() {
   const [tools, toggle] = useTools()
   return (
@@ -49,4 +35,16 @@ function ToolButtons() {
   )
 }
 
-export default { charts: { candles: { Component: Candles, Legend: ToolButtons } } }
+function Settings() {
+  const [tools, toggle] = useTools()
+  return <ChartSettings chartId="candles" label="Candles chart" tools={TOOLS} values={tools} onToggle={toggle} />
+}
+
+/** "Now:" line on the Plugins tab. */
+const recap = () => {
+  let raw = null
+  try { raw = localStorage.getItem(PREFS_KEY) } catch { /* none */ }
+  return toolsRecap(normalizePrefs(raw))
+}
+
+export default { charts: { candles: { Component: Candles, Legend: ToolButtons } }, settings: Settings, recap }
