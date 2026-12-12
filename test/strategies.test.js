@@ -16,7 +16,7 @@ const { snapshotSettings, restoreSettings, setStrategyOverride, getSettings } = 
 const flat = (n, v = 100) => Array.from({ length: n }, () => v);
 
 test('registry: names, defaults, unknown names fall back to crossover', () => {
-  assert.deepEqual(STRATEGY_NAMES, ['crossover', 'breakout', 'dip']);
+  assert.deepEqual(STRATEGY_NAMES, ['crossover', 'breakout', 'dip', 'trend-pullback', 'squeeze']);
   assert.equal(resolveStrategy({ name: 'nope' }).name, 'crossover');
   assert.equal(resolveStrategy({ name: 'dip' }).p.dipBuyBelow, 10);
   assert.equal(warmupFor({ name: 'breakout', breakoutEntry: 20, breakoutExit: 10, breakoutTrend: 0 }), 22);
