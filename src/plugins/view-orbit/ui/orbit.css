@@ -29,6 +29,9 @@
 .orbit__body--real { stroke: var(--warn); stroke-width: 3; }
 .orbit__planet.is-selected .orbit__body { stroke: var(--ink); stroke-width: 2.5; }
 .orbit__name { font-size: 12px; font-weight: 600; fill: var(--ink); }
+.orbit__eta { font-size: 10px; fill: var(--ink-2); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.orbit__eta--gain { fill: var(--gain); }
+.orbit__eta--loss { fill: var(--loss); }
 .orbit__pct { font-size: 11px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
 .orbit__planet--gain .orbit__pct { fill: var(--gain); }
 .orbit__planet--loss .orbit__pct { fill: var(--loss); }

@@ -98,6 +98,9 @@ function stopText(p) {
   return `${stopKindName(s.kind, p.short)} ${priceIn(s.price, p.symbol)}${moved}`
 }
 
+/** The short ETA line under a planet's name: "Take-profit in ~12 min", "Stop in ~2 h 5 min". */
+const etaLabel = (eta) => `${eta.target === 'take-profit' ? 'Take-profit' : 'Stop'} in ${durationText(eta.minutes).replace(/^about /, '~')}`
+
 /** Details of an open position, shown while the mouse is on it. */
 function InfoCard({ p, at, now, trend }) {
   if (!p) return null
@@ -293,8 +296,10 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
               {mark && <line x1={mark[0].x} y1={mark[0].y} x2={mark[1].x} y2={mark[1].y} className="orbit__stopmark"><title>{stopText(p)}</title></line>}
               <circle cx={q.x} cy={q.y} r={size} className={p.live ? 'orbit__body orbit__body--real' : 'orbit__body'} />
               <Lightning x={q.x} y={q.y} flash={flashes[p.symbol]} still={paused} prefs={lightning} />
-              <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y - 2} textAnchor={right ? 'start' : 'end'} className="orbit__name">{name}</text>
-              <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y + 12} textAnchor={right ? 'start' : 'end'} className="orbit__pct">{pct(change, 2, true)}</text>
+              {/* name, then the ETA under it (when there is one), then the change: the three lines centred on the planet */}
+              <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y + (eta ? -9 : -2)} textAnchor={right ? 'start' : 'end'} className="orbit__name">{name}</text>
+              {eta && <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y + 4} textAnchor={right ? 'start' : 'end'} className={`orbit__eta orbit__eta--${eta.target === 'take-profit' ? 'gain' : 'loss'}`}>{etaLabel(eta)}</text>}
+              <text x={q.x + (right ? size + 6 : -size - 6)} y={q.y + (eta ? 17 : 12)} textAnchor={right ? 'start' : 'end'} className="orbit__pct">{pct(change, 2, true)}</text>
             </g>
           )
         })}
