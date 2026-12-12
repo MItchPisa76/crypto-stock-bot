@@ -17,7 +17,7 @@ import { strategiesView } from './strategy/view.js';
 import { cachePath, loadCandles, saveCandles, downloadHistory, cleanCandles } from './backtest/data.js';
 import { DemoMarket } from './feeds/demoFeed.js';
 import { timeframeToMs } from './utils/time.js';
-import { initSecrets, getStore, unlockSecrets, onSecretsChange } from './secrets/index.js';
+import { initSecrets, getStore, unlockSecrets, onSecretsChange, applySavedKeys } from './secrets/index.js';
 import { secretsRouter, requireToken } from './secrets/routes.js';
 import { makeTesters } from './secrets/testers.js';
 import { redact } from './secrets/redact.js';
@@ -58,6 +58,7 @@ if (getStore().state === 'locked' && !config.demo) logger.warn('Saved real-money
 
 // plugins (src/plugins/*, chosen in plugins.json / .env) load before the trader, so their venues are known
 const plugins = await startPlugins();
+applySavedKeys(); // plugin services (eToro) are known only now: their saved keys are used from the start too
 const trader = new Trader({ plugins: plugins.registry });
 let clients = [];
 

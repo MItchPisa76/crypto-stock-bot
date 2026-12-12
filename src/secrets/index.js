@@ -65,6 +65,12 @@ function applySaved() {
 export function getStore() { return store; }
 
 /**
+ * Use the saved keys of services that plugins added after the start (eToro's card comes from its plugin):
+ * call it once the plugins have loaded, or their saved keys would wait for the next unlock or save.
+ */
+export function applySavedKeys() { applySaved(); }
+
+/**
  * Set up the saved keys (keyRing.js): real-money keys in the master-password file, the others in
  * secrets.local.json next to it, in use from the start. Memory only in demo mode (nothing is written).
  */
