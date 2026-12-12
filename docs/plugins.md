@@ -208,6 +208,19 @@ own ones in `order`, and passes each tab `status`, `selected`, `onSelect(id)`, `
 `client/src/` and React; its CSS sits next to it (`ui/orbit.css`). A tab whose plugin is off is not shown, and a
 saved choice of that tab falls back to Positions. Rebuild the dashboard (`npm start` does) after adding one.
 
+### chart({ id, label, order })
+A chart tool for the asset shown above the tabs. Its dashboard code is `charts: { <id>: { Component, Legend } }` in
+`ui/index.jsx` (`Legend` is optional and sits in the chart's header row):
+
+```jsx
+// src/plugins/chart-line/ui/index.jsx
+export default { charts: { line: { Component: LineChart, Legend: LineLegend } } }
+```
+
+Both get `status`, `symbol` (the shown asset id), `position` (its open position or null), `markers` (its buys and
+sells), `fastLabel` and `slowLabel` (the strategy's two line names). With two or more chart tools loaded the
+dashboard shows a picker above the chart (the choice is kept in the browser); with none it says where to switch one on.
+
 ### notifier(id, { notify(event, text), status() })
 An alert channel. The `email` notifier (from `notify-email`) is the trader's email channel: trades,
 approvals, alerts-only signals and the daily summary go to it.
@@ -276,6 +289,7 @@ own tests).
 | notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset; its settings dialog on the Plugins tab |
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
+| chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI; other chart plugins join it in a picker |
 | view-orbit | yes | the Orbit tab (`api.tab` + `ui/`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; its geometry `ui/orbit.js` is tested in its `test/` |
 | stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the positions table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
@@ -293,4 +307,5 @@ own tests).
 | chatInfo | now (first used by `stop-display`) |
 | direction, leverage | now (first used by `trade-cfd`) |
 | tab (with `ui/index.jsx`) | now (first used by `view-orbit`) |
+| chart (with `ui/index.jsx`) | now (first used by `chart-line`) |
 | afterExit, on/emit, panel, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

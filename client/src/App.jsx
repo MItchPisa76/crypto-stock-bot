@@ -6,7 +6,6 @@ import TopBar from './components/TopBar.jsx'
 import Watchlist from './components/Watchlist.jsx'
 import Summary from './components/Summary.jsx'
 import Tickets from './components/Tickets.jsx'
-import { PriceChart } from './components/Charts.jsx'
 import { PositionsTable, TradesTable } from './components/Tables.jsx'
 import SettingsPanel, { STRATEGY_CHOICES } from './components/SettingsPanel.jsx'
 import BacktestPanel from './components/BacktestPanel.jsx'
@@ -22,7 +21,7 @@ import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
 import { CalendarPanel, TodayStrip, calendarText } from './components/Calendar.jsx'
 import Configuration from './components/Configuration.jsx'
-import { usePluginTabs } from './pluginUi.js'
+import { usePluginParts } from './pluginUi.js'
 import PluginsPanel from './components/PluginsPanel.jsx'
 
 // Injected by Vite from the root package.json at build time.
@@ -63,7 +62,10 @@ export default function App() {
     setTimeout(() => go('auto'), 900) // the tab may load and move things meanwhile
   }, [setTab])
   // tabs that plugins add (Orbit...), after the core tabs; a saved tab of a plugin that is now off falls back to Positions
-  const extraTabs = usePluginTabs()
+  const { tabs: extraTabs, charts } = usePluginParts()
+  // chart tools from plugins (chart-line...): the chosen one, else the first
+  const [chartId, setChartId] = useLocalState('bot-chart-tool', '')
+  const chart = charts?.find((c) => c.id === chartId) || charts?.[0] || null
   const allTabs = [...TABS, ...(extraTabs || [])]
   const pluginTab = extraTabs?.find((t) => t.id === tab)
   useEffect(() => { if (extraTabs && !allTabs.some((t) => t.id === tab)) setTab('positions') }, [extraTabs, tab]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -248,11 +250,14 @@ export default function App() {
               )}
               {updatedAgo !== null && <span className="board__age" title="Time since the last price update">Updated {updatedAgo < 2 ? 'just now' : `${updatedAgo}s ago`}</span>}
               <button className="btn btn--small btn--quiet" onClick={() => setRemoving(true)}>Remove from list</button>
-              <div className="legend" aria-hidden="true">
-                <span><i style={{ background: 'var(--price)' }} />Price</span>
-                <span><i style={{ background: 'var(--fast)' }} />{fastLabel}</span>
-                <span><i style={{ background: 'var(--slow)' }} />{slowLabel}</span>
-              </div>
+              {charts?.length > 1 && (
+                <div className="seg seg--small" role="radiogroup" aria-label="Chart">
+                  {charts.map((c) => (
+                    <button key={c.id} type="button" role="radio" aria-checked={chart?.id === c.id} onClick={() => setChartId(c.id)}>{c.label}</button>
+                  ))}
+                </div>
+              )}
+              {chart?.Legend && <chart.Legend status={status} symbol={symbol} position={position} markers={markers} fastLabel={fastLabel} slowLabel={slowLabel} />}
             </div>
             {problem && (
               <p className="calnote calnote--error" role="alert">
@@ -262,7 +267,8 @@ export default function App() {
             {calendarText(selectedRow?.calendar) && (
               <p className={`calnote ${selectedRow.calendar.allow ? 'calnote--small' : ''}`} role="status">Last buy signal ({clock(selectedRow.calendar.at)}): {calendarText(selectedRow.calendar)}</p>
             )}
-            <PriceChart data={status.priceHistory} position={position} markers={markers} symbolKey={symbol} fastLabel={fastLabel} slowLabel={slowLabel} stopLine={!!status.stopDisplay?.chart} />
+            {chart && <chart.Component status={status} symbol={symbol} position={position} markers={markers} fastLabel={fastLabel} slowLabel={slowLabel} />}
+            {charts && !charts.length && <p className="group__hint">No chart: switch on a chart plugin (such as Line chart) on the Plugins tab and restart the bot.</p>}
             <AssetStrategy assetId={symbol} pair={pair} current={status.strategy?.name} busy={busy} onToast={setToast} onStrategies={() => openTab('strategies')} onBacktest={() => openTab('backtest')} />
           </section>
 

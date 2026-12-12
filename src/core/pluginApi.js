@@ -77,6 +77,8 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
     /** A dashboard tab or panel; the client shows it only while the plugin is enabled. */
     tab({ id, label, order = 100 }) { registry.tabs.push({ plugin: name, id, label, order, kind: 'tab' }); adds(`tab ${id}`); },
     panel({ id, label, order = 100 }) { registry.tabs.push({ plugin: name, id, label, order, kind: 'panel' }); adds(`panel ${id}`); },
+    /** A chart tool for the shown asset; the dashboard offers every loaded one in a picker above the chart. */
+    chart({ id, label, order = 100 }) { registry.tabs.push({ plugin: name, id, label, order, kind: 'chart' }); adds(`chart ${id}`); },
 
     /** A notifier channel: { notify(event, text), status() }. */
     notifier(id, notifier) { registry.notifiers.push({ plugin: name, id, notifier }); adds(`notifier ${id}`); },

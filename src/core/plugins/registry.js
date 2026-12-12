@@ -11,7 +11,7 @@ export class PluginRegistry {
     this.routes = [];         // { plugin, method, path, handler, token }
     this.settings = [];       // { plugin, section, defaults, validate, view }
     this.configCards = [];    // { plugin, service }
-    this.tabs = [];           // { plugin, id, label, order, kind: 'tab' | 'panel' }
+    this.tabs = [];           // { plugin, id, label, order, kind: 'tab' | 'panel' | 'chart' }
     this.notifiers = [];      // { plugin, id, notifier }
     this.connections = [];    // { plugin, fn }
     this.commands = [];       // { plugin, name, description, run }

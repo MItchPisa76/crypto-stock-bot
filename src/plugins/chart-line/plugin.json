@@ -1,0 +1,8 @@
+{
+  "name": "chart-line",
+  "version": "1.0.0",
+  "description": "The line chart under the asset: price with the strategy's two lines, buys and sells, the open position's stop and take-profit, and an RSI strip. Other chart plugins appear next to it in a picker above the chart.",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}
