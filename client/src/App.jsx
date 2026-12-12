@@ -8,6 +8,7 @@ import Summary from './components/Summary.jsx'
 import Tickets from './components/Tickets.jsx'
 import PortfolioTab from './components/PortfolioTab.jsx'
 import TradeDialog from './components/TradeDialog.jsx'
+import { twinsByKey } from './components/TwinNotes.jsx'
 import SettingsPanel, { STRATEGY_CHOICES } from './components/SettingsPanel.jsx'
 import BacktestPanel from './components/BacktestPanel.jsx'
 import StrategiesPanel from './components/StrategiesPanel.jsx'
@@ -406,6 +407,7 @@ export default function App() {
         now={status.symbols.find((s) => s.symbol === showPos)?.lastPrice}
         busy={busy}
         currentStop={!!status.stopDisplay?.table}
+        twin={showPos ? twinsByKey(status)[`open|${showPos}`] : null}
         onClose={() => setShowPos(null)}
         onShow={() => { setSelected(showPos); setShowPos(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
         onClosePosition={() => { const id = showPos; setShowPos(null); act(`Closed ${splitId(id).symbol}`, () => api.post('/api/close', { symbol: id })) }}
@@ -413,6 +415,7 @@ export default function App() {
 
       <TradeDialog
         open={!!showTrade} trade={showTrade}
+        twin={showTrade ? twinsByKey(status)[`${showTrade.symbol}|${showTrade.exitAt ?? showTrade.exitTime}`] : null}
         onClose={() => setShowTrade(null)}
         onShow={() => { const id = showTrade.symbol; setShowTrade(null); showInChart(id) }}
       />

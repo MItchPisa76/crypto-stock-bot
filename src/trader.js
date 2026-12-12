@@ -748,18 +748,30 @@ export class Trader {
     pending?.then((t) => { if (t?.side === 'sell') st.cooldownUntil = st.candleCount + getAssetParams(st.asset).strategy.cooldownCandles; });
   }
 
+  /** Tell the plugins that watch real orders (api.liveOrder) what happened: copies only, a failing listener is logged. */
+  #tellLiveOrder(event) {
+    for (const h of this.plugins?.liveOrders || []) {
+      try { h.fn(structuredClone(event)); } catch (err) { logger.error(`[PLUGINS] ${h.plugin} real-order watch failed: ${err.message}`); }
+    }
+  }
+
   /** Real-money order: runs in the background; the result (or the error) shows up in the status. */
   #executeLive(side, id, price, params) {
     const st = this.state[id];
+    const plan = {
+      stopLossPct: stopDistance(params.risk, st, price).pct, // fixed or ATR stop, as for paper buys
+      takeProfitPct: params.risk.takeProfitPct,
+      trailingStopPct: params.risk.trailingStopPct,
+      takeProfitRunPct: params.risk.takeProfitRunPct,
+    };
     const job = side === 'sell'
       ? this.live.sell(id, price, 'signal').then((t) => { st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles; return t; })
-      : this.live.buy(st.asset, price, {
-        wantCost: this.live.opts.maxOrder,
-        stopLossPct: stopDistance(params.risk, st, price).pct, // fixed or ATR stop, as for paper buys
-        takeProfitPct: params.risk.takeProfitPct,
-        trailingStopPct: params.risk.trailingStopPct,
-        takeProfitRunPct: params.risk.takeProfitRunPct,
-      });
+      : this.live.buy(st.asset, price, { wantCost: this.live.opts.maxOrder, ...plan });
+    // what paper would have assumed for the same order (for the paper-vs-real comparison plugins); no effect on the order
+    const told = { id, side, signalPrice: price, plan: { ...plan, feePct: params.risk.feePct, slippagePct: this.executor.slippagePct }, at: Date.now() };
+    this.#tellLiveOrder({ ...told, phase: 'placed' });
+    job.then((result) => this.#tellLiveOrder({ ...told, phase: 'filled', result: result ?? null, at: Date.now() }),
+      (err) => this.#tellLiveOrder({ ...told, phase: 'failed', error: String(err?.message || err), at: Date.now() }));
     job.catch(() => {}); // logged and shown by the live desk
     return job;
   }

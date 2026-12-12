@@ -80,6 +80,7 @@ flowchart TD
       P_CLOSE["[PLUGIN-MARKETCLOSE] Market close"]
       P_RESET["[PLUGIN-PAPERRESET] Paper reset"]
       P_CFD["[PLUGIN-CFD] Long and short"]
+      P_TWIN["[PLUGIN-LIVETWIN] Paper vs real money"]
     end
     subgraph G_DISP["Display"]
       P_STOP["[PLUGIN-STOPDISPLAY] Stop display"]
@@ -145,6 +146,8 @@ flowchart TD
   P_MAIL --> NOTIFY
   P_CLOSE --> CAL
   P_STOP --> RISK
+  P_TWIN --> EXEC
+  TRADER -->|"liveOrder"| P_TWIN
 
   %% ───────────── links to the code ─────────────
   click CLIENT "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/client/src"
@@ -196,6 +199,7 @@ flowchart TD
   click P_CLOSE "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/market-close"
   click P_RESET "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/paper-reset"
   click P_CFD "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/trade-cfd"
+  click P_TWIN "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/live-twin"
   click P_STOP "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/stop-display"
   click P_ORBIT "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/view-orbit"
   click P_CHART "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/chart-line"
@@ -275,6 +279,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | `[PLUGIN-MARKETCLOSE]` | [src/plugins/market-close](src/plugins/market-close) | Sells paper positions before the market closes; blocks buys then. | PM-API, CORE-CAL |
 | `[PLUGIN-PAPERRESET]` | [src/plugins/paper-reset](src/plugins/paper-reset) | Reset paper statistics or start a fresh paper account. | PM-API |
 | `[PLUGIN-CFD]` | [src/plugins/trade-cfd](src/plugins/trade-cfd) | Long and short in paper and backtests, leverage for stocks. | PM-API |
+| `[PLUGIN-LIVETWIN]` | [src/plugins/live-twin](src/plugins/live-twin) | Paper vs real money: a paper twin of each real trade (its own paper account), compared per unit; flags a trade that differs and says why (slippage, late fill, fees, stop gap, different exit). Display only. Told about real orders by `api.liveOrder`. | PM-API, PM-HANDLE, CORE-EXEC |
 | `[PLUGIN-ORBIT]` | [src/plugins/view-orbit](src/plugins/view-orbit) | The Orbit tab: positions as planets around their buy price, stop / take-profit / fees-covered rings (`api.tab` + `ui/`); its Settings dialog with the view's Lightning / Trail / Speed choices (`ui/OrbitSettings.jsx`, `ui/usePrefs.js`); the orbit preview of the chosen asset in the Open a position form (`api.panel` `open-position`); the shown asset's orbit in the chart switch (`api.chart` `orbit`). | PM-API, UI (helpers in `client/src`) |
 | `[PLUGIN-CHARTLINE]` | [src/plugins/chart-line](src/plugins/chart-line) | The line chart under the asset: price, the strategy's lines, buys and sells, stop / take-profit, RSI (`api.chart` + `ui/`). | PM-API, UI (helpers in `client/src`) |
 | `[PLUGIN-CANDLES]` | [src/plugins/chart-candles](src/plugins/chart-candles) | The candle chart, next to the line chart in the chart switch: red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD (else RSI), volume, each with an on/off button kept in the browser; price scale with auto zoom (fits the candles) and zoom / move by hand (`api.chart` + `ui/`; candle data from `status.priceHistory` open / high / low / volume). | PM-API, UI (helpers in `client/src`) |

@@ -1,9 +1,11 @@
 import { Fragment } from 'react'
 import { Dialog } from './Controls.jsx'
+import TwinNotes from './TwinNotes.jsx'
 import { dateTime, moneyIn, pct, priceIn, signedIn, splitId, tone, REASONS } from '../format.js'
 
 /** The details of one closed trade (Inspect on the Portfolio table), with Show in chart. */
-export default function TradeDialog({ trade: t, open, onClose, onShow }) {
+/** `twin` = its comparison with a paper twin (real trades, live-twin plugin). */
+export default function TradeDialog({ trade: t, twin = null, open, onClose, onShow }) {
   if (!t) return <Dialog open={false} onClose={onClose} title="" actions={null} />
   const { symbol, venue } = splitId(t.symbol)
   const rows = [
@@ -34,6 +36,7 @@ export default function TradeDialog({ trade: t, open, onClose, onShow }) {
       <dl className="params">
         {rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
       </dl>
+      <TwinNotes pair={twin} />
     </Dialog>
   )
 }

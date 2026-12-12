@@ -1,0 +1,14 @@
+{
+  "name": "live-twin",
+  "version": "1.0.0",
+  "description": "Paper vs real money: every real-money trade gets a paper twin opened at the signal price with the paper fee, slippage, stop and targets, fed the same prices. When the real trade and its twin differ more than the limits you set (price, fees, result) the trade is flagged with the likely reason: slippage or a late fill, a different fee, a stop that filled below its price, an exit only one of them made. Display only: real orders are not changed.",
+  "group": "trading",
+  "needs": [],
+  "settings": {
+    "pricePct": "flag an entry or exit price this far from the twin's, in % (default 0.2)",
+    "feePts": "flag a fee rate this far from the paper fee, in % points (default 0.05)",
+    "pnlPts": "flag a result (profit % per unit, after fees) this far from the twin's, in % points (default 0.5)",
+    "alert": "send each flagged trade to the alert channels, email and Telegram (default off)"
+  },
+  "enabledByDefault": false
+}

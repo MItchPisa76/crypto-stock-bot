@@ -139,6 +139,17 @@ Allow leverage on an asset that has none without plugins (stocks): `fn(asset)` r
 api.leverage((asset) => asset.type === 'stock');
 ```
 
+### liveOrder(fn)
+Told about each real-money order the bot places from a signal, read only: `fn(event)` with `phase` `'placed'`
+(before the order goes out), `'filled'` (`result` = the real position for a buy, the sell trade for a sell) or
+`'failed'` (`error`), plus `id`, `side`, `signalPrice`, `at` and `plan` = what paper would have assumed for the same
+order (`stopLossPct`, `takeProfitPct`, `trailingStopPct`, `takeProfitRunPct`, `feePct`, `slippagePct`). Each call gets
+a copy, and a watcher that throws is logged and skipped: the order itself cannot be changed or stopped from here.
+Exits the live desk makes on its own (exchange stop, take-profit, manual close) are in the handle's `realTrades()`.
+```js
+api.liveOrder((e) => { if (e.phase === 'filled') api.logger.info(`${e.id} filled ${e.result.entry ?? e.result.price} vs signal ${e.signalPrice}`); });
+```
+
 ### afterExit(fn)
 Told about each sell; it cannot change it.
 
@@ -171,7 +182,7 @@ current().greeting; // 'hi'
 ### onTrader(fn)
 Called once the trader is built, with a narrow handle (`src/core/traderHandle.js`): `running()`,
 `demo()`, `paperPositions()`, `closePaper(id, reason)`, and read-only copies for reports: `paperAccount()`,
-`equityPoints(from, to)`, `realMoneySummary()` (no orders, keys or limits), `haltState()`, `alertChannels()`
+`equityPoints(from, to)`, `realMoneySummary()` (no orders, keys or limits), `realTrades()` (the real-money trades, copies), `haltState()`, `alertChannels()`
 (send a message, no tokens) and `saveSoon()`. For chat commands: `assets()`, `assetState(id)`, `isLive(id)`,
 `openPositions()` (paper and real, read only), `pendingApprovals()`, `equity()`, `riskState()`,
 `portfolioLimits()`, `newsEnabled()`, `newsFor(asset)`, `onUpdate(fn)` (after every dashboard update), and three actions the connected Telegram chat could always
@@ -311,6 +322,7 @@ own tests).
 | chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI, each switchable (row above the chart and its Settings dialog); other chart plugins join the chart switch |
 | chart-candles | yes | the candle chart next to it in the chart switch (`api.chart` + `ui/`): red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD, volume, each with an on/off button; auto zoom of the price scale and zoom / move by hand |
 | view-orbit | yes | the Orbit tab (`api.tab` + `ui/`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; the same orbit for the shown asset alone in the chart switch (`api.chart` `orbit`, order 3, `oneAsset`); its `ui` `settings` (how to read it, Lightning, Trail, Speed) and `recap`; and the orbit preview in the Open a position form (`api.panel` `open-position`, rings at real distances, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
+| live-twin | no | paper vs real money: a paper twin of each real-money trade (its own paper account, opened at the signal price with the paper slippage, fee, stop and targets, fed the same prices; the core `PaperExecutor` with a quiet `logger`), compared per unit (`compare.js`); a trade that differs more than the limits (settings section `liveTwin` `{ pricePct, feePts, pnlPts, alert }`) is marked **Paper ≠ real** in the Portfolio table and Inspect says why (slippage or a late fill, fee rate, stop gap, an exit only one made, a failed real order). Status field `liveTwin`, `GET /api/live-twin`, saved key `liveTwin`, optional alert per flagged trade. Display only |
 | stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the Portfolio table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
 ## Which calls the core uses already
@@ -326,6 +338,7 @@ own tests).
 | chatCommand | now (Telegram commands of plugins) |
 | chatInfo | now (first used by `stop-display`) |
 | direction, leverage | now (first used by `trade-cfd`) |
+| liveOrder | now (first used by `live-twin`) |
 | tab (with `ui/index.jsx`) | now (first used by `view-orbit`) |
 | chart (with `ui/index.jsx`) | now (first used by `chart-line`) |
 | panel `open-position` (with `ui/index.jsx`) | now (first used by `view-orbit`) |

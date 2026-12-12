@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import AccountHistory from './AccountHistory.jsx'
 import LedgerTable from './LedgerTable.jsx'
+import { twinsByKey } from './TwinNotes.jsx'
 
 /**
  * The Portfolio tab: the account value chart on top, then one table with the open positions and the closed trades.
@@ -29,7 +30,7 @@ export default function PortfolioTab({ status, rawTrades, trades, busy, onOpenPo
         <button className="btn btn--small" onClick={onOpenPosition}>Open a position</button>
       </div>
       <LedgerTable
-        positions={status.positions || []} trades={trades} symbols={status.symbols}
+        positions={status.positions || []} trades={trades} symbols={status.symbols} twins={twinsByKey(status)}
         currentStop={!!status.stopDisplay?.table} busy={busy}
         highlight={marked} picked={picked}
         onHover={setHover} onPick={pickRow}

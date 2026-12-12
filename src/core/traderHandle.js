@@ -59,6 +59,8 @@ export function traderHandle(trader) {
       const st = trader.state[id];
       return st ? structuredClone({ asset: st.asset, lastPrice: st.lastPrice, lastSignal: st.lastSignal, timeframe: st.timeframe, error: st.error ?? null }) : null;
     },
+    /** The real-money trades (buys and sells, newest last), copies: { side, symbol, price, qty, fee, pnl, reason, time }. */
+    realTrades: () => structuredClone(trader.live.trades),
     /** True when this asset trades with real money. */
     isLive: (id) => trader.live.isLive(id),
     /** Open positions, paper and real money, each with `live` and its latest price `last` (copies). */
