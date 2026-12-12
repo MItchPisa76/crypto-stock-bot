@@ -39,12 +39,15 @@ function stepPath(values, x, y) {
   return d
 }
 
-/** stopLine: draw the stop the bot really uses as a rising line (stop-display plugin). */
-export function PriceChart({ data, position, markers, symbolKey, fastLabel, slowLabel, stopLine = false }) {
+/**
+ * stopLine: draw the stop the bot really uses as a rising line (stop-display plugin).
+ * show: which tools are on ({ lines, rsi, markers }, prefs.js); all on when not given.
+ */
+export function PriceChart({ data, position, markers, symbolKey, fastLabel, slowLabel, stopLine = false, show = { lines: true, rsi: true, markers: true } }) {
   const [ref, w] = useWidth()
   const [hover, setHover] = useState(null)
   const H = 330
-  const RSI_H = 84
+  const RSI_H = show.rsi ? 84 : 0
   const GAP = 20
   const L = 8
   const R = 78
@@ -63,8 +66,8 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
     const vals = []
     data.forEach((d) => {
       vals.push(d.price)
-      if (d.smaFast != null) vals.push(d.smaFast)
-      if (d.smaSlow != null) vals.push(d.smaSlow)
+      if (show.lines && d.smaFast != null) vals.push(d.smaFast)
+      if (show.lines && d.smaSlow != null) vals.push(d.smaSlow)
     })
     if (position) {
       vals.push(position.entry)
@@ -78,7 +81,7 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
     min -= pad
     max += pad
     return { min, max }
-  }, [data, position, n, steps])
+  }, [data, position, n, steps, show.lines])
 
   if (!calc) return <div className="chart__empty">Waiting for the first candles to arrive.</div>
 
@@ -109,7 +112,7 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
     <div className="chart" ref={ref}>
       <svg
         width={w}
-        height={H + GAP + RSI_H + 6}
+        height={H + (show.rsi ? GAP + RSI_H : 0) + 6}
         role="img"
         aria-label={`Price chart for ${symbolKey} with moving averages and RSI`}
         onPointerMove={onMove}
@@ -126,7 +129,7 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
 
         <rect x={L} y={T} width={plotW} height={plotH} fill="url(#g-minor)" />
         <rect x={L} y={T} width={plotW} height={plotH} fill="url(#g-major)" />
-        <rect x={L} y={H + GAP} width={plotW} height={RSI_H} fill="url(#g-minor)" />
+        {show.rsi && <rect x={L} y={H + GAP} width={plotW} height={RSI_H} fill="url(#g-minor)" />}
 
         {ticks.map((t) => (
           <text key={t} x={w - R + 8} y={y(t) + 4}>{fmtTick(t)}</text>
@@ -138,8 +141,8 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
         ))}
 
         <g key={symbolKey}>
-          <path className="trace" pathLength="1" d={seriesPath(data, 'smaSlow', x, y)} style={{ stroke: 'var(--slow)' }} strokeWidth="1.6" />
-          <path className="trace" pathLength="1" d={seriesPath(data, 'smaFast', x, y)} style={{ stroke: 'var(--fast)' }} strokeWidth="1.6" />
+          {show.lines && <path className="trace" pathLength="1" d={seriesPath(data, 'smaSlow', x, y)} style={{ stroke: 'var(--slow)' }} strokeWidth="1.6" />}
+          {show.lines && <path className="trace" pathLength="1" d={seriesPath(data, 'smaFast', x, y)} style={{ stroke: 'var(--fast)' }} strokeWidth="1.6" />}
           <path className="trace" pathLength="1" d={seriesPath(data, 'price', x, y)} style={{ stroke: 'var(--price)' }} strokeWidth="2.2" />
         </g>
 
@@ -167,7 +170,7 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
           </g>
         )}
 
-        {markers.map((m, k) => {
+        {show.markers && markers.map((m, k) => {
           const i = idxOf(m.time)
           if (i < 0) return null
           const cx = x(i)
@@ -181,16 +184,18 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
         })}
 
         {/* RSI strip */}
+        {show.rsi && <g>
         <line x1={L} x2={w - R} y1={yr(70)} y2={yr(70)} style={{ stroke: 'var(--loss)' }} strokeDasharray="3 4" opacity="0.6" />
         <line x1={L} x2={w - R} y1={yr(30)} y2={yr(30)} style={{ stroke: 'var(--gain)' }} strokeDasharray="3 4" opacity="0.6" />
         <path d={seriesPath(data, 'rsi', x, yr)} fill="none" style={{ stroke: 'var(--ink-2)' }} strokeWidth="1.6" />
         <text x={w - R + 8} y={yr(70) + 4}>70</text>
         <text x={w - R + 8} y={yr(30) + 4}>30</text>
         <text x={L + 4} y={H + GAP + 13}>RSI {h?.rsi != null ? h.rsi.toFixed(0) : data[n - 1].rsi != null ? data[n - 1].rsi.toFixed(0) : ''}</text>
+        </g>}
 
         {h && (
           <g pointerEvents="none">
-            <line x1={x(hover)} x2={x(hover)} y1={T} y2={H + GAP + RSI_H} style={{ stroke: 'var(--ink-3)' }} strokeDasharray="2 3" />
+            <line x1={x(hover)} x2={x(hover)} y1={T} y2={show.rsi ? H + GAP + RSI_H : H - B} style={{ stroke: 'var(--ink-3)' }} strokeDasharray="2 3" />
             <circle cx={x(hover)} cy={y(h.price)} r="4" style={{ fill: 'var(--price)', stroke: 'var(--panel)' }} strokeWidth="2" />
             {(() => {
               const bx = Math.min(Math.max(x(hover) + 12, L), w - R - 168)

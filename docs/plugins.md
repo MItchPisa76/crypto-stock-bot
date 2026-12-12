@@ -221,7 +221,7 @@ export default { tabs: { orbit: OrbitTab }, panels: { 'open-position': OpenPrevi
 
 ### chart({ id, label, order })
 A chart tool for the asset shown above the tabs. Its dashboard code is `charts: { <id>: { Component, Legend } }` in
-`ui/index.jsx` (`Legend` is optional and sits in the chart's header row):
+`ui/index.jsx` (`Legend` is optional and sits in the row above the chart, next to the chart switch):
 
 ```jsx
 // src/plugins/chart-line/ui/index.jsx
@@ -230,7 +230,15 @@ export default { charts: { line: { Component: LineChart, Legend: LineLegend } } 
 
 Both get `status`, `symbol` (the shown asset id), `position` (its open position or null), `markers` (its buys and
 sells), `fastLabel` and `slowLabel` (the strategy's two line names). With two or more chart tools loaded the
-dashboard shows a picker above the chart (the choice is kept in the browser); with none it says where to switch one on.
+dashboard shows a row of buttons above the chart to switch between them (the choice is kept in the browser, shared
+through `client/src/chartChoice.js`); with one it names it and links to the Plugins tab; with none it says where to switch one on.
+
+### Dashboard settings and recap (any plugin with `ui/`)
+`ui/index.jsx` may also export `settings` (a React component shown in the plugin's **Settings** dialog on the Plugins
+tab; it gets `status`, `busy` and `onToast`) and `recap(data)` (the plugin row's "Now:" line, or null). The core
+forms in `client/src/components/plugins/` come first. The chart plugins use them for their own choices (which chart is
+shown, which tools it draws) through the shared form `client/src/components/charts/ChartSettings.jsx`; choices kept in
+the browser use `useSharedLocal` from `client/src/hooks.js`, so the dialog and the chart's buttons stay in step.
 
 ### notifier(id, { notify(event, text), status() })
 An alert channel. The `email` notifier (from `notify-email`) is the trader's email channel: trades,
@@ -300,8 +308,8 @@ own tests).
 | notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset; its settings dialog on the Plugins tab |
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
-| chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI; other chart plugins join it in a picker |
-| chart-candles | yes | the candle chart next to it in the picker (`api.chart` + `ui/`): red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD, volume, each with an on/off button |
+| chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI, each switchable (row above the chart and its Settings dialog); other chart plugins join the chart switch |
+| chart-candles | yes | the candle chart next to it in the chart switch (`api.chart` + `ui/`): red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD, volume, each with an on/off button |
 | view-orbit | yes | the Orbit tab (`api.tab` + `ui/`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; and the orbit preview in the Open a position form (`api.panel` `open-position`, rings at real distances, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
 | stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the positions table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 

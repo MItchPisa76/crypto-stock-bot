@@ -20,3 +20,9 @@ export function normalizePrefs(raw) {
   for (const t of TOOLS) out[t.id] = typeof saved[t.id] === 'boolean' ? saved[t.id] : t.on
   return out
 }
+
+/** The tools that are on, in words, for the Plugins tab: "Draws Candles, Bollinger, MACD" or "Draws a line only". */
+export function toolsRecap(prefs) {
+  const on = TOOLS.filter((t) => prefs[t.id]).map((t) => t.label)
+  return on.length ? `Draws ${on.join(', ')} (this browser)` : 'Draws a line through the closes only (this browser)'
+}

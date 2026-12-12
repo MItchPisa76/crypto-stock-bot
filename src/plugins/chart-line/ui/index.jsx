@@ -1,27 +1,55 @@
 /**
- * Dashboard parts of the chart-line plugin, found by client/src/pluginUi.js.
- * A chart tool has a Component (the chart) and may have a Legend (shown in the chart's header row);
- * both get the dashboard's chart props (see pluginUi.js).
+ * Dashboard parts of the chart-line plugin, found by client/src/pluginUi.js: the Line chart in the chart switch,
+ * its legend (whose items switch the strategy lines and the RSI strip on and off), its Settings dialog on the
+ * Plugins tab and its recap line. The choices are kept in this browser (prefs.js), shared at once (useSharedLocal).
  */
+import { useSharedLocal } from '../../../../client/src/hooks.js'
+import ChartSettings from '../../../../client/src/components/charts/ChartSettings.jsx'
 import { PriceChart } from './PriceChart.jsx'
+import { PREFS_KEY, TOOLS, normalizePrefs, toolsRecap } from './prefs.js'
+
+function useTools() {
+  const [raw, setRaw] = useSharedLocal(PREFS_KEY, '{}')
+  const tools = normalizePrefs(raw)
+  const toggle = (id) => setRaw(JSON.stringify({ ...tools, [id]: !tools[id] }))
+  return [tools, toggle]
+}
 
 function LineChart({ status, symbol, position, markers, fastLabel, slowLabel }) {
+  const [tools] = useTools()
   return (
     <PriceChart
       data={status.priceHistory} position={position} markers={markers} symbolKey={symbol}
-      fastLabel={fastLabel} slowLabel={slowLabel} stopLine={!!status.stopDisplay?.chart}
+      fastLabel={fastLabel} slowLabel={slowLabel} stopLine={!!status.stopDisplay?.chart} show={tools}
     />
   )
 }
 
+/** The legend: Price, then the strategy lines and the other tools as on/off buttons. */
 function LineLegend({ fastLabel, slowLabel }) {
+  const [tools, toggle] = useTools()
+  const btn = (id, children) => (
+    <button type="button" className="legend__toggle" aria-pressed={tools[id]} title={TOOLS.find((t) => t.id === id).title} onClick={() => toggle(id)}>{children}</button>
+  )
   return (
-    <div className="legend" aria-hidden="true">
+    <div className="legend" role="group" aria-label="Chart tools">
       <span><i style={{ background: 'var(--price)' }} />Price</span>
-      <span><i style={{ background: 'var(--fast)' }} />{fastLabel}</span>
-      <span><i style={{ background: 'var(--slow)' }} />{slowLabel}</span>
+      {btn('lines', <><i style={{ background: 'var(--fast)' }} />{fastLabel} <i style={{ background: 'var(--slow)', marginLeft: 8 }} />{slowLabel}</>)}
+      {btn('rsi', 'RSI')}
+      {btn('markers', 'Buys and sells')}
     </div>
   )
 }
 
-export default { charts: { line: { Component: LineChart, Legend: LineLegend } } }
+function Settings() {
+  const [tools, toggle] = useTools()
+  return <ChartSettings chartId="line" label="Line chart" isDefault tools={TOOLS} values={tools} onToggle={toggle} />
+}
+
+const recap = () => {
+  let raw = null
+  try { raw = localStorage.getItem(PREFS_KEY) } catch { /* none */ }
+  return toolsRecap(normalizePrefs(raw))
+}
+
+export default { charts: { line: { Component: LineChart, Legend: LineLegend } }, settings: Settings, recap }
