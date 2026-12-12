@@ -32,7 +32,7 @@ export function explainError(message) {
   if (/ECONNRESET|socket hang up|EPIPE/i.test(m)) return 'The connection was cut off';
   if (/CERT|certificate|SSL|TLS/i.test(m)) return 'Secure connection failed (certificate problem)';
   // "Add the ... key ... first": no keys in use yet (not set; a real-money key may also be saved but locked)
-  if (/^add\b.*(key|token|secret).*\bfirst\b/i.test(m)) return 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock on the Configuration tab)';
+  if (/^add\b.*(key|token|secret).*\bfirst\b/i.test(m)) return 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock in the Configuration section of the Settings tab)';
   if (/\b401\b|\b403\b|unauthori[sz]ed|forbidden|invalid api|api[- ]?key|signature/i.test(m)) return 'The server refused the API keys';
   if (/\b429\b|rate limit|too many requests/i.test(m)) return 'Too many requests: the server is slowing the bot down';
   if (/does not have market symbol|unknown symbol|invalid symbol|not found/i.test(m)) return 'The server does not know this pair or ticker';

@@ -145,7 +145,7 @@ export class SaxoVenue {
     this.name = 'Saxo';
     this.type = 'stock';
     this.syntax = 'saxo:AAPL:xnas, saxo:SAP:xetr';
-    this.note = 'Log in to Saxo on the Configuration tab first (SIM for paper). Whole shares only. Prices may be delayed (Saxo says by how much).';
+    this.note = 'Log in to Saxo in the Configuration section of the Settings tab first (SIM for paper). Whole shares only. Prices may be delayed (Saxo says by how much).';
     this.presets = ['AAPL:xnas', 'MSFT:xnas', 'SAP:xetr', 'ASML:xams', 'NOVO_B:xcse'];
     this.demo = {
       currency: 'USD',
@@ -176,7 +176,7 @@ export class SaxoVenue {
     };
   }
 
-  /** For the Configuration tab: the redirect address to register and who is logged in (never a token). */
+  /** For the Configuration section of the Settings tab: the redirect address to register and who is logged in (never a token). */
   oauthView() { return { redirectUri: this.auth.redirectUri(), logins: this.auth.status() }; }
 
   client(e) {
@@ -188,7 +188,7 @@ export class SaxoVenue {
     const st = this.auth.status();
     if (st.sim.loggedIn) return this.client('sim');
     if (st.live.loggedIn) return this.client('live');
-    throw new Error('Not logged in to Saxo: use "Log in to SIM" on the Configuration tab');
+    throw new Error('Not logged in to Saxo: use "Log in to SIM" in the Configuration section of the Settings tab');
   }
 
   parse(rest) { return parseSaxo(rest); }
@@ -296,7 +296,7 @@ export class SaxoVenue {
 
   liveBroker({ sandbox }) { return new SaxoBroker({ venue: this, sandbox }); }
 
-  /** Configuration tab: read the accounts of each login (read-only). */
+  /** Configuration section (Settings tab): read the accounts of each login (read-only). */
   async test() {
     const st = this.auth.status();
     const parts = [];
@@ -340,7 +340,7 @@ export class SaxoBroker {
     const want = this.sandbox ? env('SAXO_ACCOUNT_ID') : env('SAXO_LIVE_ACCOUNT_ID');
     const a = want ? list.find(x => x.AccountId === want) : list[0];
     if (!a) throw new Error('The Saxo login does not have the configured account id');
-    if (!this.sandbox && !want) throw new Error('Add SAXO_LIVE_ACCOUNT_ID on the Configuration tab before real money');
+    if (!this.sandbox && !want) throw new Error('Add SAXO_LIVE_ACCOUNT_ID in the Configuration section of the Settings tab before real money');
     this.account = { key: a.AccountKey, clientKey: toText(a.ClientKey, 80), currency: toText(a.Currency, 3) };
     return true;
   }

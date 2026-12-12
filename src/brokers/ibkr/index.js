@@ -114,7 +114,7 @@ export class IbkrVenue {
     this.name = 'Interactive Brokers';
     this.type = 'stock';
     this.syntax = 'ibkr:AAPL, ibkr:SAP@IBIS/EUR';
-    this.note = 'Needs IB Gateway or TWS running on this computer with the API enabled (Configuration tab). Whole shares only. Prices are delayed 15 to 20 minutes unless you have an IBKR market data subscription.';
+    this.note = 'Needs IB Gateway or TWS running on this computer with the API enabled (Configuration, on the Settings tab). Whole shares only. Prices are delayed 15 to 20 minutes unless you have an IBKR market data subscription.';
     this.presets = ['AAPL', 'MSFT', 'SAP@IBIS/EUR', 'SIE@IBIS/EUR', 'ASML@AEB/EUR'];
     this.demo = {
       currency: 'USD',
@@ -263,7 +263,7 @@ export class IbkrVenue {
 
   liveBroker({ sandbox }) { return new IbkrBroker({ venue: this, sandbox }); }
 
-  /** Configuration tab: connect and read the account list (read-only). */
+  /** Configuration section (Settings tab): connect and read the account list (read-only). */
   async test() {
     const conn = this.connection();
     const accounts = await conn.managedAccounts();
@@ -293,7 +293,7 @@ export class IbkrBroker {
 
   /** Connected, and the account is one this login manages (real money: IBKR_LIVE_ACCOUNT must be set). */
   async check() {
-    if (!this.sandbox && !this.account) throw new Error('Add IBKR_LIVE_ACCOUNT on the Configuration tab before real money');
+    if (!this.sandbox && !this.account) throw new Error('Add IBKR_LIVE_ACCOUNT in the Configuration section of the Settings tab before real money');
     const accounts = await this.conn.managedAccounts();
     if (!Array.isArray(accounts) || !accounts.length) throw new Error('IBKR sent no account');
     if (this.account && !accounts.includes(this.account)) throw new Error('The IBKR login on this port does not manage the configured account: check the port and the account id');

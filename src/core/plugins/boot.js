@@ -21,7 +21,7 @@ export async function startPlugins(opts = {}) {
   for (const s of loaded.registry.settings) {
     try { registerSettingsSection(s.section, s); } catch (err) { logger.error(`[PLUGINS] ${s.plugin}: ${err.message}`); }
   }
-  // the plugins' cards join the Configuration tab (keys and passwords)
+  // the plugins' cards join the Configuration section of the Settings tab (keys and passwords)
   for (const c of loaded.registry.configCards) {
     try { addService(c.service); } catch (err) { logger.error(`[PLUGINS] ${c.plugin}: ${err.message}`); }
   }

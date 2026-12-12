@@ -206,7 +206,7 @@ The dashboard finds these files when it is built (`client/src/pluginUi.js`, `imp
 own ones in `order`, and passes each tab `status`, `selected`, `onSelect(id)`, `onShowPosition(id)`,
 `onOpenPosition(id)`, `busy` and `onToast`. Plugin dashboard code may import the dashboard's helpers from
 `client/src/` and React; its CSS sits next to it (`ui/orbit.css`). A tab whose plugin is off is not shown, and a
-saved choice of that tab falls back to Positions. Rebuild the dashboard (`npm start` does) after adding one.
+saved choice of that tab falls back to Portfolio. Rebuild the dashboard (`npm start` does) after adding one.
 
 ### panel({ id, label, order }) in a dashboard place
 A panel shows in a named place of the dashboard; `id` is the place. Its code is `panels: { <place>: Component }` in
@@ -310,8 +310,8 @@ own tests).
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
 | chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI, each switchable (row above the chart and its Settings dialog); other chart plugins join the chart switch |
 | chart-candles | yes | the candle chart next to it in the chart switch (`api.chart` + `ui/`): red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD, volume, each with an on/off button; auto zoom of the price scale and zoom / move by hand |
-| view-orbit | yes | the Orbit tab (`api.tab` + `ui/`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; and the orbit preview in the Open a position form (`api.panel` `open-position`, rings at real distances, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
-| stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the positions table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
+| view-orbit | yes | the Orbit tab (`api.tab` + `ui/`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; the same orbit for the shown asset alone in the chart switch (`api.chart` `orbit`, order 3, `oneAsset`); and the orbit preview in the Open a position form (`api.panel` `open-position`, rings at real distances, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
+| stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the Portfolio table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
 ## Which calls the core uses already
 

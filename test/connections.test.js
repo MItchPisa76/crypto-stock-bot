@@ -90,8 +90,8 @@ test('trader: status lists connections; check now times every venue, also while 
 });
 
 test('keys not in use yet are not called refused; platforms show their own name', () => {
-  assert.equal(explainError('Add the eToro demo API key and user key on the Configuration tab first'), 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock on the Configuration tab)');
-  assert.equal(explainError('Add ETORO_API_KEY and ETORO_USER_KEY on the Configuration tab first'), 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock on the Configuration tab)');
+  assert.equal(explainError('Add the eToro demo API key and user key in the Configuration section of the Settings tab first'), 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock in the Configuration section of the Settings tab)');
+  assert.equal(explainError('Add ETORO_API_KEY and ETORO_USER_KEY in the Configuration section of the Settings tab first'), 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock in the Configuration section of the Settings tab)');
   assert.equal(explainError('eToro refused the keys (HTTP 401): check the API key and the user key'), 'The server refused the API keys', 'a real refusal stays a refusal');
   const feeds = [{ id: 'etoro:AAPL', venue: 'etoro', type: 'stock', health: null, error: 'x' }];
   assert.equal(summarizeConnections({ feeds, running: true, names: { etoro: 'eToro' }, now: NOW }).services[0].name, 'eToro');
@@ -104,7 +104,7 @@ test('trader: an asset that could not start is loaded again when the keys change
   assert.deepEqual(await t.retryFailedAssets(), [], 'stopped: nothing to do (Start loads every asset)');
   await t.start();
   try {
-    t.state[ids[1]].error = 'Add the keys on the Configuration tab first'; // as after a start with locked keys
+    t.state[ids[1]].error = 'Add the keys in the Configuration section of the Settings tab first'; // as after a start with locked keys
     assert.deepEqual(await t.retryFailedAssets(), [ids[1]]);
     assert.equal(t.state[ids[1]].error, null);
     assert.ok(t.state[ids[1]].closes.length > 0, 'its candles are loaded');

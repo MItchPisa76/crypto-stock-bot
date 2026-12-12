@@ -158,7 +158,7 @@ export function alpacaLoader({ fetchFn = (...a) => fetch(...a), keys = () => con
   return async () => {
     const { apiKey, secret, paper } = keys();
     if (!apiKey || !secret) {
-      const err = new Error('The stock list comes from Alpaca and needs ALPACA_API_KEY and ALPACA_SECRET_KEY (Configuration tab or .env). You can still type a ticker yourself.');
+      const err = new Error('The stock list comes from Alpaca and needs ALPACA_API_KEY and ALPACA_SECRET_KEY (Configuration on the Settings tab, or .env). You can still type a ticker yourself.');
       err.plain = true;
       throw err;
     }

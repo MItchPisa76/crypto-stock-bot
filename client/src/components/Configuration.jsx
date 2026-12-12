@@ -7,7 +7,7 @@ import { useSecrets } from './config/useSecrets.js'
 import { NOT_CONNECTIONS } from '../connectionSettings.js'
 
 /**
- * Configuration tab: the master password (choose / unlock), the dashboard password and Export to .env.
+ * Configuration section (Settings tab): the master password (choose / unlock), the dashboard password and Export to .env.
  * The keys of each exchange, broker, alert channel and data source are on the Connections tab (Settings on each row).
  */
 export default function Configuration({ onToast, onConnections }) {

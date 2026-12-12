@@ -6,7 +6,8 @@ import TopBar from './components/TopBar.jsx'
 import Watchlist from './components/Watchlist.jsx'
 import Summary from './components/Summary.jsx'
 import Tickets from './components/Tickets.jsx'
-import { PositionsTable, TradesTable } from './components/Tables.jsx'
+import PortfolioTab from './components/PortfolioTab.jsx'
+import TradeDialog from './components/TradeDialog.jsx'
 import SettingsPanel, { STRATEGY_CHOICES } from './components/SettingsPanel.jsx'
 import BacktestPanel from './components/BacktestPanel.jsx'
 import StrategiesPanel from './components/StrategiesPanel.jsx'
@@ -17,7 +18,6 @@ import OpenPositionDialog from './components/OpenPositionDialog.jsx'
 import PositionDialog from './components/PositionDialog.jsx'
 import Connections, { opensAt } from './components/Connections.jsx'
 import { assetHealth, connectionProblem } from './marketState.js'
-import AccountHistory from './components/AccountHistory.jsx'
 import NewsPanel from './components/NewsPanel.jsx'
 import { CalendarPanel, TodayStrip, calendarText } from './components/Calendar.jsx'
 import Configuration from './components/Configuration.jsx'
@@ -32,28 +32,33 @@ const UI_VERSION = __APP_VERSION__
 // the theme button cycles light -> warm -> dark
 const NEXT_THEME = { light: 'warm', warm: 'dark', dark: 'light' }
 
+// tabs that were joined into others: a saved choice or a shortcut with the old id opens the new place
+const OLD_TABS = { positions: 'portfolio', account: 'portfolio', trades: 'portfolio', configuration: 'settings' }
+// shortcuts that open a tab and scroll to a section inside it, not to the tab row
+const SECTIONS = { configuration: 'section-configuration' }
+
 const TABS = [
-  { id: 'positions', label: 'Positions' },
-  { id: 'account', label: 'Account value' },
-  { id: 'trades', label: 'Trades' },
+  { id: 'portfolio', label: 'Portfolio' }, // account value chart + open positions + closed trades
   { id: 'settings', label: 'Settings' },
   { id: 'strategies', label: 'Strategies' },
   { id: 'news', label: 'News' },
   { id: 'calendar', label: 'Calendar' },
   { id: 'connections', label: 'Connections' },
-  { id: 'configuration', label: 'Configuration' },
   { id: 'backtest', label: 'Backtest results' },
   { id: 'plugins', label: 'Plugins' },
 ]
 
 export default function App() {
   const [selected, setSelected] = useLocalState('bot-asset', '')
-  const [tab, setTab] = useLocalState('bot-tab', 'positions')
+  const [savedTab, setSavedTab] = useLocalState('bot-tab', 'portfolio')
+  const tab = OLD_TABS[savedTab] || savedTab
+  const setTab = useCallback((id) => setSavedTab(OLD_TABS[id] || id), [setSavedTab])
   // the tabs sit under the chart: show the tab, then scroll to it
-  const openTab = useCallback((id) => {
+  const openTab = useCallback((name) => {
+    const id = OLD_TABS[name] || name
     setTab(id)
     const go = (behavior) => {
-      const row = document.getElementById(`tab-${id}`)?.closest('.tabs')
+      const row = SECTIONS[name] ? document.getElementById(SECTIONS[name]) : document.getElementById(`tab-${id}`)?.closest('.tabs')
       if (!row) return
       const bar = document.querySelector('.topbar')
       const covered = bar && getComputedStyle(bar).position === 'sticky' ? bar.offsetHeight : 0 // the top bar wraps to 1-3 rows
@@ -63,14 +68,14 @@ export default function App() {
     requestAnimationFrame(() => go('smooth'))
     setTimeout(() => go('auto'), 900) // the tab may load and move things meanwhile
   }, [setTab])
-  // tabs that plugins add (Orbit...), after the core tabs; a saved tab of a plugin that is now off falls back to Positions
+  // tabs that plugins add (Orbit...), after the core tabs; a saved tab of a plugin that is now off falls back to Portfolio
   const { tabs: extraTabs, charts, panels } = usePluginParts()
   // chart tools from plugins (chart-line...): the chosen one, else the first
   const [chartId, setChartId] = useChartChoice()
   const chart = charts?.find((c) => c.id === chartId) || charts?.[0] || null
   const allTabs = [...TABS, ...(extraTabs || [])]
   const pluginTab = extraTabs?.find((t) => t.id === tab)
-  useEffect(() => { if (extraTabs && !allTabs.some((t) => t.id === tab)) setTab('positions') }, [extraTabs, tab]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (extraTabs && !allTabs.some((t) => t.id === tab)) setTab('portfolio') }, [extraTabs, tab]) // eslint-disable-line react-hooks/exhaustive-deps
   const [theme, setTheme] = useLocalState('bot-theme', '')
   const [restoredSeen, setRestoredSeen] = useLocalState('bot-restored-seen', 0)
   const { status, online } = useLiveStatus(selected || undefined)
@@ -88,6 +93,7 @@ export default function App() {
   const [buyOpen, setBuyOpen] = useState(false)
   const [buyFor, setBuyFor] = useState(null) // asset picked in the Orbit view for a new position
   const [showPos, setShowPos] = useState(null) // asset id whose position properties are open
+  const [showTrade, setShowTrade] = useState(null) // a closed trade whose details are open (Portfolio tab)
   const [removing, setRemoving] = useState(false)
   const [checking, setChecking] = useState(false)
 
@@ -165,6 +171,11 @@ export default function App() {
   const updatedAgo = updatedAt ? Math.max(0, Math.round((now - updatedAt) / 1000)) : null
   const [fastLabel, slowLabel] = status.strategy?.lines || ['Fast average', 'Slow average']
   const strategyLabel = status.strategy?.label
+  // a position's dialog, and the Open a position form for one asset (plugin tabs and charts may call them)
+  const showPosition = (id) => { setSelected(id); setShowPos(id) }
+  // show an asset in the chart above and scroll up to it
+  const showInChart = (id) => { setSelected(id); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  const openPositionFor = (id) => { setSelected(id); setBuyFor(id); setBuyOpen(true) }
   // one strategy for several assets picked in the asset list, one after the other
   const applyToSelected = (ids, name, label) => act(null, async () => {
     const result = await applyStrategy(ids, name, (id, n) => api.post('/api/assets/strategy', { id, name: n }))
@@ -224,7 +235,7 @@ export default function App() {
 
           <TodayStrip calendar={status.calendar} now={now} />
 
-          <Summary status={status} onHistory={() => setTab('account')} />
+          <Summary status={status} onHistory={() => openTab('portfolio')} />
 
           <Tickets
             pending={status.pending || []}
@@ -282,7 +293,7 @@ export default function App() {
             {calendarText(selectedRow?.calendar) && (
               <p className={`calnote ${selectedRow.calendar.allow ? 'calnote--small' : ''}`} role="status">Last buy signal ({clock(selectedRow.calendar.at)}): {calendarText(selectedRow.calendar)}</p>
             )}
-            {chart && <chart.Component status={status} symbol={symbol} position={position} markers={markers} fastLabel={fastLabel} slowLabel={slowLabel} />}
+            {chart && <chart.Component status={status} symbol={symbol} position={position} markers={markers} fastLabel={fastLabel} slowLabel={slowLabel} onShowPosition={showPosition} onOpenPosition={openPositionFor} />}
             {charts && !charts.length && <p className="group__hint">No chart: switch on a chart plugin (such as Line chart) on the Plugins tab and restart the bot.</p>}
             <AssetStrategy assetId={symbol} pair={pair} current={status.strategy?.name} busy={busy} onToast={setToast} onStrategies={() => openTab('strategies')} onBacktest={() => openTab('backtest')} />
           </section>
@@ -291,32 +302,26 @@ export default function App() {
             <div className="tabs" role="tablist" aria-label="Details">
               {allTabs.map((t) => (
                 <button key={t.id} className="tab" role="tab" id={`tab-${t.id}`} aria-selected={tab === t.id} aria-controls={`panel-${t.id}`} onClick={() => setTab(t.id)}>
-                  {t.label}{t.id === 'positions' && status.openPositions ? ` (${status.openPositions})` : ''}{t.id === 'connections' && status.connections?.problems ? ` (${status.connections.problems})` : ''}{t.id === 'news' && status.news?.enabled && Object.values(status.news.scores || {}).some((x) => x?.block) ? ' (!)' : ''}
+                  {t.label}{t.id === 'portfolio' && status.openPositions ? ` (${status.openPositions})` : ''}{t.id === 'connections' && status.connections?.problems ? ` (${status.connections.problems})` : ''}{t.id === 'news' && status.news?.enabled && Object.values(status.news.scores || {}).some((x) => x?.block) ? ' (!)' : ''}
                 </button>
               ))}
             </div>
             <div className="tabpanel" role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
-              {tab === 'positions' && (
-                <div className="positions__bar">
-                  <button className="btn btn--small" onClick={() => setBuyOpen(true)}>Open a position</button>
-                </div>
-              )}
-              {tab === 'positions' && (
-                <PositionsTable
-                  positions={status.positions || []}
-                  symbols={status.symbols}
-                  currentStop={!!status.stopDisplay?.table}
-                  onClose={(p) => act(`Closed ${splitId(p.symbol).symbol}`, () => api.post('/api/close', { symbol: p.symbol }))}
+              {tab === 'portfolio' && (
+                <PortfolioTab
+                  status={status} rawTrades={rawTrades} trades={trades} busy={busy}
+                  onOpenPosition={() => setBuyOpen(true)}
+                  onInspect={(r) => (r.kind === 'open' ? setShowPos(r.symbol) : setShowTrade(r.trade))}
+                  onClose={(r) => act(`Closed ${r.asset}`, () => api.post('/api/close', { symbol: r.symbol }))}
+                  onShow={(r) => showInChart(r.symbol)}
                 />
               )}
               {pluginTab && (
                 <pluginTab.Component
                   status={status} selected={symbol} onSelect={setSelected} busy={busy} onToast={setToast}
-                  onShowPosition={(id) => { setSelected(id); setShowPos(id) }}
-                  onOpenPosition={(id) => { setSelected(id); setBuyFor(id); setBuyOpen(true) }}
+                  onShowPosition={showPosition} onOpenPosition={openPositionFor}
                 />
               )}
-              {tab === 'trades' && <TradesTable trades={trades} onlyThis={false} symbolKey={symbol} />}
               {tab === 'settings' && (
                 <SettingsPanel
                   status={status}
@@ -332,7 +337,12 @@ export default function App() {
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
                 />
               )}
-              {tab === 'account' && <AccountHistory status={status} trades={rawTrades} />}
+              {tab === 'settings' && (
+                <section className="settings__section" id="section-configuration" aria-labelledby="section-configuration-title">
+                  <h3 className="settings__section-title" id="section-configuration-title">Configuration</h3>
+                  <Configuration onToast={setToast} onConnections={() => openTab('connections')} />
+                </section>
+              )}
               {tab === 'news' && (
                 <NewsPanel
                   symbols={status.symbols} busy={busy} now={now}
@@ -354,7 +364,6 @@ export default function App() {
                 />
               )}
               {tab === 'calendar' && <CalendarPanel status={status} symbol={symbol} pair={pair} busy={busy} onToast={setToast} />}
-              {tab === 'configuration' && <Configuration onToast={setToast} onConnections={() => openTab('connections')} />}
               {tab === 'strategies' && <StrategiesPanel busy={busy} onToast={setToast} onPlugins={() => setTab('plugins')} />}
               {tab === 'plugins' && <PluginsPanel status={status} busy={busy} onToast={setToast} actions={pluginActions} />}
               {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={setStrategy} />}
@@ -400,6 +409,12 @@ export default function App() {
         onClose={() => setShowPos(null)}
         onShow={() => { setSelected(showPos); setShowPos(null); window.scrollTo({ top: 0, behavior: 'smooth' }) }}
         onClosePosition={() => { const id = showPos; setShowPos(null); act(`Closed ${splitId(id).symbol}`, () => api.post('/api/close', { symbol: id })) }}
+      />
+
+      <TradeDialog
+        open={!!showTrade} trade={showTrade}
+        onClose={() => setShowTrade(null)}
+        onShow={() => { const id = showTrade.symbol; setShowTrade(null); showInChart(id) }}
       />
 
       <AddAssetDialog

@@ -1,5 +1,5 @@
 /**
- * The eToro card on the Configuration tab (keys are kept in the encrypted secrets store).
+ * The eToro card in the Configuration section of the Settings tab (keys are kept in the encrypted secrets store).
  * Keys come from eToro: Settings, Trading, API Key Management. The demo and real accounts have separate keys.
  */
 const KEYS_LINK = 'https://api-portal.etoro.com';

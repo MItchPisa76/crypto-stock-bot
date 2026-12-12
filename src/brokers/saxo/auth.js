@@ -80,7 +80,7 @@ export class SaxoAuth {
     const body = await res.json().catch(() => ({}));
     if (!res.ok || typeof body.access_token !== 'string' || !body.access_token) {
       if (form.grant_type === 'refresh_token') this.logout(e);
-      throw new Error(res.status === 400 || res.status === 401 ? `Saxo refused the login (HTTP ${res.status}): log in to Saxo ${ENVS[e].label} again on the Configuration tab` : `Saxo login failed (HTTP ${res.status})`);
+      throw new Error(res.status === 400 || res.status === 401 ? `Saxo refused the login (HTTP ${res.status}): log in to Saxo ${ENVS[e].label} again in the Configuration section of the Settings tab` : `Saxo login failed (HTTP ${res.status})`);
     }
     const t = {
       access_token: body.access_token,
@@ -110,11 +110,11 @@ export class SaxoAuth {
   /** A valid access token (refreshed when it expires within 60 s), or a readable error. */
   async accessToken(e) {
     const t = this.#tokens(e);
-    if (!t) throw new Error(`Not logged in to Saxo ${ENVS[e].label}: use "Log in" on the Configuration tab`);
+    if (!t) throw new Error(`Not logged in to Saxo ${ENVS[e].label}: use "Log in" in the Configuration section of the Settings tab`);
     if (t.expires_at - 60_000 > this.now()) return t.access_token;
     if (!t.refresh_token || t.refresh_expires_at <= this.now()) {
       this.logout(e);
-      throw new Error(`The Saxo ${ENVS[e].label} login expired: log in again on the Configuration tab`);
+      throw new Error(`The Saxo ${ENVS[e].label} login expired: log in again in the Configuration section of the Settings tab`);
     }
     this.refreshing[e] ||= this.#token(e, { grant_type: 'refresh_token', refresh_token: t.refresh_token, redirect_uri: this.redirectUri() })
       .finally(() => { this.refreshing[e] = null; });
@@ -129,7 +129,7 @@ export class SaxoAuth {
     try { this.store()?.delete?.(TOKEN_NAME[e]); } catch { /* locked: nothing saved to remove */ }
   }
 
-  /** For the Configuration tab: never the tokens themselves. */
+  /** For the Configuration section of the Settings tab: never the tokens themselves. */
   status() {
     const out = {};
     for (const e of Object.keys(ENVS)) {

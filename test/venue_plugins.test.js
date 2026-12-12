@@ -12,10 +12,10 @@ const { startPlugins } = await import('../src/core/plugins/boot.js');
 const { serviceById } = await import('../src/secrets/catalog.js');
 const { default: Trader } = await import('../src/trader.js');
 
-// a venue plugin added at start: its Configuration card joins the Configuration tab
+// a venue plugin added at start: its Configuration card joins the Configuration section of the Settings tab
 const { registry } = await startPlugins();
 
-test('venue plugins: the eToro card joins the Configuration tab when its plugin loads', () => {
+test('venue plugins: the eToro card joins the Configuration section of the Settings tab when its plugin loads', () => {
   assert.ok(registry.configCards.some(c => c.plugin === 'venue-etoro'));
   assert.equal(serviceById('etoro')?.name, 'eToro');
 });

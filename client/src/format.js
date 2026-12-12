@@ -114,7 +114,7 @@ export function pairTrades(raw) {
     else if (t.side === 'sell' && open[t.symbol]) {
       const e = open[t.symbol]
       closed.push({
-        symbol: t.symbol, entryTime: e.time, exitTime: t.time, entry: e.price, exit: t.price,
+        symbol: t.symbol, entryTime: e.time, exitTime: t.time, exitAt: t.at ?? t.time, entry: e.price, exit: t.price,
         qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100 * dirSign(t), short: !!t.short, reason: t.reason, leverage: e.leverage, fees: (e.fee || 0) + (t.fee || 0), live: !!t.live, ccy: t.ccy,
       })
       delete open[t.symbol]

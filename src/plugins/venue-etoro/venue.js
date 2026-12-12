@@ -59,7 +59,7 @@ export class EtoroVenue {
   dataClient() {
     if (this.client('demo').hasKeys()) return this.client('demo');
     if (this.client('real').hasKeys()) return this.client('real');
-    throw new Error('Add the eToro demo API key and user key on the Configuration tab first');
+    throw new Error('Add the eToro demo API key and user key in the Configuration section of the Settings tab first');
   }
 
   parse(rest) {

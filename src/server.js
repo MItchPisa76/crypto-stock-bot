@@ -52,9 +52,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Saved keys (data/secrets.enc.json): unlocked with the master password on the Configuration tab (no terminal prompt).
+// Saved keys (data/secrets.enc.json): unlocked with the master password in the Configuration section of the Settings tab (no terminal prompt).
 initSecrets();
-if (getStore().state === 'locked' && !config.demo) logger.warn('Saved real-money keys are locked: unlock them on the Configuration tab to trade real money (the other saved keys are in use)');
+if (getStore().state === 'locked' && !config.demo) logger.warn('Saved real-money keys are locked: unlock them in the Configuration section of the Settings tab to trade real money (the other saved keys are in use)');
 
 // plugins (src/plugins/*, chosen in plugins.json / .env) load before the trader, so their venues are known
 const plugins = await startPlugins();
@@ -163,7 +163,7 @@ function warmBrokerLists() {
 }
 if (!config.demo) {
   warmBrokerLists();
-  // saved keys arrive later (unlocked or saved on the Configuration tab): download the broker lists again then
+  // saved keys arrive later (unlocked or saved in the Configuration section of the Settings tab): download the broker lists again then
   onSecretsChange(() => {
     warmBrokerLists();
     // assets that could not start without the keys (eToro while the saved keys were locked) start now
@@ -199,7 +199,7 @@ function serverOf(exchange) {
   const svc = trader.getConnections().services.find(s => s.id === `market:${exchange}`);
   const name = svc?.name || { alpaca: 'Alpaca', oanda: 'OANDA' }[exchange] || getVenue(exchange)?.name || exchange.charAt(0).toUpperCase() + exchange.slice(1);
   const how = config.demo ? 'Made-up prices (demo)'
-    : getVenue(exchange) ? `${name} market data, with the keys on the Configuration tab`
+    : getVenue(exchange) ? `${name} market data, with the keys in the Configuration section of the Settings tab`
     : exchange === 'alpaca' ? `Alpaca market data, ${config.stocks.feed.toUpperCase()} feed${config.stocks.feed === 'iex' ? ' (free: prices from the IEX exchange only)' : ' (all US exchanges)'}`
       : exchange === 'oanda' ? `OANDA ${config.forex.env === 'live' ? 'live' : 'practice'} account prices`
         : exchange === 'binance' ? `Live price stream from Binance${config.crypto.testnet ? ' testnet' : ''}, public data, no keys needed`
@@ -523,7 +523,7 @@ app.post('/api/plugins/:name', requireToken, (req, res) => {
 });
 mountPluginRoutes(app, plugins.registry, requireToken, () => broadcastStatus());
 
-// Configuration tab: keys and passwords (write-only), connection tests, paper / real money per platform
+// Configuration section (Settings tab): keys and passwords (write-only), connection tests, paper / real money per platform
 const secretsApi = secretsRouter({
   trader,
   testers: makeTesters(),

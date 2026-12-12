@@ -47,7 +47,7 @@ export function originCheck(allowed) {
   };
 }
 
-/** The dashboard token, read on every call (it can be changed in the Configuration tab). */
+/** The dashboard token, read on every call (it can be changed in the Configuration section of the Settings tab). */
 export function requireToken(req, res, next) {
   const token = config.server.token;
   if (!token || req.get('X-Auth-Token') === token) return next();
@@ -55,7 +55,7 @@ export function requireToken(req, res, next) {
 }
 
 /**
- * The Configuration tab's API. Every route checks the origin and the dashboard token; writes are refused
+ * The Configuration section (Settings tab)'s API. Every route checks the origin and the dashboard token; writes are refused
  * when the dashboard listens on a non-local address without a token, and are rate-limited.
  *
  * @param trader       for the per-platform paper / real money switch (setVenueLive, live)
@@ -238,7 +238,7 @@ export function secretsRouter({ trader, testers, host = config.server.host, allo
     res.set('Cache-Control', 'no-store').set('Referrer-Policy', 'no-referrer').type('html');
     const o = oauthOf(req.params.id);
     if (!o) return res.status(404).send(page(false, 'Unknown login.'));
-    if (req.query.error) return res.status(400).send(page(false, 'The login was cancelled or refused. Start it again on the Configuration tab.'));
+    if (req.query.error) return res.status(400).send(page(false, 'The login was cancelled or refused. Start it again in the Configuration section of the Settings tab.'));
     try {
       const e = await o.callback({ code: req.query.code, state: req.query.state });
       logger.info(`Configuration: ${req.params.id} ${e} login saved`);
