@@ -15,6 +15,7 @@
  *   confirmText                  -> optional: text to type before real money (default: the venue id)
  *   marketList()                 -> optional: { assets, volume, note? } every asset for the add dialog (rows as in src/markets/index.js); demo.list in demo mode
  *   liveVeto(sandbox)            -> optional: why the platform cannot use real orders now (a text), else null
+ *   refreshFloorMs               -> optional: fastest price poll per asset this platform allows (default 3000 ms)
  */
 const venues = new Map();
 

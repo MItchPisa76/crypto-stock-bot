@@ -68,7 +68,7 @@ test('errors: 401 explains the keys; a 429 waits for Retry-After and asks once m
   } finally { restore(); }
 });
 
-test('candles: eToro\'s grouped answer and a flat list, oldest first, bad bars dropped; cached for 30 s', async () => {
+test('candles: eToro\'s grouped answer and a flat list, oldest first, bad bars dropped; cached for a second (prices follow the refresh rate)', async () => {
   const restore = withKeys(DEMO_KEYS);
   try {
     const grouped = { interval: 'OneDay', candles: [{ instrumentId: 1001, candles: [
@@ -84,7 +84,7 @@ test('candles: eToro\'s grouped answer and a flat list, oldest first, bad bars d
     assert.equal(bars[0].timestamp, Date.UTC(2026, 11, 1));
     await venue.candles(asset, '1d');
     assert.equal(fake.calls.length, 2, 'second call from the cache');
-    t += 31_000;
+    t += 1_000;
     await venue.candles(asset, '1d');
     assert.equal(fake.calls.length, 3);
 

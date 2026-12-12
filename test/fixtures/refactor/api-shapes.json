@@ -214,11 +214,15 @@
     ],
     "priceHistory": [
       {
+        "high": "number",
+        "low": "number",
+        "open": "number",
         "price": "number",
         "rsi": "number",
         "smaFast": "number",
         "smaSlow": "number",
-        "time": "number"
+        "time": "number",
+        "volume": "number"
       }
     ],
     "realizedPnl": "number",

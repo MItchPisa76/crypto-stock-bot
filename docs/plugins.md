@@ -90,7 +90,7 @@ Real orders always go through the core's live desk, with its caps, the exchange 
 the reconcile loop: a venue only supplies the broker adapter (`liveBroker`).
 A venue may add `marketList()` -> `{ assets, volume, note? }` (rows in the format of `src/markets/index.js`): the add dialog
 then shows the full list for it, like Alpaca's (`GET /api/markets/<venue>`, kept about an hour), instead of the search;
-in demo mode `venue.demo.list` is used. A venue may add `liveVeto(sandbox)` -> a reason text or null: the live desk shows it on the platform switch and
+in demo mode `venue.demo.list` is used. A venue may say `refreshFloorMs`, the fastest it may be polled per asset (default 3000; eToro 1000, its reads paced one a second for all its assets). A venue may add `liveVeto(sandbox)` -> a reason text or null: the live desk shows it on the platform switch and
 refuses real money while it is set (a veto only: it never lifts the core's own checks).
 `parse` may return `type: 'crypto'` for a coin (no market hours, crypto risk group) or `type: 'cfd'` with `market`
 ('index' | 'commodity' | 'forex') for a CFD market (its own risk group, leverage, holiday calendar only for 'forex' = 'FX';
@@ -301,6 +301,7 @@ own tests).
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
 | chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI; other chart plugins join it in a picker |
+| chart-candles | yes | the candle chart next to it in the picker (`api.chart` + `ui/`): red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD, volume, each with an on/off button |
 | view-orbit | yes | the Orbit tab (`api.tab` + `ui/`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; and the orbit preview in the Open a position form (`api.panel` `open-position`, rings at real distances, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
 | stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the positions table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
