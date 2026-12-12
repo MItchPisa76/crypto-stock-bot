@@ -11,6 +11,8 @@ import { pct, priceIn, splitId } from '../../../../client/src/format.js'
 import { PREVIEW, livePlace, previewLevels, previewRadii, previewTail } from './preview.js'
 import { tailScale, trailPieces } from './orbit.js'
 import './orbit.css'
+import { usePluginColors } from '../../../../client/src/usePluginColors.js'
+import { COLORS } from './colors.js'
 
 const RING_CLASS = { target: 'orbit__ring--target', fees: 'orbit__ring--fees', stop: 'orbit__ring--stop', trail: 'orbit__ring--stop', liq: 'orbit__ring--stop' }
 
@@ -31,8 +33,9 @@ export default function OpenPreview({ draft }) {
   const lastSeen = seen.current.list[seen.current.list.length - 1]
   if (draft.livePrice > 0 && (!lastSeen || lastSeen.price !== draft.livePrice)) seen.current.list.push({ t: now, price: draft.livePrice })
   const tail = previewTail([...seen.current.list, ...(draft.livePrice > 0 ? [{ t: now, price: draft.livePrice }] : [])], { now, since: seen.current.since, draft, levels, tailScale })
+  const colors = usePluginColors('view-orbit', COLORS)
   return (
-    <div className="orbitprev">
+    <div className="orbitprev" style={colors}>
       {showAction && (
         <p className={`orbitprev__action orbitprev__action--${draft.short ? 'sell' : 'buy'}`}>
           {draft.short ? 'Sell (short): gains when the price falls' : 'Buy (long): gains when the price rises'}

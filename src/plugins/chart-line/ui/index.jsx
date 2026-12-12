@@ -7,6 +7,8 @@ import { useSharedLocal } from '../../../../client/src/hooks.js'
 import ChartSettings from '../../../../client/src/components/charts/ChartSettings.jsx'
 import { PriceChart } from './PriceChart.jsx'
 import { PREFS_KEY, TOOLS, normalizePrefs, toolsRecap } from './prefs.js'
+import { usePluginColors } from '../../../../client/src/usePluginColors.js'
+import { COLORS } from './colors.js'
 
 function useTools() {
   const [raw, setRaw] = useSharedLocal(PREFS_KEY, '{}')
@@ -31,8 +33,9 @@ function LineLegend({ fastLabel, slowLabel }) {
   const btn = (id, children) => (
     <button type="button" className="legend__toggle" aria-pressed={tools[id]} title={TOOLS.find((t) => t.id === id).title} onClick={() => toggle(id)}>{children}</button>
   )
+  const colors = usePluginColors('chart-line', COLORS)
   return (
-    <div className="legend" role="group" aria-label="Chart tools">
+    <div className="legend" role="group" aria-label="Chart tools" style={colors}>
       <span><i style={{ background: 'var(--price)' }} />Price</span>
       {btn('lines', <><i style={{ background: 'var(--fast)' }} />{fastLabel} <i style={{ background: 'var(--slow)', marginLeft: 8 }} />{slowLabel}</>)}
       {btn('rsi', 'RSI')}
@@ -52,4 +55,4 @@ const recap = () => {
   return toolsRecap(normalizePrefs(raw))
 }
 
-export default { charts: { line: { Component: LineChart, Legend: LineLegend } }, settings: Settings, recap }
+export default { colors: COLORS, charts: { line: { Component: LineChart, Legend: LineLegend } }, settings: Settings, recap }

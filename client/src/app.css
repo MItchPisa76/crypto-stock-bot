@@ -504,3 +504,9 @@ th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sor
 /* paper vs real money notes in Inspect (live-twin plugin) */
 .twin { margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 14px; }
 .twin__list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 6px; color: var(--ink-2); }
+/* the Colors part of a plugin's Settings dialog (components/plugins/PluginColors.jsx) */
+.colors { border: 1px solid var(--rule); border-radius: 10px; padding: 10px 14px 14px; margin: 16px 0 0; }
+.colors legend { font-weight: 600; padding: 0 6px; }
+.colors__list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.colors__row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.colors__row input[type="color"] { width: 36px; height: 26px; padding: 0; border: 1px solid var(--rule); border-radius: 6px; background: none; flex: none; }

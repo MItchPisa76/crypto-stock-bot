@@ -250,6 +250,14 @@ forms in `client/src/components/plugins/` come first. The chart plugins use them
 shown, which tools it draws) through the shared form `client/src/components/charts/ChartSettings.jsx`; choices kept in
 the browser use `useSharedLocal` from `client/src/hooks.js`, so the dialog and the chart's buttons stay in step.
 
+`ui/index.jsx` may also export `colors`: the theme colors it draws with, `[{ var: '--gain', label: 'Gain: …' }]`
+(the plugins keep them in `ui/colors.js`). Its **Settings** dialog then gets a **Colors** part (a color picker each,
+**Theme** to put one back, **Reset colors**; `client/src/components/plugins/PluginColors.jsx`), also when the plugin has
+no other settings. A changed color replaces that variable only inside the plugin's own parts: put
+`style={usePluginColors('<name>', COLORS)}` (`client/src/usePluginColors.js`) on their root elements. Kept in this
+browser (`bot-colors` = `{ <plugin>: { <var>: '#rrggbb' } }`, checked by `client/src/pluginColors.js`). Used by
+`view-orbit`, `chart-line`, `chart-candles` and `trade-history`.
+
 ### notifier(id, { notify(event, text), status() })
 An alert channel. The `email` notifier (from `notify-email`) is the trader's email channel: trades,
 approvals, alerts-only signals and the daily summary go to it.

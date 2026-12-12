@@ -1,0 +1,8 @@
+// The colors of the Orbit you can change in its Settings dialog (client/src/pluginColors.js): theme variables.
+export const COLORS = [
+  { var: '--gain', label: 'Gain: planets in profit, take-profit ring, rising tails' },
+  { var: '--loss', label: 'Loss: planets at a loss, stop ring, falling tails' },
+  { var: '--warn', label: 'Fees covered mark, real-money ring' },
+  { var: '--grid-major', label: 'Buy-price ring' },
+  { var: '--ink-3', label: 'Watched assets' },
+]

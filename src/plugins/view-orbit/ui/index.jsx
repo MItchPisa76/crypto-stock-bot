@@ -9,6 +9,7 @@ import OpenPreview from './OpenPreview.jsx'
 import OrbitSettings from './OrbitSettings.jsx'
 import { oneAsset } from './orbit.js'
 import { savedPrefs } from './usePrefs.js'
+import { COLORS } from './colors.js'
 
 /** In the Portfolio view: every open position and watched asset. */
 function PortfolioOrbit({ status, selected, onSelect, onShowPosition, onOpenPosition }) {
@@ -38,4 +39,4 @@ function recap() {
   return `${speed}, tail of watched assets ${p.trail.length ? `${p.trail.length}°` : 'off'}, lightning ${p.lightning.on ? 'on' : 'off'}`
 }
 
-export default { charts: { orbit: { Component: OrbitChart } }, panels: { 'open-position': OpenPreview, 'portfolio-chart': PortfolioOrbit }, settings: OrbitSettings, recap }
+export default { colors: COLORS, charts: { orbit: { Component: OrbitChart } }, panels: { 'open-position': OpenPreview, 'portfolio-chart': PortfolioOrbit }, settings: OrbitSettings, recap }

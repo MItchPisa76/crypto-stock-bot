@@ -83,5 +83,5 @@ export function pluginRecap(name, data, ui = {}) {
   return fn ? fn(data) : null
 }
 
-/** True when the dashboard has a settings dialog for this plugin: a form here, or the plugin's own `settings`. */
-export const hasSettings = (name, ui = {}) => name in RECAPS || typeof ui[name]?.settings === 'function'
+/** True when the dashboard has a settings dialog for this plugin: a form here, the plugin's own `settings`, or its `colors`. */
+export const hasSettings = (name, ui = {}) => name in RECAPS || typeof ui[name]?.settings === 'function' || (Array.isArray(ui[name]?.colors) && ui[name].colors.length > 0)

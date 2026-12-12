@@ -3,6 +3,8 @@ import { api } from '../../../../client/src/api.js'
 import { dateTime, pct, priceIn, signedIn, tone, REASONS } from '../../../../client/src/format.js'
 import { niceTicks, useWidth } from '../../../../client/src/components/Charts.jsx'
 import { heldPart, rangeOf, timeLabels, timesOf } from './scale.js'
+import { usePluginColors } from '../../../../client/src/usePluginColors.js'
+import { COLORS } from './colors.js'
 
 const H = 300
 const L = 8
@@ -46,8 +48,9 @@ export default function TradeChart({ trade: row, onBack }) {
     </g>
   )
 
+  const colors = usePluginColors('trade-history', COLORS)
   return (
-    <div className="acct tradechart">
+    <div className="acct tradechart" style={colors}>
       <div className="acct__head">
         <div>
           <div className="acct__period">{trade.asset}{trade.short ? ', short' : ''}: {dateTime(trade.openedAt)} to {dateTime(trade.closedAt)}</div>

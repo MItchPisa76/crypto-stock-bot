@@ -5,6 +5,8 @@ import { useTails } from './useTails.js'
 import { useOrbitPrefs } from './usePrefs.js'
 import { dirSign, pct, priceIn, splitId } from '../../../../client/src/format.js'
 import { stopKindName } from '../../../../client/src/stops.js'
+import { usePluginColors } from '../../../../client/src/usePluginColors.js'
+import { COLORS } from './colors.js'
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -172,8 +174,9 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, cur, m), headR: RINGS.buy })
   }
 
+  const colors = usePluginColors('view-orbit', COLORS)
   return (
-    <div className="orbit">
+    <div className="orbit" style={colors}>
       <div className="orbit__bar">
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>

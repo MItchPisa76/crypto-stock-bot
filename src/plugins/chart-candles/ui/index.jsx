@@ -8,6 +8,8 @@ import ChartSettings from '../../../../client/src/components/charts/ChartSetting
 import { CandleChart } from './CandleChart.jsx'
 import { AUTO_ZOOM, PREFS_KEY, TOOLS, autoZoomOf, normalizePrefs, toolsRecap } from './prefs.js'
 import './candles.css'
+import { usePluginColors } from '../../../../client/src/usePluginColors.js'
+import { COLORS } from './colors.js'
 
 function useTools() {
   const [raw, setRaw] = useSharedLocal(PREFS_KEY, '{}')
@@ -25,8 +27,9 @@ function Candles({ status, symbol, position, markers }) {
 /** The tools' on/off buttons, in the row above the chart. */
 function ToolButtons() {
   const [tools, toggle] = useTools()
+  const colors = usePluginColors('chart-candles', COLORS)
   return (
-    <div className="candles__tools" role="group" aria-label="Chart tools">
+    <div className="candles__tools" role="group" aria-label="Chart tools" style={colors}>
       {[...TOOLS, AUTO_ZOOM].map((t) => (
         <button key={t.id} type="button" className={`candles__tool candles__tool--${t.id}`} aria-pressed={tools[t.id]} title={t.title} onClick={() => toggle(t.id)}>
           {t.label}
@@ -57,4 +60,4 @@ const recap = () => {
   return toolsRecap(normalizePrefs(raw), autoZoomOf(raw))
 }
 
-export default { charts: { candles: { Component: Candles, Legend: ToolButtons } }, settings: Settings, recap }
+export default { colors: COLORS, charts: { candles: { Component: Candles, Legend: ToolButtons } }, settings: Settings, recap }
