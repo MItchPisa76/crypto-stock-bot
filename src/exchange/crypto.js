@@ -15,7 +15,10 @@ export class CryptoExchange {
       apiKey: isBinance ? config.crypto.apiKey : process.env[`${keyPrefix}_API_KEY`] || '',
       secret: isBinance ? config.crypto.secret : process.env[`${keyPrefix}_SECRET`] || '',
       enableRateLimit: true,
-      options: { defaultType: 'spot' },
+      // This instance only reads public candles and prices. Without these two flags ccxt's Binance
+      // loadMarkets calls a private endpoint with the key, and a key Binance does not know (e.g. a
+      // testnet key with BINANCE_TESTNET=false) fails every download with -2008 "Invalid Api-Key ID".
+      options: { defaultType: 'spot', fetchCurrencies: false, fetchMargins: false },
     });
 
     // Paper trading only needs public market data, so only Binance uses its testnet.
