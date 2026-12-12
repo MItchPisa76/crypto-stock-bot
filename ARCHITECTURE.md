@@ -82,6 +82,7 @@ flowchart TD
     subgraph G_DISP["Display"]
       P_STOP["[PLUGIN-STOPDISPLAY] Stop display"]
       P_ORBIT["[PLUGIN-ORBIT] Orbit view"]
+      P_CHART["[PLUGIN-CHARTLINE] Line chart"]
     end
   end
 
@@ -89,6 +90,7 @@ flowchart TD
   CLIENT -->|"HTTP + SSE"| SERVER
   CLIENT --> PLUGUI
   PLUGUI -->|"ui/index.jsx"| P_ORBIT
+  PLUGUI -->|"ui/index.jsx"| P_CHART
   SERVER --> BOOT
   BOT --> BOOT
   BTCLI --> BACKTEST
@@ -190,6 +192,7 @@ flowchart TD
   click P_CFD "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/trade-cfd"
   click P_STOP "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/stop-display"
   click P_ORBIT "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/view-orbit"
+  click P_CHART "https://github.com/MItchPisa76/crypto-stock-bot/tree/main/src/plugins/chart-line"
 ```
 
 ## Reference
@@ -202,7 +205,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
 | `[UI]` | [client/src](client/src) | React 18 + Vite dashboard: charts, tabs (Connections, Configuration, Plugins, Strategies…), dialogs. | CORE-SERVER (HTTP + SSE), UI-PLUGINS |
-| `[UI-PLUGINS]` | [client/src/pluginUi.js](client/src/pluginUi.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs only while `GET /api/plugins` lists it. | PLUGIN-ORBIT (and any plugin with `ui/`) |
+| `[UI-PLUGINS]` | [client/src/pluginUi.js](client/src/pluginUi.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`) and chart tools (`api.chart`, picker above the chart) only while `GET /api/plugins` lists it. | PLUGIN-ORBIT, PLUGIN-CHARTLINE (and any plugin with `ui/`) |
 | `[CORE-SERVER]` | [src/server.js](src/server.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL |
 | `[CORE-BOT]` | [src/index.js](src/index.js) | Runs the bot without the web server. | PM-BOOT, CORE-TRADER, CORE-SETTINGS |
 | `[CORE-BTCLI]` | [src/backtest.js](src/backtest.js) | `npm run backtest` / `walkforward` / `compare` command line. | CORE-BACKTEST, CORE-STRAT, CORE-NEWS, CORE-CAL, CORE-EVENTS |
@@ -243,7 +246,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | `[PM-DISCOVER]` | [src/core/plugins/discover.js](src/core/plugins/discover.js) | Finds `src/plugins/*/plugin.json`. | — |
 | `[PM-LOADER]` | [src/core/plugins/loader.js](src/core/plugins/loader.js) | Decides on/off (`enabledByDefault` < `plugins.json` < env) and calls each `register(api)`. | PM-DISCOVER, PM-CHOICES, PM-API |
 | `[PM-CHOICES]` | [src/core/plugins/choices.js](src/core/plugins/choices.js) | Plugins tab list and `POST /api/plugins/:name` (writes `plugins.json`). | PM-DISCOVER |
-| `[PM-API]` | [src/core/pluginApi.js](src/core/pluginApi.js) | The `register(api)` object: venues, strategies, notifiers, hooks, routes, settings, chat commands. | PM-REGISTRY, PM-HOOKS, PM-BUS, PM-HANDLE, CORE-BROKERS |
+| `[PM-API]` | [src/core/pluginApi.js](src/core/pluginApi.js) | The `register(api)` object: venues, strategies, notifiers, hooks, routes, settings, chat commands, dashboard tabs and chart tools. | PM-REGISTRY, PM-HOOKS, PM-BUS, PM-HANDLE, CORE-BROKERS |
 | `[PM-REGISTRY]` | [src/core/plugins/registry.js](src/core/plugins/registry.js) | What the loaded plugins added, for the server and trader. | — |
 | `[PM-HOOKS]` | [src/core/plugins/hooks.js](src/core/plugins/hooks.js) | `beforeEntry` vetoes (block wins, smallest scale). | — |
 | `[PM-BUS]` | [src/core/bus.js](src/core/bus.js) | Events from the core to plugins. | — |
@@ -264,6 +267,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | `[PLUGIN-PAPERRESET]` | [src/plugins/paper-reset](src/plugins/paper-reset) | Reset paper statistics or start a fresh paper account. | PM-API |
 | `[PLUGIN-CFD]` | [src/plugins/trade-cfd](src/plugins/trade-cfd) | Long and short in paper and backtests, leverage for stocks. | PM-API |
 | `[PLUGIN-ORBIT]` | [src/plugins/view-orbit](src/plugins/view-orbit) | The Orbit tab: positions as planets around their buy price, stop / take-profit / fees-covered rings (`api.tab` + `ui/`). | PM-API, UI (helpers in `client/src`) |
+| `[PLUGIN-CHARTLINE]` | [src/plugins/chart-line](src/plugins/chart-line) | The line chart under the asset: price, the strategy's lines, buys and sells, stop / take-profit, RSI (`api.chart` + `ui/`). | PM-API, UI (helpers in `client/src`) |
 | `[PLUGIN-STOPDISPLAY]` | [src/plugins/stop-display](src/plugins/stop-display) | Shows the stop the bot really sells at (chart, table, Telegram). | PM-API, CORE-RISK |
 
 ## Keeping this file true
