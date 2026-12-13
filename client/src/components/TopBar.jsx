@@ -17,15 +17,16 @@ export default function TopBar({ version, serverVersion, status, online, config,
 
   return (
     <header className="topbar">
-      {/* the name, with the version on a small line under it */}
+      {/* the name, with a small line under it: the version on the left, how long the bot has run on the right */}
       <span className="brand-block">
         <span className="brand">MitchMoneyMaker</span>
-        <span className="version" title={`Dashboard version ${version}, built with React`}>v{version}</span>
+        <span className="brand-line">
+          <span className="version" title={`Dashboard version ${version}, built with React`}>v{version}</span>
+          {status?.startedAt && (
+            <span className="version version__up" title={`The bot started ${dateTime(status.startedAt)}`}>up {sinceText(Date.now() - status.startedAt)}</span>
+          )}
+        </span>
       </span>
-      {/* how long the bot has run, level with the version line */}
-      {status?.startedAt && (
-        <span className="version version__up" title={`The bot started ${dateTime(status.startedAt)}`}>up {sinceText(Date.now() - status.startedAt)}</span>
-      )}
       {serverVersion && serverVersion !== version && (
         <span className="pill pill--demo" title={`The bot is v${serverVersion} but this dashboard was built for v${version}. Run npm run build.`}>
           Rebuild needed

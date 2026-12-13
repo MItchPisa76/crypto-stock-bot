@@ -31,7 +31,9 @@ export default function AssetStrategy({ assetId, pair, current, busy, onToast, o
   const off = busy || saving
   const used = data.strategies.find((s) => s.name === mine.strategy)
 
+  // the choice of strategy folds away; its options sit in their own panel under it, always shown
   return (
+    <>
     <details className="group strats__asset strats__under" open>
       <summary className="group__title">{pair} strategy{used && <>: {used.label}</>}</summary>
       {mine.wanted !== mine.strategy && (
@@ -50,8 +52,9 @@ export default function AssetStrategy({ assetId, pair, current, busy, onToast, o
         ))}
       </div>
       <p className="group__hint">An open position stays and is closed by the new strategy's rules or its stops.</p>
+    </details>
       {used && (
-        <>
+        <section className="group strats__asset strats__under" aria-label={`${used.label} options for ${pair}`}>
           <h4 className="strats__sub">{used.label} options for {pair}</h4>
           <p className="group__hint">
             Only for {pair}. Empty means the default for every asset, set on the{' '}
@@ -68,8 +71,8 @@ export default function AssetStrategy({ assetId, pair, current, busy, onToast, o
               () => api.post('/api/strategies/options', { strategy: used.name, id: assetId, values }))}
           />
           <div><button type="button" className="btn btn--small" onClick={onBacktest}>Backtest it</button> <span className="group__hint">Compare strategies on {pair}'s past prices, with these options.</span></div>
-        </>
+        </section>
       )}
-    </details>
+    </>
   )
 }
