@@ -101,10 +101,10 @@ export function zoneOf(p, last) {
   return last >= p.entry ? `${pctTxt} of the way to the take-profit` : `${pctTxt} of the way to the stop-loss`
 }
 
-/** Point on a circle; angle in turns (0 = top, clockwise). */
-export function point(r, turns, c = 300) {
+/** Point on a circle; angle in turns (0 = top, clockwise). stretch > 1 widens the circle into an ellipse (zoom). */
+export function point(r, turns, c = 300, stretch = 1) {
   const a = turns * 2 * Math.PI
-  return { x: c + r * Math.sin(a), y: c - r * Math.cos(a) }
+  return { x: c + r * stretch * Math.sin(a), y: c - r * Math.cos(a) }
 }
 
 // Lightning on each refresh: green when the price rose since the previous refresh, red when it fell,
@@ -189,7 +189,7 @@ export function mergeSeries(a = [], b = [], since = 0) {
  * and the orbit turns clockwise, so the past lies counter-clockwise behind it. radiusOf(price) places each price;
  * headR = the body's radius now (the tail ends exactly on it).
  */
-export function tailPoints(series, { now, since, turnMs, turns, radiusOf, headR, c = 300 }) {
+export function tailPoints(series, { now, since, turnMs, turns, radiusOf, headR, c = 300, stretch = 1 }) {
   const k = tailScale(now - since, turnMs)
   const pts = series.filter((p) => p.t >= since && p.t < now)
   if (!k || !pts.length) return []
@@ -197,14 +197,14 @@ export function tailPoints(series, { now, since, turnMs, turns, radiusOf, headR,
   // apart, and a straight line between two far points would cut across the orbit)
   const polar = pts.map((p) => ({ r: radiusOf(p.price), a: turns - ((now - p.t) * k) / 360 }))
   polar.push({ r: headR, a: turns })
-  const out = [point(polar[0].r, polar[0].a, c)]
+  const out = [point(polar[0].r, polar[0].a, c, stretch)]
   for (let i = 1; i < polar.length; i++) {
     const from = polar[i - 1]
     const to = polar[i]
     const steps = Math.max(1, Math.ceil(Math.abs(to.a - from.a) * 360 / TAIL_STEP_DEG))
     for (let j = 1; j <= steps; j++) {
       const f = j / steps
-      out.push(point(from.r + (to.r - from.r) * f, from.a + (to.a - from.a) * f, c))
+      out.push(point(from.r + (to.r - from.r) * f, from.a + (to.a - from.a) * f, c, stretch))
     }
   }
   return out
@@ -424,9 +424,9 @@ export function lineSeries(points = [], key, since = 0) {
  * An average's orbit: its past values drawn like the price tail (same time scale and price scale), ending at its
  * latest value. Returns { points, head } (head = where the latest value sits) or null without values.
  */
-export function averagePath(series, { now, since, turnMs, turns, radiusOf, c = 300 }) {
+export function averagePath(series, { now, since, turnMs, turns, radiusOf, c = 300, stretch = 1 }) {
   const latest = series[series.length - 1]
   if (!latest) return null
   const headR = radiusOf(latest.price)
-  return { points: tailPoints(series.slice(0, -1), { now, since, turnMs, turns, radiusOf, headR, c }), head: point(headR, turns, c) }
+  return { points: tailPoints(series.slice(0, -1), { now, since, turnMs, turns, radiusOf, headR, c, stretch }), head: point(headR, turns, c, stretch) }
 }

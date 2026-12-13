@@ -3,7 +3,7 @@ import './orbit.css'
 import { candleTurn, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
-import { ASPECT, FRAME, FULL, clampView, isZoomed, viewBoxOf } from './zoom.js'
+import { ASPECT, FRAME, FULL, clampView, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
 import { ToolButtons } from './OrbitTools.jsx'
 import { useToolState } from './toolState.js'
 import { useOrbitPrefs } from './usePrefs.js'
@@ -153,6 +153,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const [hover, setHover] = useState(null) // open position under the mouse: the view holds still meanwhile
   const zoom = useZoom([view, setView])
   const zoomed = isZoomed(zoom.view)
+  const stretch = stretchOf(zoom.view) // zoomed in, the orbits widen into ellipses (zoom.js)
   const t = useClock(!paused && !hover)
   const flashes = useFlashes(symbols)
   const { lightning, speed, mode, trail: trailPrefs, averages } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
@@ -171,8 +172,10 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   // while the mouse is on a position everything holds still (also against price moves), so the card stays put
   const frozen = useRef({})
   const phases = spacedPhases(open.map((p) => p.symbol)) // equal distances on the circle
-  const fresh = Object.fromEntries(open.map((p) => [p.symbol, point(radii[p.symbol] ?? RINGS.buy, phases[p.symbol] + spin)]))
-  const places = hover ? Object.fromEntries(open.map((p) => [p.symbol, frozen.current[p.symbol] || fresh[p.symbol]])) : fresh
+  // where each position sits as { r, a } (radius, angle in turns); turned into x, y with the zoom's stretch
+  const fresh = Object.fromEntries(open.map((p) => [p.symbol, { r: radii[p.symbol] ?? RINGS.buy, a: phases[p.symbol] + spin }]))
+  const polar = hover ? Object.fromEntries(open.map((p) => [p.symbol, frozen.current[p.symbol] || fresh[p.symbol]])) : fresh
+  const places = Object.fromEntries(Object.entries(polar).map(([id, o]) => [id, point(o.r, o.a, 300, stretch)]))
   const frozenSpin = useRef(0)
   if (!hover) { frozen.current = fresh; frozenSpin.current = spin }
   const turnNow = hover ? frozenSpin.current : spin
@@ -203,23 +206,23 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const tailOf = (id) => {
     const p = open.find((x) => x.symbol === id)
     const s = series(id)
-    if (p) return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: phases[id] + turnNow, radiusOf: (price) => radiusFor(p, price), headR: radii[id] ?? RINGS.buy })
+    if (p) return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: phases[id] + turnNow, radiusOf: (price) => radiusFor(p, price), headR: radii[id] ?? RINGS.buy, stretch })
     const i = shownIdle.findIndex((x) => x.symbol === id)
     const cur = last[id]
     if (i < 0 || !(cur > 0) || !(idleMs > 0)) return []
     const { start, m } = idleScale(id)
-    return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, start, m), headR: idleR(id) })
+    return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, start, m), headR: idleR(id), stretch })
   }
   // the strategy's fast / slow line of one asset as its own orbit, on the same scales as its price
   const averageOf = (id, key) => {
     const p = open.find((x) => x.symbol === id)
     const line = lines(id, key)
-    if (p) return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: phases[id] + turnNow, radiusOf: (price) => radiusFor(p, price) })
+    if (p) return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: phases[id] + turnNow, radiusOf: (price) => radiusFor(p, price), stretch })
     const i = shownIdle.findIndex((x) => x.symbol === id)
     const cur = last[id]
     if (i < 0 || !(cur > 0) || want[id] === undefined) return null
     const { start, m } = idleScale(id)
-    return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, start, m) })
+    return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, start, m), stretch })
   }
   // which assets show their average orbits: all, or only the position pointed at
   const averageIds = hover ? [hover] : [...open.map((p) => p.symbol), ...(idleTails ? shownIdle.map((s) => s.symbol) : [])]
@@ -232,22 +235,22 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         {/* the four fixed rings of the open positions; with none open only the middle ring (start prices) is drawn */}
         {open.length > 0 && (
           <>
-            <circle cx="300" cy="300" r={RINGS.target} className="orbit__ring orbit__ring--target" />
-            <circle cx="300" cy="300" r={RINGS.fees} className="orbit__ring orbit__ring--fees" />
-            <circle cx="300" cy="300" r={RINGS.stop} className="orbit__ring orbit__ring--stop" />
+            <ellipse cx="300" cy="300" rx={RINGS.target * stretch} ry={RINGS.target} className="orbit__ring orbit__ring--target" />
+            <ellipse cx="300" cy="300" rx={RINGS.fees * stretch} ry={RINGS.fees} className="orbit__ring orbit__ring--fees" />
+            <ellipse cx="300" cy="300" rx={RINGS.stop * stretch} ry={RINGS.stop} className="orbit__ring orbit__ring--stop" />
             <text x="300" y={300 - RINGS.target - 6} className="orbit__ringlabel orbit__ringlabel--target">Take-profit</text>
             <text x="300" y={300 - RINGS.fees - 6} className="orbit__ringlabel orbit__ringlabel--fees">Fees covered</text>
             <text x="300" y={300 - RINGS.stop - 6} className="orbit__ringlabel orbit__ringlabel--stop">Stop-loss</text>
           </>
         )}
-        <circle cx="300" cy="300" r={RINGS.buy} className="orbit__ring orbit__ring--buy" />
+        <ellipse cx="300" cy="300" rx={RINGS.buy * stretch} ry={RINGS.buy} className="orbit__ring orbit__ring--buy" />
         <text x="300" y={300 - RINGS.buy - 6} className="orbit__ringlabel">{middleLabel(open.length, shownIdle.length)}</text>
         <circle cx="300" cy="300" r={RINGS.core - 12} className="orbit__core" />
         <text x="300" y="297" className="orbit__corelabel">{open.length} open</text>
         <text x="300" y="311" className="orbit__corelabel orbit__corelabel--small">{idle.length} watching</text>
         {shownIdle.map((s, i) => {
           // gray, around the middle ring (its price when the view was shown), spaced evenly and turning with the positions
-          const q = point(idleR(s.symbol), idleTurns(i) + turnNow)
+          const q = point(idleR(s.symbol), idleTurns(i) + turnNow, 300, stretch)
           const start = starts.current[s.symbol]
           const moved = start > 0 && s.lastPrice > 0 ? ((s.lastPrice - start) / start) * 100 : null
           const name = splitId(s.symbol).symbol
@@ -301,8 +304,8 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           const size = bodyRadius(eta?.minutes) + (p.symbol === selected ? 2 : 0)
           // a stop raised to or above the buy price: a red mark across the position's spoke where it sits
           const raised = raisedStopRadius(p)
-          const turn = Math.atan2(q.x - 300, 300 - q.y) / (2 * Math.PI)
-          const mark = raised ? [point(raised, turn - 0.012), point(raised, turn + 0.012)] : null
+          const turn = polar[p.symbol].a
+          const mark = raised ? [point(raised, turn - 0.012, 300, stretch), point(raised, turn + 0.012, 300, stretch)] : null
           return (
             <g key={p.symbol} className={`orbit__planet ${tone} ${p.symbol === selected ? 'is-selected' : ''}`} onClick={() => (onPosition ? onPosition(p.symbol) : onSelect?.(p.symbol))} onKeyDown={(e) => { if (e.key === 'Enter') onPosition?.(p.symbol) }} style={{ cursor: 'pointer' }}
               onMouseEnter={() => setHover(p.symbol)} onMouseLeave={() => setHover((h) => (h === p.symbol ? null : h))}
