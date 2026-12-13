@@ -5,11 +5,11 @@
  *   { label, description, order, defaults, options, signal(closes, p, ctx), warmup(p), lines(closes, p), lineLabels(p) }
  * `order` places it in lists (lower first, default 100; the built-ins use 1, 2, 3).
  * `options` is the list of settings people may change (src/strategy/options.js). Every strategy also gets the
- * exit options of src/strategy/exitChoice.js (what a sell signal does to an open position): read a strategy's
- * options and defaults through optionsOf / defaultsOf below, which add them.
+ * options of the position signals (src/strategy/signals.js, from the signals plugin: what a sell signal, a trend
+ * turning... does to an open position): read a strategy's options and defaults through optionsOf / defaultsOf below.
  */
 import { checkOptionList } from './options.js';
-import { EXIT_OPTIONS, EXIT_DEFAULTS } from './exitChoice.js';
+import { signalOptions, signalDefaults } from './signals.js';
 
 export const STRATEGIES = {};
 export const STRATEGY_NAMES = [];
@@ -39,14 +39,14 @@ export function registerStrategy(id, def, plugin = null) {
   STRATEGY_NAMES.splice(at < 0 ? STRATEGY_NAMES.length : at, 0, id);
 }
 
-/** A strategy's options, then the shared exit options (a strategy's own option with the same key wins). */
+/** A strategy's options, then the signal options (a strategy's own option with the same key wins). */
 export function optionsOf(def) {
   const own = def.options || [];
-  return [...own, ...EXIT_OPTIONS.filter((o) => !own.some((x) => x.key === o.key))];
+  return [...own, ...signalOptions().filter((o) => !own.some((x) => x.key === o.key))];
 }
 
-/** A strategy's defaults, with the shared exit defaults. */
-export const defaultsOf = (def) => ({ ...EXIT_DEFAULTS, ...def.defaults });
+/** A strategy's defaults, with the signal defaults. */
+export const defaultsOf = (def) => ({ ...signalDefaults(), ...def.defaults });
 
 /** The strategy used for a name that is not loaded: crossover when it is on, else the first one, else none. */
 export function fallbackStrategy() {

@@ -105,7 +105,7 @@ A strategy, in a plugin with `"group": "strategies"` (the built-in ones: `strate
 `'hold'`; `p` is `defaults` with the user's values on top. `options` lists what people may change (one entry per
 key of `defaults`: `{ key, label, hint, type: 'int'|'number'|'choice'|'bool', min, max, step, choices }`, checked by
 `src/strategy/options.js`); `order` places it in lists (default 100). Strategy plugins are also loaded on their own
-by `src/strategy/index.js` for the backtester, with an `api` that has only `addStrategy`, so their `register()`
+by `src/strategy/index.js` for the backtester, with an `api` that has only `addStrategy` and `addSignals`, so their `register()`
 must call nothing else. Each one's test calls `checkStrategyContract(id, STRATEGY)` from `src/strategy/contract.js`. Start a new one with `npm run strategy:new -- my-idea` ([docs/strategies.md](strategies.md)).
 ```js
 api.addStrategy('always-hold', {
@@ -115,6 +115,15 @@ api.addStrategy('always-hold', {
   lines: () => ({ smaFast: null, smaSlow: null, rsi: null }), lineLabels: () => [],
 });
 ```
+
+### addSignals(set)
+The position signals (one plugin only: `signals`, group `strategies`, so the backtester loads it too). `set` is
+`{ options, defaults, decide(ctx), checkOwn(values) }`: the options and defaults join every strategy's;
+`decide({ event: 'sell'|'buy'|'candle', position, price, closes, tfMs, breakEven, params, own, now })` returns
+`{ action: 'sell'|'hold'|'stop', stop, reason, signal }` or nothing. The core (trader and backtester) carries it out;
+a `stop` only ever moves closer to the price, so a set can keep or sell a position but never loosen its stops. A
+throw counts as no plugin (a sell signal sells). `checkOwn` cleans a position's own reactions (`POST /api/open`
+`signals`, `POST /api/positions/signals`).
 
 ### beforeEntry(fn, { order })
 Called before each buy, after the risk, news and calendar checks (also when you approve a buy, and again
@@ -320,6 +329,7 @@ own tests).
 | Plugin | On by default | What it adds |
 |---|---|---|
 | strategy-crossover, strategy-breakout, strategy-dip, strategy-trend-pullback, strategy-squeeze | yes | the strategies (Strategies section); with all of them off the assets only watch prices |
+| signals | yes | position signals (Strategies section; `api.addSignals`, src/strategy/signals.js): reactions of an open position to the strategy's sell, a buy while holding, a trend turning, a sharp drop, overbought, no progress (the last five off by default); options of every strategy, a position may set its own; off = a sell signal always sells |
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; settings dialog on the Plugins tab |
 | daily-summary | yes | end-of-day summary by email and Telegram, its settings dialog on the Plugins tab, `/api/daily-summary` |
 | paper-reset | yes | Reset statistics / Start a fresh paper account (its dialog on the Plugins tab, `/reset_stats`, `/fresh_account`); paper only |
@@ -338,7 +348,7 @@ own tests).
 | Call | Used by the core since |
 |---|---|
 | route, `GET /api/plugins` | now |
-| addVenue, addStrategy | now (addStrategy by the strategy plugins; addVenue first by `venue-etoro`) |
+| addVenue, addStrategy, addSignals | now (addStrategy by the strategy plugins; addSignals by `signals`; addVenue first by `venue-etoro`) |
 | configCard | now (first used by `venue-etoro`) |
 | beforeEntry, setting, onTrader | now (first used by `market-close`) |
 | notifier, setting `restore` | now (first used by `notify-email`) |

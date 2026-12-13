@@ -8,6 +8,7 @@
  */
 import { insertByOrder } from './plugins/hooks.js';
 import { getPluginSetting } from '../settings.js';
+import { registerSignals } from '../strategy/signals.js';
 
 const METHODS = ['get', 'post', 'put', 'delete'];
 const ID = /^[a-z][a-z0-9-]{0,39}$/;
@@ -28,6 +29,9 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
 
     /** A strategy: { label, description, order, defaults, options, signal(closes, p, ctx), warmup(p), lines(closes, p), lineLabels(p) } (see src/strategy/registry.js). */
     addStrategy(id, strategy) { if (!ID.test(id)) fail(`bad strategy id "${id}"`); addStrategy(id, strategy); adds(`strategy ${id}`); },
+
+    /** The position signals: { options, defaults, decide(ctx), checkOwn(values) } (see src/strategy/signals.js). One plugin only. */
+    addSignals(def) { registerSignals(def, name); adds('position signals'); },
 
     /** Before each buy: fn(ctx) -> undefined | { allow, scale, reasons, notes }. Lower order runs first. */
     beforeEntry(f, { order = 100 } = {}) { insertByOrder(registry.beforeEntry, { plugin: name, order, fn: fn(f, 'beforeEntry') }); adds('entry check'); },

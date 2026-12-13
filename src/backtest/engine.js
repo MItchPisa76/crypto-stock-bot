@@ -3,9 +3,9 @@ import logger from '../logger.js';
 import PaperExecutor from '../executor/paper.js';
 import { RiskManager } from '../risk/riskManager.js';
 import { stopDistance } from '../risk/stops.js';
-import { warmupFor } from '../strategy/index.js';
+import { warmupFor, strategySignal } from '../strategy/index.js';
 import { entrySignal, positionSignal } from '../strategy/direction.js';
-import { exitAction, exitChoiceOf } from '../strategy/exitChoice.js';
+import { reactToSignal } from '../strategy/signals.js';
 import { computeMetrics, toRoundTrips } from './metrics.js';
 import { assessNews } from '../news/assess.js';
 import { timeframeToMs } from '../utils/time.js';
@@ -136,12 +136,22 @@ function run(candles, opts = {}) {
           if (gate && gate.scale < 1) { pendingScale = Math.max(0, Math.min(1, gate.scale)); calendarScaled.push({ t: closeTime, scale: pendingScale, reason: gate.reasons.map(r => r.text).join('; ') }); }
         }
       }
-      else if (exit) {
-        // the strategy's "On a sell signal" option, decided at this close as the live bot does
+      else if (pos) {
+        // the signals (signals plugin), decided at this close as the live bot does: the strategy's sell, a buy
+        // while holding, then the watches (trend, sharp drop, overbought, no progress)
         const p = executor.getPosition(symbol);
-        const answer = exitAction({ choice: exitChoiceOf(null, s), tightenPct: s.tightenPct, price: c.close, short: !!p.short, breakEven: executor.breakEven(symbol) });
-        if (answer.action === 'sell') pending = 'close';
-        else if (answer.action === 'stop') executor.tightenStop(symbol, answer.stop);
+        const ctx = { position: p, price: c.close, closes, tfMs, params: s, now: c.timestamp + tfMs };
+        const ask = (event) => reactToSignal({ ...ctx, event, breakEven: executor.breakEven(symbol) });
+        // a buy while holding comes only from a long-only strategy, as in the bot (src/trader.js #signal)
+        const buyAgain = !exit && direction === 'long' && !p.short && strategySignal(closes, s, { inPosition: true }) === 'buy';
+        const first = exit ? ask('sell') : buyAgain ? ask('buy') : null;
+        if (first?.action === 'sell') pending = 'close';
+        else {
+          if (first?.action === 'stop') executor.tightenStop(symbol, first.stop);
+          const watch = ask('candle');
+          if (watch?.action === 'sell') pending = 'close';
+          else if (watch?.action === 'stop') executor.tightenStop(symbol, watch.stop);
+        }
       }
     }
 

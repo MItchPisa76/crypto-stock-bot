@@ -1,0 +1,8 @@
+{
+  "name": "signals",
+  "version": "1.0.0",
+  "description": "What happens to an open position on a sell signal, a buy signal while held, a trend turning, a sharp drop, an overbought market or no progress",
+  "group": "strategies",
+  "needs": [],
+  "enabledByDefault": true
+}

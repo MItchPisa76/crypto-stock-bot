@@ -488,10 +488,21 @@ app.get('/api/open', (req, res) => {
 });
 app.post('/api/open', requireToken, (req, res) => {
   try {
-    const { symbol, value, stopLossPct, takeProfitPct, trailingStopPct, leverage, short, signalExit } = req.body || {};
-    const pos = trader.openPosition(String(symbol || ''), { value, stopLossPct, takeProfitPct, trailingStopPct, leverage, short: short === true, signalExit });
+    const { symbol, value, stopLossPct, takeProfitPct, trailingStopPct, leverage, short, signalExit, signals } = req.body || {};
+    const pos = trader.openPosition(String(symbol || ''), { value, stopLossPct, takeProfitPct, trailingStopPct, leverage, short: short === true, signalExit, signals });
     broadcastStatus();
     res.json({ success: true, position: pos });
+  } catch (err) {
+    res.status(400).json({ success: false, message: err.message });
+  }
+});
+// a position's own reactions to the signals (signals plugin), changed in its dialog; {} = as the strategy says
+app.post('/api/positions/signals', requireToken, (req, res) => {
+  try {
+    const { symbol, signals } = req.body || {};
+    const own = trader.setPositionSignals(String(symbol || ''), signals);
+    broadcastStatus();
+    res.json({ success: true, signals: own });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   }

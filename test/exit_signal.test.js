@@ -1,5 +1,5 @@
-// What a sell signal does to an open position: the strategy option "On a sell signal" (src/strategy/exitChoice.js),
-// added to every strategy, the executor's tightenStop, the trader (paper) and the backtester using the same rule.
+// What a sell signal does to an open position: the strategy option "On a sell signal" (signals plugin,
+// src/strategy/signals.js), added to every strategy, the executor's tightenStop, the trader (paper) and the backtester using the same rule.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import os from 'node:os';
@@ -8,7 +8,7 @@ import path from 'node:path';
 process.env.DEMO = 'true';
 process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-exit-signal-${process.pid}.json`);
 
-const { exitAction, exitChoiceOf, EXIT_DEFAULTS } = await import('../src/strategy/exitChoice.js');
+const { DEFAULTS: EXIT_DEFAULTS } = await import('../src/plugins/signals/options.js');
 const { STRATEGIES, optionsOf, defaultsOf } = await import('../src/strategy/index.js');
 const { setStrategyOptions, restoreStrategyOptions } = await import('../src/strategy/userOptions.js');
 const { default: PaperExecutor } = await import('../src/executor/paper.js');
@@ -21,25 +21,7 @@ const { runBacktest } = await import('../src/backtest/engine.js');
 const BTC = 'binance:BTC/USDT';
 const quiet = { info() {}, warn() {}, error() {}, debug() {} };
 
-test('exitAction: sell, fees (long and short), tighten (long and short), ignore', () => {
-  const at = (over) => exitAction({ price: 100, breakEven: 100.5, ...over });
-  assert.deepEqual(at({ choice: 'sell' }), { action: 'sell' });
-  assert.equal(at({ choice: 'ignore' }).action, 'hold');
-  assert.equal(at({ choice: 'fees' }).action, 'hold', 'below the break-even: keep');
-  assert.equal(at({ choice: 'fees', breakEven: 99 }).action, 'sell', 'fees covered: sell');
-  assert.equal(at({ choice: 'fees', breakEven: null }).action, 'sell', 'unknown break-even: sell');
-  assert.equal(at({ choice: 'fees', short: true, breakEven: 99 }).action, 'hold', 'a short above its break-even: keep');
-  assert.equal(at({ choice: 'fees', short: true, breakEven: 101 }).action, 'sell');
-  assert.equal(at({ choice: 'tighten' }).stop, 99, 'default 1% under the price');
-  assert.equal(at({ choice: 'tighten', tightenPct: 2 }).stop, 98);
-  assert.equal(at({ choice: 'tighten', short: true }).stop, 101, 'a short: above the price');
-});
-
-test('exitChoiceOf: the position\'s own choice, else the strategy\'s, else sell', () => {
-  assert.equal(exitChoiceOf('ignore', { signalExit: 'fees' }), 'ignore');
-  assert.equal(exitChoiceOf(null, { signalExit: 'fees' }), 'fees');
-  assert.equal(exitChoiceOf('nonsense', {}), 'sell');
-});
+// the rules themselves (exitAction / exitChoiceOf before) are tested in src/plugins/signals/test/signals.test.js
 
 test('every strategy has the two exit options, defaults sell / 1%', () => {
   assert.ok(Object.keys(STRATEGIES).length > 0);

@@ -69,6 +69,7 @@ flowchart TD
       P_DIP["[PLUGIN-DIP] Buy dips"]
       P_TPULL["[PLUGIN-TRENDPULLBACK] Trend pullback"]
       P_SQUEEZE["[PLUGIN-SQUEEZE] Squeeze breakout"]
+      P_SIGNALS["[PLUGIN-SIGNALS] Position signals"]
     end
     subgraph G_CONN["Connections"]
       P_ETORO["[PLUGIN-ETORO] eToro venue"]
@@ -196,6 +197,7 @@ flowchart TD
   click P_DIP "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-dip"
   click P_TPULL "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-trendpullback"
   click P_SQUEEZE "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-squeeze"
+  click P_SIGNALS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-signals"
   click P_ETORO "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-etoro"
   click P_TG "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-telegram"
   click P_MAIL "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-email"
@@ -238,7 +240,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[CORE-ASSETS]`](docs/prompts.md#core-assets) | [src/assets.js](src/assets.js), [src/assetStore.js](src/assetStore.js), [src/fees.js](src/fees.js) | Asset ids and parsing, per-asset parameters, saved asset list, fees. | CORE-BROKERS, CORE-SETTINGS, CORE-STRAT |
 | [`[CORE-FEEDS]`](docs/prompts.md#core-feeds) | [src/feeds](src/feeds) | Live prices: Binance WebSocket, polling feed, demo feed. | CORE-EXCH, CORE-BROKERS |
 | [`[CORE-EXCH]`](docs/prompts.md#core-exch) | [src/exchange](src/exchange) | Candles and prices from ccxt exchanges, Alpaca stocks, OANDA forex. | CORE-BROKERS, CORE-ASSETS (fees) |
-| [`[CORE-STRAT]`](docs/prompts.md#core-strat) | [src/strategy](src/strategy) | Strategy registry, options, per-asset choices; loads the strategy plugins. | PM-DISCOVER |
+| [`[CORE-STRAT]`](docs/prompts.md#core-strat) | [src/strategy](src/strategy) | Strategy registry, options, per-asset choices; the position-signals registry (`signals.js`, asked by the trader and the backtester); loads the strategy plugins. | PM-DISCOVER |
 | [`[CORE-EXEC]`](docs/prompts.md#core-exec) | [src/executor](src/executor) | Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees. | CORE-ASSETS (fees), CORE-RISK (trailing steps) |
 | [`[CORE-RISK]`](docs/prompts.md#core-risk) | [src/risk](src/risk) | Position sizing, loss limits, stop levels (`stops.js`). | — |
 | [`[CORE-LIVE]`](docs/prompts.md#core-live) | [src/live](src/live) | Real-money orders: caps, exchange stop after every buy, reconcile, per-platform switch. | CORE-BROKERS, CORE-ASSETS (fees), CORE-RISK (trailing steps) |
@@ -277,6 +279,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-DIP]`](docs/prompts.md#plugin-dip) | [src/plugins/strategy-dip](src/plugins/strategy-dip) | Buy-the-dip strategy (group strategies). | PM-API, CORE-STRAT |
 | [`[PLUGIN-TRENDPULLBACK]`](docs/prompts.md#plugin-trendpullback) | [src/plugins/strategy-trend-pullback](src/plugins/strategy-trend-pullback) | Trend pullback strategy (group strategies): slow EMA trend with slope, chop filter (efficiency ratio), entry after an RSI pullback ends; mirrored for shorts. | PM-API, CORE-STRAT |
 | [`[PLUGIN-SQUEEZE]`](docs/prompts.md#plugin-squeeze) | [src/plugins/strategy-squeeze](src/plugins/strategy-squeeze) | Squeeze breakout strategy (group strategies), made with oil in mind: narrow Bollinger bands, then the first close outside them with the trend; mirrored for shorts. | PM-API, CORE-STRAT |
+| [`[PLUGIN-SIGNALS]`](docs/prompts.md#plugin-signals) | [src/plugins/signals](src/plugins/signals) | Position signals (group strategies): what an open position does on a sell signal, a buy signal while held, a trend turning, a sharp drop, an overbought RSI or no progress (sell / sell once fees are covered / tighten the stop / ignore); its options join every strategy, a position may set its own reactions. | PM-API, CORE-STRAT |
 | [`[PLUGIN-ETORO]`](docs/prompts.md#plugin-etoro) | [src/plugins/venue-etoro](src/plugins/venue-etoro) | eToro venue: stocks, crypto, CFD markets, list, Test connection, demo checks, orders for the live desk. | PM-API, CORE-BROKERS, CORE-CAL, CORE-EXCH, CORE-SECRETS |
 | [`[PLUGIN-TELEGRAM]`](docs/prompts.md#plugin-telegram) | [src/plugins/notify-telegram](src/plugins/notify-telegram) | Telegram alerts, profit alerts with Close, chat commands, `/reset` update. | PM-API, CORE-NOTIFY, CORE-SETTINGS, CORE-STRAT, CORE-ASSETS, CORE-SECRETS |
 | [`[PLUGIN-EMAIL]`](docs/prompts.md#plugin-email) | [src/plugins/notify-email](src/plugins/notify-email) | Email alerts over SMTP. | PM-API, CORE-NOTIFY |

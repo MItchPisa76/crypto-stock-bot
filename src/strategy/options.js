@@ -3,7 +3,7 @@
  * draw a form. One option:
  *   { key, label, hint, type: 'int' | 'number' | 'choice' | 'bool', min, max, step, choices: [{ value, label }] }
  */
-import { EXIT_OPTIONS } from './exitChoice.js';
+import { signalOptions } from './signals.js';
 
 const TYPES = ['int', 'number', 'choice', 'bool'];
 
@@ -38,11 +38,11 @@ export function checkValue(o, value) {
 
 /**
  * Check a set of values ({ key: value }) for a strategy; unknown keys are refused. Returns the clean values.
- * `def.options` plus the shared exit options (src/strategy/exitChoice.js), which every strategy has.
+ * `def.options` plus the signal options (src/strategy/signals.js), which every strategy has.
  */
 export function checkOptions(def, values = {}) {
   const own = def.options || [];
-  const byKey = new Map([...EXIT_OPTIONS.filter((o) => !own.some((x) => x.key === o.key)), ...own].map((o) => [o.key, o]));
+  const byKey = new Map([...signalOptions().filter((o) => !own.some((x) => x.key === o.key)), ...own].map((o) => [o.key, o]));
   const out = {};
   for (const [k, v] of Object.entries(values || {})) {
     const o = byKey.get(k);
