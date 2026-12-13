@@ -2,6 +2,8 @@
  * Strategy options: each strategy lists its options, so the core can check values and the dashboard can
  * draw a form. One option:
  *   { key, label, hint, type: 'int' | 'number' | 'choice' | 'bool', min, max, step, choices: [{ value, label }] }
+ * Optional, for the form only: section (a folding panel, e.g. 'Position signals'), group (a box inside it, its first
+ * option being the group's switch) and groupHint (the box's description).
  */
 import { signalOptions } from './signals.js';
 

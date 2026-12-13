@@ -53,7 +53,7 @@ export const SIGNAL_LIST = Object.freeze([
   },
 ]);
 
-export const OPTIONS = Object.freeze([
+const PLAIN_OPTIONS = [
   {
     key: 'signalExit', label: 'On a sell signal', type: 'choice',
     choices: [SELL, FEES, TIGHTEN, { value: 'ignore', label: 'Ignore it' }],
@@ -77,7 +77,16 @@ export const OPTIONS = Object.freeze([
   { key: 'noProgress', label: 'When there is no progress', type: 'choice', choices: [OFF, TIGHTEN, FEES, SELL], hint: 'Off by default.' },
   { key: 'stallHours', label: 'No progress: after', type: 'number', min: 0.5, max: 720, step: 0.5, hint: 'Hours since the position was opened.' },
   { key: 'stallPct', label: 'No progress: within', type: 'number', min: 0.1, max: 20, step: 0.1, hint: '% around the buy price.' },
-]);
+];
+
+/**
+ * Every option tagged with its signal, so the dashboard's options form (core StrategyOptions.jsx) draws them in a
+ * "Position signals" panel, one box per signal: section, group = the signal's name, groupHint = its description.
+ */
+export const OPTIONS = Object.freeze(PLAIN_OPTIONS.map((o) => {
+  const sig = SIGNAL_LIST.find((x) => x.keys.includes(o.key));
+  return Object.freeze({ ...o, section: 'Position signals', group: sig.label, groupHint: sig.description });
+}));
 
 export const DEFAULTS = Object.freeze({
   signalExit: 'sell', tightenPct: 1,
