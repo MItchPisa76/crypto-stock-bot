@@ -150,19 +150,6 @@ Exits the live desk makes on its own (exchange stop, take-profit, manual close) 
 api.liveOrder((e) => { if (e.phase === 'filled') api.logger.info(`${e.id} filled ${e.result.entry ?? e.result.price} vs signal ${e.signalPrice}`); });
 ```
 
-### exitSignal(fn)
-When a strategy's sell (or cover) signal would close a **paper** position, in automatic and approve modes:
-`fn(ctx)` returns `undefined` (sell, as without plugins), `{ hold: true, reason }` (keep the position) or
-`{ stop: price, reason }` (keep it and tighten its stop to `price`). `ctx` = `{ id, asset, price, short, entry, stop,
-breakEven, choice, manual }`, where `choice` is the `signalExit` text saved on the position by `POST /api/open`
-(`null` on the bot's own positions). The first hook with an answer decides; a hook that throws, or any other answer,
-means sell. The core only moves a stop closer to the price (up for a long, down for a short, never past it:
-`executor.tightenStop`), and the stop-loss, take-profit and trailing stop still close the position. Real money always
-sells on the signal, and backtests do not ask. Logged once per position as `[SIGNAL EXIT]`.
-```js
-api.exitSignal((ctx) => (ctx.price < ctx.breakEven ? { hold: true, reason: 'fees not covered yet' } : undefined));
-```
-
 ### afterExit(fn)
 Told about each sell; it cannot change it.
 
@@ -339,7 +326,6 @@ own tests).
 | notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset (under `npm start` the update runs in its terminal); its settings dialog on the Plugins tab |
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
-| signal-exit | no | what a strategy's sell (or cover) signal does to a paper position (`api.exitSignal`): sell (as without it), sell only once the fees are covered, tighten the stop to `tightenPct` under the price (default 1%), or ignore it; settings section `signalExit` `{ mode, tightenPct }` (the bot's own positions, and the form's starting choice); the field **When a sell signal comes** on the Open a position form (`api.panel({ id: 'open-position-fields' })`, sent as `signalExit` and kept on the position, shown in its dialog). Real money always sells on the signal; backtests are not affected |
 | chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI, each switchable (row above the chart and its Settings dialog); other chart plugins join the chart switch |
 | trade-history | yes | in the Portfolio view, a click on a closed trade draws its price from a little before the open to a little after the close, with the buy and sell prices (`api.panel` `portfolio-trade` + `ui/`); the prices from `GET /api/trade-history` (`history.js`: the bot's memory, else the exchange read only, else memory with a note) |
 | chart-candles | yes | the candle chart next to it in the chart switch (`api.chart` + `ui/`): red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD, volume, each with an on/off button; auto zoom of the price scale and zoom / move by hand |

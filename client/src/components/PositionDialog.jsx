@@ -5,7 +5,7 @@ import { dateTime, pct, priceIn, signedIn, splitId, tone, usd, dirSign } from '.
 import { activeStop, STOP_KIND_SHORT } from '../stops.js'
 
 /** The properties of one open position (from a click in the Orbit view), with Close and Show in chart. */
-// the choice saved on a position by the signal-exit plugin's field on the Open a position form
+// the choice saved on a position by the Open a position form (src/strategy/exitChoice.js); else the strategy's option
 const SIGNAL_EXIT = { sell: 'Closes it', fees: 'Closes it once the fees are covered', tighten: 'Tightens the stop instead', ignore: 'Ignored (stops and target only)' }
 
 export default function PositionDialog({ position: p, now, open, busy, onClose, onClosePosition, onShow, currentStop = false, twin = null }) {

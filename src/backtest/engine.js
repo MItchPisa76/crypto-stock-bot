@@ -5,6 +5,7 @@ import { RiskManager } from '../risk/riskManager.js';
 import { stopDistance } from '../risk/stops.js';
 import { warmupFor } from '../strategy/index.js';
 import { entrySignal, positionSignal } from '../strategy/direction.js';
+import { exitAction, exitChoiceOf } from '../strategy/exitChoice.js';
 import { computeMetrics, toRoundTrips } from './metrics.js';
 import { assessNews } from '../news/assess.js';
 import { timeframeToMs } from '../utils/time.js';
@@ -135,7 +136,13 @@ function run(candles, opts = {}) {
           if (gate && gate.scale < 1) { pendingScale = Math.max(0, Math.min(1, gate.scale)); calendarScaled.push({ t: closeTime, scale: pendingScale, reason: gate.reasons.map(r => r.text).join('; ') }); }
         }
       }
-      else if (exit) pending = 'close';
+      else if (exit) {
+        // the strategy's "On a sell signal" option, decided at this close as the live bot does
+        const p = executor.getPosition(symbol);
+        const answer = exitAction({ choice: exitChoiceOf(null, s), tightenPct: s.tightenPct, price: c.close, short: !!p.short, breakEven: executor.breakEven(symbol) });
+        if (answer.action === 'sell') pending = 'close';
+        else if (answer.action === 'stop') executor.tightenStop(symbol, answer.stop);
+      }
     }
 
     if (trading) {

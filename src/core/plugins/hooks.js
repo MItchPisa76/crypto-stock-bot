@@ -33,26 +33,3 @@ export function insertByOrder(list, hook) {
   else list.splice(i, 0, hook);
   return list;
 }
-
-/**
- * What a sell signal does to a paper position, from the plugins' exitSignal hooks: the first hook with an
- * answer decides. Returns null (sell, the behaviour without plugins), { hold, reason } or { stop, reason }.
- * A hook that throws, or an answer that is not one of these, means sell: the signal is never lost by mistake.
- */
-export function runExitSignal(hooks, ctx, { onError = () => {} } = {}) {
-  for (const h of hooks) {
-    let r;
-    try {
-      r = h.fn(ctx);
-    } catch (err) {
-      onError(h.plugin, err);
-      return null;
-    }
-    if (!r) continue; // no opinion
-    const reason = typeof r.reason === 'string' ? r.reason.slice(0, 200) : '';
-    if (Number.isFinite(r.stop) && r.stop > 0) return { stop: r.stop, reason, plugin: h.plugin };
-    if (r.hold === true) return { hold: true, reason, plugin: h.plugin };
-    return null;
-  }
-  return null;
-}

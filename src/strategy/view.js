@@ -3,7 +3,7 @@
  * defaults (code < .env / bot.config.json < dashboard) and the assets using it with their values.
  */
 import config from '../config.js';
-import { STRATEGIES, STRATEGY_NAMES, STRATEGY_PLUGINS, resolveStrategy, fallbackStrategy } from './registry.js';
+import { STRATEGIES, STRATEGY_NAMES, STRATEGY_PLUGINS, resolveStrategy, fallbackStrategy, optionsOf, defaultsOf } from './registry.js';
 import { savedDefaults, savedAssetValues } from './userOptions.js';
 
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
@@ -18,7 +18,7 @@ export function strategiesView({ assets, paramsOf }) {
       id: a.id,
       wanted: params.name, // what the settings ask for
       strategy: name, // what runs ('none' when no strategy is on)
-      values: def ? pick(p, def.options.map((o) => o.key)) : {},
+      values: def ? pick(p, optionsOf(def).map((o) => o.key)) : {},
       own: def ? savedAssetValues(a.id, name) : {},
     };
   });
@@ -27,17 +27,17 @@ export function strategiesView({ assets, paramsOf }) {
     fallback: fallbackStrategy() ?? 'none',
     strategies: STRATEGY_NAMES.map((name) => {
       const def = STRATEGIES[name];
-      const keys = def.options.map((o) => o.key);
+      const keys = optionsOf(def).map((o) => o.key);
       return {
         name,
         label: def.label,
         description: def.description || '',
         plugin: STRATEGY_PLUGINS[name] || null,
-        options: def.options,
-        codeDefaults: { ...def.defaults },
+        options: optionsOf(def), // its own, then the shared exit options
+        codeDefaults: defaultsOf(def),
         configDefaults: pick(config.strategy, keys), // from .env / bot.config.json
         savedDefaults: savedDefaults(name), // from the dashboard
-        defaults: { ...def.defaults, ...pick(config.strategy, keys), ...savedDefaults(name) },
+        defaults: { ...defaultsOf(def), ...pick(config.strategy, keys), ...savedDefaults(name) },
         assets: used.filter((u) => u.strategy === name).map((u) => u.id),
       };
     }),

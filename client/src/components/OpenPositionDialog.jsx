@@ -12,10 +12,12 @@ const pctText = (v) => (v ? String(Math.round(v * 10000) / 100) : '0')
  * (and use leverage on stocks); the server says what is allowed (canShort, canLeverage).
  * previews: plugin panels for this form (the view-orbit plugin's orbit preview); each gets `draft`, the form's values
  * (plus `livePrice`, the asset's latest price from the live updates, and `canShort`).
- * fields: plugin panels 'open-position-fields' (e.g. signal-exit's choice); each gets `draft`, `values` (what the
- * plugins put in the order so far) and `onChange(patch)`; their values go into POST /api/open, the form's own win.
  */
-export default function OpenPositionDialog({ open, onClose, onOpened, symbols, initial, previews = [], fields = [] }) {
+// what a sell signal does to the position (the strategy option "On a sell signal", src/strategy/exitChoice.js)
+const EXIT_LABELS = [['sell', 'Sell'], ['fees', 'Sell once the fees are covered'], ['tighten', 'Tighten the stop'], ['ignore', 'Ignore it']]
+const exitLabel = (v) => (EXIT_LABELS.find(([k]) => k === v)?.[1] || 'Sell').toLowerCase()
+
+export default function OpenPositionDialog({ open, onClose, onOpened, symbols, initial, previews = [] }) {
   const [id, setId] = useState(initial)
   const [info, setInfo] = useState(null)
   const [value, setValue] = useState('')
@@ -24,11 +26,11 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
   const [trail, setTrail] = useState('')
   const [lev, setLev] = useState(null) // null: the dashboard's leverage
   const [side, setSide] = useState(null) // null: what the plugin chose for this asset ('short' starts on short), else 'long' / 'short'
-  const [extras, setExtras] = useState({}) // the plugin fields' values, sent with the order
+  const [exitChoice, setExitChoice] = useState('') // '' = the strategy's "On a sell signal" option
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => { if (open) { setId(initial); setError(''); setLev(null); setSide(null); setExtras({}) } }, [open, initial])
+  useEffect(() => { if (open) { setId(initial); setError(''); setLev(null); setSide(null); setExitChoice('') } }, [open, initial])
   useEffect(() => {
     if (!open || !id) return
     let live = true
@@ -82,8 +84,8 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
     setError('')
     try {
       await api.post('/api/open', {
-        ...extras, // plugin fields first: the form's own values below always win
         symbol: id, value: v, stopLossPct: stopPct, takeProfitPct: Number(target) / 100, trailingStopPct: Number(trail) / 100, leverage, short,
+        ...(exitChoice ? { signalExit: exitChoice } : {}),
       })
       onOpened(`${short ? 'Sold short' : 'Bought'} ${splitId(id).symbol} for ${money(v)}${leverage > 1 ? ` at ${leverage}x` : ''}`)
     } catch (err) {
@@ -172,9 +174,14 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
                 <input type="number" min="0" max="50" step="0.1" value={trail} onChange={(e) => setTrail(e.target.value)} />
               </label>
             </div>
-            {fields.map((f) => (
-              <f.Component key={f.id + f.label} draft={{ assetId: id, short, canShort: !!info.canShort }} values={extras} onChange={(patch) => setExtras((x) => ({ ...x, ...patch }))} />
-            ))}
+            <label className="field" style={{ maxWidth: 420 }}>
+              <span>When a {short ? 'buy (cover)' : 'sell'} signal comes</span>
+              <select value={exitChoice} onChange={(e) => setExitChoice(e.target.value)}>
+                <option value="">As the strategy says ({exitLabel(info.signalExit)})</option>
+                {EXIT_LABELS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+              </select>
+              <small className="group__hint">Kept with this position. The stop-loss, take-profit and trailing stop always stay.</small>
+            </label>
             {previews.map((p) => (
               <p.Component
                 key={p.id + p.label}

@@ -82,7 +82,6 @@ flowchart TD
       P_CLOSE["[PLUGIN-MARKETCLOSE] Market close"]
       P_RESET["[PLUGIN-PAPERRESET] Paper reset"]
       P_CFD["[PLUGIN-CFD] Long and short"]
-      P_SIGEXIT["[PLUGIN-SIGNALEXIT] Sell signal choice"]
       P_TWIN["[PLUGIN-LIVETWIN] Paper vs real money"]
     end
     subgraph G_DISP["Display"]
@@ -202,7 +201,6 @@ flowchart TD
   click P_CLOSE "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-marketclose"
   click P_RESET "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-paperreset"
   click P_CFD "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-cfd"
-  click P_SIGEXIT "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-signalexit"
   click P_TWIN "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-livetwin"
   click P_STOP "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-stopdisplay"
   click P_ORBIT "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-orbit"
@@ -284,7 +282,6 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-MARKETCLOSE]`](docs/prompts.md#plugin-marketclose) | [src/plugins/market-close](src/plugins/market-close) | Sells paper positions before the market closes; blocks buys then. | PM-API, CORE-CAL |
 | [`[PLUGIN-PAPERRESET]`](docs/prompts.md#plugin-paperreset) | [src/plugins/paper-reset](src/plugins/paper-reset) | Reset paper statistics or start a fresh paper account. | PM-API |
 | [`[PLUGIN-CFD]`](docs/prompts.md#plugin-cfd) | [src/plugins/trade-cfd](src/plugins/trade-cfd) | Long and short in paper and backtests, leverage for stocks. | PM-API |
-| [`[PLUGIN-SIGNALEXIT]`](docs/prompts.md#plugin-signalexit) | [src/plugins/signal-exit](src/plugins/signal-exit) | What a sell signal does to a paper position: sell, only once the fees are covered, tighten the stop, or ignore; a choice per position on the Open a position form. | PM-API |
 | [`[PLUGIN-LIVETWIN]`](docs/prompts.md#plugin-livetwin) | [src/plugins/live-twin](src/plugins/live-twin) | Paper vs real money: a paper twin of each real trade (its own paper account), compared per unit; flags a trade that differs and says why (slippage, late fill, fees, stop gap, different exit). Display only. Told about real orders by `api.liveOrder`. | PM-API, PM-HANDLE, CORE-EXEC |
 | [`[PLUGIN-ORBIT]`](docs/prompts.md#plugin-orbit) | [src/plugins/view-orbit](src/plugins/view-orbit) | The Orbit chart of the Portfolio view (switch Account value / Orbit; Fast / Slow average orbits from the strategy's lines): positions as planets around their buy price, stop / take-profit / fees-covered rings (`api.panel` `portfolio-chart` + `ui/`); its Settings dialog with the view's Lightning / Tail / Speed choices (`ui/OrbitSettings.jsx`, `ui/usePrefs.js`); tails of past prices from `GET /api/orbit/tails` (`tails.js`, trader handle `priceHistory`); the orbit preview of the chosen asset in the Open a position form (`api.panel` `open-position`); the shown asset's orbit in the chart switch (`api.chart` `orbit`). | PM-API, PM-HANDLE, UI (helpers in `client/src`) |
 | [`[PLUGIN-CHARTLINE]`](docs/prompts.md#plugin-chartline) | [src/plugins/chart-line](src/plugins/chart-line) | The line chart under the asset: price, the strategy's lines, buys and sells, stop / take-profit, RSI (`api.chart` + `ui/`). | PM-API, UI (helpers in `client/src`) |
