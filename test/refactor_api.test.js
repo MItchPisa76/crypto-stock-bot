@@ -80,3 +80,16 @@ test('plugins tab API: GET /api/plugins lists every plugin; bad switches are ref
   assert.match(unknown.body.message, /no plugin called/);
   assert.equal(fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null, before);
 });
+
+test('POST /api/positions/signals: a position\'s own reactions are saved, bad ones refused', async () => {
+  const ok = await post('/api/positions/signals', { symbol: 'alpaca:AAPL', signals: { sharpDrop: 'sell' } });
+  assert.equal(ok.status, 200, JSON.stringify(ok.body));
+  assert.deepEqual(ok.body.signals, { sharpDrop: 'sell' });
+  const status = await get('/api/status');
+  assert.deepEqual(status.positions.find((p) => p.symbol === 'alpaca:AAPL').signals, { sharpDrop: 'sell' });
+  const bad = await post('/api/positions/signals', { symbol: 'alpaca:AAPL', signals: { sharpDrop: 'maybe' } });
+  assert.equal(bad.status, 400);
+  assert.match(bad.body.message, /must be one of/);
+  assert.equal((await post('/api/positions/signals', { symbol: 'binance:ETH/USDT', signals: {} })).status, 400, 'no position');
+  assert.deepEqual((await post('/api/positions/signals', { symbol: 'alpaca:AAPL', signals: {} })).body.signals, {}, 'cleared');
+});
