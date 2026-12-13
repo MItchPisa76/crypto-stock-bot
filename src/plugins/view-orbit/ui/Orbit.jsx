@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, turnMsFor, refreshTurn, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
+import { candleTurn, turnMsFor, refreshTurn, steppedTurns, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
 import { ASPECT, FRAME, FULL, clampView, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
@@ -169,7 +169,9 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const refreshMs = refreshTurn(refreshSeconds)
   // one turn = one candle of the longest size on the orbit, or one refresh, or the custom speed (also while unknown)
   const turnMs = turnMsFor(mode, { candle, refreshMs, turnSeconds: speed.turnSeconds })
-  const spin = useSpin(t, turnMs)
+  // matching the refresh, the planets step once per refresh instead of turning all the time
+  const smooth = useSpin(t, turnMs)
+  const spin = mode === 'refresh' && refreshMs ? steppedTurns(smooth, { stepMs: refreshMs }) : smooth
   // while the mouse is on a position everything holds still (also against price moves), so the card stays put
   const frozen = useRef({})
   const phases = spacedPhases(open.map((p) => p.symbol)) // equal distances on the circle
