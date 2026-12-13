@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel } from './orbit.js'
+import { candleTurn, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
-import { isZoomed, viewBoxOf, zoomOf, zoomText, MAX_ZOOM } from './zoom.js'
+import { FULL, isZoomed, viewBoxOf } from './zoom.js'
+import { ToolButtons } from './OrbitTools.jsx'
+import { useToolState } from './toolState.js'
 import { useOrbitPrefs } from './usePrefs.js'
 import { dirSign, pct, priceIn, splitId } from '../../../../client/src/format.js'
 import { stopKindName } from '../../../../client/src/stops.js'
@@ -132,15 +134,22 @@ function InfoCard({ p, at, now, trend }) {
   )
 }
 
-/** `idleTails` false = no tails (price or averages) for watched assets: the all-positions view shows tails on open positions only. */
-export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew, idleTails = true }) {
-  const [paused, setPaused] = useState(reducedMotion)
+/**
+ * `idleTails` false = no tails (price or averages) for watched assets: the all-positions view shows tails on open positions only.
+ * `sharedTools` true = the tool buttons are drawn apart, in the chart switch row (OrbitTools), on the shared zoom and pause;
+ * false = they sit above this view, on its own zoom and pause. `labels` = the two lines' names (averageLabels).
+ */
+export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew, idleTails = true, sharedTools = false, labels = averageLabels() }) {
+  const own = { view: useState(FULL), paused: useState(reducedMotion) }
+  const shared = useToolState()
+  const [view, setView] = sharedTools ? [shared.view, shared.setView] : own.view
+  const [paused, setPaused] = sharedTools ? [shared.paused, shared.setPaused] : own.paused
   const [hover, setHover] = useState(null) // open position under the mouse: the view holds still meanwhile
-  const zoom = useZoom()
+  const zoom = useZoom([view, setView])
   const zoomed = isZoomed(zoom.view)
   const t = useClock(!paused && !hover)
   const flashes = useFlashes(symbols)
-  const { lightning, speed, mode, trail: trailPrefs, averages, setAverages } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
+  const { lightning, speed, mode, trail: trailPrefs, averages } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
   const last = Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice]))
   const open = [...positions].sort((a, b) => (a.openedAt ?? 0) - (b.openedAt ?? 0))
   const targets = Object.fromEntries(open.map((p) => [p.symbol, radiusFor(p, last[p.symbol])]))
@@ -212,21 +221,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const colors = usePluginColors('view-orbit', COLORS)
   return (
     <div className="orbit" style={colors}>
-      <div className="orbit__bar">
-        {AVERAGES.map(([key, label]) => (
-          <button key={key} type="button" className="btn btn--small orbit__avgbtn" aria-pressed={averages[key]} onClick={() => setAverages({ ...averages, [key]: !averages[key] })}
-            title={`Show the strategy's ${label.toLowerCase()} of each asset as its own orbit`}>
-            <i className={`orbit__swatch orbit__swatch--${key}`} aria-hidden="true" />{label}
-          </button>
-        ))}
-        <span className="orbit__zoom" role="group" aria-label="Zoom">
-          <button type="button" className="btn btn--small" onClick={zoom.zoomOut} disabled={!zoomed} title="Zoom out" aria-label="Zoom out">−</button>
-          <span className="orbit__zoomtext" title="Zoom: the mouse wheel zooms where the mouse is, drag to move, double click to fit">{zoomText(zoom.view)}</span>
-          <button type="button" className="btn btn--small" onClick={zoom.zoomIn} disabled={zoomOf(zoom.view) >= MAX_ZOOM - 0.001} title="Zoom in" aria-label="Zoom in">+</button>
-          <button type="button" className="btn btn--small" onClick={zoom.fit} disabled={!zoomed} title="Show the whole orbit">Fit</button>
-        </span>
-        <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
-      </div>
+      {!sharedTools && <ToolButtons view={view} setView={setView} paused={paused} setPaused={setPaused} labels={labels} />}
       <svg ref={zoom.svg} {...zoom.handlers} viewBox={viewBoxOf(zoom.view)} className={`orbit__svg${zoomed ? ' orbit__svg--zoomed' : ''}`} role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
         {/* the four fixed rings of the open positions; with none open only the middle ring (start prices) is drawn */}
         {open.length > 0 && (

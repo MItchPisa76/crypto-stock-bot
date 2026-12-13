@@ -382,6 +382,12 @@ export function oneAsset(status, id) {
 // The strategy's fast and slow lines (its averages) as their own orbits next to the price: on/off in the chart's
 // bar and the Settings dialog, kept in the browser (usePrefs.js). Both off by default.
 export const AVERAGES = [['fast', 'Fast average'], ['slow', 'Slow average']]
+
+/** The two lines' names: the strategy's own (the same as on the line chart) when given, else Fast average / Slow average. */
+export function averageLabels(fastLabel, slowLabel) {
+  const own = { fast: fastLabel, slow: slowLabel }
+  return Object.fromEntries(AVERAGES.map(([key, label]) => [key, own[key] || label]))
+}
 export function normalizeAverages(raw) {
   let o = raw
   if (typeof raw === 'string') { try { o = JSON.parse(raw || '{}') } catch { o = {} } }

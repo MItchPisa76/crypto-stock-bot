@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { FULL, STEP, zoomAt, panView, toDrawing, isZoomed } from './zoom.js'
 
 const DRAG_PX = 4 // a move under this is still a click (on a planet or an asset)
@@ -6,10 +6,10 @@ const DRAG_PX = 4 // a move under this is still a click (on a planet or an asset
 /**
  * Zoom state of the Orbit chart and the mouse handling: the wheel zooms where the mouse is, a drag pans
  * while zoomed in, a double click fits the whole drawing. The view lives in memory only.
- * Returns the view, the ref for the <svg>, its handlers and the actions for the buttons.
+ * `state` = [view, setView]: the view's owner (the chart's own useState, or the store shared with the tools in
+ * the chart switch row, toolState.js). Returns the view, the ref for the <svg>, its handlers and the button actions.
  */
-export function useZoom() {
-  const [view, setView] = useState(FULL)
+export function useZoom([view, setView]) {
   const svg = useRef(null)
   const drag = useRef(null)
   const moved = useRef(false)
@@ -54,6 +54,13 @@ export function useZoom() {
     view,
     svg,
     handlers: { onPointerDown, onPointerMove, onPointerUp, onPointerLeave: onPointerUp, onClickCapture, onDoubleClick: () => setView(FULL) },
+    ...zoomActions(setView),
+  }
+}
+
+/** The + / − / Fit buttons' actions on a view setter (also used by OrbitTools, apart from the chart). */
+export function zoomActions(setView) {
+  return {
     zoomIn: () => setView((v) => zoomAt(v, STEP)),
     zoomOut: () => setView((v) => zoomAt(v, 1 / STEP)),
     fit: () => setView(FULL),

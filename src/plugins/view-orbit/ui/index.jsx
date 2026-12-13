@@ -7,7 +7,8 @@
 import OrbitView from './Orbit.jsx'
 import OpenPreview from './OpenPreview.jsx'
 import OrbitSettings from './OrbitSettings.jsx'
-import { oneAsset } from './orbit.js'
+import OrbitTools from './OrbitTools.jsx'
+import { oneAsset, averageLabels } from './orbit.js'
 import { savedPrefs } from './usePrefs.js'
 import { COLORS } from './colors.js'
 
@@ -22,12 +23,13 @@ function PortfolioOrbit({ status, selected, onSelect, onShowPosition, onShowInCh
 }
 
 /** In the chart switch: the orbit of the shown asset alone, to watch one trade. */
-function OrbitChart({ status, symbol, onShowPosition, onOpenPosition }) {
+// Its tools (OrbitTools) are the chart's Legend: the dashboard puts them in the chart switch row, like the line and candle charts'.
+function OrbitChart({ status, symbol, fastLabel, slowLabel, onShowPosition, onOpenPosition }) {
   const one = oneAsset(status, symbol)
   return (
     <OrbitView
       positions={one.positions} symbols={one.symbols} selected={symbol} onSelect={() => {}}
-      onPosition={onShowPosition} onNew={onOpenPosition}
+      onPosition={onShowPosition} onNew={onOpenPosition} sharedTools labels={averageLabels(fastLabel, slowLabel)}
     />
   )
 }
@@ -40,4 +42,4 @@ function recap() {
   return `${speed}, average orbits ${avg.length ? avg.join(' and ') : 'off'}, tail of watched assets ${p.trail.length ? `${p.trail.length}°` : 'off'}, lightning ${p.lightning.on ? 'on' : 'off'}`
 }
 
-export default { colors: COLORS, charts: { orbit: { Component: OrbitChart } }, panels: { 'open-position': OpenPreview, 'portfolio-chart': PortfolioOrbit }, settings: OrbitSettings, recap }
+export default { colors: COLORS, charts: { orbit: { Component: OrbitChart, Legend: OrbitTools } }, panels: { 'open-position': OpenPreview, 'portfolio-chart': PortfolioOrbit }, settings: OrbitSettings, recap }
