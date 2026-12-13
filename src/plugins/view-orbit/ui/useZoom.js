@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { FULL, STEP, zoomAt, panView, toDrawing, isZoomed } from './zoom.js'
+import { FULL, STEP, zoomAt, zoomKeeping, panView, toDrawing, isZoomed } from './zoom.js'
 
 const DRAG_PX = 4 // a move under this is still a click (on a planet or an asset)
 const WHEEL_ON = '.orbit__planet, .orbit__idle' // the wheel zooms only over a position or an asset; elsewhere the page scrolls
@@ -26,7 +26,7 @@ export function useZoom([view, setView]) {
       if (e.deltaY > 0 && !isZoomed(current.current)) return // nothing to zoom out of: let the page scroll
       e.preventDefault()
       const factor = e.deltaY < 0 ? 1.2 : 1 / 1.2
-      setView((v) => { const p = toDrawing(el.getBoundingClientRect(), e.clientX, e.clientY, v); return zoomAt(v, factor, p.x, p.y) })
+      setView((v) => { const p = toDrawing(el.getBoundingClientRect(), e.clientX, e.clientY, v); return zoomKeeping(v, factor, p.x, p.y) })
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)

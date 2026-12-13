@@ -46,6 +46,22 @@ export const isZoomed = (view) => zoomOf(view) > 1.001
 export const viewBoxOf = (view) => { const v = clampView(view); return `${v.x} ${v.y} ${v.size} ${heightOf(v.size)}` }
 export const zoomText = (view) => `${Math.round(zoomOf(view) * 10) / 10}×`
 
+// Zoomed in, the orbits widen into ellipses to use the wide frame: the drawing's x distances from the centre are
+// multiplied by stretchOf(view), from 1 (round, whole frame) to ASPECT (the outer orbit as wide as the frame) at 2×.
+const CENTRE = SIZE / 2
+export const stretchOf = (view) => 1 + (ASPECT - 1) * clamp(zoomOf(view) - 1, 0, 1)
+
+/**
+ * zoomAt for the wheel: the thing under the mouse stays under it although the orbits widen as the view changes.
+ * (px, py) is the drawing point under the mouse in `view`; once stretched more it sits further out, so the new
+ * view moves with it.
+ */
+export function zoomKeeping(view, factor, px, py) {
+  const next = zoomAt(view, factor, px, py)
+  const moved = (px - CENTRE) * (stretchOf(next) / stretchOf(view) - 1)
+  return panView(next, moved, 0)
+}
+
 /** A mouse position (client pixels) as a drawing point, given the SVG's box on screen and the shown rectangle. */
 export function toDrawing(rect, clientX, clientY, view) {
   const v = clampView(view)
