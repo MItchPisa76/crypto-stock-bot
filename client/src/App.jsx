@@ -295,6 +295,8 @@ export default function App() {
                 </div>
               )}
               {updatedAgo !== null && <span className="board__age" title="Time since the last price update">Updated {updatedAgo < 2 ? 'just now' : `${updatedAgo}s ago`}</span>}
+              {/* one position per asset: the button shows only while this asset has none */}
+              {!position && <button className="btn btn--small" disabled={busy} onClick={() => openPositionFor(symbol)}>Open a position</button>}
               <button className="btn btn--small btn--quiet" onClick={() => setRemoving(true)}>Remove from list</button>
             </div>
             {/* the chart switch (Line / Candles...) and the shown chart's legend or tool buttons, in one row above it */}
