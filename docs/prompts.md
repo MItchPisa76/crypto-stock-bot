@@ -251,7 +251,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/strategy; do not explore the rest of the repository.
 - It uses: PM-DISCOVER (src/core/plugins/discover.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-BTCLI, CORE-TRADER, CORE-SETTINGS, CORE-ASSETS, CORE-CAL, CORE-BACKTEST, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-TELEGRAM. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/strategy-breakout/test/contract.test.js src/plugins/strategy-crossover/test/contract.test.js src/plugins/strategy-dip/test/contract.test.js src/plugins/strategy-squeeze/test/contract.test.js src/plugins/strategy-trend-pullback/test/contract.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/backtest_direction.test.js test/exit_signal.test.js test/plugins_loader.test.js test/strategies.test.js test/strategy_options.test.js
+- Tests to run before each commit: node --test src/plugins/strategy-breakout/test/contract.test.js src/plugins/strategy-crossover/test/contract.test.js src/plugins/strategy-dip/test/contract.test.js src/plugins/strategy-squeeze/test/contract.test.js src/plugins/strategy-trend-pullback/test/contract.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/backtest_direction.test.js test/exit_signal.test.js test/live.test.js test/plugins_loader.test.js test/strategies.test.js test/strategy_options.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -611,7 +611,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/plugins/registry.js; do not explore the rest of the repository.
 - It uses no other box.
 - Used by: PM-API. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/live-twin/test/live_twin.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/exit_signal.test.js test/plugin_ui.test.js test/plugins_loader.test.js
+- Tests to run before each commit: node --test src/plugins/live-twin/test/live_twin.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/exit_signal.test.js test/live.test.js test/plugin_ui.test.js test/plugins_loader.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.

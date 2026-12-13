@@ -69,6 +69,15 @@ const isEntry = (side) => side === 'buy' || side === 'short';
 // Platforms that need more than their name typed before real money (added by the broker modules)
 export const VENUE_CONFIRM = {};
 
+/**
+ * Where a real position's gain covers its fees: the buy fee it paid plus a sell fee at the asset's fee rate
+ * (the exchange's real sell fee is known only after the sale). null without a fee rate.
+ */
+export function liveBreakEven(pos, feePct) {
+  if (!(pos?.qty > 0) || !(pos.entry > 0) || !(feePct >= 0) || feePct >= 1) return null;
+  return (pos.entry * pos.qty + (pos.entryFee || 0)) / (pos.qty * (1 - feePct));
+}
+
 export class Trader {
   constructor({
     assets = parseAssets(),
@@ -705,14 +714,22 @@ export class Trader {
   /**
    * What the sell signal does to this position (strategy option "On a sell signal", or the position's own choice
    * from the Open a position form; src/strategy/exitChoice.js). true = keep it (held, or its stop tightened);
-   * false = sell as usual. Real money always sells here (until the live desk can tighten). Logged once per answer.
+   * false = sell as usual. The same rule for paper and real money: a real stop is moved on the exchange by the
+   * live desk (cancel + replace, only ever up). Logged once per answer.
    */
   #keepOnExitSignal(id, pos, price, params) {
-    if (this.live.isLive(id)) return false;
+    const live = this.live.isLive(id);
     const st = this.state[id];
     const choice = exitChoiceOf(pos.signalExit, params.strategy);
-    const answer = exitAction({ choice, tightenPct: params.strategy.tightenPct, price, short: !!pos.short, breakEven: this.executor.breakEven(id) });
+    const breakEven = live ? liveBreakEven(pos, params.risk.feePct) : this.executor.breakEven(id);
+    const answer = exitAction({ choice, tightenPct: params.strategy.tightenPct, price, short: !!pos.short, breakEven });
     if (answer.action === 'sell') return false;
+    if (live && answer.action === 'stop') {
+      const job = this.live.tightenStop(id, answer.stop);
+      if (job) job.then((moved) => moved && logger.info(`[SIGNAL EXIT] ${id} real stop moved to ${answer.stop.toFixed(4)}: ${answer.reason}`),
+        (err) => logger.error(`[SIGNAL EXIT] ${id} could not move the real stop: ${err.message}`));
+      return true;
+    }
     const moved = answer.action === 'stop' ? this.executor.tightenStop(id, answer.stop) : false;
     const key = `${pos.openedAt}|${answer.action}`;
     if (moved || st.exitKept !== key) {

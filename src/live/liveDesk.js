@@ -270,6 +270,22 @@ export class LiveDesk {
     return null;
   }
 
+  /**
+   * The strategy's "On a sell signal: tighten the stop": move the exchange stop up to `stop`, only closer to the
+   * price (above the current stop, below the last price), with the same cancel + replace as the trailing stop.
+   * The new level counts as the fixed stop, so a later trailing stop starts from it and a hit reads 'stop-loss'
+   * (as for paper). Returns a promise (true = moved) or false when there is nothing to move.
+   */
+  tightenStop(id, stop) {
+    const pos = this.positions[id];
+    const last = this.lastPrices[id];
+    if (!pos || this.busy.has(id) || !(stop > 0) || !(last > 0) || stop >= last || !(stop > pos.stop)) return false;
+    return this.#moveStop(id, stop).then(() => {
+      if (this.positions[id]?.stop === stop) { this.positions[id].fixedStop = stop; return true; }
+      return false;
+    });
+  }
+
   async #moveStop(id, stop) {
     return this.#locked(id, async () => {
       const pos = this.positions[id];
