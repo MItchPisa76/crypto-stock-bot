@@ -20,5 +20,5 @@ test('savedPrefs reads the browser choices for the Plugins-tab recap, with defau
 test('savedPrefs without a browser store gives the defaults', () => {
   const p = savedPrefs();
   assert.deepEqual(p.averages, { fast: false, slow: false });
-  assert.equal(p.mode, 'candles');
+  assert.equal(p.mode, 'refresh');
 });

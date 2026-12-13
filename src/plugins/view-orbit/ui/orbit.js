@@ -335,8 +335,10 @@ export function candleTurn(symbols = [], openIds = new Set()) {
   }
   return best
 }
-export const SPEED_MODES = ['candles', 'refresh', 'custom'] // kept in the browser as bot-orbit-speed-mode; anything else = candles
-export const speedMode = (raw) => (SPEED_MODES.includes(raw) ? raw : 'candles')
+export const SPEED_MODES = ['candles', 'refresh', 'custom'] // kept in the browser as bot-orbit-speed-mode
+// the default (nothing saved, or anything unknown): one turn per refresh, the dashboard's Refresh choice
+export const DEFAULT_SPEED_MODE = 'refresh'
+export const speedMode = (raw) => (SPEED_MODES.includes(raw) ? raw : DEFAULT_SPEED_MODE)
 
 /**
  * Speed "match the refresh": one full turn lasts one refresh, the dashboard's Refresh choice in the top bar

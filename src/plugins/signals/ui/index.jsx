@@ -65,6 +65,7 @@ function Settings({ busy, onToast }) {
             <p className="group__hint">{sig.description}</p>
             <StrategyOptions
               options={options}
+              grouped={false}
               base={pick(base)}
               own={pick(s.savedDefaults)}
               busy={busy || saving}
