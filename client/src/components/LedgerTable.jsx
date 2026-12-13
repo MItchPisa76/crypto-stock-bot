@@ -89,9 +89,10 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
                 <th className="num">Size</th>
                 <th className="num" title="Bought at (a short: sold at)">Entry</th>
                 <th className="num" title="Now for an open position; sold at (a short: bought back at) for a closed trade">Now / exit</th>
-                <SortTh col="pnl" sort={sort} onSort={setSort} num>Profit</SortTh>
+                <SortTh col="pnl" sort={sort} onSort={setSort} num title="Before fees">Profit</SortTh>
                 <SortTh col="pnlPct" sort={sort} onSort={setSort} num title="Change with the leverage">Change</SortTh>
                 <SortTh col="fees" sort={sort} onSort={setSort} num title="Open: paid on the buy and about what selling now would cost. Closed: paid on the buy and the sell">Fees</SortTh>
+                <SortTh col="net" sort={sort} onSort={setSort} num title="Profit minus the fees. Open: also minus about what selling now would cost">Net profit</SortTh>
                 <th title="Open: the stop-loss and target. Closed: what ended the trade">Stop, target / ended by</th>
                 <th className="num">Actions</th>
               </tr>
@@ -116,9 +117,10 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
                   <td className="num">{r.qty?.toFixed(r.qty < 1 ? 5 : 3) ?? '–'}</td>
                   <td className="num">{priceIn(r.entry, r.symbol)}</td>
                   <td className="num">{priceIn(r.exit, r.symbol)}</td>
-                  <td className={`num ${tone(r.pnl)}`}>{signedIn(r.pnl, r.symbol, r.trade?.ccy)}</td>
-                  <td className={`num ${tone(r.pnl)}`}>{pct(r.pnlPct, 1, true)}</td>
+                  <td className={`num ${tone(r.gross)}`}>{signedIn(r.gross, r.symbol, r.trade?.ccy)}</td>
+                  <td className={`num ${tone(r.gross)}`}>{pct(r.pnlPct, 1, true)}</td>
                   <td className="num">{r.kind === 'open' ? <FeeCell p={r.position} /> : moneyIn(r.fees ?? 0, r.symbol, 2, r.trade?.ccy)}</td>
+                  <td className={`num ${tone(r.net)}`}><strong>{signedIn(r.net, r.symbol, r.trade?.ccy)}</strong></td>
                   <td>
                     {r.kind === 'open'
                       ? <>Stop <StopCell p={r.position} current={currentStop} />, target {r.position.takeProfit ? priceIn(r.position.takeProfit, r.symbol) : 'off'}{r.position.liquidation ? <div className="cell__sub">{r.leverage}x, liquidated near {priceIn(r.position.liquidation, r.symbol)}</div> : null}</>

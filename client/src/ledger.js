@@ -21,12 +21,16 @@ export function ledgerRows(positions = [], trades = [], lastPrice = {}) {
       openedAt: p.openedAt ?? null, closedAt: null, entry: p.entry, exit: now, qty: p.qty, leverage: p.leverage || 1,
       pnl, pnlPct: now === null ? null : ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) * dirSign(p),
       fees: p.entryFee ?? null, reason: null, position: p,
+      // profit before fees, and net = after the buy fee and about what selling now would cost
+      gross: pnl, net: pnl === null ? null : pnl - (p.entryFee || 0) - (p.sellFee || 0),
     }
   })
   const closed = trades.map((t) => ({
     kind: 'closed', key: tradeKey(t.symbol, t.exitAt ?? t.exitTime), symbol: t.symbol, asset: splitId(t.symbol).symbol, short: !!t.short, live: !!t.live, manual: false,
     openedAt: t.entryTime, closedAt: t.exitAt ?? t.exitTime, entry: t.entry, exit: t.exit, qty: t.qty, leverage: t.leverage || 1,
     pnl: t.pnl, pnlPct: t.pnlPct * (t.leverage || 1), fees: t.fees ?? null, reason: t.reason, trade: t,
+    // a closed trade's pnl is already after both fees: before fees = pnl + fees
+    gross: t.pnl === null || t.pnl === undefined ? null : t.pnl + (t.fees || 0), net: t.pnl ?? null,
   }))
   return [...open, ...closed]
 }
@@ -46,7 +50,8 @@ export const SORTS = {
   asset: (r) => r.asset,
   opened: (r) => r.openedAt ?? 0,
   closed: (r) => r.closedAt ?? Infinity, // open rows count as the newest
-  pnl: (r) => r.pnl ?? 0,
+  pnl: (r) => r.gross ?? r.pnl ?? 0, // the Profit column: before fees
+  net: (r) => r.net ?? 0,
   pnlPct: (r) => r.pnlPct ?? 0,
   fees: (r) => r.fees ?? 0,
 }
