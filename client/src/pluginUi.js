@@ -9,7 +9,8 @@
  * onOpenPosition(id), busy, onToast(toast).
  * A chart tool (api.chart) and its Legend get: status, symbol (the shown asset id), position (its open position or
  * null), markers (its buys and sells), fastLabel, slowLabel (the strategy's two line names).
- * A panel (api.panel) shows in a named place of the dashboard. The one place so far is 'open-position', in the
+ * A panel (api.panel) shows in a named place of the dashboard. 'backtest-history' sits under the Backtest tab's
+ * comparison and gets `latest` (the comparison shown, null without one). 'open-position' is in the
  * Open a position form: it gets `draft` = { assetId, price, short, leverage, value, stopPct, takeProfitPct,
  * trailPct, feePct, liquidationPrice } (fractions, 0.02 = 2%), new on every change of the form.
  * A plugin may also export `settings` (its form in the Settings dialog on the Plugins tab; props: status, busy,

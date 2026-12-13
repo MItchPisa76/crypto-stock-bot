@@ -1,7 +1,8 @@
 /**
  * The event bus: plugins and the core tell each other what happened without importing each other.
  *
- * Event names in use: candle, signal, order, trade, position, alert.
+ * Event names in use: candle, signal, order, trade, position, alert, backtest (a finished strategy comparison:
+ * { at, asset, timeframe, days, ...the /api/compare answer }).
  * A listener that throws is logged and skipped; it never stops the others or the bot.
  */
 export class Bus {

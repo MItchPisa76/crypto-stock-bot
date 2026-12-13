@@ -1,0 +1,8 @@
+{
+  "name": "backtest-history",
+  "version": "1.0.0",
+  "description": "Keeps every strategy comparison of the Backtest tab with its date and time, the asset, the candles and the period, and for each strategy its result and a short text of the options it ran with (only those changed from the defaults, plus the stops and costs). A table under the comparison lets you filter, sort and compare the runs, and delete them.",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}

@@ -43,6 +43,12 @@ export function strategyOf(baseOpts, name) {
   return { ...(own || baseOpts.strategy || {}), name };
 }
 
+/** The stops, targets and costs every strategy ran with (fractions, 0.02 = 2%). */
+function riskUsed(r) {
+  const { stopLossPct, stopAtrMult, takeProfitPct, trailingStopPct, takeProfitRunPct, feePct, slippagePct } = r;
+  return { stopLossPct, stopAtrMult, takeProfitPct, trailingStopPct, takeProfitRunPct, feePct, slippagePct };
+}
+
 /** Trades ended by each position signal (signals plugin): { signal name: trades }. */
 export function signalCounts(trades) {
   const out = {};
@@ -64,6 +70,7 @@ export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAM
       recent: recent.metrics,
       halted: full.halted,
       signals: signalCounts(full.trades),
+      options: strategy, // the values it ran with (the backtest-history plugin keeps a summary of them)
       equityCurve: thin(full.equityCurve),
     };
   });
@@ -100,6 +107,7 @@ export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAM
     recentFrom: candles[recentFrom]?.timestamp,
     buyHoldReturnPct: rows[0]?.metrics.buyHoldReturnPct ?? null,
     best: best?.name ?? null,
+    risk: riskUsed({ ...config.risk, ...(baseOpts.risk || {}) }),
     rows, benchmark, notes,
   };
 }

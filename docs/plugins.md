@@ -165,8 +165,10 @@ api.liveOrder((e) => { if (e.phase === 'filled') api.logger.info(`${e.id} filled
 Told about each sell; it cannot change it.
 
 ### on(event, fn) / emit(event, data)
-Events: `candle`, `signal`, `order`, `trade`, `position`, `alert`. `on` returns a function that stops
-listening. A listener that throws is logged and skipped.
+Events: `candle`, `signal`, `order`, `trade`, `position`, `alert`, and `backtest` (sent by the core after each
+**Compare strategies**: `{ at, asset, timeframe, days, current, from, to, candles, best, risk, rows, benchmark, notes }`,
+each row with its `options` = the values it ran with and `signals` = trades ended per signal). `on` returns a function
+that stops listening. A listener that throws is logged and skipped.
 ```js
 api.on('trade', (t) => api.logger.info(`trade ${t.symbol} ${t.side}`));
 ```
@@ -231,7 +233,7 @@ saved choice of that tab falls back to Settings. Rebuild the dashboard (`npm sta
 
 ### panel({ id, label, order }) in a dashboard place
 A panel shows in a named place of the dashboard; `id` is the place. Its code is `panels: { <place>: Component }` in
-`ui/index.jsx`. The places: `portfolio-chart` (a chart in the Portfolio view's switch, next to **Account value**, named by its `label`; it gets `status`, `selected`, `onSelect(id)`, `onShowPosition(id)` (the position's dialog), `onShowInChart(id)` (the asset's chart), `onOpenPosition(id)`; `view-orbit`'s Orbit), `portfolio-trade` (see `trade-history`) and `open-position`, the Open a position form: the component gets `draft` =
+`ui/index.jsx`. The places: `portfolio-chart` (a chart in the Portfolio view's switch, next to **Account value**, named by its `label`; it gets `status`, `selected`, `onSelect(id)`, `onShowPosition(id)` (the position's dialog), `onShowInChart(id)` (the asset's chart), `onOpenPosition(id)`; `view-orbit`'s Orbit), `portfolio-trade` (see `trade-history`), `backtest-history` (under the Backtest tab's comparison; it gets `latest` = the comparison shown, or null) and `open-position`, the Open a position form: the component gets `draft` =
 `{ assetId, price, short, leverage, value, stopPct, takeProfitPct, trailPct, feePct, liquidationPrice }` (fractions,
 0.02 = 2%), new on every change of the form. `view-orbit` uses it for its orbit preview:
 
@@ -340,6 +342,7 @@ own tests).
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
 | chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI, each switchable (row above the chart and its Settings dialog); other chart plugins join the chart switch |
 | trade-history | yes | in the Portfolio view, a click on a closed trade draws its price from a little before the open to a little after the close, with the buy and sell prices (`api.panel` `portfolio-trade` + `ui/`); the prices from `GET /api/trade-history` (`history.js`: the bot's memory, else the exchange read only, else memory with a note) |
+| backtest-history | yes | keeps every **Compare strategies** run (event `backtest`) with its date and time and, per strategy, the result and a short text of its options (only those changed from the defaults, plus stops and costs); a table under the comparison with filters, order and delete (`api.panel` `backtest-history` + `ui/`); `data/backtest-history.json`, 200 runs at most, memory only in demo; `GET /api/backtest-history`, `POST /api/backtest-history/delete {ids}` / `{all: true}` |
 | chart-candles | yes | the candle chart next to it in the chart switch (`api.chart` + `ui/`): red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD, volume, each with an on/off button; auto zoom of the price scale and zoom / move by hand |
 | view-orbit | yes | the Orbit chart of the Portfolio view (`api.panel` `portfolio-chart` + `ui/`; no tab; Fast / Slow average buttons draw the strategy's two lines as their own orbits (named like the strategy's lines, in the Portfolio view the names all assets share (`status.symbols[].lines`) else Fast line / Slow line, each position's own in its card; under an asset with zoom and Pause in the chart switch row as the chart's `Legend`); zoom + / − / Fit, wheel (only over a position or an asset) and drag, orbits widen into ellipses when zoomed in (`stretchOf`): `ui/zoom.js` (the shown part of the drawing = the SVG viewBox: the 600 x 600 orbit centred in a wider 5 : 3 frame that fills the panel; a zoomed view keeps that shape) and `ui/useZoom.js`): open positions as planets on four fixed rings (stop, buy price, fees covered, take-profit; placed in proportion between them), watched assets around the middle ring at their price when the view was shown; the same orbit for the shown asset alone in the chart switch (`api.chart` `orbit`, order 3, `oneAsset`); its `ui` `settings` (how to read it, Lightning, Tail, Speed) and `recap`; the past prices behind the tails (`onTrader` + `GET /api/orbit/tails`, handle `priceHistory`); in the Portfolio view tails (price and averages) on open positions only, watched assets' tails in the chart-switch Orbit; and the orbit preview in the Open a position form (`api.panel` `open-position`, the same four fixed rings with their prices, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
 | live-twin | no | paper vs real money: a paper twin of each real-money trade (its own paper account, opened at the signal price with the paper slippage, fee, stop and targets, fed the same prices; the core `PaperExecutor` with a quiet `logger`), compared per unit (`compare.js`); a trade that differs more than the limits (settings section `liveTwin` `{ pricePct, feePts, pnlPts, alert }`) is marked **Paper ≠ real** in the Portfolio table and Inspect says why (slippage or a late fill, fee rate, stop gap, an exit only one made, a failed real order). Status field `liveTwin`, `GET /api/live-twin`, saved key `liveTwin`, optional alert per flagged trade. Display only |
@@ -364,4 +367,5 @@ own tests).
 | chart (with `ui/index.jsx`) | now (first used by `chart-line`) |
 | panel `open-position` (with `ui/index.jsx`) | now (first used by `view-orbit`) |
 | panel `portfolio-trade` (with `ui/index.jsx`) | now (first used by `trade-history`; gets `trade` = a closed row of `client/src/ledger.js` and `onBack`) |
+| panel `backtest-history`, event `backtest` | now (first used by `backtest-history`) |
 | afterExit, on/emit, connection, command | registered now; the core starts calling them in the pull request that moves the first feature using each |

@@ -16,7 +16,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under client/src; do not explore the rest of the repository.
 - It uses: CORE-SERVER (src/server.js, src/pidFile.js); UI-PLUGINS (client/src/pluginUi.js, client/src/pluginParts.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY. Check them only if you change what this box exports or answers.
+- Used by: PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/stop-display/test/stop_display.test.js test/asset_selection.test.js test/connection_settings.test.js test/key_ring.test.js test/ledger.test.js test/market_list_client.test.js test/market_state.test.js test/plugin_colors.test.js test/plugin_recaps.test.js test/plugin_ui.test.js test/short_stops.test.js test/since_text.test.js test/trail_step.test.js test/waiting.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -27,13 +27,13 @@ Keep the job small and cheap:
 
 ```text
 Work only on [UI-PLUGINS] (client/src/pluginUi.js, client/src/pluginParts.js).
-What it does: Finds plugins' dashboard parts (src/plugins/*/ui/index.jsx) at build time; shows a plugin's tabs (api.tab), panels (api.panel in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form) and chart tools (api.chart, switch row above the chart) only while GET /api/plugins lists it; a plugin's ui may also bring its Plugins-tab Settings form (settings), recap line (recap) and the theme colors you can change for its own parts (colors; pluginColors.js, usePluginColors.js, components/plugins/PluginColors.jsx).
+What it does: Finds plugins' dashboard parts (src/plugins/*/ui/index.jsx) at build time; shows a plugin's tabs (api.tab), panels (api.panel in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history) and chart tools (api.chart, switch row above the chart) only while GET /api/plugins lists it; a plugin's ui may also bring its Plugins-tab Settings form (settings), recap line (recap) and the theme colors you can change for its own parts (colors; pluginColors.js, usePluginColors.js, components/plugins/PluginColors.jsx).
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under client/src/pluginUi.js, client/src/pluginParts.js; do not explore the rest of the repository.
-- It uses: PLUGIN-ORBIT (src/plugins/view-orbit); PLUGIN-CHARTLINE (src/plugins/chart-line); PLUGIN-CANDLES (src/plugins/chart-candles); PLUGIN-TRADEHISTORY (src/plugins/trade-history). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PLUGIN-ORBIT (src/plugins/view-orbit); PLUGIN-CHARTLINE (src/plugins/chart-line); PLUGIN-CANDLES (src/plugins/chart-candles); PLUGIN-TRADEHISTORY (src/plugins/trade-history); PLUGIN-BTHISTORY (src/plugins/backtest-history). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugin_ui.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
@@ -52,7 +52,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/server.js, src/pidFile.js; do not explore the rest of the repository.
 - It uses: PM-BOOT (src/core/plugins/boot.js); CORE-TRADER (src/trader.js); CORE-SECRETS (src/secrets); CORE-MARKETS (src/markets); CORE-BACKTEST (src/backtest); CORE-CAL (src/calendar). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: UI. Check them only if you change what this box exports or answers.
+- Used by: UI, PLUGIN-BTHISTORY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/pidfile.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -250,7 +250,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/strategy; do not explore the rest of the repository.
 - It uses: PM-DISCOVER (src/core/plugins/discover.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-BTCLI, CORE-TRADER, CORE-SETTINGS, CORE-ASSETS, CORE-CAL, CORE-BACKTEST, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-SIGNALS, PLUGIN-TELEGRAM. Check them only if you change what this box exports or answers.
+- Used by: CORE-BTCLI, CORE-TRADER, CORE-SETTINGS, CORE-ASSETS, CORE-CAL, CORE-BACKTEST, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-SIGNALS, PLUGIN-TELEGRAM, PLUGIN-BTHISTORY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/strategy-breakout/test/contract.test.js src/plugins/strategy-crossover/test/contract.test.js src/plugins/strategy-dip/test/contract.test.js src/plugins/strategy-squeeze/test/contract.test.js src/plugins/strategy-trend-pullback/test/contract.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/backtest_direction.test.js test/exit_signal.test.js test/live.test.js test/plugins_loader.test.js test/position_signals.test.js test/signals_registry.test.js test/strategies.test.js test/strategy_options.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -592,7 +592,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/pluginApi.js; do not explore the rest of the repository.
 - It uses: PM-REGISTRY (src/core/plugins/registry.js); PM-HOOKS (src/core/plugins/hooks.js); PM-BUS (src/core/bus.js); PM-HANDLE (src/core/traderHandle.js); CORE-BROKERS (src/brokers). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
+- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugin_ui.test.js test/plugins_loader.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -646,7 +646,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/bus.js; do not explore the rest of the repository.
 - It uses no other box.
-- Used by: PM-API. Check them only if you change what this box exports or answers.
+- Used by: PM-API, PLUGIN-BTHISTORY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugins_loader.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -990,6 +990,24 @@ Keep the job small and cheap:
 - It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); CORE-EXCH (src/exchange); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/trade-history/test/history.test.js src/plugins/trade-history/test/scale.test.js
+  plus any other test that imports a file you change (grep). Not the whole suite.
+- If the task needs another box, name it and say why before changing it.
+- Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
+```
+
+## PLUGIN-BTHISTORY
+
+```text
+Work only on [PLUGIN-BTHISTORY] (src/plugins/backtest-history).
+What it does: Keeps every strategy comparison of the Backtest tab (the core's backtest bus event from POST /api/compare) with its date and time and, per strategy, its result and a short text of its options (summary.js: only values changed from the defaults, plus stops and costs); store.js = data/backtest-history.json (memory only in demo), GET /api/backtest-history, POST /api/backtest-history/delete; ui/ = the table under the comparison (api.panel backtest-history, filters and order in ui/rows.js).
+
+Task: <write the change here>
+
+Keep the job small and cheap:
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/backtest-history; do not explore the rest of the repository.
+- It uses: PM-API (src/core/pluginApi.js); PM-BUS (src/core/bus.js); CORE-SERVER (src/server.js, src/pidFile.js); CORE-STRAT (src/strategy); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
+- Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test src/plugins/backtest-history/test/backtest_history.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.

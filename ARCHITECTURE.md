@@ -91,6 +91,7 @@ flowchart TD
       P_CHART["[PLUGIN-CHARTLINE] Line chart"]
       P_CANDLE["[PLUGIN-CANDLES] Candles chart"]
       P_THIST["[PLUGIN-TRADEHISTORY] Trade history chart"]
+      P_BTHIST["[PLUGIN-BTHISTORY] Backtest history"]
     end
   end
 
@@ -153,6 +154,8 @@ flowchart TD
   P_TWIN --> EXEC
   TRADER -->|"liveOrder"| P_TWIN
   P_THIST --> EXCH
+  SERVER -->|"backtest event"| P_BTHIST
+  P_BTHIST --> STRAT
 
   %% ───────────── links to the code ─────────────
   click CLIENT "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#ui"
@@ -211,6 +214,7 @@ flowchart TD
   click P_CHART "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-chartline"
   click P_CANDLE "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-candles"
   click P_THIST "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-tradehistory"
+  click P_BTHIST "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-bthistory"
 ```
 
 ## Reference
@@ -223,7 +227,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
 | [`[UI]`](docs/prompts.md#ui) | [client/src](client/src) | React 18 + Vite dashboard: the asset list with the Portfolio button (account value + positions history on the board, `components/Portfolio.jsx`), charts, tabs (Settings, Connections, Plugins, Strategies…), dialogs. | CORE-SERVER (HTTP + SSE), UI-PLUGINS |
-| [`[UI-PLUGINS]`](docs/prompts.md#ui-plugins) | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel` in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`), recap line (`recap`) and the theme colors you can change for its own parts (`colors`; `pluginColors.js`, `usePluginColors.js`, `components/plugins/PluginColors.jsx`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY (and any plugin with `ui/`) |
+| [`[UI-PLUGINS]`](docs/prompts.md#ui-plugins) | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel` in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`), recap line (`recap`) and the theme colors you can change for its own parts (`colors`; `pluginColors.js`, `usePluginColors.js`, `components/plugins/PluginColors.jsx`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY (and any plugin with `ui/`) |
 | [`[CORE-SERVER]`](docs/prompts.md#core-server) | [src/server.js](src/server.js), [src/pidFile.js](src/pidFile.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). `pidFile.js`: `data/bot.pid` for `npm run stop` and the busy-port message. | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL |
 | [`[CORE-BOT]`](docs/prompts.md#core-bot) | [src/index.js](src/index.js) | Runs the bot without the web server. | PM-BOOT, CORE-TRADER, CORE-SETTINGS |
 | [`[CORE-BTCLI]`](docs/prompts.md#core-btcli) | [src/backtest.js](src/backtest.js) | `npm run backtest` / `walkforward` / `compare` command line. | CORE-BACKTEST, CORE-STRAT, CORE-NEWS, CORE-CAL, CORE-EVENTS |
@@ -292,6 +296,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-CHARTLINE]`](docs/prompts.md#plugin-chartline) | [src/plugins/chart-line](src/plugins/chart-line) | The line chart under the asset: price, the strategy's lines, buys and sells, stop / take-profit, RSI (`api.chart` + `ui/`). | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-CANDLES]`](docs/prompts.md#plugin-candles) | [src/plugins/chart-candles](src/plugins/chart-candles) | The candle chart, next to the line chart in the chart switch: red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD (else RSI), volume, each with an on/off button kept in the browser; price scale with auto zoom (fits the candles) and zoom / move by hand (`api.chart` + `ui/`; candle data from `status.priceHistory` open / high / low / volume). | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-TRADEHISTORY]`](docs/prompts.md#plugin-tradehistory) | [src/plugins/trade-history](src/plugins/trade-history) | In the Portfolio view, a click on a closed trade draws its price from a little before the open to a little after the close, with the buy and sell prices (`api.panel` `portfolio-trade` + `ui/`); the prices from `GET /api/trade-history` (`history.js`: the bot's memory, else the exchange read only via `exchange/data.js` `fetchClosedCandles`, else memory with a note). | PM-API, PM-HANDLE, CORE-EXCH, UI (helpers in `client/src`) |
+| [`[PLUGIN-BTHISTORY]`](docs/prompts.md#plugin-bthistory) | [src/plugins/backtest-history](src/plugins/backtest-history) | Keeps every strategy comparison of the Backtest tab (the core's `backtest` bus event from `POST /api/compare`) with its date and time and, per strategy, its result and a short text of its options (`summary.js`: only values changed from the defaults, plus stops and costs); `store.js` = `data/backtest-history.json` (memory only in demo), `GET /api/backtest-history`, `POST /api/backtest-history/delete`; `ui/` = the table under the comparison (`api.panel` `backtest-history`, filters and order in `ui/rows.js`). | PM-API, PM-BUS, CORE-SERVER, CORE-STRAT, UI (helpers in `client/src`) |
 | [`[PLUGIN-STOPDISPLAY]`](docs/prompts.md#plugin-stopdisplay) | [src/plugins/stop-display](src/plugins/stop-display) | Shows the stop the bot really sells at (chart, table, Telegram). | PM-API, CORE-RISK |
 
 ## Keeping this file true

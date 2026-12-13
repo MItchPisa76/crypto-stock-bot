@@ -1,0 +1,9 @@
+/* backtest-history plugin: the saved comparisons table */
+.bthist { display: grid; gap: 10px; }
+.bthist__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.bthist__filters { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; }
+.bthist__filters label { display: flex; gap: 6px; align-items: center; }
+.bthist__when { white-space: nowrap; }
+.bthist__opts { white-space: normal; min-width: 260px; max-width: 420px; }
+.bthist__sub { color: var(--ink-2); font-size: 0.85em; margin-top: 2px; }
+.bthist__chip { margin-left: 6px; }

@@ -223,7 +223,8 @@ function Compare({ r, current, busy, onUse }) {
   )
 }
 
-export default function BacktestPanel({ asset, pair, timeframe, current, busy, onUse }) {
+/** history: plugin panels for the place 'backtest-history' (the backtest-history plugin); each gets `latest` = the comparison shown. */
+export default function BacktestPanel({ asset, pair, timeframe, current, busy, onUse, history = [] }) {
   const [days, setDays] = useState(365)
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState(null)
@@ -294,6 +295,7 @@ export default function BacktestPanel({ asset, pair, timeframe, current, busy, o
       {result?.mode === 'walkforward' && <WalkForward r={result} />}
       {result?.mode === 'optimize' && <Ranking r={result} />}
       {result?.mode === 'compare' && <Compare r={result} current={result.asset === asset ? current : null} busy={busy} onUse={result.asset === asset ? onUse : null} />}
+      {history.map((p) => <p.Component key={p.id} latest={result?.mode === 'compare' ? result : null} />)}
     </div>
   )
 }
