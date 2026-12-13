@@ -23,12 +23,13 @@ export class PluginRegistry {
     this.directions = [];     // { plugin, fn }  fn(asset) -> 'long' | 'short' | 'both' (paper and backtest only)
     this.leverage = [];       // { plugin, fn }  fn(asset) -> true: leverage allowed on a stock (paper manual opens only)
     this.liveOrders = [];     // { plugin, fn }  fn(event): told about each real-money order the bot places (read only)
+    this.exitSignals = [];    // { plugin, fn }  fn(ctx): what a sell signal does to a paper position (sell / hold / tighten the stop)
   }
 
   /** Remove everything a plugin registered here (used when its register() fails half way). */
   forget(name) {
     this.plugins = this.plugins.filter(p => p.name !== name);
-    for (const k of ['beforeEntry', 'afterExit', 'routes', 'settings', 'configCards', 'tabs', 'notifiers', 'connections', 'commands', 'onTrader', 'status', 'saved', 'chatCommands', 'chatInfo', 'directions', 'leverage', 'liveOrders']) {
+    for (const k of ['beforeEntry', 'afterExit', 'routes', 'settings', 'configCards', 'tabs', 'notifiers', 'connections', 'commands', 'onTrader', 'status', 'saved', 'chatCommands', 'chatInfo', 'directions', 'leverage', 'liveOrders', 'exitSignals']) {
       this[k] = this[k].filter(x => x.plugin !== name);
     }
   }

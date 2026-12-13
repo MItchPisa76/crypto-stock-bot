@@ -488,8 +488,8 @@ app.get('/api/open', (req, res) => {
 });
 app.post('/api/open', requireToken, (req, res) => {
   try {
-    const { symbol, value, stopLossPct, takeProfitPct, trailingStopPct, leverage, short } = req.body || {};
-    const pos = trader.openPosition(String(symbol || ''), { value, stopLossPct, takeProfitPct, trailingStopPct, leverage, short: short === true });
+    const { symbol, value, stopLossPct, takeProfitPct, trailingStopPct, leverage, short, signalExit } = req.body || {};
+    const pos = trader.openPosition(String(symbol || ''), { value, stopLossPct, takeProfitPct, trailingStopPct, leverage, short: short === true, signalExit });
     broadcastStatus();
     res.json({ success: true, position: pos });
   } catch (err) {

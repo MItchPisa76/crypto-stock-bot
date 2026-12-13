@@ -150,6 +150,19 @@ Exits the live desk makes on its own (exchange stop, take-profit, manual close) 
 api.liveOrder((e) => { if (e.phase === 'filled') api.logger.info(`${e.id} filled ${e.result.entry ?? e.result.price} vs signal ${e.signalPrice}`); });
 ```
 
+### exitSignal(fn)
+When a strategy's sell (or cover) signal would close a **paper** position, in automatic and approve modes:
+`fn(ctx)` returns `undefined` (sell, as without plugins), `{ hold: true, reason }` (keep the position) or
+`{ stop: price, reason }` (keep it and tighten its stop to `price`). `ctx` = `{ id, asset, price, short, entry, stop,
+breakEven, choice, manual }`, where `choice` is the `signalExit` text saved on the position by `POST /api/open`
+(`null` on the bot's own positions). The first hook with an answer decides; a hook that throws, or any other answer,
+means sell. The core only moves a stop closer to the price (up for a long, down for a short, never past it:
+`executor.tightenStop`), and the stop-loss, take-profit and trailing stop still close the position. Real money always
+sells on the signal, and backtests do not ask. Logged once per position as `[SIGNAL EXIT]`.
+```js
+api.exitSignal((ctx) => (ctx.price < ctx.breakEven ? { hold: true, reason: 'fees not covered yet' } : undefined));
+```
+
 ### afterExit(fn)
 Told about each sell; it cannot change it.
 

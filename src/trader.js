@@ -25,7 +25,7 @@ import { todayStrip } from './calendar/today.js';
 import { priceIn, signedIn, signedUsd, usd, registerCurrency } from './utils/money.js';
 import { getVenue } from './brokers/index.js';
 import { fxForAsset, setFxRate, accountCurrency } from './brokers/fx.js';
-import { runBeforeEntry } from './core/plugins/hooks.js';
+import { runBeforeEntry, runExitSignal } from './core/plugins/hooks.js';
 import { entrySignal, positionSignal, directionFor } from './strategy/direction.js';
 import { traderHandle } from './core/traderHandle.js';
 
@@ -669,6 +669,9 @@ export class Trader {
       }
     }
 
+    // a plugin may keep a paper position on its sell signal, or only tighten its stop (api.exitSignal)
+    if (!entry && behavior !== 'signals' && this.#keepOnExitSignal(id, pos, price)) return;
+
     // a signal can last several candles (the trend entry window, the sell while below): alert once
     if (behavior !== 'auto' && st.notified?.side === side && st.notified.behavior === behavior) return;
 
@@ -696,6 +699,31 @@ export class Trader {
     });
     this.#alert('approval', { short: `Approve ${side.toUpperCase()} ${st.asset.symbol}?`, line: `${SIDE_WORD[side]} ${st.asset.symbol} (${st.asset.venue}) at ${priceIn(price, id)} is waiting for your approval${this.live.isLive(id) ? ' (real money)' : ''}. It expires in ${Math.round(config.risk.pendingTtlMs / 60000)} minutes.` });
     logger.info(`[APPROVAL NEEDED] #${pid} ${side.toUpperCase()} ${id} @ ${price.toFixed(4)} (expires in ${Math.round(config.risk.pendingTtlMs / 60000)} min)`);
+  }
+
+  /**
+   * Ask the exitSignal plugins whether a sell signal closes this paper position. true = keep it (held, or its stop
+   * tightened instead); false = sell as usual. Real money always sells. Logged once per position and answer.
+   */
+  #keepOnExitSignal(id, pos, price) {
+    const hooks = this.plugins?.exitSignals || [];
+    if (!hooks.length || this.live.isLive(id)) return false;
+    const st = this.state[id];
+    const ctx = Object.freeze({
+      id, asset: st.asset, price, short: !!pos.short, entry: pos.entry, stop: pos.stop ?? null,
+      breakEven: this.executor.breakEven(id), choice: pos.signalExit ?? null, manual: !!pos.manual,
+    });
+    const answer = runExitSignal(hooks, ctx, { onError: (plugin, err) => logger.error(`[PLUGINS] ${plugin} sell signal choice failed: ${err.message}`) });
+    if (!answer) return false;
+    const moved = answer.stop ? this.executor.tightenStop(id, answer.stop) : false;
+    const key = `${pos.openedAt}|${answer.hold ? 'hold' : 'stop'}`;
+    if (moved || st.exitKept !== key) {
+      st.exitKept = key;
+      const what = answer.hold ? 'kept' : moved ? `kept, stop moved to ${answer.stop.toFixed(4)}` : 'kept, stop already as tight';
+      logger.info(`[SIGNAL EXIT] ${id} ${what}${answer.reason ? `: ${answer.reason}` : ''} (${answer.plugin})`);
+    }
+    if (moved) { this.saveSoon(); this.#emit(); }
+    return true;
   }
 
   /** 'buy' or 'short' (the entry of the position closed) when this asset was closed (signal, stop, by you...) since the last check, else false. */
@@ -1328,9 +1356,10 @@ export class Trader {
    * @param value     position value in dollars (before leverage margin and fees)
    * @param leverage  1 to MAX_LEVERAGE_CEILING (default: the dashboard's leverage); stocks 1 unless a plugin allows it
    * @param short     true = sell first and buy back later (only with a direction plugin such as trade-cfd)
+   * @param signalExit what a sell signal does to it, read by the exitSignal plugins (e.g. 'fees'); kept on the position
    * Stops, target and the strategy's signals then manage it like any other position.
    */
-  openPosition(id, { value, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, leverage, short = false } = {}) {
+  openPosition(id, { value, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, leverage, short = false, signalExit } = {}) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
     const params = getAssetParams(st.asset);
@@ -1349,6 +1378,7 @@ export class Trader {
     if (!this.#canLeverage(st.asset) && leverage !== undefined && Number(leverage) !== 1) throw new Error('Stocks trade without leverage (1x)');
     if (short && !this.#canShort(id)) throw new Error('Short positions need the trade-cfd plugin (Plugins tab), and are paper only');
     if (short && tp >= 1) throw new Error('A short cannot gain more than 100%: use a take-profit under 100%');
+    if (signalExit !== undefined && signalExit !== null && !/^[a-z][a-z-]{0,19}$/.test(String(signalExit))) throw new Error('Unknown choice for the sell signal');
     const preview = this.manualPreview(id, { leverage, short });
     if (v > preview.maxValue * 1.0001) throw new Error(`Not enough cash: at most ${usd(preview.maxValue)} at ${preview.leverage}x`);
     const price = st.lastPrice;
@@ -1372,6 +1402,7 @@ export class Trader {
     });
     if (!pos) throw new Error('The position could not be opened');
     pos.manual = true;
+    if (signalExit) pos.signalExit = String(signalExit); // read by the exitSignal plugins; saved with the position
     const trade = this.executor.trades[this.executor.trades.length - 1];
     if (trade?.symbol === id && trade.side === 'buy') trade.manual = true;
     for (const [pid, p] of this.pending) if (p.symbol === id && isEntry(p.side)) this.pending.delete(pid); // decided now

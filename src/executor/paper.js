@@ -116,6 +116,20 @@ class PaperExecutor {
       + commissionFee(pos.qty, fill, pos.commission)) * fx;
   }
 
+  /**
+   * Move the stop of `symbol` to `price`, only closer to the price: up for a long, down for a short, and never
+   * past the last price (that would sell at once). Returns true when the stop moved.
+   */
+  tightenStop(symbol, price) {
+    const pos = this.positions[symbol];
+    const last = this.lastPrices[symbol];
+    if (!pos || !(price > 0) || !(last > 0)) return false;
+    if (pos.short ? price <= last : price >= last) return false;
+    if (pos.stop > 0 && (pos.short ? price >= pos.stop : price <= pos.stop)) return false;
+    pos.stop = price;
+    return true;
+  }
+
   /** What selling the position now at `price` would cost in fees (slippage applied, like close()). null without a position or price. */
   sellFeeAt(symbol, price) {
     const pos = this.positions[symbol];

@@ -44,6 +44,14 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
      */
     leverage(f) { registry.leverage.push({ plugin: name, fn: fn(f, 'leverage') }); adds('leverage on stocks'); },
 
+    /**
+     * When a strategy's sell (or cover) signal would close a paper position: fn(ctx) -> undefined (sell, as without
+     * plugins) | { hold: true, reason } (keep it) | { stop: price, reason } (keep it, tighten its stop to price).
+     * The core only ever raises a long's stop (lowers a short's) and keeps it on the right side of the price;
+     * the stop-loss, take-profit and trailing stop still close the position. Real money always sells on the signal.
+     */
+    exitSignal(f) { registry.exitSignals.push({ plugin: name, fn: fn(f, 'exitSignal') }); adds('sell signal choice'); },
+
     /** After each exit (sell), to observe it; it cannot change the exit. */
     afterExit(f) { registry.afterExit.push({ plugin: name, fn: fn(f, 'afterExit') }); adds('exit hook'); },
 
