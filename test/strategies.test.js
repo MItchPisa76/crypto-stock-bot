@@ -111,9 +111,10 @@ test('strategy per asset: dashboard choice wins, is saved and restored, and can 
   setStrategyOverride(a.id, null);
 });
 
-test('switching strategy while running keeps the position, drops stale orders and updates the status', async () => {
+test('switching strategy while running keeps the position, drops stale orders and updates the status', async (ctx) => {
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT', 'kraken:SOL/USD']), demo: true });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = 'binance:BTC/USDT';
   t.executor.open(id, t.state[id].lastPrice, { qty: 0.01, stopLossPct: 0.5 });
   t.pending.set('p1', { id: 'p1', symbol: id, side: 'buy' });

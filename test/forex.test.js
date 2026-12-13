@@ -71,9 +71,10 @@ test('forex weekend: closed Friday 5 pm to Sunday 5 pm New York time', () => {
   assert.equal(forexMarketOpen(ny('2026-12-08T03:00:00Z')), true); // Mon night
 });
 
-test('forex runs in demo mode with realistic prices', async () => {
+test('forex runs in demo mode with realistic prices', async (ctx) => {
   const t = new Trader({ assets: [parseAsset('oanda:EUR/USD')], demo: true });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const p = t.state['oanda:EUR/USD'].lastPrice;
   assert.ok(p > 0.9 && p < 1.3, `EUR/USD demo price ${p}`);
   t.stop();

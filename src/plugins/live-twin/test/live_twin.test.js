@@ -122,7 +122,7 @@ test('a failed real order is a finding; limits apply again when changed; restart
   assert.equal(b3.pairs[0].gone, true);
 });
 
-test('core: a real order from a signal tells the liveOrder watchers (signal price, paper plan, result), copies only', async () => {
+test('core: a real order from a signal tells the liveOrder watchers (signal price, paper plan, result), copies only', async (ctx) => {
   const seen = [];
   const registry = new PluginRegistry();
   registry.liveOrders.push({ plugin: 'test', fn: (e) => { seen.push(e); e.plan.stopLossPct = 9; } }); // a change must not reach the order
@@ -130,6 +130,7 @@ test('core: a real order from a signal tells the liveOrder watchers (signal pric
   const live = new LiveDesk({ opts: { enabled: true, sandbox: false, maxOrder: 50, maxDailyLoss: 25, maxPositions: 2 }, brokerFor: () => null });
   const t = new Trader({ assets: parseAssets([ID]), demo: true, live, plugins: registry });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   live.setVenueLive('binance', true);
   t.setLive(ID, true, ID);
   const got = [];

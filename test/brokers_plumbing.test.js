@@ -116,10 +116,11 @@ test('paper account: prices in the instrument currency, money in the account cur
   assert.ok(Math.abs(legacy.cash - (1000 - 100 - 0.1)) < 1e-9);
 });
 
-test('trader: broker stock in another currency is sized in whole shares at the broker rate', async () => {
+test('trader: broker stock in another currency is sized in whole shares at the broker rate', async (ctx) => {
   clearFxRates();
   const t = new Trader({ assets: parseAssets(['fake:SAP']), demo: true });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = 'fake:SAP';
   assert.equal(t.state[id].asset.currency, 'EUR'); // from the instrument lookup (demo value)
   assert.ok(Math.abs(fxRate('EUR', 'USD') - 1 / 0.92) < 1e-9);

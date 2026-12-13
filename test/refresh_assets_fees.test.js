@@ -32,9 +32,10 @@ test('refresh rate is validated and can be reset', () => {
   assert.ok(getSettings().refreshSeconds >= 1);
 });
 
-test('assets can be added and removed while running, and positions block removal', async () => {
+test('assets can be added and removed while running, and positions block removal', async (ctx) => {
   const t = new Trader();
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const before = t.assets.length;
   await t.addAsset('kraken:ADA/USD');
   assert.equal(t.assets.length, before + 1);
@@ -51,9 +52,10 @@ test('assets can be added and removed while running, and positions block removal
   t.stop();
 });
 
-test('a live tick can trigger the stop-loss before the candle closes', async () => {
+test('a live tick can trigger the stop-loss before the candle closes', async (ctx) => {
   const t = new Trader();
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = t.assets[0].id;
   const entry = t.state[id].lastPrice;
   t.executor.open(id, entry, { qty: 1, stopLossPct: 0.02 });

@@ -231,11 +231,12 @@ test('switching back to paper needs a flat position; state survives a snapshot',
   assert.equal(copy.trades.length, 1);
 });
 
-test('trader: confirmation, paper position check, routing of closes and the panic button', async () => {
+test('trader: confirmation, paper position check, routing of closes and the panic button', async (ctx) => {
   const broker = new FakeBroker();
   const live = new LiveDesk({ opts: OPTS, brokerFor: () => broker });
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT', 'kraken:SOL/USD']), demo: true, live });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = 'binance:BTC/USDT';
   assert.throws(() => t.setVenueLive('binance', true, 'yes'), /Type binance/);
   assert.equal(t.setVenueLive('binance', true, 'binance'), true);
@@ -318,12 +319,13 @@ test('if the stop cannot be cancelled, nothing is sold and the stop stays', asyn
   assert.ok(!broker.calls.some(c => c[0] === 'sell'), 'and does not sell');
 });
 
-test('trader: a real buy uses the ATR stop when it is chosen', async () => {
+test('trader: a real buy uses the ATR stop when it is chosen', async (ctx) => {
   const { updateSettings } = await import('../src/settings.js');
   const broker = new FakeBroker();
   const live = new LiveDesk({ opts: OPTS, brokerFor: () => broker });
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, live });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = 'binance:BTC/USDT';
   live.setVenueLive('binance', true);
   t.setLive(id, true, id);
@@ -436,12 +438,13 @@ test('liveBreakEven: the buy fee paid plus a sell fee at the fee rate', async ()
   assert.equal(liveBreakEven({ qty: 0, entry: 100 }, 0.001), null);
 });
 
-test('trader: a real buy spends the same risk-based size as a paper buy, never more than the maximum order', async () => {
+test('trader: a real buy spends the same risk-based size as a paper buy, never more than the maximum order', async (ctx) => {
   const { updateSettings } = await import('../src/settings.js');
   const broker = new FakeBroker();
   const live = new LiveDesk({ opts: { ...OPTS, maxOrder: 1e9 }, brokerFor: () => broker });
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, live });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = 'binance:BTC/USDT';
   live.setVenueLive('binance', true);
   t.setLive(id, true, id);
