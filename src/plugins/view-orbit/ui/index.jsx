@@ -11,12 +11,12 @@ import { oneAsset } from './orbit.js'
 import { savedPrefs } from './usePrefs.js'
 import { COLORS } from './colors.js'
 
-/** In the Portfolio view: every open position and watched asset. A click on a position shows it in the chart. */
+/** In the Portfolio view: every open position and watched asset, tails on open positions only. A click on a position shows it in the chart. */
 function PortfolioOrbit({ status, selected, onSelect, onShowPosition, onShowInChart, onOpenPosition }) {
   return (
     <OrbitView
       positions={status.positions || []} symbols={status.symbols || []} selected={selected} onSelect={onSelect}
-      onPosition={onShowInChart || onShowPosition} onNew={onOpenPosition}
+      onPosition={onShowInChart || onShowPosition} onNew={onOpenPosition} idleTails={false}
     />
   )
 }

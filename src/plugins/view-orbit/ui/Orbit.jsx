@@ -132,7 +132,8 @@ function InfoCard({ p, at, now, trend }) {
   )
 }
 
-export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew }) {
+/** `idleTails` false = no tails (price or averages) for watched assets: the all-positions view shows tails on open positions only. */
+export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew, idleTails = true }) {
   const [paused, setPaused] = useState(reducedMotion)
   const [hover, setHover] = useState(null) // open position under the mouse: the view holds still meanwhile
   const zoom = useZoom()
@@ -169,6 +170,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   // a watched asset's average orbits cover the tail angle, or a quarter turn while its tail is off
   const idleWindow = idleMs > 0 ? idleMs : anyAverage ? turnMs / 4 : 0
   const want = {
+    // still loaded when not drawn (idleTails off): the scale of a watched asset's distance comes from it
     ...(idleWindow > 0 ? Object.fromEntries(shownIdle.map((s) => [s.symbol, nowMs - idleWindow])) : {}),
     ...Object.fromEntries(open.map((p) => [p.symbol, p.openedAt ?? nowMs])),
   }
@@ -205,7 +207,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, start, m) })
   }
   // which assets show their average orbits: all, or only the position pointed at
-  const averageIds = hover ? [hover] : [...open.map((p) => p.symbol), ...shownIdle.map((s) => s.symbol)]
+  const averageIds = hover ? [hover] : [...open.map((p) => p.symbol), ...(idleTails ? shownIdle.map((s) => s.symbol) : [])]
 
   const colors = usePluginColors('view-orbit', COLORS)
   return (
@@ -261,7 +263,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         {idle.length > shownIdle.length && <text x="300" y={300 + RINGS.core + 6} className="orbit__corelabel orbit__corelabel--small">+{idle.length - shownIdle.length} more not shown</text>}
 
         {/* the watched assets' tails (hidden while pointing at a position) */}
-        {!hover && shownIdle.map((s) => (
+        {!hover && idleTails && shownIdle.map((s) => (
           <g key={`tail-${s.symbol}`} className="orbit__trail orbit__trail--idle" pointerEvents="none">
             {trailPieces(tailOf(s.symbol)).map((piece, k) => <path key={k} d={piece.d} style={{ opacity: piece.opacity }} />)}
           </g>
