@@ -791,7 +791,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/notify-telegram; do not explore the rest of the repository.
 - It uses: PM-API (src/core/pluginApi.js); CORE-NOTIFY (src/notify); CORE-SETTINGS (src/settings.js); CORE-STRAT (src/strategy); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-SECRETS (src/secrets). Look up only what you need there (grep for the name), do not read them whole.
 - No other box imports it.
-- Tests to run before each commit: node --test src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/reset.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js test/prompts.test.js
+- Tests to run before each commit: node --test src/plugins/notify-telegram/test/mmm.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/reset.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js test/prompts.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
