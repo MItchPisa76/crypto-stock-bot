@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { money, pct, signedIn, signedUsd, tone, usd } from '../format.js'
+import { tradeKey } from '../ledger.js'
 import { niceTicks, useWidth } from './Charts.jsx'
 
 const MIN = 60_000
@@ -58,7 +59,12 @@ function indexAt(points, t) {
  * Scrollable account-value chart: drag (or swipe) to go back in time, wheel or pinch to zoom,
  * arrow keys and +/- on the keyboard. Follows the latest value until you scroll away.
  */
-export default function AccountHistory({ status, trades = [] }) {
+/**
+ * Linked with the table under it (Portfolio view): `highlight` = the key of a trade to ring (a row is pointed at),
+ * `focus` = { key, time } of a trade picked in the table (the view moves to it), `onTradeHover(key | null)` and
+ * `onTradePick(key)` when a dot is pointed at or clicked. Keys from ledger.js tradeKey.
+ */
+export default function AccountHistory({ status, trades = [], highlight = null, focus = null, onTradeHover, onTradePick }) {
   const [ref, w] = useWidth()
   const box = useRef(null)
   const [view, setView] = useState({ span: DAY, end: null }) // end null = follow now
@@ -66,6 +72,7 @@ export default function AccountHistory({ status, trades = [] }) {
   const [hover, setHover] = useState(null)
   const drag = useRef(null)
   const pointers = useRef(new Map())
+  const hoverKey = useRef(null)
 
   const bounds = status.historyBounds || {}
   const latest = Math.max(bounds.last || 0, Date.now() - (Date.now() % MIN))
@@ -76,6 +83,17 @@ export default function AccountHistory({ status, trades = [] }) {
   const end = view.end === null ? nowEnd : view.end
   const from = end - span
   const plotW = Math.max(100, w - L - R)
+
+  // a trade picked in the table: put it in the middle of the view (unless it is already in sight)
+  useEffect(() => {
+    if (!focus?.time) return
+    setView((v) => {
+      const s = v.span === null ? total * 1.02 : v.span
+      const e = v.end === null ? nowEnd : v.end
+      if (focus.time > e - s * 0.95 && focus.time < e - s * 0.05) return v
+      return { span: s, end: Math.min(nowEnd, focus.time + s / 2) }
+    })
+  }, [focus]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // fetch the visible window plus half a window on each side, so short drags need no new request
   useEffect(() => {
@@ -207,13 +225,18 @@ export default function AccountHistory({ status, trades = [] }) {
         return
       }
     }
-    if (px < L || px > L + plotW || !points.length) { setHover(null); return }
-    const i = indexAt(points, tFromX(px))
-    const p = points[Math.max(0, i)]
+    // a trade dot first: one closed after the last minute point sits just past the plot's right edge
     const near = sells.find((s) => Math.abs(x(s.time) - px) < 6)
+    const key = near ? tradeKey(near.symbol, near.time) : null
+    if (key !== hoverKey.current) { hoverKey.current = key; onTradeHover?.(key) }
+    if ((!near && (px < L || px > L + plotW)) || !points.length) { setHover(null); return }
+    const i = indexAt(points, tFromX(Math.min(px, L + plotW)))
+    const p = points[Math.max(0, i)]
     setHover({ p, trade: near || null })
   }
   const onPointerUp = (e) => {
+    // a click (no drag) on a dot picks that trade in the table
+    if (drag.current && !drag.current.moved && !drag.current.pinch && hover?.trade) onTradePick?.(tradeKey(hover.trade.symbol, hover.trade.time))
     pointers.current.delete(e.pointerId)
     if (pointers.current.size === 0) drag.current = null
   }
@@ -270,7 +293,7 @@ export default function AccountHistory({ status, trades = [] }) {
         className="chart acct__chart" tabIndex={0} role="img"
         aria-label={`Account value from ${stamp(Math.max(from, first))} to ${following ? 'now' : stamp(end)}. Use the arrow keys to scroll and plus or minus to zoom.`}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}
-        onPointerLeave={(e) => { if (!pointers.current.size) setHover(null); onPointerUp(e) }}
+        onPointerLeave={(e) => { if (!pointers.current.size) setHover(null); if (hoverKey.current) { hoverKey.current = null; onTradeHover?.(null) } onPointerUp(e) }}
         onKeyDown={onKey}
         style={{ cursor: drag.current?.moved ? 'grabbing' : 'grab' }}
       >
@@ -298,7 +321,8 @@ export default function AccountHistory({ status, trades = [] }) {
             {sells.map((s, k) => {
               const v = valueAt(s.time)
               if (v === null) return null
-              return <circle key={k} cx={x(s.time)} cy={y(v)} r="4" style={{ fill: s.pnl >= 0 ? 'var(--gain)' : 'var(--loss)', stroke: 'var(--panel)' }} strokeWidth="1.5" />
+              const on = highlight === tradeKey(s.symbol, s.time)
+              return <circle key={k} cx={x(s.time)} cy={y(v)} r={on ? 7 : 4} className={on ? 'acct__dot--on' : undefined} style={{ fill: s.pnl >= 0 ? 'var(--gain)' : 'var(--loss)', stroke: on ? 'var(--ink)' : 'var(--panel)' }} strokeWidth={on ? 2.5 : 1.5} />
             })}
           </g>
           {yt.map((t) => <text key={t} x={L + plotW + 8} y={y(t) + 4}>{money(t, yt.step >= 1 ? 0 : 2)}</text>)}
@@ -338,7 +362,7 @@ export default function AccountHistory({ status, trades = [] }) {
       </div>
       <p className="group__hint acct__hint">
         Drag or swipe to scroll back in time, use the mouse wheel or pinch to zoom, or the arrow and plus/minus keys.
-        Dots are closed trades. The band shows the low and high inside each point; dashed lines cross times the bot was off.
+        Dots are closed trades: point at one to find it in the table, click it to pick it. The band shows the low and high inside each point; dashed lines cross times the bot was off.
       </p>
     </div>
   )

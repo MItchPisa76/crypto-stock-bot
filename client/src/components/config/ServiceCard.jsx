@@ -4,7 +4,7 @@ import { isRealMoneyKey } from './realMoney.js'
 
 /**
  * One service's settings (keys, Test connection, paper / real money switch, logins, actions).
- * Shown in its Settings dialog on the Connections tab and, for the dashboard password, on the Configuration tab.
+ * Shown in its Settings dialog on the Connections tab and, for the dashboard password, in the Configuration section of the Settings tab.
  */
 const SOURCE_TEXT = { saved: 'Saved here', env: 'From .env', unset: 'Not set' }
 const SOURCE_CHIP = { saved: 'chip--gain', env: '', unset: 'chip--warn' }
@@ -29,7 +29,7 @@ function Field({ f, locked, waitsForUnlock, onSave, onRemove }) {
         <span className={`chip ${SOURCE_CHIP[f.source]}`}>{SOURCE_TEXT[f.source]}</span>
         {shown && <code className="cfg__value">{shown}</code>}
       </div>
-      {waitsForUnlock && <div className="cfg__hint">Real-money key: it needs the master password (set or unlock it on the Configuration tab) before you can change it.</div>}
+      {waitsForUnlock && <div className="cfg__hint">Real-money key: it needs the master password (set or unlock it in the Configuration section of the Settings tab) before you can change it.</div>}
       <div className="cfg__hint">
         {f.hint}{f.link && <> <a href={f.link} target="_blank" rel="noreferrer noopener">Where do I get this?</a></>}
         {f.apply === 'restart' && <span> Takes effect after a restart.</span>}

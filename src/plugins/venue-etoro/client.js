@@ -46,7 +46,7 @@ export class EtoroClient {
   /** method, path (from /api/...), query object, JSON body. Returns the parsed JSON (or null for an empty body). */
   async request(method, path, { query = {}, body, retry = true } = {}) {
     const { api, user, names } = this.keys();
-    if (!api || !user) throw new Error(`Add ${names.join(' and ')} on the Configuration tab first`);
+    if (!api || !user) throw new Error(`Add ${names.join(' and ')} in the Configuration section of the Settings tab first`);
     registerSecret(api);
     registerSecret(user);
     const gate = method === 'GET' ? this.reads : this.writes;

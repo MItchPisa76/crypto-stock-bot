@@ -79,7 +79,7 @@ test('marketList: without keys a plain message, and no call is made', async () =
   try {
     const fake = fakeEtoro({});
     const venue = new EtoroVenue({ fetchFn: fake.fetchFn, wait: noWait });
-    await assert.rejects(venue.marketList(), (err) => err.plain === true && /Configuration tab/.test(err.message));
+    await assert.rejects(venue.marketList(), (err) => err.plain === true && /Configuration section/.test(err.message));
     assert.equal(fake.calls.length, 0);
   } finally { restore(); }
 });

@@ -56,7 +56,7 @@ test('every plugin with a recap has a settings form in its dialog, and the Setti
   }
   assert.equal(hasSettings('other'), false);
   const panel = read('components/PluginsPanel.jsx');
-  assert.match(panel, /hasSettings\(p\.name\)/, 'the Settings button only for plugins with a form');
+  assert.match(panel, /hasSettings\(p\.name, PLUGIN_UI\)/, 'the Settings button only for plugins with a form (core form or the plugin\'s own ui settings)');
   assert.match(panel, /p\.loaded && hasSettings/, 'and only while the plugin is loaded');
   const settings = read('components/SettingsPanel.jsx');
   for (const gone of ['MarketClose', 'PaperReset', 'EmailAlerts', 'TelegramAlerts', 'DailySummary']) assert.ok(!settings.includes(`<${gone}`), `${gone} left the Settings tab`);
@@ -67,4 +67,14 @@ test('trade-cfd recap: the default direction, how many assets have their own, re
   assert.equal(pluginRecap('trade-cfd', { settings: {} }), null, 'plugin off');
   assert.equal(pluginRecap('trade-cfd', { settings: { cfd: { direction: 'long', assets: {} } } }), 'Paper: long only; real money stays long');
   assert.equal(pluginRecap('trade-cfd', { settings: { cfd: { direction: 'both', assets: { 'binance:BTC/USDT': 'short' } } } }), 'Paper: long and short, 1 asset with their own choice; real money stays long');
+});
+
+test('a plugin can bring its own Settings form and recap line from its ui code (chart plugins)', () => {
+  const Form = () => null;
+  const ui = { 'chart-x': { settings: Form, recap: ({ status }) => `Draws ${status.n}` }, 'chart-y': { charts: {} } };
+  assert.equal(hasSettings('chart-x', ui), true);
+  assert.equal(hasSettings('chart-y', ui), false, 'no settings export: no Settings button');
+  assert.equal(pluginRecap('chart-x', { status: { n: 3 } }, ui), 'Draws 3');
+  assert.equal(pluginRecap('chart-y', { status: {} }, ui), null);
+  assert.equal(hasSettings('market-close', ui), true, 'the core forms still count');
 });

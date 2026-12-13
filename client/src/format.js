@@ -44,6 +44,8 @@ export const usd = (v, d = 2) => (v === null || v === undefined || Number.isNaN(
 export const signedUsd = (v) => (v === null || v === undefined ? '–' : `${signedMoney(v)} ${currencySign(account)}`)
 /** A price or amount in an asset's own currency: 0.9123 € for BTC/EUR, 187.25 $ for AAPL. `ccy` overrides it. */
 const signFor = (id, ccy) => currencySign(ccy || quoteOf(id))
+/** The sign an asset's amounts are shown in ($, €): the Portfolio totals add only amounts of the same sign. */
+export const currencyFor = signFor
 export const priceIn = (v, id, ccy) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${price(v)} ${signFor(id, ccy)}`)
 export const moneyIn = (v, id, d = 2, ccy) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${money(v, d)} ${signFor(id, ccy)}`)
 export const signedIn = (v, id, ccy) => (v === null || v === undefined ? '–' : `${signedMoney(v)} ${signFor(id, ccy)}`)
@@ -63,6 +65,17 @@ export const countdown = (ms) => {
   if (ms <= 0) return '0:00'
   const s = Math.floor(ms / 1000)
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+}
+
+/** How long ago, in short words: "under a minute", "12 min", "3 h 12 min", "2 days 4 h". */
+export const sinceText = (ms) => {
+  const min = Math.floor(Math.max(0, ms) / 60_000)
+  if (min < 1) return 'under a minute'
+  if (min < 60) return `${min} min`
+  const h = Math.floor(min / 60)
+  if (h < 24) return `${h} h ${min % 60} min`
+  const d = Math.floor(h / 24)
+  return `${d} ${d === 1 ? 'day' : 'days'} ${h % 24} h`
 }
 
 const VENUES = { etoro: 'eToro', ibkr: 'Interactive Brokers', saxo: 'Saxo', webull: 'Webull', binance: 'Binance', bybit: 'Bybit', okx: 'OKX', kraken: 'Kraken', coinbase: 'Coinbase', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca', oanda: 'OANDA' }
@@ -103,8 +116,8 @@ export function pairTrades(raw) {
     else if (t.side === 'sell' && open[t.symbol]) {
       const e = open[t.symbol]
       closed.push({
-        symbol: t.symbol, entryTime: e.time, exitTime: t.time, entry: e.price, exit: t.price,
-        qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100 * dirSign(t), short: !!t.short, reason: t.reason, leverage: e.leverage, fees: (e.fee || 0) + (t.fee || 0), live: !!t.live, ccy: t.ccy,
+        symbol: t.symbol, entryTime: e.time, exitTime: t.time, exitAt: t.at ?? t.time, entry: e.price, exit: t.price,
+        qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100 * dirSign(t), short: !!t.short, reason: t.reason, leverage: e.leverage, fees: (e.fee || 0) + (t.fee || 0), buyFee: e.fee ?? null, sellFee: t.fee ?? null, live: !!t.live, ccy: t.ccy,
       })
       delete open[t.symbol]
     }

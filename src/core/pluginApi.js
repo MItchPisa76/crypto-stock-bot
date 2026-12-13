@@ -8,6 +8,7 @@
  */
 import { insertByOrder } from './plugins/hooks.js';
 import { getPluginSetting } from '../settings.js';
+import { registerSignals } from '../strategy/signals.js';
 
 const METHODS = ['get', 'post', 'put', 'delete'];
 const ID = /^[a-z][a-z0-9-]{0,39}$/;
@@ -28,6 +29,9 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
 
     /** A strategy: { label, description, order, defaults, options, signal(closes, p, ctx), warmup(p), lines(closes, p), lineLabels(p) } (see src/strategy/registry.js). */
     addStrategy(id, strategy) { if (!ID.test(id)) fail(`bad strategy id "${id}"`); addStrategy(id, strategy); adds(`strategy ${id}`); },
+
+    /** The position signals: { options, defaults, decide(ctx), checkOwn(values) } (see src/strategy/signals.js). One plugin only. */
+    addSignals(def) { registerSignals(def, name); adds('position signals'); },
 
     /** Before each buy: fn(ctx) -> undefined | { allow, scale, reasons, notes }. Lower order runs first. */
     beforeEntry(f, { order = 100 } = {}) { insertByOrder(registry.beforeEntry, { plugin: name, order, fn: fn(f, 'beforeEntry') }); adds('entry check'); },
@@ -71,7 +75,7 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
       return () => getPluginSetting(section) ?? structuredClone(defaults);
     },
 
-    /** A card on the Configuration tab (keys, passwords): the service format of src/secrets/catalog.js. */
+    /** A card in the Configuration section of the Settings tab (keys, passwords): the service format of src/secrets/catalog.js. */
     configCard(service) { registry.configCards.push({ plugin: name, service }); adds(`configuration card ${service.id}`); },
 
     /** A dashboard tab or panel; the client shows it only while the plugin is enabled. */
@@ -82,6 +86,13 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
 
     /** A notifier channel: { notify(event, text), status() }. */
     notifier(id, notifier) { registry.notifiers.push({ plugin: name, id, notifier }); adds(`notifier ${id}`); },
+
+    /**
+     * Told about each real-money order the bot places from a signal, read only: fn({ phase: 'placed' | 'filled' | 'failed',
+     * id, side, signalPrice, plan, result, error, at }). result = the real position (buy) or the sell trade. plan = the paper assumptions for the same order (stop, take-profit,
+     * trailing, fee and slippage). A copy: the order itself cannot be changed from here.
+     */
+    liveOrder(f) { registry.liveOrders.push({ plugin: name, fn: fn(f, 'liveOrder') }); adds('real-money order watch'); },
 
     /** A line in the Connections view: fn() -> [{ id, label, ok, detail }]. */
     connection(f) { registry.connections.push({ plugin: name, fn: fn(f, 'connection') }); adds('connection status'); },

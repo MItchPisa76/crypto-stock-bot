@@ -20,3 +20,25 @@ export function normalizePrefs(raw) {
   for (const t of TOOLS) out[t.id] = typeof saved[t.id] === 'boolean' ? saved[t.id] : t.on
   return out
 }
+
+/**
+ * Auto zoom of the price scale, kept in the same saved text as the tools (key `autoZoom`), on unless switched off:
+ * the scale fits the candles, so small moves of a high price are visible (zoom.js).
+ */
+export const AUTO_ZOOM = { id: 'autoZoom', label: 'Auto zoom', title: 'Fit the price scale to the candles, so small moves show (the stop, target and bands may then sit past the edge, marked with an arrow). Off: the scale fits everything drawn.' }
+
+export function autoZoomOf(raw) {
+  let saved = {}
+  try { saved = typeof raw === 'string' ? JSON.parse(raw) || {} : raw || {} } catch { saved = {} }
+  return typeof saved.autoZoom === 'boolean' ? saved.autoZoom : true
+}
+
+/**
+ * The tools that are on, in words, for the Plugins tab: "Draws Candles, Bollinger, MACD" or "Draws a line only".
+ * With `autoZoom` given (true / false) it also says how the price scale is fitted.
+ */
+export function toolsRecap(prefs, autoZoom) {
+  const on = TOOLS.filter((t) => prefs[t.id]).map((t) => t.label)
+  const scale = autoZoom === undefined ? '' : autoZoom ? '; auto zoom' : '; scale fits everything'
+  return on.length ? `Draws ${on.join(', ')}${scale} (this browser)` : `Draws a line through the closes only${scale} (this browser)`
+}

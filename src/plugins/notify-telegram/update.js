@@ -17,12 +17,17 @@ import config from '../../config.js';
  * sends the end of the log to Telegram. Output goes to data/reset.log. The restarted bot runs in the
  * background (not in the terminal it was started from) and says so in Telegram once it is up.
  * Fixed commands only: nothing from the message reaches the shell. Needs bash (Linux, macOS, WSL).
+ *
+ * Started with npm start (scripts/run.js, which sets BOT_RUN_LOOP and a message channel), the bot only asks
+ * npm start for the update instead: the same steps plus the dashboard build run there, in the terminal you
+ * started it from, while the bot keeps trading; npm start then restarts the bot in that terminal
+ * (scripts/updateSteps.js). A failed step is sent back here and reported in Telegram; the bot keeps running.
  */
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'); // the bot's folder
 export const DELAY_S = 5;
-const LOG = (root) => path.join(root, 'data', 'reset.log');
-const MARK = (root) => path.join(root, 'data', 'reset.json');
+export const LOG = (root) => path.join(root, 'data', 'reset.log');
+export const MARK = (root) => path.join(root, 'data', 'reset.json');
 
 // $BOT_PID, $BOT_PORT, $BOT_HOST, $START_ARGS and $DELAY come from the environment, never from the chat.
 // Stopping the old bot: the npm start that launched it (scripts/run.js, up to 3 levels up) is stopped, which
@@ -80,12 +85,46 @@ export function logTail(root = ROOT, lines = 12, chars = 1500) {
 }
 
 let child = null;
+let asked = false;      // an update asked from npm start, not answered yet
+let reportFail = null;  // onFail of that request
+let listening = false;
+
+/** The message channel to npm start, when the bot was started by it (else null: the bash script is used). */
+function launcher() {
+  if (process.env.BOT_RUN_LOOP !== '1' || typeof process.send !== 'function') return null;
+  return { send: (m) => process.send(m), on: (fn) => process.on('message', fn) };
+}
+
+function askLauncher(parent, root, onFail, now) {
+  if (asked) return 'An update is already running. Wait for its result.';
+  if (!listening) {
+    listening = true;
+    parent.on((m) => {
+      if (m?.type !== 'update-failed') return;
+      asked = false;
+      try { fs.rmSync(MARK(root), { force: true }); } catch { /* gone */ }
+      logger.error(`[TELEGRAM] /reset failed at ${m.step}`);
+      reportFail?.(`❌ Update failed at ${m.step}. The bot keeps running the current version.\n\n${clean(m.tail) || 'The output is in the terminal where npm start runs.'}`);
+    });
+  }
+  fs.mkdirSync(path.join(root, 'data'), { recursive: true });
+  fs.writeFileSync(MARK(root), JSON.stringify({ at: now }));
+  try { parent.send({ type: 'update' }); } catch (err) { return `Could not start the update: ${err.message}`; }
+  asked = true;
+  reportFail = onFail;
+  logger.warn('[TELEGRAM] /reset: update asked from npm start');
+  return 'Updating now in the terminal where npm start runs: git pull, npm install, npm install in the client folder, build the dashboard, then the bot restarts there. Trading goes on until then. I will write again when the bot is back (or if a step fails).';
+}
 
 /**
  * Start the update. `onFail(text)` is called (in this process) if a step fails before the restart.
- * Returns the Telegram reply. `spawnImpl` and `platform` are for the tests.
+ * Returns the Telegram reply. `spawnImpl`, `platform` and `parent` (the channel to npm start) are for the tests.
  */
-export function startReset({ root = ROOT, pid = process.pid, port = config.server.port, host = config.server.host, demo = process.env.DEMO === 'true', onFail = () => {}, spawnImpl = spawn, platform = process.platform, now = Date.now() } = {}) {
+export function startReset({ root = ROOT, pid = process.pid, port = config.server.port, host = config.server.host, demo = process.env.DEMO === 'true', onFail = () => {}, spawnImpl = spawn, platform = process.platform, now = Date.now(), parent = launcher() } = {}) {
+  if (parent) {
+    if (!fs.existsSync(path.join(root, '.git'))) return 'This folder is not a git clone, so git pull cannot update it. Nothing was done.';
+    return askLauncher(parent, root, onFail, now);
+  }
   if (platform === 'win32') return '/reset needs bash, so it does not run on Windows. Update by hand: git pull, npm install, cd client, npm install, cd .., npm start.';
   if (child) return 'An update is already running. Wait for its result.';
   if (!fs.existsSync(path.join(root, '.git'))) return 'This folder is not a git clone, so git pull cannot update it. Nothing was done.';
@@ -120,9 +159,10 @@ export function afterReset({ root = ROOT, version = '', now = Date.now() } = {})
   try { mark = JSON.parse(fs.readFileSync(MARK(root), 'utf8')); } catch { return null; }
   try { fs.rmSync(MARK(root), { force: true }); } catch { /* gone */ }
   if (!(mark?.at > now - 30 * 60_000)) return null; // stale marker
-  // the script's own step lines, plus what git pull said (the line after it)
-  let steps = [];
-  try {
+  // npm start's update wrote its steps into the marker; the bash script's are its own lines in the log,
+  // plus what git pull said (the line after it)
+  let steps = Array.isArray(mark.steps) ? mark.steps.map(l => `${/^\s/.test(l) ? '  ' : ''}${clean(l)}`) : [];
+  if (!steps.length) try {
     const lines = clean(fs.readFileSync(LOG(root), 'utf8')).split(/\r?\n/);
     lines.forEach((l, i) => {
       if (/^\[\d{4}-\d\d-\d\d [\d:]+\] /.test(l)) steps.push(l.replace(/^\[[^\]]+\] /, '- '));

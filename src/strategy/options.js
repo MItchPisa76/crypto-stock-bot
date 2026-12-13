@@ -3,6 +3,8 @@
  * draw a form. One option:
  *   { key, label, hint, type: 'int' | 'number' | 'choice' | 'bool', min, max, step, choices: [{ value, label }] }
  */
+import { signalOptions } from './signals.js';
+
 const TYPES = ['int', 'number', 'choice', 'bool'];
 
 /** Throws a plain message when a strategy's option list is malformed (checked when it is registered). */
@@ -34,9 +36,13 @@ export function checkValue(o, value) {
   return n;
 }
 
-/** Check a set of values ({ key: value }) for a strategy; unknown keys are refused. Returns the clean values. */
+/**
+ * Check a set of values ({ key: value }) for a strategy; unknown keys are refused. Returns the clean values.
+ * `def.options` plus the signal options (src/strategy/signals.js), which every strategy has.
+ */
 export function checkOptions(def, values = {}) {
-  const byKey = new Map((def.options || []).map((o) => [o.key, o]));
+  const own = def.options || [];
+  const byKey = new Map([...signalOptions().filter((o) => !own.some((x) => x.key === o.key)), ...own].map((o) => [o.key, o]));
   const out = {};
   for (const [k, v] of Object.entries(values || {})) {
     const o = byKey.get(k);

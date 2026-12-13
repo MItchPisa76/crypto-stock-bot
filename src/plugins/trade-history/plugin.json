@@ -1,0 +1,8 @@
+{
+  "name": "trade-history",
+  "version": "1.0.0",
+  "description": "In the Portfolio view, a click on a closed trade draws its price from the open to the close, with the buy and sell prices, in place of the account value chart.",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}

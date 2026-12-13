@@ -3,6 +3,7 @@ import { api } from '../api.js'
 import { Dialog } from './Controls.jsx'
 import PluginSettings from './plugins/PluginSettings.jsx'
 import { hasSettings, pluginRecap } from './plugins/recaps.js'
+import { PLUGIN_UI } from '../pluginUi.js'
 
 /** The sections of the tab, in the order of GROUPS in src/core/plugins/loader.js ("group" in plugin.json). */
 const GROUPS = [
@@ -87,8 +88,8 @@ export default function PluginsPanel({ status, busy, onToast, actions }) {
                 <div className="conn__main">
                   <div className="conn__title"><strong>{p.name}</strong><span>v{p.version}</span></div>
                   <div className="conn__how">{p.description}</div>
-                  {p.loaded && pluginRecap(p.name, { status, settings }) && (
-                    <div className="conn__recap"><strong>Now:</strong> {pluginRecap(p.name, { status, settings })}</div>
+                  {p.loaded && pluginRecap(p.name, { status, settings }, PLUGIN_UI) && (
+                    <div className="conn__recap"><strong>Now:</strong> {pluginRecap(p.name, { status, settings }, PLUGIN_UI)}</div>
                   )}
                   {p.loaded && adds[p.name]?.length > 0 && (
                     <div className="conn__assets">
@@ -105,7 +106,7 @@ export default function PluginsPanel({ status, busy, onToast, actions }) {
                 </div>
                 <div className="conn__side">
                   <span className="conn__state">{s.text}</span>
-                  {p.loaded && hasSettings(p.name) && (
+                  {p.loaded && hasSettings(p.name, PLUGIN_UI) && (
                     <button type="button" className="btn btn--small" onClick={() => setOpen(p)}>Settings</button>
                   )}
                   <label className="check">

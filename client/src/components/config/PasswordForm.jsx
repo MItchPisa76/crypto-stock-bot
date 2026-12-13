@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api } from '../../api.js'
 
-/** Choose the master password, or unlock the saved keys with it (Configuration tab and Settings dialogs). */
+/** Choose the master password, or unlock the saved keys with it (Configuration section (Settings tab) and Settings dialogs). */
 export function PasswordForm({ mode, minPassword, onDone, onError }) {
   const [pw, setPw] = useState('')
   const [again, setAgain] = useState('')

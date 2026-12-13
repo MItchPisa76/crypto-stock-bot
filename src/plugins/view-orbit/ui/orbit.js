@@ -10,7 +10,9 @@ import { activeStop } from '../../../../client/src/stops.js'
 // the profit run) it moves out into the band beyond the outer ring; below the stop-loss, into the band
 // inside the inner ring.
 
-export const RINGS = { core: 40, stop: 62, buy: 120, target: 270, max: 292, min: 48 } // buy ring small (requested twice): more room between buy and take-profit
+// Four fixed rings for every open position: stop-loss, buy price, fees covered, take-profit. A position's price is
+// placed in proportion between the two rings around it, so every position reads on the same scale.
+export const RINGS = { core: 40, stop: 62, buy: 120, fees: 165, target: 270, max: 292, min: 48 } // buy ring small (requested twice): more room between buy and take-profit
 
 // the stop the bot really sells at now: shared with the chart and the tables (client/src/stops.js)
 export { activeStop }
@@ -64,12 +66,24 @@ export function radiusFor(p, last) {
   return longRadius(geo(p), mirrorPrice(p, last))
 }
 
+/** The fees-covered price of a position (break-even) when it lies between its buy price and take-profit, else null. */
+function feeLevel(p) {
+  const { target } = bounds(p)
+  return p.breakEven > p.entry && p.breakEven < target ? p.breakEven : null
+}
+
+// in proportion between two prices -> between two radii
+const between = (v, lo, hi, rLo, rHi) => rLo + ((v - lo) / (hi - lo)) * (rHi - rLo)
+
 function longRadius(p, last) {
   if (!(p?.entry > 0) || !(last > 0)) return RINGS.buy
   const { stop, target } = bounds(p)
+  const fee = feeLevel(p)
   let r
-  if (last >= p.entry) r = RINGS.buy + ((last - p.entry) / (target - p.entry)) * (RINGS.target - RINGS.buy)
-  else r = RINGS.buy - ((p.entry - last) / (p.entry - stop)) * (RINGS.buy - RINGS.stop)
+  if (last < p.entry) r = between(last, stop, p.entry, RINGS.stop, RINGS.buy)
+  else if (fee && last < fee) r = between(last, p.entry, fee, RINGS.buy, RINGS.fees)
+  else if (fee) r = between(last, fee, target, RINGS.fees, RINGS.target)
+  else r = between(last, p.entry, target, RINGS.buy, RINGS.target) // no fees known (real money): straight to the take-profit
   return Math.min(RINGS.max, Math.max(RINGS.min, r))
 }
 
@@ -87,10 +101,10 @@ export function zoneOf(p, last) {
   return last >= p.entry ? `${pctTxt} of the way to the take-profit` : `${pctTxt} of the way to the stop-loss`
 }
 
-/** Point on a circle; angle in turns (0 = top, clockwise). */
-export function point(r, turns, c = 300) {
+/** Point on a circle; angle in turns (0 = top, clockwise). stretch > 1 widens the circle into an ellipse (zoom). */
+export function point(r, turns, c = 300, stretch = 1) {
   const a = turns * 2 * Math.PI
-  return { x: c + r * Math.sin(a), y: c - r * Math.cos(a) }
+  return { x: c + r * stretch * Math.sin(a), y: c - r * Math.cos(a) }
 }
 
 // Lightning on each refresh: green when the price rose since the previous refresh, red when it fell,
@@ -151,18 +165,67 @@ export function normalizeTrail(raw) {
 /** How long a trail of `deg` degrees lasts, for one turn every `turnMs`. */
 export const trailMs = (deg, turnMs) => (deg / 360) * turnMs
 
-/**
- * Add a point { t, x, y } to a trail and drop the ones older than `maxAge` (ms). A point closer than
- * `minGap` ms to the last one is skipped, so the trail does not grow with the frame rate. A jump of more than
- * `maxJump` px (positions moved to new places when one opened or closed) starts the trail again. Returns the list.
- */
-export function addTrailPoint(list, pt, maxAge, minGap = 80, maxJump = 60) {
-  let lastPt = list[list.length - 1]
-  if (lastPt && Math.hypot(pt.x - lastPt.x, pt.y - lastPt.y) > maxJump) { list.length = 0; lastPt = undefined }
-  if (!lastPt || pt.t - lastPt.t >= minGap) list.push(pt)
-  while (list.length && pt.t - list[0].t > maxAge) list.shift()
-  return list
+// ---- tails: the price path behind each body ----
+// An open position's tail covers its whole life (since it opened); an asset you only watch covers the time of
+// the trail angle option. Times map to angles as the orbit turns (one turn per turnMs), squeezed into
+// TAIL_MAX_DEG when longer, so a tail never wraps over itself.
+export const TAIL_MAX_DEG = 330
+
+/** Degrees per millisecond for a tail that covers `spanMs`. 0 when there is nothing to draw. */
+export function tailScale(spanMs, turnMs, maxDeg = TAIL_MAX_DEG) {
+  if (!(spanMs > 0) || !(turnMs > 0)) return 0
+  return Math.min(360 / turnMs, maxDeg / spanMs)
 }
+
+/** Price points from the server (candle closes) and from the live updates, oldest first, from `since` on. */
+export function mergeSeries(a = [], b = [], since = 0) {
+  const byT = new Map()
+  for (const p of [...a, ...b]) if (p && p.t >= since && p.price > 0) byT.set(p.t, p)
+  return [...byT.values()].sort((x, y) => x.t - y.t)
+}
+
+/**
+ * The tail of one body as points { x, y }, oldest first, ending at the body. The body sits at `turns` (0 = top)
+ * and the orbit turns clockwise, so the past lies counter-clockwise behind it. radiusOf(price) places each price;
+ * headR = the body's radius now (the tail ends exactly on it).
+ */
+export function tailPoints(series, { now, since, turnMs, turns, radiusOf, headR, c = 300, stretch = 1 }) {
+  const k = tailScale(now - since, turnMs)
+  const pts = series.filter((p) => p.t >= since && p.t < now)
+  if (!k || !pts.length) return []
+  // each point as { r, turns }; then the gaps are filled in small steps along the circle (prices are minutes
+  // apart, and a straight line between two far points would cut across the orbit)
+  const polar = pts.map((p) => ({ r: radiusOf(p.price), a: turns - ((now - p.t) * k) / 360 }))
+  polar.push({ r: headR, a: turns })
+  const out = [point(polar[0].r, polar[0].a, c, stretch)]
+  for (let i = 1; i < polar.length; i++) {
+    const from = polar[i - 1]
+    const to = polar[i]
+    const steps = Math.max(1, Math.ceil(Math.abs(to.a - from.a) * 360 / TAIL_STEP_DEG))
+    for (let j = 1; j <= steps; j++) {
+      const f = j / steps
+      out.push(point(from.r + (to.r - from.r) * f, from.a + (to.a - from.a) * f, c, stretch))
+    }
+  }
+  return out
+}
+
+/** The largest angle between two drawn points of a tail (degrees). */
+export const TAIL_STEP_DEG = 3
+
+/**
+ * Where a price of an asset you only watch sits: the middle ring is its price when the view was shown (`start`),
+ * so the live price and the past prices are above (outside) or below (inside) it, scaled so the biggest move
+ * (at least 0.5%) uses most of the room between the middle and stop rings.
+ */
+export function idleRadius(price, start, maxMove) {
+  if (!(price > 0) || !(start > 0)) return RINGS.buy
+  const room = (RINGS.buy - RINGS.stop) * 0.7
+  return RINGS.buy + ((price - start) / start / Math.max(maxMove, 0.005)) * room
+}
+
+/** The biggest move (as a fraction) between a start price and any price of a series. */
+export const maxMove = (series, current) => Math.max(0, ...series.map((p) => Math.abs(p.price - current) / current))
 
 /** Split a trail into pieces, oldest first, each with an opacity that grows towards the planet. */
 export function trailPieces(list, pieces = 12, maxOpacity = 0.6) {
@@ -205,6 +268,9 @@ export function durationText(minutes) {
   if (minutes < 48 * 60) { const h = Math.floor(minutes / 60); const m = Math.round(minutes % 60); return `about ${h} h${m ? ` ${m} min` : ''}` }
   return `about ${Math.round(minutes / 1440)} days`
 }
+
+/** The short ETA line under a planet's name: "Take-profit in ~12 min", "Stop in ~2 h 5 min". */
+export const etaLabel = (eta) => `${eta.target === 'take-profit' ? 'Take-profit' : 'Stop'} in ${durationText(eta.minutes).replace(/^about /, '~')}`
 
 /**
  * Fixed angle (0..1 turn) of a position, from its id: the same every time, so a position keeps its place
@@ -269,8 +335,24 @@ export function candleTurn(symbols = [], openIds = new Set()) {
   }
   return best
 }
-export const SPEED_MODES = ['candles', 'custom'] // kept in the browser as bot-orbit-speed-mode; anything else = candles
-export const speedMode = (raw) => (raw === 'custom' ? 'custom' : 'candles')
+export const SPEED_MODES = ['candles', 'refresh', 'custom'] // kept in the browser as bot-orbit-speed-mode; anything else = candles
+export const speedMode = (raw) => (SPEED_MODES.includes(raw) ? raw : 'candles')
+
+/**
+ * Speed "match the refresh": one full turn lasts one refresh, the dashboard's Refresh choice in the top bar
+ * (status.refreshSeconds). -> ms, or null when it is not a positive number.
+ */
+export function refreshTurn(seconds) {
+  const n = Number(seconds)
+  return Number.isFinite(n) && n > 0 ? n * 1000 : null
+}
+
+/** How long one turn lasts for the chosen speed mode: candles / refresh fall back to the custom speed while unknown. */
+export function turnMsFor(mode, { candle, refreshMs, turnSeconds }) {
+  if (mode === 'candles' && candle) return candle.ms
+  if (mode === 'refresh' && refreshMs) return refreshMs
+  return turnSeconds * 1000
+}
 
 // Custom speed: how long one full turn takes, in seconds (Orbit tab, "Speed" panel, kept in the browser).
 export const SPEED_DEFAULTS = { turnSeconds: 180 }
@@ -285,13 +367,11 @@ export function normalizeSpeed(raw) {
 }
 
 /**
- * Where a position's "Fees covered" price (break-even: the gain pays the buy and sell fees) sits on the shared
- * scale: the radius of the amber mark on its own line, or null when there is none (no break-even, e.g. real money).
- * Each position has its own: how far it is from the buy ring depends on its fees compared with its take-profit.
+ * Where a position's "Fees covered" price (break-even: the gain pays the buy and sell fees) sits: always the fixed
+ * fees ring, or null when there is none (no break-even, e.g. real money, or one past the take-profit).
  */
 export function feeRadius(p) {
-  if (!(mirrorPrice(p, p.breakEven) > p.entry)) return null // a short's break-even is below its entry (mirrored: above)
-  return radiusFor(p, p.breakEven)
+  return feeLevel(geo(p)) ? RINGS.fees : null
 }
 
 /** The same points grouped into shared rings (radii closer than 3 px merged): [{ r, symbols }], smallest first. */
@@ -305,4 +385,64 @@ export function feeRings(positions) {
     else out.push({ r, symbols: [p.symbol] })
   }
   return out.sort((a, b) => a.r - b.r)
+}
+
+/** The status cut down to one asset (the orbit in the chart switch): its watched entry and its open position, if any. */
+export function oneAsset(status, id) {
+  return {
+    symbols: (status?.symbols || []).filter((s) => s.symbol === id),
+    positions: (status?.positions || []).filter((p) => p.symbol === id),
+  }
+}
+
+// The strategy's fast and slow lines (its averages) as their own orbits next to the price: on/off in the chart's
+// bar and the Settings dialog, kept in the browser (usePrefs.js). Both off by default.
+export const AVERAGES = [['fast', 'Fast average'], ['slow', 'Slow average']]
+
+/** The two lines' names: the strategy's own (the same as on the line chart) when given, else Fast average / Slow average. */
+export function averageLabels(fastLabel, slowLabel) {
+  const own = { fast: fastLabel, slow: slowLabel }
+  return Object.fromEntries(AVERAGES.map(([key, label]) => [key, own[key] || label]))
+}
+
+/** The buttons' names when the assets on the orbit use different lines (each asset's own names are in its card). */
+export const MIXED_LINES = { fast: 'Fast line', slow: 'Slow line' }
+
+/**
+ * One pair of button names for several assets (`symbols[].lines` = each asset's own, from the status): the names
+ * they all share, else MIXED_LINES; with no names known, Fast average / Slow average.
+ */
+export function sharedLineLabels(symbols = []) {
+  const known = symbols.map((s) => s.lines).filter((l) => Array.isArray(l) && l[0] && l[1])
+  if (!known.length) return averageLabels()
+  const [fast, slow] = known[0]
+  return known.every((l) => l[0] === fast && l[1] === slow) ? averageLabels(fast, slow) : { ...MIXED_LINES }
+}
+export function normalizeAverages(raw) {
+  let o = raw
+  if (typeof raw === 'string') { try { o = JSON.parse(raw || '{}') } catch { o = {} } }
+  if (!o || typeof o !== 'object') o = {}
+  return { fast: o.fast === true, slow: o.slow === true }
+}
+
+/**
+ * One line of the strategy from the server's points ({ t, price, fast, slow }) as [{ t, price }] from `since` on.
+ * A line changes once per candle, so it starts with the value it had at `since` (the last one before, moved to
+ * `since`): a window shorter than a candle still has its line.
+ */
+export function lineSeries(points = [], key, since = 0) {
+  const all = (points || []).filter((p) => p[key] > 0).map((p) => ({ t: p.t, price: p[key] }))
+  const before = all.filter((p) => p.t < since).at(-1)
+  return [...(before ? [{ t: since, price: before.price }] : []), ...all.filter((p) => p.t >= since)]
+}
+
+/**
+ * An average's orbit: its past values drawn like the price tail (same time scale and price scale), ending at its
+ * latest value. Returns { points, head } (head = where the latest value sits) or null without values.
+ */
+export function averagePath(series, { now, since, turnMs, turns, radiusOf, c = 300, stretch = 1 }) {
+  const latest = series[series.length - 1]
+  if (!latest) return null
+  const headR = radiusOf(latest.price)
+  return { points: tailPoints(series.slice(0, -1), { now, since, turnMs, turns, radiusOf, headR, c, stretch }), head: point(headR, turns, c, stretch) }
 }

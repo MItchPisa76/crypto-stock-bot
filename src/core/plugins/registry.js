@@ -22,12 +22,13 @@ export class PluginRegistry {
     this.chatInfo = [];       // { plugin, fn }  fn(position) -> extra line for Telegram /info, or null
     this.directions = [];     // { plugin, fn }  fn(asset) -> 'long' | 'short' | 'both' (paper and backtest only)
     this.leverage = [];       // { plugin, fn }  fn(asset) -> true: leverage allowed on a stock (paper manual opens only)
+    this.liveOrders = [];     // { plugin, fn }  fn(event): told about each real-money order the bot places (read only)
   }
 
   /** Remove everything a plugin registered here (used when its register() fails half way). */
   forget(name) {
     this.plugins = this.plugins.filter(p => p.name !== name);
-    for (const k of ['beforeEntry', 'afterExit', 'routes', 'settings', 'configCards', 'tabs', 'notifiers', 'connections', 'commands', 'onTrader', 'status', 'saved', 'chatCommands', 'chatInfo', 'directions', 'leverage']) {
+    for (const k of ['beforeEntry', 'afterExit', 'routes', 'settings', 'configCards', 'tabs', 'notifiers', 'connections', 'commands', 'onTrader', 'status', 'saved', 'chatCommands', 'chatInfo', 'directions', 'leverage', 'liveOrders']) {
       this[k] = this[k].filter(x => x.plugin !== name);
     }
   }

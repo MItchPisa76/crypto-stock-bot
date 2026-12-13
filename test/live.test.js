@@ -231,11 +231,12 @@ test('switching back to paper needs a flat position; state survives a snapshot',
   assert.equal(copy.trades.length, 1);
 });
 
-test('trader: confirmation, paper position check, routing of closes and the panic button', async () => {
+test('trader: confirmation, paper position check, routing of closes and the panic button', async (ctx) => {
   const broker = new FakeBroker();
   const live = new LiveDesk({ opts: OPTS, brokerFor: () => broker });
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT', 'kraken:SOL/USD']), demo: true, live });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = 'binance:BTC/USDT';
   assert.throws(() => t.setVenueLive('binance', true, 'yes'), /Type binance/);
   assert.equal(t.setVenueLive('binance', true, 'binance'), true);
@@ -318,12 +319,13 @@ test('if the stop cannot be cancelled, nothing is sold and the stop stays', asyn
   assert.ok(!broker.calls.some(c => c[0] === 'sell'), 'and does not sell');
 });
 
-test('trader: a real buy uses the ATR stop when it is chosen', async () => {
+test('trader: a real buy uses the ATR stop when it is chosen', async (ctx) => {
   const { updateSettings } = await import('../src/settings.js');
   const broker = new FakeBroker();
   const live = new LiveDesk({ opts: OPTS, brokerFor: () => broker });
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, live });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = 'binance:BTC/USDT';
   live.setVenueLive('binance', true);
   t.setLive(id, true, id);
@@ -372,4 +374,96 @@ test('platform switch: state saved before it existed keeps the platforms of live
   const fresh = new LiveDesk({ opts: OPTS });
   fresh.restore({ assets: [], venues: [], positions: {}, trades: [] });
   assert.equal(fresh.isVenueLive('binance'), false);
+});
+
+test('tightenStop: the exchange stop moves up by cancel + replace, only closer to the price; a hit reads stop-loss', async () => {
+  const { d, broker } = desk();
+  await d.buy(BTC, 100, BUY); // stop 95
+  d.onPrice(BTC.id, 104);
+  assert.equal(d.tightenStop(BTC.id, 94), false, 'below the current stop: nothing');
+  assert.equal(d.tightenStop(BTC.id, 104), false, 'at the price: nothing');
+  const first = d.getPosition(BTC.id).stopOrderId;
+  assert.equal(await d.tightenStop(BTC.id, 103), true);
+  const pos = d.getPosition(BTC.id);
+  assert.equal(pos.stop, 103);
+  assert.equal(pos.fixedStop, 103, 'counts as the fixed stop');
+  assert.equal(broker.orders[first].status, 'canceled', 'the old stop was cancelled');
+  assert.equal(broker.orders[pos.stopOrderId].stop, 103, 'a new stop at 103 on the exchange');
+  broker.fillStop(pos.stopOrderId, 103);
+  await d.reconcile();
+  assert.equal(d.trades.at(-1).reason, 'stop-loss');
+});
+
+test('trader: the strategy\'s "On a sell signal" applies to real money too (hold, tighten)', async () => {
+  const { restoreStrategyOptions } = await import('../src/strategy/userOptions.js');
+  const { updateSettings, setStrategyOverride } = await import('../src/settings.js');
+  const { PluginRegistry } = await import('../src/core/plugins/registry.js');
+  const broker = new FakeBroker();
+  const t = new Trader({ assets: parseAssets([BTC.id]), demo: true, plugins: new PluginRegistry() });
+  t.live = new LiveDesk({ opts: OPTS, brokerFor: () => broker });
+  t.live.setVenueLive('binance', true);
+  t.live.setLive(BTC, true);
+  setStrategyOverride(BTC.id, 'breakout');
+  restoreStrategyOptions({ assets: { [BTC.id]: { breakout: { signalExit: 'tighten', tightenPct: 0.5 } } } });
+  const ts0 = Date.now() - 200 * 300_000;
+  let k = 0;
+  const candle = (close) => ({ timestamp: ts0 + (k++) * 300_000, open: close, high: close, low: close, close });
+  try {
+    for (let i = 0; i < 30; i++) t.handleCandle(BTC.id, candle(100), { quiet: true });
+    updateSettings({ behavior: 'auto' });
+    broker.price = 101;
+    t.handleCandle(BTC.id, candle(101)); // real buy
+    await new Promise((r) => setTimeout(r, 20));
+    assert.ok(t.live.getPosition(BTC.id), 'real position open');
+    broker.price = 99.8;
+    t.live.onPrice(BTC.id, 99.8);
+    t.handleCandle(BTC.id, candle(99.8)); // sell signal: tighten instead
+    await new Promise((r) => setTimeout(r, 20));
+    const pos = t.live.getPosition(BTC.id);
+    assert.ok(pos, 'still open: not sold on the signal');
+    assert.ok(Math.abs(pos.stop - 99.8 * 0.995) < 1e-9, `exchange stop moved to ${pos.stop}`);
+    assert.ok(!broker.calls.some(([c]) => c === 'sell'), 'no market sell');
+  } finally {
+    updateSettings({ behavior: 'approve' });
+    setStrategyOverride(BTC.id, null);
+    restoreStrategyOptions({});
+  }
+});
+
+test('liveBreakEven: the buy fee paid plus a sell fee at the fee rate', async () => {
+  const { liveBreakEven } = await import('../src/trader.js');
+  const be = liveBreakEven({ qty: 1, entry: 100, entryFee: 0.1 }, 0.001);
+  assert.ok(Math.abs(be - 100.1 / 0.999) < 1e-9);
+  assert.ok(be * 1 * (1 - 0.001) - 100 - 0.1 >= -1e-9, 'selling there covers both fees');
+  assert.equal(liveBreakEven({ qty: 0, entry: 100 }, 0.001), null);
+});
+
+test('trader: a real buy spends the same risk-based size as a paper buy, never more than the maximum order', async (ctx) => {
+  const { updateSettings } = await import('../src/settings.js');
+  const broker = new FakeBroker();
+  const live = new LiveDesk({ opts: { ...OPTS, maxOrder: 1e9 }, brokerFor: () => broker });
+  const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, live });
+  await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
+  const id = 'binance:BTC/USDT';
+  live.setVenueLive('binance', true);
+  t.setLive(id, true, id);
+  const seen = [];
+  live.buy = async (asset, price, opts) => { seen.push(opts); };
+  updateSettings({ risk: { riskPerTradePct: 0.001 } }); // a small risk size, under every cap
+  try {
+    const price = t.state[id].lastPrice;
+    t.pending.set('7', { id: '7', symbol: id, side: 'buy', price });
+    t.approve('7');
+    const paper = t.sizing(id, price);
+    assert.equal(paper.limitedBy, 'risk');
+    assert.ok(Math.abs(seen[0].wantCost - paper.notional) < 1e-6, 'same size as paper');
+    live.opts.maxOrder = 5;
+    t.pending.set('8', { id: '8', symbol: id, side: 'buy', price });
+    t.approve('8');
+    assert.equal(seen[1].wantCost, 5, 'capped by the maximum order');
+  } finally {
+    updateSettings({ risk: { riskPerTradePct: null } });
+    t.stop();
+  }
 });

@@ -1,15 +1,20 @@
 /* Orbit view */
-.orbit__bar { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; margin-bottom: 8px; }
-.orbit__svg { display: block; width: 100%; max-width: 620px; margin: 0 auto; overflow: visible; }
+.orbit__bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: flex-end; margin-bottom: 8px; }
+.orbit__svg { display: block; width: 100%; height: 600px; overflow: hidden; } /* a height in page pixels, so the browser's zoom makes the orbit bigger; a narrower panel crops the frame's sides (preserveAspectRatio slice) */
+/* zoomed in: what lies outside the shown part is cut off, and the view can be dragged */
+.orbit__svg--zoomed { overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.orbit__svg--zoomed:active { cursor: grabbing; }
+.orbit__zoom { display: inline-flex; align-items: center; gap: 4px; }
+.orbit__zoomtext { min-width: 2.5em; text-align: center; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .orbit__ring { fill: none; stroke: var(--grid-major); stroke-width: 1.2; }
 .orbit__ring--target { stroke: var(--gain); stroke-dasharray: 2 5; }
 .orbit__ring--stop { stroke: var(--loss); stroke-dasharray: 2 5; }
 .orbit__stopmark { stroke: var(--loss); stroke-width: 3; stroke-linecap: round; }
-.orbit__ringlabel { font-size: 11px; fill: var(--ink-3); text-anchor: middle; }
+.orbit__ringlabel { font-size: 11px; fill: var(--ink-3); text-anchor: middle; paint-order: stroke; stroke: var(--panel); stroke-width: 3px; stroke-linejoin: round; } /* readable over tails and planets */
 .orbit__ringlabel--target { fill: var(--gain); }
 .orbit__ringlabel--stop { fill: var(--loss); }
-.orbit__ring--fees { stroke: var(--warn); stroke-dasharray: 6 4; stroke-width: 1; } /* the Open a position preview */
-.orbit__feemark { stroke: var(--warn); stroke-width: 2.5; stroke-linecap: round; }
+.orbit__ring--fees { stroke: var(--warn); stroke-dasharray: 6 4; stroke-width: 1; }
+.orbit__ringlabel--fees { fill: var(--warn); }
 .orbit__core { fill: var(--panel-2); stroke: var(--rule); }
 .orbit__corelabel { font-size: 12px; font-weight: 600; fill: var(--ink); text-anchor: middle; }
 .orbit__corelabel--small { font-size: 10px; font-weight: 400; fill: var(--ink-2); }
@@ -24,6 +29,9 @@
 .orbit__body--real { stroke: var(--warn); stroke-width: 3; }
 .orbit__planet.is-selected .orbit__body { stroke: var(--ink); stroke-width: 2.5; }
 .orbit__name { font-size: 12px; font-weight: 600; fill: var(--ink); }
+.orbit__eta { font-size: 10px; fill: var(--ink-2); font-variant-numeric: tabular-nums; letter-spacing: 0.01em; }
+.orbit__eta--gain { fill: var(--gain); }
+.orbit__eta--loss { fill: var(--loss); }
 .orbit__pct { font-size: 11px; fill: var(--ink-2); font-variant-numeric: tabular-nums; }
 .orbit__planet--gain .orbit__pct { fill: var(--gain); }
 .orbit__planet--loss .orbit__pct { fill: var(--loss); }
@@ -49,8 +57,6 @@
 .orbitprev { display: grid; gap: 10px; border: 1px solid var(--rule); border-radius: 12px; padding: 10px 12px; }
 .orbitprev__svg { width: 100%; max-width: 240px; height: auto; display: block; margin: 0 auto; overflow: visible; }
 .orbitprev__note { margin: 0; font-size: 12px; color: var(--ink-2); }
-.orbitprev__ring--active { stroke-width: 2.4; stroke-dasharray: none; }
-.orbitprev__ring--liq { stroke-dasharray: 1 3; opacity: .7; }
 .orbitprev__spin { animation: spin 24s linear infinite; transform-origin: 0 0; }
 .orbitprev__planet { fill: var(--ink-2); stroke: var(--panel); stroke-width: 2; transition: cx .6s ease; }
 .orbitprev__planet--gain { fill: var(--gain); }
@@ -66,3 +72,14 @@
 .orbitprev__item--gain span:first-child { color: var(--gain); }
 .orbitprev__item--loss span:first-child { color: var(--loss); }
 .orbitprev__item--active { font-weight: 600; }
+.orbit__settings .orbit__panels { flex-direction: column; gap: 6px; margin-bottom: 14px; }
+.orbit__trail--idle path { stroke-width: 2; }
+/* the strategy's fast / slow averages as fading tails like the price's (Fast average / Slow average buttons) */
+.orbit__avg path { fill: none; stroke-width: 2.5; stroke-linecap: butt; stroke-linejoin: round; }
+.orbit__avg--fast path { stroke: var(--fast); }
+.orbit__avg--slow path { stroke: var(--slow); }
+.orbit__avgbtn { display: inline-flex; align-items: center; gap: 6px; }
+.orbit__avgbtn[aria-pressed='false'] { opacity: 0.65; }
+.orbit__swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
+.orbit__swatch--fast { background: var(--fast); }
+.orbit__swatch--slow { background: var(--slow); }

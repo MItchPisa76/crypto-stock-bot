@@ -72,7 +72,7 @@ test('summary: one entry per server, worst asset wins, real-money and alert chan
   assert.equal(c.checkedAt, NOW - 5000);
 });
 
-test('trader: status lists connections; check now times every venue, also while stopped', async () => {
+test('trader: status lists connections; check now times every venue, also while stopped', async (ctx) => {
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT', 'binance:ETH/USDT', 'alpaca:AAPL']), demo: true });
   let c = t.getConnections();
   assert.deepEqual(c.services.filter(s => s.group === 'market').map(s => s.name), ['Binance', 'Alpaca']);
@@ -80,6 +80,7 @@ test('trader: status lists connections; check now times every venue, also while 
   c = await t.checkConnections();
   assert.ok(c.services.find(s => s.id === 'market:alpaca').check.ok);
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   try {
     c = t.getStatus('alpaca:AAPL').connections;
     assert.equal(c.overall, 'ok');
@@ -90,21 +91,22 @@ test('trader: status lists connections; check now times every venue, also while 
 });
 
 test('keys not in use yet are not called refused; platforms show their own name', () => {
-  assert.equal(explainError('Add the eToro demo API key and user key on the Configuration tab first'), 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock on the Configuration tab)');
-  assert.equal(explainError('Add ETORO_API_KEY and ETORO_USER_KEY on the Configuration tab first'), 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock on the Configuration tab)');
+  assert.equal(explainError('Add the eToro demo API key and user key in the Configuration section of the Settings tab first'), 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock in the Configuration section of the Settings tab)');
+  assert.equal(explainError('Add ETORO_API_KEY and ETORO_USER_KEY in the Configuration section of the Settings tab first'), 'No API keys in use yet: add them with Settings on the Connections tab (real-money keys also need the unlock in the Configuration section of the Settings tab)');
   assert.equal(explainError('eToro refused the keys (HTTP 401): check the API key and the user key'), 'The server refused the API keys', 'a real refusal stays a refusal');
   const feeds = [{ id: 'etoro:AAPL', venue: 'etoro', type: 'stock', health: null, error: 'x' }];
   assert.equal(summarizeConnections({ feeds, running: true, names: { etoro: 'eToro' }, now: NOW }).services[0].name, 'eToro');
   assert.equal(summarizeConnections({ feeds, running: true, now: NOW }).services[0].name, 'Etoro', 'without a name: as before');
 });
 
-test('trader: an asset that could not start is loaded again when the keys change (only while running)', async () => {
+test('trader: an asset that could not start is loaded again when the keys change (only while running)', async (ctx) => {
   const ids = ['binance:BTC/USDT', 'binance:ETH/USDT'];
   const t = new Trader({ assets: parseAssets(ids), demo: true });
   assert.deepEqual(await t.retryFailedAssets(), [], 'stopped: nothing to do (Start loads every asset)');
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   try {
-    t.state[ids[1]].error = 'Add the keys on the Configuration tab first'; // as after a start with locked keys
+    t.state[ids[1]].error = 'Add the keys in the Configuration section of the Settings tab first'; // as after a start with locked keys
     assert.deepEqual(await t.retryFailedAssets(), [ids[1]]);
     assert.equal(t.state[ids[1]].error, null);
     assert.ok(t.state[ids[1]].closes.length > 0, 'its candles are loaded');

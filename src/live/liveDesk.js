@@ -2,9 +2,10 @@ import config from '../config.js';
 import logger from '../logger.js';
 import { getBroker, hasLiveKeys, liveKeyNames } from './brokers.js';
 import { getVenue } from '../brokers/index.js';
+import { TRAIL_STEP } from '../risk/stops.js';
 
 const MOVE_STOP_EVERY_MS = 30_000; // trailing stop: at most one cancel + replace per asset every 30 s
-const MOVE_STOP_MIN_STEP = 0.002; // ...and only when it rises by at least 0.2%
+const MOVE_STOP_MIN_STEP = TRAIL_STEP; // ...and only when it rises by at least 0.2% (paper uses the same steps)
 const GAP_SELL = 0.015; // price this far below the stop with the stop still open: sell at market
 const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
 const venueOf = (id) => String(id).split(':')[0];
@@ -28,7 +29,7 @@ export class LiveDesk {
     this.brokerFor = brokerFor;
     this.now = now;
     this.assets = new Set(); // ids switched to real money
-    this.venues = new Set(); // platforms switched to real money (Configuration tab); a second lock on top of the asset switch
+    this.venues = new Set(); // platforms switched to real money (Configuration, on the Settings tab); a second lock on top of the asset switch
     this.positions = {};
     this.trades = [];
     this.daily = { day: dayKey(now()), realized: 0 };
@@ -47,11 +48,11 @@ export class LiveDesk {
     if (venue === 'oanda') return 'Real money is not available for forex.';
     if (!hasLiveKeys(venue, this.opts.sandbox)) {
       const broker = getVenue(venue);
-      if (broker) return `Add ${broker.liveKeys(this.opts.sandbox).missing.join(', ')} on the Configuration tab or in .env.`;
+      if (broker) return `Add ${broker.liveKeys(this.opts.sandbox).missing.join(', ')} in the Configuration section of the Settings tab or in .env.`;
       const n = liveKeyNames(venue);
       return venue === 'alpaca' && this.opts.sandbox
-        ? 'Add ALPACA_API_KEY and ALPACA_SECRET_KEY (paper account) on the Configuration tab or in .env.'
-        : `Add ${n.key} and ${n.secret} on the Configuration tab or in .env.`;
+        ? 'Add ALPACA_API_KEY and ALPACA_SECRET_KEY (paper account) in the Configuration section of the Settings tab or in .env.'
+        : `Add ${n.key} and ${n.secret} in the Configuration section of the Settings tab or in .env.`;
     }
     // a venue may add its own veto (eToro: real money waits for the demo checks); it can never lift one of the above
     const veto = getVenue(venue)?.liveVeto?.(this.opts.sandbox);
@@ -65,7 +66,7 @@ export class LiveDesk {
     if (asset.type === 'cfd') return 'Real money is not available for CFDs yet: paper only.';
     const reason = this.venueBlockedReason(asset.venue);
     if (reason) return reason;
-    if (!this.venues.has(asset.venue)) return `${platformName(asset.venue)} is set to paper. Switch it to real money on the Configuration tab first.`;
+    if (!this.venues.has(asset.venue)) return `${platformName(asset.venue)} is set to paper. Switch it to real money in the Configuration section of the Settings tab first.`;
     return null;
   }
 
@@ -116,7 +117,7 @@ export class LiveDesk {
   canBuy(id) {
     this.#rollDay();
     if (!this.opts.enabled) return { ok: false, reason: 'real money is off (LIVE_TRADING)' };
-    if (!this.venues.has(venueOf(id))) return { ok: false, reason: `${platformName(venueOf(id))} is set to paper (Configuration tab)` };
+    if (!this.venues.has(venueOf(id))) return { ok: false, reason: `${platformName(venueOf(id))} is set to paper (Configuration, on the Settings tab)` };
     if (!this.assets.has(id)) return { ok: false, reason: 'not switched to real money' };
     if (this.busy.has(id)) return { ok: false, reason: 'an order is already in progress' };
     if (this.positions[id]) return { ok: false, reason: 'position already open' };
@@ -268,6 +269,22 @@ export class LiveDesk {
       }
     }
     return null;
+  }
+
+  /**
+   * The strategy's "On a sell signal: tighten the stop": move the exchange stop up to `stop`, only closer to the
+   * price (above the current stop, below the last price), with the same cancel + replace as the trailing stop.
+   * The new level counts as the fixed stop, so a later trailing stop starts from it and a hit reads 'stop-loss'
+   * (as for paper). Returns a promise (true = moved) or false when there is nothing to move.
+   */
+  tightenStop(id, stop) {
+    const pos = this.positions[id];
+    const last = this.lastPrices[id];
+    if (!pos || this.busy.has(id) || !(stop > 0) || !(last > 0) || stop >= last || !(stop > pos.stop)) return false;
+    return this.#moveStop(id, stop).then(() => {
+      if (this.positions[id]?.stop === stop) { this.positions[id].fixedStop = stop; return true; }
+      return false;
+    });
   }
 
   async #moveStop(id, stop) {

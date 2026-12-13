@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RINGS, radiusFor, zoneOf, bounds, point } from '../ui/orbit.js';
+import { RINGS, radiusFor, zoneOf, bounds, point, etaLabel } from '../ui/orbit.js';
 
 const pos = { entry: 100, stop: 98, takeProfit: 104 };
 
@@ -60,21 +60,14 @@ test('orbit lightning settings: defaults, saved values, broken or out-of-range v
   assert.equal(flashLevel(750, false, 1500), 0.5, 'the fade follows the chosen duration');
 });
 
-test('orbit trail: length setting, points kept for the chosen time, jumps restart it, fading pieces', async () => {
-  const { normalizeTrail, trailMs, addTrailPoint, trailPieces, TRAIL_DEFAULTS } = await import('../ui/orbit.js');
+test('orbit trail: length setting and fading pieces', async () => {
+  const { normalizeTrail, trailMs, trailPieces, TRAIL_DEFAULTS } = await import('../ui/orbit.js');
   assert.deepEqual(normalizeTrail(''), TRAIL_DEFAULTS);
   assert.deepEqual(normalizeTrail('{"length":180}'), { length: 180 });
   assert.deepEqual(normalizeTrail({ length: 999 }), { length: 360 });
   assert.deepEqual(normalizeTrail({ length: -5 }), { length: 0 });
   assert.deepEqual(normalizeTrail('{bad'), TRAIL_DEFAULTS);
   assert.equal(trailMs(90, 90_000), 22_500, 'a quarter turn of a 90 s orbit');
-
-  const list = [];
-  for (let t = 0; t <= 1000; t += 20) addTrailPoint(list, { t, x: t / 100, y: 0 }, 500);
-  assert.ok(list.length >= 6 && list.length <= 8, `about 500 ms of points every 80 ms (${list.length})`);
-  assert.ok(list[0].t >= 500);
-  addTrailPoint(list, { t: 1100, x: 200, y: 200 }, 500);
-  assert.equal(list.length, 1, 'a jump starts again');
 
   assert.deepEqual(trailPieces([{ t: 0, x: 0, y: 0 }]), []);
   const pts = Array.from({ length: 25 }, (_, i) => ({ t: i, x: i, y: 0 }));
@@ -83,6 +76,34 @@ test('orbit trail: length setting, points kept for the chosen time, jumps restar
   assert.ok(pieces[0].opacity < pieces.at(-1).opacity, 'fades towards the oldest end');
   assert.equal(pieces.at(-1).opacity, 0.6);
   assert.match(pieces[0].d, /^M0\.0,0\.0L1\.0,0\.0/);
+});
+
+test('orbit tails: time true to the orbit speed, squeezed past 330 degrees, ending on the body', async () => {
+  const { tailScale, tailPoints, mergeSeries, idleRadius, maxMove, point, RINGS, TAIL_MAX_DEG } = await import('../ui/orbit.js');
+  assert.equal(tailScale(30_000, 120_000), 360 / 120_000, 'a quarter turn of time: drawn as a quarter turn');
+  assert.equal(tailScale(600_000, 120_000), TAIL_MAX_DEG / 600_000, 'five turns of time: squeezed into 330 degrees');
+  assert.equal(tailScale(0, 120_000), 0);
+
+  assert.deepEqual(mergeSeries([{ t: 1, price: 10 }, { t: 3, price: 12 }], [{ t: 2, price: 11 }, { t: 3, price: 13 }, { t: 0, price: 9 }], 1).map((p) => [p.t, p.price]),
+    [[1, 10], [2, 11], [3, 13]], 'merged by time, live wins a tie, older than since dropped');
+
+  const series = [{ t: 0, price: 100 }, { t: 30_000, price: 110 }];
+  const pts = tailPoints(series, { now: 60_000, since: 0, turnMs: 240_000, turns: 0.5, radiusOf: (p) => p, headR: 120 });
+  const close = (a, b) => assert.ok(Math.abs(a.x - b.x) < 1e-9 && Math.abs(a.y - b.y) < 1e-9, JSON.stringify([a, b]));
+  const has = (q) => assert.ok(pts.some((x) => Math.abs(x.x - q.x) < 1e-9 && Math.abs(x.y - q.y) < 1e-9), JSON.stringify(q));
+  close(pts[0], point(100, 0.5 - 0.25)); // a minute ago = a quarter turn behind (counter-clockwise)
+  has(point(110, 0.5 - 0.125));
+  close(pts.at(-1), point(120, 0.5)); // ends on the body
+  // the gaps are filled along the circle: no step longer than about 3 degrees, so nothing cuts across the orbit
+  for (let i = 1; i < pts.length; i++) assert.ok(Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y) < 120 * (3.5 * Math.PI / 180), `step ${i}`);
+  assert.equal(pts.length, 1 + 15 + 15, '45 degrees per gap in 3-degree steps');
+  assert.deepEqual(tailPoints([], { now: 1, since: 0, turnMs: 10, turns: 0, radiusOf: (p) => p, headR: 1 }), []);
+
+  assert.equal(idleRadius(100, 100, 0.02), RINGS.buy, 'today\'s price sits on the buy ring');
+  assert.ok(idleRadius(102, 100, 0.02) > RINGS.buy && idleRadius(98, 100, 0.02) < RINGS.buy, 'higher before = outside, lower = inside');
+  assert.equal(idleRadius(102, 100, 0.02) - RINGS.buy, (RINGS.buy - RINGS.stop) * 0.7, 'the biggest move uses most of the room');
+  assert.ok(idleRadius(100.1, 100, 0.001) - RINGS.buy < (RINGS.buy - RINGS.stop) * 0.2, 'tiny moves are not blown up (0.5% at least)');
+  assert.equal(maxMove([{ price: 98 }, { price: 101 }], 100), 0.02);
 });
 
 test('orbit card: ETA to the take-profit or stop-loss at the current pace, durations in words', async () => {
@@ -136,17 +157,33 @@ test('speed: one turn in 180 s by default, kept between 30 s and 15 min, broken 
   assert.equal(SPEED_DEFAULTS.turnSeconds, 180);
 });
 
-test('fees covered: break-even rings sit just above the buy ring, shared when fees match; stop ring is smaller', async () => {
-  const { feeRings, RINGS, radiusFor } = await import('../ui/orbit.js');
+test('fees covered: one fixed ring between the buy price and the take-profit, shared by every position with fees', async () => {
+  const { feeRings, RINGS } = await import('../ui/orbit.js');
   assert.ok(RINGS.stop < 85 && RINGS.min < RINGS.stop && RINGS.core < RINGS.min);
+  assert.ok(RINGS.stop < RINGS.buy && RINGS.buy < RINGS.fees && RINGS.fees < RINGS.target, 'the four rings in order');
   const a = { symbol: 'a', entry: 100, stop: 90, takeProfit: 120, breakEven: 100.2 };
   const b = { symbol: 'b', entry: 50, stop: 45, takeProfit: 60, breakEven: 50.1 };
   const c = { symbol: 'c', entry: 10, stop: 9, takeProfit: 12, breakEven: 10.5 };
   const rings = feeRings([a, b, c, { symbol: 'live', entry: 5 }]);
-  assert.equal(rings.length, 2);
-  assert.deepEqual(rings[0].symbols, ['a', 'b']);
-  assert.ok(rings[0].r > RINGS.buy && rings[0].r < RINGS.target);
-  assert.equal(rings[1].r, radiusFor(c, 10.5));
+  assert.deepEqual(rings, [{ r: RINGS.fees, symbols: ['a', 'b', 'c'] }], 'whatever the fees, the same ring; none without a break-even');
+});
+
+test('a position is placed in proportion between the four fixed rings around its price', async () => {
+  const { radiusFor, RINGS } = await import('../ui/orbit.js');
+  const p = { entry: 100, stop: 90, takeProfit: 120, breakEven: 101 };
+  assert.equal(radiusFor(p, 90), RINGS.stop);
+  assert.equal(radiusFor(p, 95), (RINGS.stop + RINGS.buy) / 2, 'halfway to the stop = halfway between the rings');
+  assert.equal(radiusFor(p, 100), RINGS.buy);
+  assert.equal(radiusFor(p, 100.5), (RINGS.buy + RINGS.fees) / 2, 'halfway to fees covered');
+  assert.equal(radiusFor(p, 101), RINGS.fees);
+  assert.equal(radiusFor(p, 110.5), (RINGS.fees + RINGS.target) / 2, 'halfway from fees covered to the take-profit');
+  assert.equal(radiusFor(p, 120), RINGS.target);
+  // no break-even (real money): straight from the buy price to the take-profit
+  assert.equal(radiusFor({ entry: 100, stop: 90, takeProfit: 120 }, 110), (RINGS.buy + RINGS.target) / 2);
+  // a short, mirrored: its fees are covered below its entry
+  const s = { short: true, entry: 100, stop: 110, takeProfit: 80, breakEven: 99 };
+  assert.equal(radiusFor(s, 99), RINGS.fees);
+  assert.equal(radiusFor(s, 105), (RINGS.stop + RINGS.buy) / 2);
 });
 
 test('paper break-even: the price where selling covers both fees and slippage', async () => {
@@ -229,11 +266,11 @@ test('ETA to the stop counts to the stop the bot really uses', async () => {
   assert.equal(etaTo(p, 104, -0.5), null, 'already at or below it: no ETA');
 });
 
-test('buy price ring is the small one (120) and the fee rings still sit just above it', async () => {
+test('buy price ring is the small one (120) and the fees ring sits just outside it, well before the take-profit', async () => {
   const { feeRings } = await import('../ui/orbit.js');
   assert.equal(RINGS.buy, 120);
   const rings = feeRings([{ entry: 100, stop: 98, takeProfit: 104, breakEven: 100.4 }]);
-  assert.ok(rings[0].r > RINGS.buy && rings[0].r < RINGS.buy + 30, `fee ring at ${rings[0].r}`);
+  assert.ok(rings[0].r > RINGS.buy && rings[0].r < (RINGS.buy + RINGS.target) / 2, `fee ring at ${rings[0].r}`);
 });
 
 test('speed by default: one turn lasts one candle of the longest size on the orbit', async () => {
@@ -253,14 +290,44 @@ test('speed by default: one turn lasts one candle of the longest size on the orb
   assert.equal(speedMode('weird'), 'candles');
 });
 
-test('fees covered: one mark per position on its own line, none without a break-even or past it for a short', async () => {
+test('fees covered: the fixed ring, where the position\'s break-even is drawn; none without one, past the take-profit or on the wrong side', async () => {
   const { feeRadius, radiusFor, RINGS } = await import('../ui/orbit.js');
   const near = { entry: 100, stop: 90, takeProfit: 120, breakEven: 100.2 };
   const far = { entry: 10, stop: 9, takeProfit: 12, breakEven: 10.5 };
-  assert.equal(feeRadius(near), radiusFor(near, 100.2));
-  assert.ok(feeRadius(near) > RINGS.buy && feeRadius(near) < feeRadius(far), 'bigger fees for the take-profit = farther out');
+  assert.equal(feeRadius(near), RINGS.fees);
+  assert.equal(feeRadius(far), RINGS.fees);
+  assert.equal(radiusFor(near, 100.2), RINGS.fees, 'the price at its break-even is on the ring');
   assert.equal(feeRadius({ entry: 5 }), null);
+  assert.equal(feeRadius({ ...near, breakEven: 125 }), null, 'fees not covered before the take-profit');
   const short = { short: true, entry: 100, stop: 105, takeProfit: 90, breakEven: 99.8 };
-  assert.equal(feeRadius(short), radiusFor(short, 99.8));
+  assert.equal(feeRadius(short), RINGS.fees);
+  assert.equal(radiusFor(short, 99.8), RINGS.fees);
   assert.equal(feeRadius({ ...short, breakEven: 100.2 }), null);
+});
+
+test('the orbit in the chart switch: only the shown asset and its position', async () => {
+  const { oneAsset } = await import('../ui/orbit.js');
+  const status = {
+    symbols: [{ symbol: 'binance:BTC/USDT' }, { symbol: 'etoro:cfd:OIL' }],
+    positions: [{ symbol: 'etoro:cfd:OIL', entry: 70 }, { symbol: 'binance:BTC/USDT', entry: 90000 }],
+  };
+  assert.deepEqual(oneAsset(status, 'etoro:cfd:OIL'), { symbols: [{ symbol: 'etoro:cfd:OIL' }], positions: [{ symbol: 'etoro:cfd:OIL', entry: 70 }] });
+  assert.deepEqual(oneAsset({}, 'x'), { symbols: [], positions: [] });
+});
+
+test('etaLabel: the short ETA line under a planet\'s name', () => {
+  assert.equal(etaLabel({ target: 'take-profit', minutes: 45 }), 'Take-profit in ~45 min');
+  assert.equal(etaLabel({ target: 'stop-loss', minutes: 125 }), 'Stop in ~2 h 5 min');
+  assert.equal(etaLabel({ target: 'stop-loss', minutes: 0.5 }), 'Stop in under a minute');
+  assert.equal(etaLabel({ target: 'take-profit', minutes: 3 * 1440 }), 'Take-profit in ~3 days');
+});
+
+test('watched assets: the middle ring is the price when the view was shown; the live price moves out or in from it', async () => {
+  const { idleRadius, maxMove, RINGS } = await import('../ui/orbit.js');
+  const start = 100;
+  const m = maxMove([{ price: 98 }, { price: 103 }], start);
+  assert.equal(m, 0.03);
+  assert.equal(idleRadius(100, start, m), RINGS.buy, 'unchanged since shown: on the middle ring');
+  assert.ok(idleRadius(103, start, m) > RINGS.buy, 'higher now: outside');
+  assert.ok(idleRadius(98, start, m) < RINGS.buy && idleRadius(98, start, m) > RINGS.stop, 'lower now: inside, never past the stop ring');
 });

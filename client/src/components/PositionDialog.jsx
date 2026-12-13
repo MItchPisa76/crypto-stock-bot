@@ -1,15 +1,20 @@
 import { Fragment } from 'react'
 import { Dialog } from './Controls.jsx'
+import TwinNotes from './TwinNotes.jsx'
+import { PositionSignals } from './SignalReactions.jsx'
 import { dateTime, pct, priceIn, signedIn, splitId, tone, usd, dirSign } from '../format.js'
 import { activeStop, STOP_KIND_SHORT } from '../stops.js'
+import { sellFeeEstimate } from '../ledger.js'
 
 /** The properties of one open position (from a click in the Orbit view), with Close and Show in chart. */
-export default function PositionDialog({ position: p, now, open, busy, onClose, onClosePosition, onShow, currentStop = false }) {
+export default function PositionDialog({ position: p, now, open, busy, onClose, onClosePosition, onShow, currentStop = false, twin = null, onToast }) {
   if (!p) return <Dialog open={false} onClose={onClose} title="" actions={null} />
   const { symbol, venue } = splitId(p.symbol)
   const pnl = now ? (now - p.entry) * p.qty * dirSign(p) : null
   const change = now ? ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) * dirSign(p) : null
   const price = (v) => (v ? priceIn(v, p.symbol) : 'Off')
+  const sellFee = now ? sellFeeEstimate(p, now) : null // a real position: at the buy fee's rate
+  const net = pnl === null ? null : pnl - (p.entryFee || 0) - (sellFee || 0)
   const rows = [
     ['Money', p.live ? 'Real money' : 'Paper'],
     ...(p.short ? [['Direction', 'Short: sold first, gains when the price falls']] : []), // trade-cfd plugin
@@ -17,8 +22,10 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
     ['Size', p.qty.toFixed(p.qty < 1 ? 5 : 3)],
     [p.short ? 'Sold at' : 'Bought at', priceIn(p.entry, p.symbol)],
     ['Now', price(now)],
-    ['Profit', <span key="pnl" className={tone(pnl)}>{signedIn(pnl, p.symbol)} ({pct(change, 2, true)})</span>],
-    ['Fees', p.entryFee === undefined ? '–' : `${usd(p.entryFee)} paid${p.sellFee > 0 ? `, about ${usd(p.sellFee)} more to sell now` : ''}`],
+    ['Trade profit', <span key="pnl" className={tone(pnl)}>{signedIn(pnl, p.symbol)} ({pct(change, 2, true)})</span>],
+    ['Buy fee', p.entryFee === undefined ? '–' : `${usd(p.entryFee)} paid`],
+    ['Sell fee', sellFee === null ? '–' : `about ${usd(sellFee)} to sell now`],
+    ['Net profit if sold now', <strong key="net" className={tone(net)}>{signedIn(net, p.symbol)}</strong>],
     ['Fees covered at', p.breakEven ? priceIn(p.breakEven, p.symbol) : '–'],
     ['Stop-loss', price(p.stop)],
     ['Take-profit', price(p.takeProfit)],
@@ -47,6 +54,9 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
       <dl className="params">
         {rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
       </dl>
+      <TwinNotes pair={twin} />
+      {/* signals plugin: its own reactions, changed here (nothing when the plugin is off) */}
+      <PositionSignals symbol={p.symbol} own={{ ...(p.signalExit ? { signalExit: p.signalExit } : {}), ...(p.signals || {}) }} onToast={onToast} />
     </Dialog>
   )
 }

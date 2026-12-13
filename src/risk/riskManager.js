@@ -82,12 +82,13 @@ export class RiskManager {
    * Position size (base-asset quantity, fractional) such that hitting the stop loses about
    * riskPerTradePct of equity INCLUDING slippage on both fills and the fee on both sides.
    * Then capped by: maxPositionPct of equity as margin (notional = margin x leverage), the cash
-   * available, and `groupRoom` (value still allowed for this asset group, notional).
+   * available, `groupRoom` (value still allowed for this asset group, notional) and `orderRoom` (the most one
+   * buy may be worth, notional).
    *
-   * Returns { qty, limitedBy: 'risk'|'cap'|'cash'|'group', riskPct, intendedRiskPct, notional, stopLossPct }.
+   * Returns { qty, limitedBy: 'risk'|'cap'|'cash'|'group'|'order', riskPct, intendedRiskPct, notional, stopLossPct }.
    * riskPct is what a stop-out would really cost, as a share of equity (lower than intended when a cap binds).
    */
-  sizeDetail({ equity, cash, price, leverage = 1, feePct = 0, slippagePct = 0, groupRoom = Infinity, ...overrides }) {
+  sizeDetail({ equity, cash, price, leverage = 1, feePct = 0, slippagePct = 0, groupRoom = Infinity, orderRoom = Infinity, ...overrides }) {
     const { riskPerTradePct, stopLossPct, maxPositionPct } = { ...this.cfg, ...overrides };
     const lev = Math.max(1, leverage);
     const fill = price * (1 + slippagePct);
@@ -101,6 +102,7 @@ export class RiskManager {
       ['cap', (equity * maxPositionPct * lev) / fill],
       ['cash', Math.max(0, cash) / (fill * (1 / lev + feePct))], // the executor needs margin + fee in cash
       ['group', Math.max(0, groupRoom) / fill],
+      ['order', Math.max(0, orderRoom) / fill], // the most one buy may be worth (paper follows LIVE_MAX_ORDER, as real money)
     ];
     let [limitedBy, qty] = options[0];
     for (const [k, q] of options.slice(1)) if (q < qty - 1e-12) { limitedBy = k; qty = q; }

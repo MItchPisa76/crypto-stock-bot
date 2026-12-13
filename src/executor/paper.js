@@ -1,5 +1,6 @@
 import config from '../config.js';
 import logger from '../logger.js';
+import { steppedTrail } from '../risk/stops.js';
 import { commissionFee, regulatorySellFee } from '../fees.js';
 
 /**
@@ -22,6 +23,7 @@ class PaperExecutor {
     this.cash = startingEquity;
     this.feePct = opts.feePct ?? config.risk.feePct;
     this.slippagePct = opts.slippagePct ?? config.risk.slippagePct;
+    this.log = opts.logger ?? logger; // a twin account (live-twin plugin) passes a quiet logger: its trades are not the paper account's
     this.positions = {};
     this.lastPrices = {};
     this.trades = [];
@@ -97,11 +99,13 @@ class PaperExecutor {
       liquidation: short ? fill * (1 + 1 / lev - 0.005) : lev > 1 ? fill * (1 - 1 / lev + 0.005) : null,
       openedAt: time,
     };
+    // trailing stop level, moved in TRAIL_STEP steps like the real-money desk's exchange stop
+    if (trailingStopPct > 0) pos.trailStop = steppedTrail(pos);
     this.positions[symbol] = pos;
     this.lastPrices[symbol] = price;
 
     this.trades.push({ side: 'buy', symbol, price: fill, qty, leverage: lev, fee, ...(short ? { short: true } : {}), ...(ccy ? { ccy, fx } : {}), time, at: Date.now() }); // time = candle, at = clock
-    logger.info(
+    this.log.info(
       `[PAPER] ${short ? 'SHORT' : 'BUY'} ${qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} x${lev} | ` +
       `stop ${pos.stop?.toFixed(4) ?? '-'} tp ${pos.takeProfit?.toFixed(4) ?? '-'} | cash ${this.cash.toFixed(2)}`
     );
@@ -113,6 +117,20 @@ class PaperExecutor {
     return (pos.qty * fill * (pos.feePct ?? this.feePct)
       + (pos.sellFees && !pos.short ? regulatorySellFee(pos.qty, fill, pos.sellFees) : 0) // a short paid them at the open
       + commissionFee(pos.qty, fill, pos.commission)) * fx;
+  }
+
+  /**
+   * Move the stop of `symbol` to `price`, only closer to the price: up for a long, down for a short, and never
+   * past the last price (that would sell at once). Returns true when the stop moved.
+   */
+  tightenStop(symbol, price) {
+    const pos = this.positions[symbol];
+    const last = this.lastPrices[symbol];
+    if (!pos || !(price > 0) || !(last > 0)) return false;
+    if (pos.short ? price <= last : price >= last) return false;
+    if (pos.stop > 0 && (pos.short ? price >= pos.stop : price <= pos.stop)) return false;
+    pos.stop = price;
+    return true;
   }
 
   /** What selling the position now at `price` would cost in fees (slippage applied, like close()). null without a position or price. */
@@ -186,7 +204,7 @@ class PaperExecutor {
 
     const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, ...(pos.short ? { short: true } : {}), ...(pos.ccy ? { ccy: pos.ccy, fx } : {}), time, at: Date.now() };
     this.trades.push(trade);
-    logger.info(
+    this.log.info(
       `[PAPER] ${pos.short ? 'COVER' : 'SELL'} (${reason}) ${pos.qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} | ` +
       `PnL ${pnl.toFixed(2)} | cash ${this.cash.toFixed(2)}`
     );
@@ -212,10 +230,8 @@ class PaperExecutor {
     //  high never stops it out on the same bar - conservative about unknown intra-candle order)
     let stop = pos.stop;
     let reason = 'stop-loss';
-    if (pos.trailingStopPct > 0) {
-      const trail = pos.highest * (1 - pos.trailingStopPct);
-      if (stop === null || trail > stop) { stop = trail; reason = 'trailing-stop'; }
-    }
+    if (pos.trailingStopPct > 0 && pos.trailStop === undefined) pos.trailStop = steppedTrail(pos); // saved before the steps
+    if (pos.trailStop > 0 && (stop === null || pos.trailStop > stop)) { stop = pos.trailStop; reason = 'trailing-stop'; }
     // letting a profit run past the take-profit: same rule as the trailing stop (highs from previous
     // candles only), with the take-profit price as the floor
     if (pos.runHigh !== null && pos.runHigh !== undefined) {
@@ -230,7 +246,7 @@ class PaperExecutor {
     }
     if (pos.takeProfit && candle.high >= pos.takeProfit && pos.takeProfitRunPct > 0) {
       // reached: hold on while it keeps rising; from the next price on, a drop sells
-      if (pos.runHigh === null || pos.runHigh === undefined) logger.info(`[PAPER] ${symbol} reached the take-profit ${pos.takeProfit.toFixed(4)}: letting it run until it drops ${(pos.takeProfitRunPct * 100).toFixed(2)}%`);
+      if (pos.runHigh === null || pos.runHigh === undefined) this.log.info(`[PAPER] ${symbol} reached the take-profit ${pos.takeProfit.toFixed(4)}: letting it run until it drops ${(pos.takeProfitRunPct * 100).toFixed(2)}%`);
       pos.runHigh = Math.max(pos.runHigh ?? 0, candle.high);
     } else if (pos.takeProfit && candle.high >= pos.takeProfit) {
       const fill = Math.max(pos.takeProfit, candle.open ?? pos.takeProfit);
@@ -238,6 +254,7 @@ class PaperExecutor {
     }
     pos.highest = Math.max(pos.highest, candle.high);
     pos.lowest = Math.min(pos.lowest ?? pos.entry, candle.low ?? candle.close);
+    if (pos.trailingStopPct > 0) pos.trailStop = steppedTrail(pos); // used from the next candle on, as before
     return null;
   }
 
@@ -254,10 +271,8 @@ class PaperExecutor {
     }
     let stop = pos.stop;
     let reason = 'stop-loss';
-    if (pos.trailingStopPct > 0) {
-      const trail = pos.lowest * (1 + pos.trailingStopPct);
-      if (stop === null || trail < stop) { stop = trail; reason = 'trailing-stop'; }
-    }
+    if (pos.trailingStopPct > 0 && pos.trailStop === undefined) pos.trailStop = steppedTrail(pos); // saved before the steps
+    if (pos.trailStop > 0 && (stop === null || pos.trailStop < stop)) { stop = pos.trailStop; reason = 'trailing-stop'; }
     if (pos.runLow !== null && pos.runLow !== undefined) {
       const run = Math.min(pos.takeProfit, pos.runLow * (1 + pos.takeProfitRunPct));
       if (stop === null || run <= stop) { stop = run; reason = 'take-profit-run'; }
@@ -267,7 +282,7 @@ class PaperExecutor {
       return this.close(symbol, fill, reason, { time: candle.timestamp });
     }
     if (pos.takeProfit && low <= pos.takeProfit && pos.takeProfitRunPct > 0) {
-      if (pos.runLow === null || pos.runLow === undefined) logger.info(`[PAPER] ${symbol} short reached the take-profit ${pos.takeProfit.toFixed(4)}: letting it run until it rises ${(pos.takeProfitRunPct * 100).toFixed(2)}%`);
+      if (pos.runLow === null || pos.runLow === undefined) this.log.info(`[PAPER] ${symbol} short reached the take-profit ${pos.takeProfit.toFixed(4)}: letting it run until it rises ${(pos.takeProfitRunPct * 100).toFixed(2)}%`);
       pos.runLow = Math.min(pos.runLow ?? Infinity, low);
     } else if (pos.takeProfit && low <= pos.takeProfit) {
       const fill = Math.min(pos.takeProfit, candle.open ?? pos.takeProfit);
@@ -275,6 +290,7 @@ class PaperExecutor {
     }
     pos.highest = Math.max(pos.highest, high);
     pos.lowest = Math.min(pos.lowest ?? pos.entry, low);
+    if (pos.trailingStopPct > 0) pos.trailStop = steppedTrail(pos); // used from the next candle on, as before
     return null;
   }
 

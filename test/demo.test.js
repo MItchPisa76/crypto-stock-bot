@@ -13,10 +13,11 @@ test('demo market is deterministic per asset and ends before now', () => {
   assert.ok(h1[h1.length - 1].timestamp < Date.now());
 });
 
-test('demo trader starts without network or keys, exposes status, and stops cleanly', async () => {
+test('demo trader starts without network or keys, exposes status, and stops cleanly', async (ctx) => {
   updateSettings({ behavior: 'approve' });
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT', 'alpaca:AAPL']), demo: true });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const s = t.getStatus();
   assert.equal(s.running, true);
   assert.equal(s.demo, true);
@@ -28,9 +29,10 @@ test('demo trader starts without network or keys, exposes status, and stops clea
   assert.equal(t.getStatus().running, false);
 });
 
-test('manual close and risk limit changes take effect', async () => {
+test('manual close and risk limit changes take effect', async (ctx) => {
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   t.stop();
   const id = 'binance:BTC/USDT';
   t.executor.open(id, t.state[id].lastPrice, { qty: 0.01 });

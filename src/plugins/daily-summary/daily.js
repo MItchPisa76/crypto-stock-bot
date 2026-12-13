@@ -22,6 +22,12 @@ const REASON = { signal: 'sell signal', 'stop-loss': 'stop-loss', 'take-profit':
  * `trader` is the plugin handle (src/core/traderHandle.js): it reads the paper account, the account-value
  * history, the halt state and a real-money summary; it changes nothing. Returns { day, title, lines }.
  */
+/** Profit of an open position after its buy fee and about what selling now would cost (the sell at the buy fee's rate). */
+function netIfSold(p, last, pnl) {
+  const sellFee = p.entryFee > 0 && p.entry > 0 ? p.entryFee * (last / p.entry) : 0;
+  return pnl - (p.entryFee || 0) - sellFee;
+}
+
 export function buildDailySummary(trader, { now = Date.now(), tz }) {
   const from = startOfDay(now, tz);
   const day = dayKey(now, tz);
@@ -59,7 +65,11 @@ export function buildDailySummary(trader, { now = Date.now(), tz }) {
     if (sells.length) {
       const won = sells.filter(t => t.pnl > 0).length;
       const realized = sells.reduce((s, t) => s + t.pnl, 0);
-      lines.push(`Closed: ${sells.length}, won ${won}, lost ${sells.length - won}. Realized ${signed(realized)} (after their fees)`);
+      // a sell's pnl is already after both fees; its buy fee is on the buy before it (maybe on an earlier day)
+      const buyFee = (sell) => ex.trades.filter(t => t.side === 'buy' && t.symbol === sell.symbol && when(t) <= when(sell)).at(-1)?.fee || 0;
+      const buyFees = sells.reduce((s, t) => s + buyFee(t), 0);
+      const sellFees = sells.reduce((s, t) => s + (t.fee || 0), 0);
+      lines.push(`Closed: ${sells.length}, won ${won}, lost ${sells.length - won}. Trade profit ${signed(realized + buyFees + sellFees)}, fees ${usd(buyFees + sellFees)} (buy ${usd(buyFees)}, sell ${usd(sellFees)}), net profit ${signed(realized)}`);
       const sorted = [...sells].sort((a, b) => b.pnl - a.pnl);
       const fmt = (t) => `${pair(t.symbol)} ${signed(t.pnl)} (${REASON[t.reason] || t.reason})`;
       lines.push(sells.length > 1 ? `Best: ${fmt(sorted[0])}. Worst: ${fmt(sorted[sorted.length - 1])}` : `Trade: ${fmt(sorted[0])}`);
@@ -74,13 +84,13 @@ export function buildDailySummary(trader, { now = Date.now(), tz }) {
     for (const p of positions) {
       const last = ex.lastPrices[p.symbol] ?? p.entry;
       const pnl = (last - p.entry) * p.qty;
-      lines.push(`- ${pair(p.symbol)}: bought at ${priceIn(p.entry, p.symbol)}, now ${priceIn(last, p.symbol)}, ${signedIn(pnl, p.symbol)} (${pctOf(last - p.entry, p.entry)})${p.stop ? `, stop ${priceIn(p.stop, p.symbol)}` : ''}`);
+      lines.push(`- ${pair(p.symbol)}: bought at ${priceIn(p.entry, p.symbol)}, now ${priceIn(last, p.symbol)}, ${signedIn(pnl, p.symbol)} (${pctOf(last - p.entry, p.entry)})${p.stop ? `, stop ${priceIn(p.stop, p.symbol)}` : ''}, net ${signedIn(netIfSold(p, last, pnl), p.symbol)} if sold now`);
     }
   }
 
   const live = trader.realMoneySummary();
   if (live.assets.length) {
-    lines.push('', `Real money${live.sandbox ? ' (exchange test account)' : ''} today: ${signed(live.todayRealized)}, ${live.open} open, on ${live.assets.map(pair).join(', ')}`);
+    lines.push('', `Real money${live.sandbox ? ' (exchange test account)' : ''} today: net profit ${signed(live.todayRealized)} (after fees), ${live.open} open, on ${live.assets.map(pair).join(', ')}`);
   }
 
   const risk = trader.haltState();

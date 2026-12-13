@@ -44,7 +44,9 @@
   "strategyNames": [
     "crossover",
     "breakout",
-    "dip"
+    "dip",
+    "trend-pullback",
+    "squeeze"
   ],
   "email": {
     "on": true,

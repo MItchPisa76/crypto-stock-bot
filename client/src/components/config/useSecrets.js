@@ -3,7 +3,7 @@ import { api, setToken } from '../../api.js'
 
 /**
  * The saved keys (GET /api/secrets) and what you can do with them: save, remove, test, the paper / real money
- * switch, broker logins and actions. Used by the Configuration tab and the Settings dialogs of the Connections tab.
+ * switch, broker logins and actions. Used by the Configuration section of the Settings tab and the Settings dialogs of the Connections tab.
  * `toast(text, isError)` shows the result.
  */
 export function useSecrets(toast) {

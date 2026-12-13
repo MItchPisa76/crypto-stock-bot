@@ -24,9 +24,10 @@ test.after(() => {
   updateSettings({ behavior: 'approve', leverage: 1, risk: { stopLossPct: null } });
 });
 
-test('a restart restores cash, positions, trades, risk state, settings and the running flag', async () => {
+test('a restart restores cash, positions, trades, risk state, settings and the running flag', async (ctx) => {
   const a = make();
   await a.start();
+  ctx.after(() => a.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = 'binance:BTC/USDT';
   const price = a.state[id].lastPrice;
   a.executor.open('kraken:SOL/USD', 100, { qty: 2, stopLossPct: 0.5 }); // asset not in the list
@@ -74,7 +75,7 @@ test('a corrupt or missing state file starts a fresh account', () => {
   assert.equal(make().restored, null);
 });
 
-test('a stop hit while the bot was off closes the restored position on start', async () => {
+test('a stop hit while the bot was off closes the restored position on start', async (ctx) => {
   const a = make();
   a.executor.positions = {};
   const id = 'binance:BTC/USDT';
@@ -86,6 +87,7 @@ test('a stop hit while the bot was off closes the restored position on start', a
 
   const b = make();
   await b.start();
+  ctx.after(() => b.stop()); // also when a check fails: a running feed would keep the file from ending
   assert.equal(b.executor.getPosition(id), null);
   assert.equal(b.executor.trades.at(-1).reason, 'stop-loss');
   b.stop();

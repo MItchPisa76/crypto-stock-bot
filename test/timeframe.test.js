@@ -23,9 +23,10 @@ test('candle size: validated per asset type, wins over the config, and can be re
   assert.ok(getSettings().timeframeOptions.forex.includes('4h'));
 });
 
-test('switching candles while running reloads history and keeps the open position', async () => {
+test('switching candles while running reloads history and keeps the open position', async (ctx) => {
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT', 'kraken:SOL/USD']), demo: true });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = 'binance:BTC/USDT';
   t.executor.open(id, t.state[id].lastPrice, { qty: 0.01, stopLossPct: 0.5 });
 
@@ -50,9 +51,10 @@ test('switching candles while running reloads history and keeps the open positio
   t.stop();
 });
 
-test('a failed reload keeps the old candles', async () => {
+test('a failed reload keeps the old candles', async (ctx) => {
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = 'binance:BTC/USDT';
   const before = t.state[id].timeframe;
   t.state[id].market.history = () => { throw new Error('exchange does not offer this size'); };

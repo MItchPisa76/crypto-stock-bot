@@ -12,6 +12,8 @@
  * A panel (api.panel) shows in a named place of the dashboard. The one place so far is 'open-position', in the
  * Open a position form: it gets `draft` = { assetId, price, short, leverage, value, stopPct, takeProfitPct,
  * trailPct, feePct, liquidationPrice } (fractions, 0.02 = 2%), new on every change of the form.
+ * A plugin may also export `settings` (its form in the Settings dialog on the Plugins tab; props: status, busy,
+ * onToast) and `recap({ status, settings })` (the one-line "Now:" text in its row). Both only while it is loaded.
  */
 import { useEffect, useState } from 'react'
 import { api } from './api.js'

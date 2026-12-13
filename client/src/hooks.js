@@ -48,6 +48,27 @@ export function useTrades(totalTrades) {
   return trades
 }
 
+/**
+ * Like useLocalState, but every component using the same key sees a change at once (the chart switch above the
+ * chart and a plugin's Settings dialog, say): a change is announced with a window event named after the key.
+ */
+export function useSharedLocal(key, initial) {
+  const read = () => { try { return localStorage.getItem(key) ?? initial } catch { return initial } }
+  const [value, setValue] = useState(read)
+  useEffect(() => {
+    const again = () => setValue(read())
+    window.addEventListener(key, again)
+    window.addEventListener('storage', again) // another tab
+    return () => { window.removeEventListener(key, again); window.removeEventListener('storage', again) }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (v) => {
+    try { localStorage.setItem(key, v) } catch { /* private mode: this page only */ }
+    setValue(v)
+    window.dispatchEvent(new Event(key))
+  }
+  return [value, set]
+}
+
 export function useLocalState(key, initial) {
   const [value, setValue] = useState(() => {
     try { return localStorage.getItem(key) ?? initial } catch { return initial }
