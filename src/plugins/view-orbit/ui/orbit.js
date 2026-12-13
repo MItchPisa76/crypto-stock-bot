@@ -336,24 +336,42 @@ export function candleTurn(symbols = [], openIds = new Set()) {
   return best
 }
 export const SPEED_MODES = ['candles', 'refresh', 'custom'] // kept in the browser as bot-orbit-speed-mode
-// the default (nothing saved, or anything unknown): one turn per refresh, the dashboard's Refresh choice
+// the default (nothing saved, or anything unknown): one step per refresh, the dashboard's Refresh choice
 export const DEFAULT_SPEED_MODE = 'refresh'
 export const speedMode = (raw) => (SPEED_MODES.includes(raw) ? raw : DEFAULT_SPEED_MODE)
 
 /**
- * Speed "match the refresh": one full turn lasts one refresh, the dashboard's Refresh choice in the top bar
- * (status.refreshSeconds). -> ms, or null when it is not a positive number.
+ * Speed "match the refresh": the planets take one step at each refresh, the dashboard's Refresh choice in the top
+ * bar (status.refreshSeconds), REFRESH_STEPS steps per turn. -> the refresh in ms, or null when it is not a positive number.
  */
 export function refreshTurn(seconds) {
   const n = Number(seconds)
   return Number.isFinite(n) && n > 0 ? n * 1000 : null
 }
 
+// "match the refresh": one step per refresh, this many steps per turn (like a clock's second hand: with
+// Refresh 5 s one turn takes 5 minutes); each step glides over STEP_GLIDE_MS, then the planets stand still
+export const REFRESH_STEPS = 60
+export const STEP_GLIDE_MS = 400
+
 /** How long one turn lasts for the chosen speed mode: candles / refresh fall back to the custom speed while unknown. */
 export function turnMsFor(mode, { candle, refreshMs, turnSeconds }) {
   if (mode === 'candles' && candle) return candle.ms
-  if (mode === 'refresh' && refreshMs) return refreshMs
+  if (mode === 'refresh' && refreshMs) return refreshMs * REFRESH_STEPS
   return turnSeconds * 1000
+}
+
+/**
+ * The spin in steps: `turns` (the smooth spin, in turns) cut into `steps` steps per turn. Each step is taken in
+ * its first `glideMs` (eased), then the angle holds until the next one. `stepMs` = the time of one step.
+ */
+export function steppedTurns(turns, { steps = REFRESH_STEPS, stepMs, glideMs = STEP_GLIDE_MS } = {}) {
+  if (!(steps > 0) || !(stepMs > 0)) return turns
+  const n = Math.floor(turns * steps)
+  const into = (turns * steps - n) * stepMs // ms since this step started
+  const k = glideMs > 0 ? Math.min(1, into / Math.min(glideMs, stepMs)) : 1
+  const eased = 1 - (1 - k) ** 3
+  return (n - 1 + eased) / steps // the step from n - 1 to n, done once eased reaches 1
 }
 
 // Custom speed: how long one full turn takes, in seconds (Orbit tab, "Speed" panel, kept in the browser).

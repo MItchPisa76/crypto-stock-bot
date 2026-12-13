@@ -52,7 +52,7 @@ test('pxPerUnit / toDrawing: a box of another shape crops evenly; a bigger box (
   assert.ok(near(pxPerUnit({ width: 1000 }, FULL), 1000 / FRAME.width), 'a box without a height has the frame\'s shape')
 })
 
-test('speed: one turn per refresh, from the dashboard\'s Refresh choice; else the custom speed', () => {
+test('speed: one step per refresh (60 per turn), from the dashboard\'s Refresh choice; else the custom speed', () => {
   assert.deepEqual(SPEED_MODES, ['candles', 'refresh', 'custom'])
   assert.equal(speedMode('refresh'), 'refresh')
   assert.equal(refreshTurn(5), 5000)
@@ -60,7 +60,7 @@ test('speed: one turn per refresh, from the dashboard\'s Refresh choice; else th
   for (const bad of [0, -1, null, undefined, 'x']) assert.equal(refreshTurn(bad), null, String(bad))
   const candle = { ms: 3_600_000, timeframe: '1h' }
   assert.equal(turnMsFor('candles', { candle, refreshMs: 5000, turnSeconds: 180 }), 3_600_000)
-  assert.equal(turnMsFor('refresh', { candle, refreshMs: 5000, turnSeconds: 180 }), 5000)
+  assert.equal(turnMsFor('refresh', { candle, refreshMs: 5000, turnSeconds: 180 }), 300_000)
   assert.equal(turnMsFor('custom', { candle, refreshMs: 5000, turnSeconds: 180 }), 180_000)
   assert.equal(turnMsFor('refresh', { candle, refreshMs: null, turnSeconds: 180 }), 180_000, 'refresh unknown: the custom speed')
   assert.equal(turnMsFor('candles', { candle: null, refreshMs: 5000, turnSeconds: 90 }), 90_000, 'no candle size: the custom speed')
