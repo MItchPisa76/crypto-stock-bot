@@ -273,7 +273,7 @@ test('buy price ring is the small one (120) and the fees ring sits just outside 
   assert.ok(rings[0].r > RINGS.buy && rings[0].r < (RINGS.buy + RINGS.target) / 2, `fee ring at ${rings[0].r}`);
 });
 
-test('speed by default: one turn lasts one candle of the longest size on the orbit', async () => {
+test('speed: one turn can last one candle of the longest size on the orbit; the default is one turn per refresh', async () => {
   const { candleMs, candleTurn, speedMode } = await import('../ui/orbit.js');
   assert.equal(candleMs('5m'), 300_000);
   assert.equal(candleMs('4h'), 4 * 3_600_000);
@@ -285,9 +285,10 @@ test('speed by default: one turn lasts one candle of the longest size on the orb
   assert.deepEqual(candleTurn(symbols, new Set(['a', 'b'])), { ms: 3_600_000, timeframe: '1h' }, 'the open positions only');
   assert.equal(candleTurn([{ symbol: 'x', timeframe: '?' }]), null);
   assert.equal(candleTurn([]), null);
-  assert.equal(speedMode(''), 'candles');
+  assert.equal(speedMode(''), 'refresh', 'the default: one turn per refresh');
+  assert.equal(speedMode('candles'), 'candles', 'a saved choice is kept');
   assert.equal(speedMode('custom'), 'custom');
-  assert.equal(speedMode('weird'), 'candles');
+  assert.equal(speedMode('weird'), 'refresh');
 });
 
 test('fees covered: the fixed ring, where the position\'s break-even is drawn; none without one, past the take-profit or on the wrong side', async () => {

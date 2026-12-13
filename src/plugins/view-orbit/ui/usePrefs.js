@@ -8,7 +8,7 @@ export const KEYS = { lightning: 'bot-orbit-lightning', speed: 'bot-orbit-speed'
 export function useOrbitPrefs() {
   const [l, setL] = useSharedLocal(KEYS.lightning, '')
   const [s, setS] = useSharedLocal(KEYS.speed, '')
-  const [m, setM] = useSharedLocal(KEYS.mode, 'candles')
+  const [m, setM] = useSharedLocal(KEYS.mode, '')
   const [t, setT] = useSharedLocal(KEYS.trail, '')
   const [a, setA] = useSharedLocal(KEYS.averages, '')
   return {
@@ -25,7 +25,7 @@ export function savedPrefs() {
   const get = (k, d) => { try { return localStorage.getItem(k) ?? d } catch { return d } }
   return {
     lightning: normalizeLightning(get(KEYS.lightning, '')), speed: normalizeSpeed(get(KEYS.speed, '')),
-    mode: speedMode(get(KEYS.mode, 'candles')), trail: normalizeTrail(get(KEYS.trail, '')),
+    mode: speedMode(get(KEYS.mode, '')), trail: normalizeTrail(get(KEYS.trail, '')),
     averages: normalizeAverages(get(KEYS.averages, '')),
   }
 }
