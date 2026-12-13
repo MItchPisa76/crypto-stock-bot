@@ -263,7 +263,7 @@ export default function App() {
                 status={status} rawTrades={rawTrades} trades={trades} busy={busy}
                 tradeChart={(panels || []).find((p) => p.id === 'portfolio-trade') || null}
                 charts={(panels || []).filter((p) => p.id === 'portfolio-chart')}
-                chartProps={{ selected: symbol, onSelect: selectAsset, onShowPosition: showPosition, onOpenPosition: openPositionFor }}
+                chartProps={{ selected: symbol, onSelect: selectAsset, onShowPosition: showPosition, onShowInChart: showInChart, onOpenPosition: openPositionFor }}
                 onOpenPosition={() => setBuyOpen(true)}
                 onInspect={(r) => (r.kind === 'open' ? setShowPos(r.symbol) : setShowTrade(r.trade))}
                 onClose={(r) => act(`Closed ${r.asset}`, () => api.post('/api/close', { symbol: r.symbol }))}
