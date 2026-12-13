@@ -12,8 +12,10 @@ const pctText = (v) => (v ? String(Math.round(v * 10000) / 100) : '0')
  * (and use leverage on stocks); the server says what is allowed (canShort, canLeverage).
  * previews: plugin panels for this form (the view-orbit plugin's orbit preview); each gets `draft`, the form's values
  * (plus `livePrice`, the asset's latest price from the live updates, and `canShort`).
+ * fields: plugin panels 'open-position-fields' (e.g. signal-exit's choice); each gets `draft`, `values` (what the
+ * plugins put in the order so far) and `onChange(patch)`; their values go into POST /api/open, the form's own win.
  */
-export default function OpenPositionDialog({ open, onClose, onOpened, symbols, initial, previews = [] }) {
+export default function OpenPositionDialog({ open, onClose, onOpened, symbols, initial, previews = [], fields = [] }) {
   const [id, setId] = useState(initial)
   const [info, setInfo] = useState(null)
   const [value, setValue] = useState('')
@@ -22,10 +24,11 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
   const [trail, setTrail] = useState('')
   const [lev, setLev] = useState(null) // null: the dashboard's leverage
   const [side, setSide] = useState(null) // null: what the plugin chose for this asset ('short' starts on short), else 'long' / 'short'
+  const [extras, setExtras] = useState({}) // the plugin fields' values, sent with the order
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => { if (open) { setId(initial); setError(''); setLev(null); setSide(null) } }, [open, initial])
+  useEffect(() => { if (open) { setId(initial); setError(''); setLev(null); setSide(null); setExtras({}) } }, [open, initial])
   useEffect(() => {
     if (!open || !id) return
     let live = true
@@ -79,6 +82,7 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
     setError('')
     try {
       await api.post('/api/open', {
+        ...extras, // plugin fields first: the form's own values below always win
         symbol: id, value: v, stopLossPct: stopPct, takeProfitPct: Number(target) / 100, trailingStopPct: Number(trail) / 100, leverage, short,
       })
       onOpened(`${short ? 'Sold short' : 'Bought'} ${splitId(id).symbol} for ${money(v)}${leverage > 1 ? ` at ${leverage}x` : ''}`)
@@ -168,6 +172,9 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
                 <input type="number" min="0" max="50" step="0.1" value={trail} onChange={(e) => setTrail(e.target.value)} />
               </label>
             </div>
+            {fields.map((f) => (
+              <f.Component key={f.id + f.label} draft={{ assetId: id, short, canShort: !!info.canShort }} values={extras} onChange={(patch) => setExtras((x) => ({ ...x, ...patch }))} />
+            ))}
             {previews.map((p) => (
               <p.Component
                 key={p.id + p.label}

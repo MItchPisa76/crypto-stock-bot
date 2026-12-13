@@ -413,6 +413,7 @@ export default function App() {
 
       <OpenPositionDialog
         previews={(panels || []).filter((p) => p.id === 'open-position')}
+        fields={(panels || []).filter((p) => p.id === 'open-position-fields')}
         open={buyOpen}
         onClose={() => { setBuyOpen(false); setBuyFor(null) }}
         symbols={status.symbols}
