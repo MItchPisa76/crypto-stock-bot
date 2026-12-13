@@ -231,7 +231,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   return (
     <div className="orbit" style={colors}>
       {!sharedTools && <ToolButtons view={view} setView={setView} paused={paused} setPaused={setPaused} labels={labels} />}
-      <svg ref={zoom.svg} {...zoom.handlers} viewBox={viewBoxOf(zoom.view)} className={`orbit__svg${zoomed ? ' orbit__svg--zoomed' : ''}`} role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
+      <svg ref={zoom.svg} {...zoom.handlers} viewBox={viewBoxOf(zoom.view)} preserveAspectRatio="xMidYMid slice" className={`orbit__svg${zoomed ? ' orbit__svg--zoomed' : ''}`} role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
         {/* the four fixed rings of the open positions; with none open only the middle ring (start prices) is drawn */}
         {open.length > 0 && (
           <>

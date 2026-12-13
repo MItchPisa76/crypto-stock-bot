@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { FULL, STEP, zoomAt, zoomKeeping, panView, toDrawing, isZoomed } from './zoom.js'
+import { FULL, STEP, zoomAt, zoomKeeping, panView, toDrawing, isZoomed, pxPerUnit } from './zoom.js'
 
 const DRAG_PX = 4 // a move under this is still a click (on a planet or an asset)
 const WHEEL_ON = '.orbit__planet, .orbit__idle' // the wheel zooms only over a position or an asset; elsewhere the page scrolls
@@ -45,7 +45,7 @@ export function useZoom([view, setView]) {
     const dy = e.clientY - d.y
     if (!moved.current && Math.hypot(dx, dy) < DRAG_PX) return
     moved.current = true
-    const scale = d.view.size / (svg.current?.getBoundingClientRect().width || 1)
+    const scale = 1 / pxPerUnit(svg.current?.getBoundingClientRect() || {}, d.view)
     setView(panView(d.view, -dx * scale, -dy * scale))
   }
   const onPointerUp = () => { drag.current = null }

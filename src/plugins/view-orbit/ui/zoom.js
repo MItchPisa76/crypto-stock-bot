@@ -62,9 +62,26 @@ export function zoomKeeping(view, factor, px, py) {
   return panView(next, moved, 0)
 }
 
+/**
+ * Screen pixels per drawing unit. The SVG fills its box and crops what does not fit (preserveAspectRatio slice,
+ * centred): the larger of the two scales wins.
+ */
+export function pxPerUnit(rect, view) {
+  const v = clampView(view)
+  const { w, h } = boxOf(rect)
+  return Math.max(w / v.size, h / heightOf(v.size))
+}
+
+// the box's size; a box given without a height has the frame's shape
+const boxOf = (rect) => { const w = rect?.width || 1; return { w, h: rect?.height || w / ASPECT } }
+
 /** A mouse position (client pixels) as a drawing point, given the SVG's box on screen and the shown rectangle. */
 export function toDrawing(rect, clientX, clientY, view) {
   const v = clampView(view)
-  const scale = v.size / (rect.width || 1) // the same on both axes: the SVG keeps the view's shape
-  return { x: v.x + (clientX - rect.left) * scale, y: v.y + (clientY - rect.top) * scale }
+  const s = pxPerUnit(rect, v)
+  // the cropped part is split evenly on both sides (centred)
+  const { w, h } = boxOf(rect)
+  const offX = (w - v.size * s) / 2
+  const offY = (h - heightOf(v.size) * s) / 2
+  return { x: v.x + (clientX - rect.left - offX) / s, y: v.y + (clientY - rect.top - offY) / s }
 }

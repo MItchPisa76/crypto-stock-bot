@@ -1,6 +1,6 @@
 /* Orbit view */
 .orbit__bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: flex-end; margin-bottom: 8px; }
-.orbit__svg { display: block; width: 100%; overflow: visible; } /* the whole width of its panel; the height follows the frame's shape (zoom.js ASPECT) */
+.orbit__svg { display: block; width: 100%; height: 600px; overflow: hidden; } /* a height in page pixels, so the browser's zoom makes the orbit bigger; a narrower panel crops the frame's sides (preserveAspectRatio slice) */
 /* zoomed in: what lies outside the shown part is cut off, and the view can be dragged */
 .orbit__svg--zoomed { overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .orbit__svg--zoomed:active { cursor: grabbing; }
