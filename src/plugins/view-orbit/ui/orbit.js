@@ -335,8 +335,24 @@ export function candleTurn(symbols = [], openIds = new Set()) {
   }
   return best
 }
-export const SPEED_MODES = ['candles', 'custom'] // kept in the browser as bot-orbit-speed-mode; anything else = candles
-export const speedMode = (raw) => (raw === 'custom' ? 'custom' : 'candles')
+export const SPEED_MODES = ['candles', 'refresh', 'custom'] // kept in the browser as bot-orbit-speed-mode; anything else = candles
+export const speedMode = (raw) => (SPEED_MODES.includes(raw) ? raw : 'candles')
+
+/**
+ * Speed "match the refresh": one full turn lasts one refresh, the dashboard's Refresh choice in the top bar
+ * (status.refreshSeconds). -> ms, or null when it is not a positive number.
+ */
+export function refreshTurn(seconds) {
+  const n = Number(seconds)
+  return Number.isFinite(n) && n > 0 ? n * 1000 : null
+}
+
+/** How long one turn lasts for the chosen speed mode: candles / refresh fall back to the custom speed while unknown. */
+export function turnMsFor(mode, { candle, refreshMs, turnSeconds }) {
+  if (mode === 'candles' && candle) return candle.ms
+  if (mode === 'refresh' && refreshMs) return refreshMs
+  return turnSeconds * 1000
+}
 
 // Custom speed: how long one full turn takes, in seconds (Orbit tab, "Speed" panel, kept in the browser).
 export const SPEED_DEFAULTS = { turnSeconds: 180 }

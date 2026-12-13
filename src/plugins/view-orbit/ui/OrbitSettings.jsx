@@ -2,21 +2,27 @@
  * The Orbit plugin's Settings dialog on the Plugins tab: how to read the view, and its Lightning, Trail and Speed
  * choices (saved in this browser, usePrefs.js). The view itself only keeps Pause.
  */
-import { AVERAGES, LIGHTNING_DEFAULTS, SPEED_DEFAULTS, SPEED_LIMITS, TRAIL_MAX, candleTurn, trailMs } from './orbit.js'
+import { AVERAGES, LIGHTNING_DEFAULTS, SPEED_DEFAULTS, SPEED_LIMITS, TRAIL_MAX, candleTurn, trailMs, turnMsFor, refreshTurn } from './orbit.js'
 import { useOrbitPrefs } from './usePrefs.js'
 
 const turnText = (s) => (s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`)
 
-/** Speed: by default one turn = one candle (the longest candle size on the orbit); or a custom speed. */
-function SpeedPanel({ prefs, onChange, mode, onMode, candle }) {
+/** Speed: by default one turn = one candle (the longest candle size on the orbit); or one refresh; or a custom speed. */
+function SpeedPanel({ prefs, onChange, mode, onMode, candle, refreshMs }) {
   const byCandles = mode === 'candles' && candle
+  const byRefresh = mode === 'refresh' && refreshMs
+  const refreshText = turnText(Math.round(refreshMs / 100) / 10)
   return (
     <details className="orbit__custom" open>
-      <summary>Speed: {byCandles ? `one turn per ${candle.timeframe} candle` : `one turn in ${turnText(prefs.turnSeconds)}`}</summary>
+      <summary>Speed: {byCandles ? `one turn per ${candle.timeframe} candle` : byRefresh ? `one turn per refresh (${refreshText})` : `one turn in ${turnText(prefs.turnSeconds)}`}</summary>
       <div className="orbit__customgrid">
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
           <input type="radio" name="orbit-speed" checked={mode === 'candles'} onChange={() => onMode('candles')} />
           Match the candles: one turn lasts one candle{candle ? ` (${candle.timeframe}, the longest candle size here)` : ' (no candle size known yet)'}
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+          <input type="radio" name="orbit-speed" checked={mode === 'refresh'} onChange={() => onMode('refresh')} />
+          Match the refresh: one turn per price update{refreshMs ? ` (every ${refreshText}, the Refresh choice in the top bar)` : ''}
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
           <input type="radio" name="orbit-speed" checked={mode === 'custom'} onChange={() => onMode('custom')} />
@@ -112,14 +118,15 @@ export default function OrbitSettings({ status }) {
   const p = useOrbitPrefs()
   const symbols = status?.symbols || []
   const candle = candleTurn(symbols, new Set((status?.positions || []).map((x) => x.symbol)))
-  const turnMs = p.mode === 'candles' && candle ? candle.ms : p.speed.turnSeconds * 1000
+  const refreshMs = refreshTurn(status?.refreshSeconds)
+  const turnMs = turnMsFor(p.mode, { candle, refreshMs, turnSeconds: p.speed.turnSeconds })
   return (
     <div className="orbit__settings">
       <div className="orbit__panels">
         <LightningPanel prefs={p.lightning} onChange={p.setLightning} />
         <AveragesPanel prefs={p.averages} onChange={p.setAverages} />
         <TrailPanel prefs={p.trail} turnMs={turnMs} onChange={p.setTrail} />
-        <SpeedPanel prefs={p.speed} onChange={p.setSpeed} mode={p.mode} onMode={p.setMode} candle={candle} />
+        <SpeedPanel prefs={p.speed} onChange={p.setSpeed} mode={p.mode} onMode={p.setMode} candle={candle} refreshMs={refreshMs} />
       </div>
       <h3 className="group__title">How to read it</h3>
       <p className="group__hint">

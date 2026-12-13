@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
+import { candleTurn, turnMsFor, refreshTurn, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
 import { ASPECT, FRAME, FULL, clampView, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
@@ -145,7 +145,7 @@ function InfoCard({ p, at, now, trend, lineNames, view = FULL }) {
  * `sharedTools` true = the tool buttons are drawn apart, in the chart switch row (OrbitTools), on the shared zoom and pause;
  * false = they sit above this view, on its own zoom and pause. `labels` = the two lines' names (averageLabels).
  */
-export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew, idleTails = true, sharedTools = false, labels = averageLabels() }) {
+export default function OrbitView({ positions = [], symbols = [], selected, onSelect, onPosition, onNew, idleTails = true, sharedTools = false, labels = averageLabels(), refreshSeconds }) {
   const own = { view: useState(FULL), paused: useState(reducedMotion) }
   const shared = useToolState()
   const [view, setView] = sharedTools ? [shared.view, shared.setView] : own.view
@@ -166,8 +166,9 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const shownIdle = idle.slice(0, 24)
   const bySymbol = Object.fromEntries(symbols.map((s) => [s.symbol, s]))
   const candle = candleTurn(symbols, new Set(positions.map((p) => p.symbol)))
-  // one turn = one candle of the longest size on the orbit (the custom speed when chosen, or while no size is known)
-  const turnMs = mode === 'candles' && candle ? candle.ms : speed.turnSeconds * 1000
+  const refreshMs = refreshTurn(refreshSeconds)
+  // one turn = one candle of the longest size on the orbit, or one refresh, or the custom speed (also while unknown)
+  const turnMs = turnMsFor(mode, { candle, refreshMs, turnSeconds: speed.turnSeconds })
   const spin = useSpin(t, turnMs)
   // while the mouse is on a position everything holds still (also against price moves), so the card stays put
   const frozen = useRef({})

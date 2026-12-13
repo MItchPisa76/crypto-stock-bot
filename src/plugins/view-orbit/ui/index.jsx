@@ -18,7 +18,7 @@ function PortfolioOrbit({ status, selected, onSelect, onShowPosition, onShowInCh
   return (
     <OrbitView
       positions={status.positions || []} symbols={status.symbols || []} selected={selected} onSelect={onSelect}
-      onPosition={onShowInChart || onShowPosition} onNew={onOpenPosition} idleTails={false}
+      onPosition={onShowInChart || onShowPosition} onNew={onOpenPosition} idleTails={false} refreshSeconds={status.refreshSeconds}
       labels={sharedLineLabels(status.symbols)} // the assets' line names when they all share them (each asset's own in its card)
     />
   )
@@ -31,7 +31,7 @@ function OrbitChart({ status, symbol, fastLabel, slowLabel, onShowPosition, onOp
   return (
     <OrbitView
       positions={one.positions} symbols={one.symbols} selected={symbol} onSelect={() => {}}
-      onPosition={onShowPosition} onNew={onOpenPosition} sharedTools labels={averageLabels(fastLabel, slowLabel)}
+      onPosition={onShowPosition} onNew={onOpenPosition} sharedTools labels={averageLabels(fastLabel, slowLabel)} refreshSeconds={status.refreshSeconds}
     />
   )
 }
@@ -39,7 +39,7 @@ function OrbitChart({ status, symbol, fastLabel, slowLabel, onShowPosition, onOp
 /** "Now:" line on the Plugins tab. */
 function recap() {
   const p = savedPrefs()
-  const speed = p.mode === 'candles' ? 'one turn per candle' : `one turn in ${p.speed.turnSeconds} s`
+  const speed = p.mode === 'candles' ? 'one turn per candle' : p.mode === 'refresh' ? 'one turn per refresh' : `one turn in ${p.speed.turnSeconds} s`
   const avg = [p.averages.fast && 'fast', p.averages.slow && 'slow'].filter(Boolean)
   return `${speed}, average orbits ${avg.length ? avg.join(' and ') : 'off'}, tail of watched assets ${p.trail.length ? `${p.trail.length}°` : 'off'}, lightning ${p.lightning.on ? 'on' : 'off'}`
 }
