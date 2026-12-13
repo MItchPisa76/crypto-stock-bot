@@ -216,7 +216,7 @@ A dashboard tab or panel; the dashboard shows it only while the plugin is on. Th
 dashboard code in `src/plugins/<name>/ui/index.jsx`, whose default export names a component per tab id:
 
 ```jsx
-// src/plugins/<name>/ui/index.jsx (an example: no plugin has a tab now; view-orbit had one until it moved into the Portfolio view)
+// src/plugins/<name>/ui/index.jsx (an example; the `signals` plugin has one: its Signals tab)
 function StatsTab({ status, selected, onSelect, onShowPosition, onOpenPosition }) { /* ... */ }
 export default { tabs: { stats: StatsTab } }
 ```

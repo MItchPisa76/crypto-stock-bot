@@ -16,6 +16,15 @@ const FEES = { value: 'fees', label: 'Sell once the fees are covered' };
 const TIGHTEN = { value: 'tighten', label: 'Tighten the stop' };
 const OFF = { value: 'off', label: 'Off' };
 
+/** What each reaction does, in plain words (the Signals tab). */
+export const REACTIONS = Object.freeze([
+  { value: 'sell', label: 'Sell', text: 'Sells the position at once.' },
+  { value: 'fees', label: 'Sell once the fees are covered', text: 'Sells only when the gain pays the buy and sell fees; until then the position stays.' },
+  { value: 'tighten', label: 'Tighten the stop', text: 'Moves the stop to "Tightened stop" % from the price (Sell signal options). A stop only moves closer, never back.' },
+  { value: 'breakEven', label: 'Move the stop to where the fees are covered', text: 'Raises the stop to the price where a sale pays both fees, when the price is already past it.' },
+  { value: 'ignore', label: 'Ignore it / Off', text: 'Nothing happens.' },
+]);
+
 /** One entry per signal: its name and description (Settings panel) and its option keys (reaction first). */
 export const SIGNAL_LIST = Object.freeze([
   {

@@ -1,5 +1,6 @@
 /**
- * Dashboard parts of the signals plugin, found by client/src/pluginUi.js: its Settings dialog on the Plugins tab.
+ * Dashboard parts of the signals plugin, found by client/src/pluginUi.js: its Settings dialog on the Plugins tab and
+ * its Signals tab (SignalsTab.jsx: every signal, its defaults and an explanation).
  * Each signal with its description and its options, for one strategy at a time. The values are the strategy's
  * default options (the same ones as on the Strategies tab; per asset under the chart), so backtests use them too.
  * A position's own reactions are set in the Open a position form and its dialog (core SignalReactions.jsx).
@@ -8,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../../../client/src/api.js'
 import StrategyOptions from '../../../../client/src/components/strategies/StrategyOptions.jsx'
 import { SIGNAL_LIST } from '../options.js'
+import SignalsTab from './SignalsTab.jsx'
 
 function Settings({ busy, onToast }) {
   const [data, setData] = useState(null)
@@ -82,4 +84,4 @@ const recap = ({ status }) => {
   return own ? `${own} ${own === 1 ? 'position has' : 'positions have'} reactions of ${own === 1 ? 'its' : 'their'} own` : 'Every position follows its strategy'
 }
 
-export default { settings: Settings, recap }
+export default { settings: Settings, recap, tabs: { signals: SignalsTab } }
