@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, turnMsFor, refreshTurn, steppedTurns, stepOf, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
+import { candleTurn, turnMsFor, refreshTurn, glideTurns, stepIndexAt, TAIL_STEPS, REFRESH_STEPS, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
 import { ASPECT, FRAME, FULL, clampView, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
@@ -38,6 +38,25 @@ function useSpin(t, turnMs) {
   const dt = Math.max(0, t - s.current.t)
   s.current = { t, turns: s.current.turns + dt / turnMs }
   return s.current.turns
+}
+
+/**
+ * Matching the refresh: one step when new prices have come, at most one per refresh (`refreshMs`; live prices can
+ * change several times a second). -> { n, at, steps }: n = the step number, at = the clock `t` when it came (for
+ * the glide), steps = { base, times } for stepIndexAt (when the last steps came, enough for a tail).
+ * Paused (`on` false) it waits.
+ */
+function useValueSteps(symbols, t, on, refreshMs) {
+  const key = symbols.map((s) => `${s.symbol}:${s.lastPrice}`).join('|')
+  const s = useRef(null)
+  if (!s.current) s.current = { key, n: 0, at: t, steps: { base: 0, times: [Date.now()] } }
+  else if (on && key !== s.current.key && Date.now() - s.current.steps.times.at(-1) >= (refreshMs || 0) * 0.9) {
+    const { base, times } = s.current.steps
+    const all = [...times, Date.now()]
+    const drop = Math.max(0, all.length - (TAIL_STEPS + 2)) // older steps are past every tail
+    s.current = { key, n: s.current.n + 1, at: t, steps: { base: base + drop, times: all.slice(drop) } }
+  }
+  return s.current
 }
 
 /**
@@ -172,12 +191,13 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const refreshMs = refreshTurn(refreshSeconds)
   // one turn = one candle of the longest size on the orbit, or one refresh, or the custom speed (also while unknown)
   const turnMs = turnMsFor(mode, { candle, refreshMs, turnSeconds: speed.turnSeconds })
-  // matching the refresh, the planets step once per refresh instead of turning all the time, and the prices and
-  // the tails are taken as they were when the step began: nothing moves between steps
+  // matching the refresh, the planets take one step at each new set of prices instead of turning all the time,
+  // and the tails stay where the planets left them (they do not turn); the other speeds turn smoothly
   const smooth = useSpin(t, turnMs)
   const stepping = mode === 'refresh' && !!refreshMs
-  const spin = stepping ? steppedTurns(smooth, { stepMs: refreshMs }) : smooth
-  const step = stepping ? stepOf(smooth) : null
+  const valueSteps = useValueSteps(symbols, t, !paused && !hover, refreshMs)
+  const spin = stepping ? glideTurns(valueSteps.n, t - valueSteps.at) : smooth
+  const step = stepping ? valueSteps.n : null
   const last = useAtStep(step, Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice])))
   const open = [...positions].sort((a, b) => (a.openedAt ?? 0) - (b.openedAt ?? 0))
   const targets = Object.fromEntries(open.map((p) => [p.symbol, radiusFor(p, last[p.symbol])]))
@@ -198,7 +218,13 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const turnNow = hover ? frozenSpin.current : spin
 
   // tails: an open position's covers its whole life; a watched asset's covers the trail angle option (0 = none)
-  const nowMs = useAtStep(step, Date.now()) // the tails' time: the step's start while stepping
+  const stepTimes = valueSteps.steps.times
+  const nowMs = stepping ? stepTimes[stepTimes.length - 1] : Date.now() // the tails' time: the step's start while stepping
+  // stepping: a tail point sits at the angle its planet had when that price came (phase = the planet's place)
+  const angleAt = (phase) => (stepping ? (time) => {
+    const i = stepIndexAt(time, valueSteps.steps, refreshMs)
+    return i === null ? null : phase + i / REFRESH_STEPS
+  } : undefined)
   const idleMs = trailMs(trailPrefs.length, turnMs)
   const idleTurns = (i) => i / Math.max(shownIdle.length, 1) + 0.5 / Math.max(shownIdle.length, 1)
   const anyAverage = averages.fast || averages.slow
@@ -225,23 +251,23 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const tailOf = (id) => {
     const p = open.find((x) => x.symbol === id)
     const s = series(id)
-    if (p) return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: phases[id] + turnNow, radiusOf: (price) => radiusFor(p, price), headR: radii[id] ?? RINGS.buy, stretch })
+    if (p) return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: phases[id] + turnNow, radiusOf: (price) => radiusFor(p, price), headR: radii[id] ?? RINGS.buy, stretch, angleAt: angleAt(phases[id]) })
     const i = shownIdle.findIndex((x) => x.symbol === id)
     const cur = last[id]
     if (i < 0 || !(cur > 0) || !(idleMs > 0)) return []
     const { start, m } = idleScale(id)
-    return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, start, m), headR: idleR(id), stretch })
+    return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, start, m), headR: idleR(id), stretch, angleAt: angleAt(idleTurns(i)) })
   }
   // the strategy's fast / slow line of one asset as its own orbit, on the same scales as its price
   const averageOf = (id, key) => {
     const p = open.find((x) => x.symbol === id)
     const line = lines(id, key)
-    if (p) return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: phases[id] + turnNow, radiusOf: (price) => radiusFor(p, price), stretch })
+    if (p) return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: phases[id] + turnNow, radiusOf: (price) => radiusFor(p, price), stretch, angleAt: angleAt(phases[id]) })
     const i = shownIdle.findIndex((x) => x.symbol === id)
     const cur = last[id]
     if (i < 0 || !(cur > 0) || want[id] === undefined) return null
     const { start, m } = idleScale(id)
-    return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, start, m), stretch })
+    return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, start, m), stretch, angleAt: angleAt(idleTurns(i)) })
   }
   // which assets show their average orbits: all, or only the position pointed at
   const averageIds = hover ? [hover] : [...open.map((p) => p.symbol), ...(idleTails ? shownIdle.map((s) => s.symbol) : [])]

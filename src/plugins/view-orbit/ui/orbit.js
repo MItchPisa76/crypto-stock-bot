@@ -168,7 +168,8 @@ export const trailMs = (deg, turnMs) => (deg / 360) * turnMs
 // ---- tails: the price path behind each body ----
 // An open position's tail covers its whole life (since it opened); an asset you only watch covers the time of
 // the trail angle option. Times map to angles as the orbit turns (one turn per turnMs), squeezed into
-// TAIL_MAX_DEG when longer, so a tail never wraps over itself.
+// TAIL_MAX_DEG when longer, so a tail never wraps over itself. Stepping with the refresh, the tails stay where
+// the planets left them instead (fixedPolar): only the last TAIL_MAX_DEG of the path is drawn.
 export const TAIL_MAX_DEG = 330
 
 /** Degrees per millisecond for a tail that covers `spanMs`. 0 when there is nothing to draw. */
@@ -189,13 +190,12 @@ export function mergeSeries(a = [], b = [], since = 0) {
  * and the orbit turns clockwise, so the past lies counter-clockwise behind it. radiusOf(price) places each price;
  * headR = the body's radius now (the tail ends exactly on it).
  */
-export function tailPoints(series, { now, since, turnMs, turns, radiusOf, headR, c = 300, stretch = 1 }) {
-  const k = tailScale(now - since, turnMs)
+export function tailPoints(series, { now, since, turnMs, turns, radiusOf, headR, c = 300, stretch = 1, angleAt }) {
   const pts = series.filter((p) => p.t >= since && p.t < now)
-  if (!k || !pts.length) return []
   // each point as { r, turns }; then the gaps are filled in small steps along the circle (prices are minutes
   // apart, and a straight line between two far points would cut across the orbit)
-  const polar = pts.map((p) => ({ r: radiusOf(p.price), a: turns - ((now - p.t) * k) / 360 }))
+  const polar = angleAt ? fixedPolar(pts, { turns, radiusOf, angleAt }) : turningPolar(pts, { now, since, turnMs, turns, radiusOf })
+  if (!polar.length) return []
   polar.push({ r: headR, a: turns })
   const out = [point(polar[0].r, polar[0].a, c, stretch)]
   for (let i = 1; i < polar.length; i++) {
@@ -206,6 +206,27 @@ export function tailPoints(series, { now, since, turnMs, turns, radiusOf, headR,
       const f = j / steps
       out.push(point(from.r + (to.r - from.r) * f, from.a + (to.a - from.a) * f, c, stretch))
     }
+  }
+  return out
+}
+
+/** Tail points that turn with the planet: time maps to angle behind it, squeezed into TAIL_MAX_DEG. */
+function turningPolar(pts, { now, since, turnMs, turns, radiusOf }) {
+  const k = tailScale(now - since, turnMs)
+  if (!k) return []
+  return pts.map((p) => ({ r: radiusOf(p.price), a: turns - ((now - p.t) * k) / 360 }))
+}
+
+/**
+ * Tail points that stay where they are (stepping): angleAt(t) = the angle, in turns, the planet had at that time.
+ * Only the last TAIL_MAX_DEG behind the planet, and nothing ahead of it (the planet is still gliding there).
+ */
+function fixedPolar(pts, { turns, radiusOf, angleAt }) {
+  const out = []
+  for (const p of pts) {
+    const a = angleAt(p.t)
+    if (a === null || a > turns || a < turns - TAIL_MAX_DEG / 360) continue
+    out.push({ r: radiusOf(p.price), a })
   }
   return out
 }
@@ -362,20 +383,30 @@ export function turnMsFor(mode, { candle, refreshMs, turnSeconds }) {
 }
 
 /**
- * The spin in steps: `turns` (the smooth spin, in turns) cut into `steps` steps per turn. Each step is taken in
- * its first `glideMs` (eased), then the angle holds until the next one. `stepMs` = the time of one step.
+ * The spin while stepping, in turns: step n is the latest new set of prices; it is taken in its first `glideMs`
+ * (eased, `sinceMs` = time since it came), then the planets stand still until the next one.
  */
-export function steppedTurns(turns, { steps = REFRESH_STEPS, stepMs, glideMs = STEP_GLIDE_MS } = {}) {
-  if (!(steps > 0) || !(stepMs > 0)) return turns
-  const n = Math.floor(turns * steps)
-  const into = (turns * steps - n) * stepMs // ms since this step started
-  const k = glideMs > 0 ? Math.min(1, into / Math.min(glideMs, stepMs)) : 1
-  const eased = 1 - (1 - k) ** 3
-  return (n - 1 + eased) / steps // the step from n - 1 to n, done once eased reaches 1
+export function glideTurns(n, sinceMs, { steps = REFRESH_STEPS, glideMs = STEP_GLIDE_MS } = {}) {
+  const k = glideMs > 0 ? Math.min(1, Math.max(0, sinceMs / glideMs)) : 1
+  return (n - 1 + (1 - (1 - k) ** 3)) / steps // the step from n - 1 to n, done once k reaches 1
 }
 
-/** Which step the spin is on (0, 1, 2…): the tails are redrawn only when it changes, so they stand still between steps. */
-export const stepOf = (turns, steps = REFRESH_STEPS) => Math.floor(turns * steps)
+/**
+ * Where a time falls among the steps, as a step number (fractional between two steps), so a tail point stays
+ * where the planet was when that price came: the tail does not turn with the planet. `steps` = { base, times }:
+ * times[i] = when step base + i came. Before the first known step: one step per `stepMs` (the refresh).
+ */
+export function stepIndexAt(t, { base = 0, times = [] }, stepMs) {
+  if (!times.length) return null
+  if (t < times[0]) return stepMs > 0 ? base - (times[0] - t) / stepMs : null
+  let i = 0
+  while (i + 1 < times.length && times[i + 1] <= t) i++
+  const next = times[i + 1]
+  return base + i + (next ? (t - times[i]) / (next - times[i]) : 0)
+}
+
+/** How many steps of time a tail covers behind its planet when stepping: TAIL_MAX_DEG of the orbit. */
+export const TAIL_STEPS = Math.floor((TAIL_MAX_DEG / 360) * REFRESH_STEPS)
 
 // Custom speed: how long one full turn takes, in seconds (Orbit tab, "Speed" panel, kept in the browser).
 export const SPEED_DEFAULTS = { turnSeconds: 180 }
@@ -463,9 +494,9 @@ export function lineSeries(points = [], key, since = 0) {
  * An average's orbit: its past values drawn like the price tail (same time scale and price scale), ending at its
  * latest value. Returns { points, head } (head = where the latest value sits) or null without values.
  */
-export function averagePath(series, { now, since, turnMs, turns, radiusOf, c = 300, stretch = 1 }) {
+export function averagePath(series, { now, since, turnMs, turns, radiusOf, c = 300, stretch = 1, angleAt }) {
   const latest = series[series.length - 1]
   if (!latest) return null
   const headR = radiusOf(latest.price)
-  return { points: tailPoints(series.slice(0, -1), { now, since, turnMs, turns, radiusOf, headR, c, stretch }), head: point(headR, turns, c, stretch) }
+  return { points: tailPoints(series.slice(0, -1), { now, since, turnMs, turns, radiusOf, headR, c, stretch, angleAt }), head: point(headR, turns, c, stretch) }
 }
