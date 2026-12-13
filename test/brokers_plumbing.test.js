@@ -123,6 +123,7 @@ test('trader: broker stock in another currency is sized in whole shares at the b
   const id = 'fake:SAP';
   assert.equal(t.state[id].asset.currency, 'EUR'); // from the instrument lookup (demo value)
   assert.ok(Math.abs(fxRate('EUR', 'USD') - 1 / 0.92) < 1e-9);
+  t.live.opts.maxOrder = 1e6; // this test is about whole shares and the rate, not the most-per-buy cap (test/order_cap.test.js)
   const s = t.sizing(id, t.state[id].lastPrice);
   assert.ok(Number.isInteger(s.qty) && s.qty > 0);
   const pos = t.openPosition(id, { value: 1000, stopLossPct: 0.05 });

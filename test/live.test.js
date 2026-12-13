@@ -435,3 +435,32 @@ test('liveBreakEven: the buy fee paid plus a sell fee at the fee rate', async ()
   assert.ok(be * 1 * (1 - 0.001) - 100 - 0.1 >= -1e-9, 'selling there covers both fees');
   assert.equal(liveBreakEven({ qty: 0, entry: 100 }, 0.001), null);
 });
+
+test('trader: a real buy spends the same risk-based size as a paper buy, never more than the maximum order', async () => {
+  const { updateSettings } = await import('../src/settings.js');
+  const broker = new FakeBroker();
+  const live = new LiveDesk({ opts: { ...OPTS, maxOrder: 1e9 }, brokerFor: () => broker });
+  const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, live });
+  await t.start();
+  const id = 'binance:BTC/USDT';
+  live.setVenueLive('binance', true);
+  t.setLive(id, true, id);
+  const seen = [];
+  live.buy = async (asset, price, opts) => { seen.push(opts); };
+  updateSettings({ risk: { riskPerTradePct: 0.001 } }); // a small risk size, under every cap
+  try {
+    const price = t.state[id].lastPrice;
+    t.pending.set('7', { id: '7', symbol: id, side: 'buy', price });
+    t.approve('7');
+    const paper = t.sizing(id, price);
+    assert.equal(paper.limitedBy, 'risk');
+    assert.ok(Math.abs(seen[0].wantCost - paper.notional) < 1e-6, 'same size as paper');
+    live.opts.maxOrder = 5;
+    t.pending.set('8', { id: '8', symbol: id, side: 'buy', price });
+    t.approve('8');
+    assert.equal(seen[1].wantCost, 5, 'capped by the maximum order');
+  } finally {
+    updateSettings({ risk: { riskPerTradePct: null } });
+    t.stop();
+  }
+});

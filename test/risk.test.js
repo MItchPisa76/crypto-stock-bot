@@ -90,6 +90,7 @@ test('backtest uses the ATR stop and the honest size', () => {
 test('trader: group limit blocks a buy when crypto already fills it; resume resets the peak', () => {
   const ids = ['binance:BTC/USDT', 'bybit:ETH/USDT', 'alpaca:AAPL'];
   const t = new Trader({ assets: parseAssets(ids), demo: true });
+  t.live.opts.maxOrder = 1e6; // this test is about the group limit, not the most-per-buy cap (test/order_cap.test.js)
   updateSettings({ behavior: 'auto', risk: { maxGroupExposurePct: 0.3, maxPositionPct: 0.25 } });
   try {
     t.state[ids[0]].lastPrice = 100;

@@ -798,6 +798,23 @@ export class Trader {
     }
   }
 
+  /**
+   * What a real buy may spend: the same risk-based size as a paper buy (in the asset's currency), never more
+   * than LIVE_MAX_ORDER (the live desk caps it again). The paper account's cash and group limits do not apply
+   * to real money: when they leave nothing, the cap is used, as before.
+   */
+  #liveCost(id, price, params) {
+    const max = this.live.opts.maxOrder;
+    try {
+      const d = this.sizing(id, price, params);
+      const fx = this.#paperExtras(this.state[id].asset, params).extras?.fx || 1;
+      const cost = d.qty > 0 && (d.limitedBy === 'risk' || d.limitedBy === 'cap' || d.limitedBy === 'order') ? d.notional / fx : max;
+      return Math.min(max, cost);
+    } catch {
+      return max;
+    }
+  }
+
   /** Real-money order: runs in the background; the result (or the error) shows up in the status. */
   #executeLive(side, id, price, params) {
     const st = this.state[id];
@@ -809,7 +826,7 @@ export class Trader {
     };
     const job = side === 'sell'
       ? this.live.sell(id, price, 'signal').then((t) => { st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles; return t; })
-      : this.live.buy(st.asset, price, { wantCost: this.live.opts.maxOrder, ...plan });
+      : this.live.buy(st.asset, price, { wantCost: this.#liveCost(id, price, params), ...plan });
     // what paper would have assumed for the same order (for the paper-vs-real comparison plugins); no effect on the order
     const told = { id, side, signalPrice: price, plan: { ...plan, feePct: params.risk.feePct, slippagePct: this.executor.slippagePct }, at: Date.now() };
     this.#tellLiveOrder({ ...told, phase: 'placed' });
@@ -986,6 +1003,7 @@ export class Trader {
       feePct: params.risk.feePct,
       slippagePct: this.executor.slippagePct,
       groupRoom: this.groupExposure(st.asset.type, params.risk).room,
+      orderRoom: (this.live?.opts?.maxOrder ?? config.live.maxOrder) * fx, // the same most-per-buy as real money (LIVE_MAX_ORDER, in the asset's currency)
       riskPerTradePct: params.risk.riskPerTradePct,
       stopLossPct: stop.pct,
       maxPositionPct: params.risk.maxPositionPct,
