@@ -3,6 +3,34 @@ import { ATR } from 'technicalindicators';
 export const STOP_MIN_PCT = 0.002;
 export const STOP_MAX_PCT = 0.5;
 
+/**
+ * A trailing stop moves only when it gains at least this much (0.2%): the real-money desk replaces its
+ * exchange stop no more often than that, and paper follows the same steps so both sell at the same level.
+ */
+export const TRAIL_STEP = 0.002;
+
+/**
+ * The trailing stop level of a paper position after its latest high (or a short's low), moved in TRAIL_STEP
+ * steps from the stop in force (fixed or trailing), as the live desk does. null when there is none yet.
+ */
+export function steppedTrail(p) {
+  if (!(p.trailingStopPct > 0)) return null;
+  const was = p.trailStop ?? null;
+  if (p.short) {
+    if (!(p.lowest > 0)) return was;
+    const want = p.lowest * (1 + p.trailingStopPct);
+    const now = Math.min(p.stop > 0 ? p.stop : Infinity, was ?? Infinity);
+    return want < now * (1 - TRAIL_STEP) ? want : was;
+  }
+  if (!(p.highest > 0)) return was;
+  const want = p.highest * (1 - p.trailingStopPct);
+  const now = Math.max(p.stop > 0 ? p.stop : 0, was ?? 0);
+  return want > now * (1 + TRAIL_STEP) ? want : was;
+}
+
+/** The trailing level used: the stepped one for a paper position (it keeps trailStop), else (older saves, real money) the plain one. */
+const trailOf = (p, plain) => (p.trailStop !== undefined ? steppedTrail(p) : plain);
+
 /** Average true range of the last `period` candles, or null without enough data. */
 export function atrOf({ highs = [], lows = [], closes = [] }, period = 14) {
   const n = Math.min(highs.length, lows.length, closes.length);
@@ -42,8 +70,8 @@ export function activeStop(p) {
   if (p.short) return shortStop(p); // the mirror, as the paper executor's #markShort
   let best = p.stop > 0 ? { price: p.stop, kind: 'stop-loss' } : null;
   if (p.trailingStopPct > 0 && p.highest > 0) {
-    const trail = p.highest * (1 - p.trailingStopPct);
-    if (!best || trail > best.price) best = { price: trail, kind: 'trailing-stop' };
+    const trail = trailOf(p, p.highest * (1 - p.trailingStopPct));
+    if (trail > 0 && (!best || trail > best.price)) best = { price: trail, kind: 'trailing-stop' };
   }
   if (p.runHigh > 0 && p.takeProfit > 0) {
     const run = Math.max(p.takeProfit, p.runHigh * (1 - (p.takeProfitRunPct || 0)));
@@ -56,8 +84,8 @@ export function activeStop(p) {
 function shortStop(p) {
   let best = p.stop > 0 ? { price: p.stop, kind: 'stop-loss' } : null;
   if (p.trailingStopPct > 0 && p.lowest > 0) {
-    const trail = p.lowest * (1 + p.trailingStopPct);
-    if (!best || trail < best.price) best = { price: trail, kind: 'trailing-stop' };
+    const trail = trailOf(p, p.lowest * (1 + p.trailingStopPct));
+    if (trail > 0 && (!best || trail < best.price)) best = { price: trail, kind: 'trailing-stop' };
   }
   if (p.runLow > 0 && p.takeProfit > 0) {
     const run = Math.min(p.takeProfit, p.runLow * (1 + (p.takeProfitRunPct || 0)));

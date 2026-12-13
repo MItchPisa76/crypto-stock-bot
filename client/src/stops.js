@@ -1,6 +1,20 @@
 // The stop a position really sells at now (dashboard copy of activeStop in src/risk/stops.js: same rule
 // as the paper executor and the live desk). No React here, so the tests can import it.
 
+// a paper position keeps its trailing level (trailStop), moved only in 0.2% steps like real money
+// (copy of steppedTrail in src/risk/stops.js); older saves and real money use the plain level
+const TRAIL_STEP = 0.002
+function trailOf(p, plain) {
+  if (p.trailStop === undefined) return plain
+  const was = p.trailStop ?? null
+  if (p.short) {
+    const now = Math.min(p.stop > 0 ? p.stop : Infinity, was ?? Infinity)
+    return plain < now * (1 - TRAIL_STEP) ? plain : was
+  }
+  const now = Math.max(p.stop > 0 ? p.stop : 0, was ?? 0)
+  return plain > now * (1 + TRAIL_STEP) ? plain : was
+}
+
 /**
  * The highest of the fixed stop-loss, the trailing stop (highest price minus trailingStopPct) and, once
  * the take-profit was reached, the run level (runHigh minus takeProfitRunPct, never below the take-profit).
@@ -11,8 +25,8 @@ export function activeStop(p) {
   if (p.short) return shortStop(p)
   let best = p.stop > 0 ? { price: p.stop, kind: 'stop-loss' } : null
   if (p.trailingStopPct > 0 && p.highest > 0) {
-    const trail = p.highest * (1 - p.trailingStopPct)
-    if (!best || trail > best.price) best = { price: trail, kind: 'trailing-stop' }
+    const trail = trailOf(p, p.highest * (1 - p.trailingStopPct))
+    if (trail > 0 && (!best || trail > best.price)) best = { price: trail, kind: 'trailing-stop' }
   }
   if (p.runHigh > 0 && p.takeProfit > 0) {
     const run = Math.max(p.takeProfit, p.runHigh * (1 - (p.takeProfitRunPct || 0)))
@@ -26,8 +40,8 @@ export function activeStop(p) {
 function shortStop(p) {
   let best = p.stop > 0 ? { price: p.stop, kind: 'stop-loss' } : null
   if (p.trailingStopPct > 0 && p.lowest > 0) {
-    const trail = p.lowest * (1 + p.trailingStopPct)
-    if (!best || trail < best.price) best = { price: trail, kind: 'trailing-stop' }
+    const trail = trailOf(p, p.lowest * (1 + p.trailingStopPct))
+    if (trail > 0 && (!best || trail < best.price)) best = { price: trail, kind: 'trailing-stop' }
   }
   if (p.runLow > 0 && p.takeProfit > 0) {
     const run = Math.min(p.takeProfit, p.runLow * (1 + (p.takeProfitRunPct || 0)))

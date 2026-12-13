@@ -123,6 +123,8 @@ flowchart TD
   TRADER --> EXEC
   TRADER --> LIVE
   LIVE --> BROKERS
+  LIVE --> RISK
+  EXEC --> RISK
   TRADER --> NEWS
   TRADER --> CAL
   TRADER --> EVENTS
@@ -237,9 +239,9 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[CORE-FEEDS]`](docs/prompts.md#core-feeds) | [src/feeds](src/feeds) | Live prices: Binance WebSocket, polling feed, demo feed. | CORE-EXCH, CORE-BROKERS |
 | [`[CORE-EXCH]`](docs/prompts.md#core-exch) | [src/exchange](src/exchange) | Candles and prices from ccxt exchanges, Alpaca stocks, OANDA forex. | CORE-BROKERS, CORE-ASSETS (fees) |
 | [`[CORE-STRAT]`](docs/prompts.md#core-strat) | [src/strategy](src/strategy) | Strategy registry, options, per-asset choices; loads the strategy plugins. | PM-DISCOVER |
-| [`[CORE-EXEC]`](docs/prompts.md#core-exec) | [src/executor](src/executor) | Paper account: fills, stops, take-profit, trailing, shorts, fees. | CORE-ASSETS (fees) |
+| [`[CORE-EXEC]`](docs/prompts.md#core-exec) | [src/executor](src/executor) | Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees. | CORE-ASSETS (fees), CORE-RISK (trailing steps) |
 | [`[CORE-RISK]`](docs/prompts.md#core-risk) | [src/risk](src/risk) | Position sizing, loss limits, stop levels (`stops.js`). | — |
-| [`[CORE-LIVE]`](docs/prompts.md#core-live) | [src/live](src/live) | Real-money orders: caps, exchange stop after every buy, reconcile, per-platform switch. | CORE-BROKERS, CORE-ASSETS (fees) |
+| [`[CORE-LIVE]`](docs/prompts.md#core-live) | [src/live](src/live) | Real-money orders: caps, exchange stop after every buy, reconcile, per-platform switch. | CORE-BROKERS, CORE-ASSETS (fees), CORE-RISK (trailing steps) |
 | [`[CORE-BROKERS]`](docs/prompts.md#core-brokers) | [src/brokers](src/brokers) | Venue interface and registry; IBKR, Saxo, Webull; FX rates. | CORE-SECRETS |
 | [`[CORE-SECRETS]`](docs/prompts.md#core-secrets) | [src/secrets](src/secrets) | Saved keys (real-money ones behind the master password), redaction, Test connection, `/api/secrets*`. | CORE-BROKERS, CORE-CONN |
 | [`[CORE-CONN]`](docs/prompts.md#core-conn) | [src/connections.js](src/connections.js) | Connection status per server in plain language. | — |

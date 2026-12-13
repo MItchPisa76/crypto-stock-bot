@@ -1,5 +1,6 @@
 import config from '../config.js';
 import logger from '../logger.js';
+import { steppedTrail } from '../risk/stops.js';
 import { commissionFee, regulatorySellFee } from '../fees.js';
 
 /**
@@ -98,6 +99,8 @@ class PaperExecutor {
       liquidation: short ? fill * (1 + 1 / lev - 0.005) : lev > 1 ? fill * (1 - 1 / lev + 0.005) : null,
       openedAt: time,
     };
+    // trailing stop level, moved in TRAIL_STEP steps like the real-money desk's exchange stop
+    if (trailingStopPct > 0) pos.trailStop = steppedTrail(pos);
     this.positions[symbol] = pos;
     this.lastPrices[symbol] = price;
 
@@ -227,10 +230,8 @@ class PaperExecutor {
     //  high never stops it out on the same bar - conservative about unknown intra-candle order)
     let stop = pos.stop;
     let reason = 'stop-loss';
-    if (pos.trailingStopPct > 0) {
-      const trail = pos.highest * (1 - pos.trailingStopPct);
-      if (stop === null || trail > stop) { stop = trail; reason = 'trailing-stop'; }
-    }
+    if (pos.trailingStopPct > 0 && pos.trailStop === undefined) pos.trailStop = steppedTrail(pos); // saved before the steps
+    if (pos.trailStop > 0 && (stop === null || pos.trailStop > stop)) { stop = pos.trailStop; reason = 'trailing-stop'; }
     // letting a profit run past the take-profit: same rule as the trailing stop (highs from previous
     // candles only), with the take-profit price as the floor
     if (pos.runHigh !== null && pos.runHigh !== undefined) {
@@ -253,6 +254,7 @@ class PaperExecutor {
     }
     pos.highest = Math.max(pos.highest, candle.high);
     pos.lowest = Math.min(pos.lowest ?? pos.entry, candle.low ?? candle.close);
+    if (pos.trailingStopPct > 0) pos.trailStop = steppedTrail(pos); // used from the next candle on, as before
     return null;
   }
 
@@ -269,10 +271,8 @@ class PaperExecutor {
     }
     let stop = pos.stop;
     let reason = 'stop-loss';
-    if (pos.trailingStopPct > 0) {
-      const trail = pos.lowest * (1 + pos.trailingStopPct);
-      if (stop === null || trail < stop) { stop = trail; reason = 'trailing-stop'; }
-    }
+    if (pos.trailingStopPct > 0 && pos.trailStop === undefined) pos.trailStop = steppedTrail(pos); // saved before the steps
+    if (pos.trailStop > 0 && (stop === null || pos.trailStop < stop)) { stop = pos.trailStop; reason = 'trailing-stop'; }
     if (pos.runLow !== null && pos.runLow !== undefined) {
       const run = Math.min(pos.takeProfit, pos.runLow * (1 + pos.takeProfitRunPct));
       if (stop === null || run <= stop) { stop = run; reason = 'take-profit-run'; }
@@ -290,6 +290,7 @@ class PaperExecutor {
     }
     pos.highest = Math.max(pos.highest, high);
     pos.lowest = Math.min(pos.lowest ?? pos.entry, low);
+    if (pos.trailingStopPct > 0) pos.trailStop = steppedTrail(pos); // used from the next candle on, as before
     return null;
   }
 

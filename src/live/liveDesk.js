@@ -2,9 +2,10 @@ import config from '../config.js';
 import logger from '../logger.js';
 import { getBroker, hasLiveKeys, liveKeyNames } from './brokers.js';
 import { getVenue } from '../brokers/index.js';
+import { TRAIL_STEP } from '../risk/stops.js';
 
 const MOVE_STOP_EVERY_MS = 30_000; // trailing stop: at most one cancel + replace per asset every 30 s
-const MOVE_STOP_MIN_STEP = 0.002; // ...and only when it rises by at least 0.2%
+const MOVE_STOP_MIN_STEP = TRAIL_STEP; // ...and only when it rises by at least 0.2% (paper uses the same steps)
 const GAP_SELL = 0.015; // price this far below the stop with the stop still open: sell at market
 const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
 const venueOf = (id) => String(id).split(':')[0];
