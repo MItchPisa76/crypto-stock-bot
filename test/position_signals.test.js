@@ -36,7 +36,7 @@ test('preview: the strategy\'s reactions as the form\'s defaults, and the choice
     assert.equal(p.signals.signalExit, 'sell');
     assert.equal(p.signals.sharpDrop, 'off');
     const keys = p.signalChoices.map((c) => c.key);
-    assert.deepEqual(keys.sort(), ['buyAgain', 'noProgress', 'overbought', 'sharpDrop', 'signalExit', 'trendDown']);
+    assert.deepEqual(keys.sort(), ['buyAgain', 'feesTrail', 'noProgress', 'overbought', 'sharpDrop', 'signalExit', 'trendDown']);
     assert.ok(p.signalChoices.every((c) => c.label && c.choices.length >= 2));
   } finally { setStrategyOverride(BTC, null); }
 });

@@ -8,6 +8,8 @@
  *   fees       sell only once the gain covers the buy and sell fees
  *   tighten    move the stop to "Tightened stop" % from the price (never back)
  *   breakEven  move the stop to the price where both fees are covered
+ *   trail      once the fees are covered, a trailing stop: "Trailing distance" % under the price, moved up at
+ *              each candle close (never back)
  *   ignore / off  nothing happens
  */
 
@@ -22,6 +24,7 @@ export const REACTIONS = Object.freeze([
   { value: 'fees', label: 'Sell once the fees are covered', text: 'Sells only when the gain pays the buy and sell fees; until then the position stays.' },
   { value: 'tighten', label: 'Tighten the stop', text: 'Moves the stop to "Tightened stop" % from the price (Sell signal options). A stop only moves closer, never back.' },
   { value: 'breakEven', label: 'Move the stop to where the fees are covered', text: 'Raises the stop to the price where a sale pays both fees, when the price is already past it.' },
+  { value: 'trail', label: 'Start a trailing stop', text: 'Once the gain covers the buy and sell fees, the stop follows the price at "Trailing distance" %, moved at each candle close. A stop only moves closer, never back.' },
   { value: 'ignore', label: 'Ignore it / Off', text: 'Nothing happens.' },
 ]);
 
@@ -46,6 +49,10 @@ export const SIGNAL_LIST = Object.freeze([
   {
     id: 'overbought', label: 'Overbought', keys: ['overbought', 'obRsi', 'obPeriod'],
     description: 'The RSI is above this level, so a pull-back is likely (below 100 minus it, for a short).',
+  },
+  {
+    id: 'feesCovered', label: 'Profit covers the fees', keys: ['feesTrail', 'feesTrailPct'],
+    description: 'The price is past the point where a sale pays the buy and sell fees (below it, for a short). From then on the stop can trail the price, checked at each candle close.',
   },
   {
     id: 'stall', label: 'No progress', keys: ['noProgress', 'stallHours', 'stallPct'],
@@ -76,6 +83,11 @@ const PLAIN_OPTIONS = [
   { key: 'obPeriod', label: 'Overbought: RSI period', type: 'int', min: 2, max: 100, step: 1, hint: 'Candles in the RSI.' },
   { key: 'noProgress', label: 'When there is no progress', type: 'choice', choices: [OFF, TIGHTEN, FEES, SELL], hint: 'Off by default.' },
   { key: 'stallHours', label: 'No progress: after', type: 'number', min: 0.5, max: 720, step: 0.5, hint: 'Hours since the position was opened.' },
+  {
+    key: 'feesTrail', label: 'When the profit covers the fees', type: 'choice', choices: [OFF, { value: 'trail', label: 'Start a trailing stop' }],
+    hint: 'Off by default. The stop never moves back, and the stop-loss and take-profit stay.',
+  },
+  { key: 'feesTrailPct', label: 'Trailing distance', type: 'number', min: 0.1, max: 20, step: 0.1, hint: 'The stop follows the price at this % (above it, for a short).' },
   { key: 'stallPct', label: 'No progress: within', type: 'number', min: 0.1, max: 20, step: 0.1, hint: '% around the buy price.' },
 ];
 
@@ -95,7 +107,8 @@ export const DEFAULTS = Object.freeze({
   sharpDrop: 'off', dropPct: 3, dropMinutes: 15,
   overbought: 'off', obRsi: 75, obPeriod: 14,
   noProgress: 'off', stallHours: 24, stallPct: 1,
+  feesTrail: 'off', feesTrailPct: 1,
 });
 
 /** The options a position may set for itself: the reactions (the thresholds stay the strategy's). */
-export const REACTION_KEYS = Object.freeze(['signalExit', 'buyAgain', 'trendDown', 'sharpDrop', 'overbought', 'noProgress']);
+export const REACTION_KEYS = Object.freeze(['signalExit', 'buyAgain', 'trendDown', 'sharpDrop', 'overbought', 'noProgress', 'feesTrail']);
