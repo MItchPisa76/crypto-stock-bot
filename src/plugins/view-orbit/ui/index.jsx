@@ -18,6 +18,7 @@ function PortfolioOrbit({ status, selected, onSelect, onShowPosition, onShowInCh
     <OrbitView
       positions={status.positions || []} symbols={status.symbols || []} selected={selected} onSelect={onSelect}
       onPosition={onShowInChart || onShowPosition} onNew={onOpenPosition} idleTails={false}
+      labels={averageLabels(...(status.strategy?.lines || []))} // the strategy's line names, as on the line chart
     />
   )
 }
