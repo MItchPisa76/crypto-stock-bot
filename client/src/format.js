@@ -44,6 +44,8 @@ export const usd = (v, d = 2) => (v === null || v === undefined || Number.isNaN(
 export const signedUsd = (v) => (v === null || v === undefined ? '–' : `${signedMoney(v)} ${currencySign(account)}`)
 /** A price or amount in an asset's own currency: 0.9123 € for BTC/EUR, 187.25 $ for AAPL. `ccy` overrides it. */
 const signFor = (id, ccy) => currencySign(ccy || quoteOf(id))
+/** The sign an asset's amounts are shown in ($, €): the Portfolio totals add only amounts of the same sign. */
+export const currencyFor = signFor
 export const priceIn = (v, id, ccy) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${price(v)} ${signFor(id, ccy)}`)
 export const moneyIn = (v, id, d = 2, ccy) => (v === null || v === undefined || Number.isNaN(v) ? '–' : `${money(v, d)} ${signFor(id, ccy)}`)
 export const signedIn = (v, id, ccy) => (v === null || v === undefined ? '–' : `${signedMoney(v)} ${signFor(id, ccy)}`)
@@ -115,7 +117,7 @@ export function pairTrades(raw) {
       const e = open[t.symbol]
       closed.push({
         symbol: t.symbol, entryTime: e.time, exitTime: t.time, exitAt: t.at ?? t.time, entry: e.price, exit: t.price,
-        qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100 * dirSign(t), short: !!t.short, reason: t.reason, leverage: e.leverage, fees: (e.fee || 0) + (t.fee || 0), live: !!t.live, ccy: t.ccy,
+        qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100 * dirSign(t), short: !!t.short, reason: t.reason, leverage: e.leverage, fees: (e.fee || 0) + (t.fee || 0), buyFee: e.fee ?? null, sellFee: t.fee ?? null, live: !!t.live, ccy: t.ccy,
       })
       delete open[t.symbol]
     }

@@ -495,6 +495,12 @@ th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sor
 .ledger__row--open td:first-child { box-shadow: inset 3px 0 0 var(--gain); padding-left: 8px; }
 .ledger__row:hover td, .ledger__row--on td { background: var(--warn-bg); }
 .ledger__actions { display: flex; gap: 4px; justify-content: flex-end; }
+.ledger__totals { margin-bottom: 12px; }
+.ledger__totals table { border-collapse: collapse; font-size: 13px; }
+.ledger__totals th, .ledger__totals td { padding: 4px 12px 4px 0; text-align: left; }
+.ledger__totals .num { text-align: right; }
+.ledger__totals tbody th { font-weight: 500; }
+.ledger__totals-count { color: var(--ink-2); font-weight: 400; }
 .ledger__more { color: var(--ink-2); font-size: 13px; }
 .acct__dot--on { filter: drop-shadow(0 0 3px var(--ink)); }
 

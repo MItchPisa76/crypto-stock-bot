@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { dateTime, moneyIn, pct, priceIn, signedIn, tone, REASONS } from '../format.js'
 import { FILTER_DEFAULTS, assetsIn, filterRows, ledgerRows, nextSort, sortRows } from '../ledger.js'
-import { FeeCell, StopCell } from './Tables.jsx'
+import { StopCell } from './Tables.jsx'
+import LedgerTotals from './LedgerTotals.jsx'
 
 const SHOWN = 200 // closed rows drawn at most (open rows always)
 
@@ -28,6 +29,18 @@ function SortTh({ col, sort, onSort, num, title, children }) {
         {children}<span className="ledger__arrow" aria-hidden="true">{on ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}</span>
       </button>
     </th>
+  )
+}
+
+/** The fees of a row, buy and sell apart (an open position's sell fee is what selling now would about cost). */
+function FeesCell({ r }) {
+  const m = (v) => moneyIn(v, r.symbol, 2, r.trade?.ccy)
+  if (r.buyFee === null && r.sellFee === null) return r.fees === null ? '–' : m(r.fees)
+  return (
+    <>
+      {r.buyFee === null ? '–' : m(r.buyFee)} buy
+      <div className="cell__sub">{r.sellFee === null ? '–' : `${r.kind === 'open' ? 'about ' : ''}${m(r.sellFee)}`} sell</div>
+    </>
   )
 }
 
@@ -78,6 +91,7 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
         {(filtered || sort) && <button type="button" className="linklike" onClick={() => { setFilters(FILTER_DEFAULTS); setSort(null) }}>Clear</button>}
         <span className="ledger__count">{rows.length} of {all.length}</span>
       </div>
+      <LedgerTotals rows={rows} />
       {!rows.length ? <div className="empty">Nothing matches these filters.</div> : (
         <div className="tablewrap">
           <table className="ledger">
@@ -89,9 +103,9 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
                 <th className="num">Size</th>
                 <th className="num" title="Bought at (a short: sold at)">Entry</th>
                 <th className="num" title="Now for an open position; sold at (a short: bought back at) for a closed trade">Now / exit</th>
-                <SortTh col="pnl" sort={sort} onSort={setSort} num title="Before fees">Profit</SortTh>
+                <SortTh col="pnl" sort={sort} onSort={setSort} num title="Price move x size, before any fee">Trade profit</SortTh>
                 <SortTh col="pnlPct" sort={sort} onSort={setSort} num title="Change with the leverage">Change</SortTh>
-                <SortTh col="fees" sort={sort} onSort={setSort} num title="Open: paid on the buy and about what selling now would cost. Closed: paid on the buy and the sell">Fees</SortTh>
+                <SortTh col="fees" sort={sort} onSort={setSort} num title="The buy fee and the sell fee (open: about what selling now would cost)">Fees</SortTh>
                 <SortTh col="net" sort={sort} onSort={setSort} num title="Profit minus the fees. Open: also minus about what selling now would cost">Net profit</SortTh>
                 <th title="Open: the stop-loss and target. Closed: what ended the trade">Stop, target / ended by</th>
                 <th className="num">Actions</th>
@@ -119,7 +133,7 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
                   <td className="num">{priceIn(r.exit, r.symbol)}</td>
                   <td className={`num ${tone(r.gross)}`}>{signedIn(r.gross, r.symbol, r.trade?.ccy)}</td>
                   <td className={`num ${tone(r.gross)}`}>{pct(r.pnlPct, 1, true)}</td>
-                  <td className="num">{r.kind === 'open' ? <FeeCell p={r.position} /> : moneyIn(r.fees ?? 0, r.symbol, 2, r.trade?.ccy)}</td>
+                  <td className="num"><FeesCell r={r} /></td>
                   <td className={`num ${tone(r.net)}`}><strong>{signedIn(r.net, r.symbol, r.trade?.ccy)}</strong></td>
                   <td>
                     {r.kind === 'open'
