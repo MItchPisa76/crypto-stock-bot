@@ -35,7 +35,7 @@ function SpeedPanel({ prefs, onChange, mode, onMode, candle }) {
   )
 }
 
-/** Fast / slow average: the strategy's two lines of each asset drawn as their own orbits (dashed, with a dot now). */
+/** Fast / slow average: the strategy's two lines of each asset drawn as their own fading tails (no dot). */
 function AveragesPanel({ prefs, onChange }) {
   const on = AVERAGES.filter(([k]) => prefs[k]).map(([, label]) => label.toLowerCase())
   return (
@@ -48,7 +48,7 @@ function AveragesPanel({ prefs, onChange }) {
             <i className={`orbit__swatch orbit__swatch--${key}`} aria-hidden="true" />{label}
           </label>
         ))}
-        <p className="group__hint" style={{ margin: 0 }}>Each asset's {AVERAGES.map(([, l]) => l.toLowerCase()).join(' and ')} of its strategy (the two lines of the line chart) drawn as their own dashed orbits, on the same scale as its price: the dot is the value now, the line its past over the same time as the price tail. When the price planet is outside a line, the price is above that average. Also switchable above the orbit.</p>
+        <p className="group__hint" style={{ margin: 0 }}>Each asset's {AVERAGES.map(([, l]) => l.toLowerCase()).join(' and ')} of its strategy (the two lines of the line chart) drawn as their own fading tails, on the same scale as its price: the head of the tail is the value now, the rest its past over the same time as the price tail. When the price planet is outside a line, the price is above that average. Also switchable above the orbit.</p>
       </div>
     </details>
   )

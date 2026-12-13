@@ -266,14 +266,13 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
             {trailPieces(tailOf(s.symbol)).map((piece, k) => <path key={k} d={piece.d} style={{ opacity: piece.opacity }} />)}
           </g>
         ))}
-        {/* the strategy's fast / slow average of each asset as its own orbit (on/off in the bar) */}
+        {/* the strategy's fast / slow average of each asset as a tail of its own, no ball (on/off in the bar) */}
         {AVERAGES.filter(([key]) => averages[key]).map(([key]) => averageIds.map((id) => {
           const path = averageOf(id, key)
           if (!path) return null
           return (
             <g key={`avg-${key}-${id}`} className={`orbit__avg orbit__avg--${key}`} pointerEvents="none">
               {trailPieces(path.points, 12, 0.85).map((piece, k) => <path key={k} d={piece.d} style={{ opacity: piece.opacity }} />)}
-              <circle cx={path.head.x} cy={path.head.y} r="3.5" />
             </g>
           )
         }))}

@@ -74,12 +74,10 @@
 .orbitprev__item--active { font-weight: 600; }
 .orbit__settings .orbit__panels { flex-direction: column; gap: 6px; margin-bottom: 14px; }
 .orbit__trail--idle path { stroke-width: 2; }
-/* the strategy's fast / slow averages as their own orbits (Fast average / Slow average buttons) */
-.orbit__avg path { fill: none; stroke-width: 2; stroke-dasharray: 5 3; stroke-linecap: round; }
+/* the strategy's fast / slow averages as fading tails like the price's (Fast average / Slow average buttons) */
+.orbit__avg path { fill: none; stroke-width: 2.5; stroke-linecap: butt; stroke-linejoin: round; }
 .orbit__avg--fast path { stroke: var(--fast); }
-.orbit__avg--fast circle { fill: var(--fast); stroke: var(--panel); stroke-width: 1.5; }
 .orbit__avg--slow path { stroke: var(--slow); }
-.orbit__avg--slow circle { fill: var(--slow); stroke: var(--panel); stroke-width: 1.5; }
 .orbit__avgbtn { display: inline-flex; align-items: center; gap: 6px; }
 .orbit__avgbtn[aria-pressed='false'] { opacity: 0.65; }
 .orbit__swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
