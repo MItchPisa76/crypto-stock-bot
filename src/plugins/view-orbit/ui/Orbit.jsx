@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, turnMsFor, refreshTurn, steppedTurns, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
+import { candleTurn, turnMsFor, refreshTurn, steppedTurns, stepOf, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
 import { ASPECT, FRAME, FULL, clampView, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
@@ -38,6 +38,17 @@ function useSpin(t, turnMs) {
   const dt = Math.max(0, t - s.current.t)
   s.current = { t, turns: s.current.turns + dt / turnMs }
   return s.current.turns
+}
+
+/**
+ * A value as it was when the current step began (`step` = the step number), so what is drawn from it stands
+ * still between steps and changes at the next one. Without steps (`step` null) the value itself.
+ */
+function useAtStep(step, value) {
+  const at = useRef({ step: null, value })
+  if (step === null) return value
+  if (at.current.step !== step) at.current = { step, value }
+  return at.current.value
 }
 
 /** Radii glide to their new value instead of jumping when the price moves. */
@@ -157,7 +168,17 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const t = useClock(!paused && !hover)
   const flashes = useFlashes(symbols)
   const { lightning, speed, mode, trail: trailPrefs, averages } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
-  const last = Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice]))
+  const candle = candleTurn(symbols, new Set(positions.map((p) => p.symbol)))
+  const refreshMs = refreshTurn(refreshSeconds)
+  // one turn = one candle of the longest size on the orbit, or one refresh, or the custom speed (also while unknown)
+  const turnMs = turnMsFor(mode, { candle, refreshMs, turnSeconds: speed.turnSeconds })
+  // matching the refresh, the planets step once per refresh instead of turning all the time, and the prices and
+  // the tails are taken as they were when the step began: nothing moves between steps
+  const smooth = useSpin(t, turnMs)
+  const stepping = mode === 'refresh' && !!refreshMs
+  const spin = stepping ? steppedTurns(smooth, { stepMs: refreshMs }) : smooth
+  const step = stepping ? stepOf(smooth) : null
+  const last = useAtStep(step, Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice])))
   const open = [...positions].sort((a, b) => (a.openedAt ?? 0) - (b.openedAt ?? 0))
   const targets = Object.fromEntries(open.map((p) => [p.symbol, radiusFor(p, last[p.symbol])]))
   const radii = useSmooth(targets, t)
@@ -165,13 +186,6 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const idle = symbols.filter((s) => !openIds.has(s.symbol))
   const shownIdle = idle.slice(0, 24)
   const bySymbol = Object.fromEntries(symbols.map((s) => [s.symbol, s]))
-  const candle = candleTurn(symbols, new Set(positions.map((p) => p.symbol)))
-  const refreshMs = refreshTurn(refreshSeconds)
-  // one turn = one candle of the longest size on the orbit, or one refresh, or the custom speed (also while unknown)
-  const turnMs = turnMsFor(mode, { candle, refreshMs, turnSeconds: speed.turnSeconds })
-  // matching the refresh, the planets step once per refresh instead of turning all the time
-  const smooth = useSpin(t, turnMs)
-  const spin = mode === 'refresh' && refreshMs ? steppedTurns(smooth, { stepMs: refreshMs }) : smooth
   // while the mouse is on a position everything holds still (also against price moves), so the card stays put
   const frozen = useRef({})
   const phases = spacedPhases(open.map((p) => p.symbol)) // equal distances on the circle
@@ -184,7 +198,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const turnNow = hover ? frozenSpin.current : spin
 
   // tails: an open position's covers its whole life; a watched asset's covers the trail angle option (0 = none)
-  const nowMs = Date.now()
+  const nowMs = useAtStep(step, Date.now()) // the tails' time: the step's start while stepping
   const idleMs = trailMs(trailPrefs.length, turnMs)
   const idleTurns = (i) => i / Math.max(shownIdle.length, 1) + 0.5 / Math.max(shownIdle.length, 1)
   const anyAverage = averages.fast || averages.slow
@@ -195,7 +209,9 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     ...(idleWindow > 0 ? Object.fromEntries(shownIdle.map((s) => [s.symbol, nowMs - idleWindow])) : {}),
     ...Object.fromEntries(open.map((p) => [p.symbol, p.openedAt ?? nowMs])),
   }
-  const { series, lines } = useTails(want, symbols)
+  const tails = useTails(want, symbols)
+  const series = (id) => tails.series(id).filter((p) => p.t < nowMs) // prices newer than the step wait for the next one
+  const lines = tails.lines
   // a watched asset's middle ring is its price when this view was shown: the planet, its tail and its average
   // orbits move out (higher) or in (lower) from there, all on one scale per asset
   const starts = useRef({})

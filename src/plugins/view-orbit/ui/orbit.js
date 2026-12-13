@@ -374,6 +374,9 @@ export function steppedTurns(turns, { steps = REFRESH_STEPS, stepMs, glideMs = S
   return (n - 1 + eased) / steps // the step from n - 1 to n, done once eased reaches 1
 }
 
+/** Which step the spin is on (0, 1, 2…): the tails are redrawn only when it changes, so they stand still between steps. */
+export const stepOf = (turns, steps = REFRESH_STEPS) => Math.floor(turns * steps)
+
 // Custom speed: how long one full turn takes, in seconds (Orbit tab, "Speed" panel, kept in the browser).
 export const SPEED_DEFAULTS = { turnSeconds: 180 }
 export const SPEED_LIMITS = [30, 900]
