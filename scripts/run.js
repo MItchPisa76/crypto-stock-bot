@@ -57,7 +57,9 @@ if (!fs.existsSync(path.join(root, '.env')) && fs.existsSync(path.join(root, '.e
 
 const dist = path.join(client, 'dist', 'index.html');
 const dev = has('--dev');
-if (!dev && (has('--build') || !fs.existsSync(dist) || fs.statSync(dist).mtimeMs < newest(path.join(client, 'src')))) {
+// plugins' dashboard parts (src/plugins/*/ui) are built into the dashboard too, so a change there also rebuilds it
+const sources = () => Math.max(newest(path.join(client, 'src')), newest(path.join(root, 'src', 'plugins')));
+if (!dev && (has('--build') || !fs.existsSync(dist) || fs.statSync(dist).mtimeMs < sources())) {
   step('Building the dashboard');
   if (run(npm, ['run', 'build', '--prefix', 'client']).status) process.exit(1);
 }
