@@ -517,3 +517,6 @@ th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sor
 .reactions .field { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
 .reactions__box { margin-top: 12px; }
 .reactions__box > summary { cursor: pointer; font-weight: 600; }
+
+/* signals plugin Settings dialog (src/plugins/signals/ui) */
+.signals__item { margin-top: 12px; }

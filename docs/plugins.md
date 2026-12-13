@@ -329,7 +329,7 @@ own tests).
 | Plugin | On by default | What it adds |
 |---|---|---|
 | strategy-crossover, strategy-breakout, strategy-dip, strategy-trend-pullback, strategy-squeeze | yes | the strategies (Strategies section); with all of them off the assets only watch prices |
-| signals | yes | position signals (Strategies section; `api.addSignals`, src/strategy/signals.js): reactions of an open position to the strategy's sell, a buy while holding, a trend turning, a sharp drop, overbought, no progress (the last five off by default); options of every strategy, a position may set its own; off = a sell signal always sells |
+| signals | yes | position signals (Strategies section; `api.addSignals`, src/strategy/signals.js): reactions of an open position to the strategy's sell, a buy while holding, a trend turning, a sharp drop, overbought, no progress (the last five off by default); options of every strategy (its Settings dialog: each signal with its description, per strategy), a position may set its own; off = a sell signal always sells |
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; settings dialog on the Plugins tab |
 | daily-summary | yes | end-of-day summary by email and Telegram, its settings dialog on the Plugins tab, `/api/daily-summary` |
 | paper-reset | yes | Reset statistics / Start a fresh paper account (its dialog on the Plugins tab, `/reset_stats`, `/fresh_account`); paper only |
