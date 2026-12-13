@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runUpdate, saveSteps } from './updateSteps.js';
+import { needsBuild } from './buildCheck.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const client = path.join(root, 'client');
@@ -37,15 +38,6 @@ const runStep = (cmd, a, cwd, { capture } = {}) => {
   return { status: r.error ? 1 : r.status, output: capture ? `${r.stdout || ''}${r.stderr || ''}${r.error ? r.error.message : ''}` : '' };
 };
 
-function newest(dir) {
-  let t = 0;
-  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (e.name === 'node_modules' || e.name === 'dist') continue;
-    const p = path.join(dir, e.name);
-    t = Math.max(t, e.isDirectory() ? newest(p) : fs.statSync(p).mtimeMs);
-  }
-  return t;
-}
 
 function step(msg) { console.log(`\n> ${msg}`); }
 
@@ -55,11 +47,8 @@ if (!fs.existsSync(path.join(root, '.env')) && fs.existsSync(path.join(root, '.e
   console.log('\nNo .env found - running with defaults (paper trading). Copy .env.example to .env to change settings.');
 }
 
-const dist = path.join(client, 'dist', 'index.html');
 const dev = has('--dev');
-// plugins' dashboard parts (src/plugins/*/ui) are built into the dashboard too, so a change there also rebuilds it
-const sources = () => Math.max(newest(path.join(client, 'src')), newest(path.join(root, 'src', 'plugins')));
-if (!dev && (has('--build') || !fs.existsSync(dist) || fs.statSync(dist).mtimeMs < sources())) {
+if (!dev && (has('--build') || needsBuild(root))) {
   step('Building the dashboard');
   if (run(npm, ['run', 'build', '--prefix', 'client']).status) process.exit(1);
 }

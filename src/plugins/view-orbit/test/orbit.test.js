@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { RINGS, radiusFor, zoneOf, bounds, point } from '../ui/orbit.js';
+import { RINGS, radiusFor, zoneOf, bounds, point, etaLabel } from '../ui/orbit.js';
 
 const pos = { entry: 100, stop: 98, takeProfit: 104 };
 
@@ -294,4 +294,11 @@ test('the orbit in the chart switch: only the shown asset and its position', asy
   };
   assert.deepEqual(oneAsset(status, 'etoro:cfd:OIL'), { symbols: [{ symbol: 'etoro:cfd:OIL' }], positions: [{ symbol: 'etoro:cfd:OIL', entry: 70 }] });
   assert.deepEqual(oneAsset({}, 'x'), { symbols: [], positions: [] });
+});
+
+test('etaLabel: the short ETA line under a planet\'s name', () => {
+  assert.equal(etaLabel({ target: 'take-profit', minutes: 45 }), 'Take-profit in ~45 min');
+  assert.equal(etaLabel({ target: 'stop-loss', minutes: 125 }), 'Stop in ~2 h 5 min');
+  assert.equal(etaLabel({ target: 'stop-loss', minutes: 0.5 }), 'Stop in under a minute');
+  assert.equal(etaLabel({ target: 'take-profit', minutes: 3 * 1440 }), 'Take-profit in ~3 days');
 });

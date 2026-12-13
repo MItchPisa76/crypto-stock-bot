@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, LIGHTNING_DEFAULTS, RINGS, feeRadius, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath } from './orbit.js'
+import { candleTurn, LIGHTNING_DEFAULTS, RINGS, feeRadius, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
 import { isZoomed, viewBoxOf, zoomOf, zoomText, MAX_ZOOM } from './zoom.js'
@@ -97,9 +97,6 @@ function stopText(p) {
   const moved = p.stop > 0 && (p.short ? s.price < p.stop : s.price > p.stop) ? ` (${p.short ? 'lowered' : 'raised'} from ${priceIn(p.stop, p.symbol)})` : ''
   return `${stopKindName(s.kind, p.short)} ${priceIn(s.price, p.symbol)}${moved}`
 }
-
-/** The short ETA line under a planet's name: "Take-profit in ~12 min", "Stop in ~2 h 5 min". */
-const etaLabel = (eta) => `${eta.target === 'take-profit' ? 'Take-profit' : 'Stop'} in ${durationText(eta.minutes).replace(/^about /, '~')}`
 
 /** Details of an open position, shown while the mouse is on it. */
 function InfoCard({ p, at, now, trend }) {

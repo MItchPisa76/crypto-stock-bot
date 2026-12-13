@@ -255,6 +255,9 @@ export function durationText(minutes) {
   return `about ${Math.round(minutes / 1440)} days`
 }
 
+/** The short ETA line under a planet's name: "Take-profit in ~12 min", "Stop in ~2 h 5 min". */
+export const etaLabel = (eta) => `${eta.target === 'take-profit' ? 'Take-profit' : 'Stop'} in ${durationText(eta.minutes).replace(/^about /, '~')}`
+
 /**
  * Fixed angle (0..1 turn) of a position, from its id: the same every time, so a position keeps its place
  * when others open or close. All positions turn together, so their phases never change.
