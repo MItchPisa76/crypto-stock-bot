@@ -15,7 +15,7 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under client/src; do not explore the rest of the repository.
-- It uses: CORE-SERVER (src/server.js); UI-PLUGINS (client/src/pluginUi.js, client/src/pluginParts.js). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: CORE-SERVER (src/server.js, src/pidFile.js); UI-PLUGINS (client/src/pluginUi.js, client/src/pluginParts.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/stop-display/test/stop_display.test.js test/asset_selection.test.js test/connection_settings.test.js test/key_ring.test.js test/ledger.test.js test/market_list_client.test.js test/market_state.test.js test/plugin_colors.test.js test/plugin_recaps.test.js test/plugin_ui.test.js test/short_stops.test.js test/since_text.test.js test/trail_step.test.js test/waiting.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
@@ -44,16 +44,16 @@ Keep the job small and cheap:
 ## CORE-SERVER
 
 ```text
-Work only on [CORE-SERVER] (src/server.js).
-What it does: Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (npm start).
+Work only on [CORE-SERVER] (src/server.js, src/pidFile.js).
+What it does: Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (npm start). pidFile.js: data/bot.pid for npm run stop and the busy-port message.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
-- Follow the rules at the top of CLAUDE.md. Read only the files under src/server.js; do not explore the rest of the repository.
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/server.js, src/pidFile.js; do not explore the rest of the repository.
 - It uses: PM-BOOT (src/core/plugins/boot.js); CORE-TRADER (src/trader.js); CORE-SECRETS (src/secrets); CORE-MARKETS (src/markets); CORE-BACKTEST (src/backtest); CORE-CAL (src/calendar). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI. Check them only if you change what this box exports or answers.
-- No test covers it yet: say so, and run the tests of anything else you change.
+- Tests to run before each commit: node --test test/pidfile.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -494,16 +494,16 @@ Keep the job small and cheap:
 ## CORE-UTILS
 
 ```text
-Work only on [CORE-UTILS] (src/utils).
-What it does: Money formatting, time zones, trend, time helpers.
+Work only on [CORE-UTILS] (src/utils, src/version.js).
+What it does: Money formatting, time zones, trend, time helpers; version.js: the app version from package.json.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
-- Follow the rules at the top of CLAUDE.md. Read only the files under src/utils; do not explore the rest of the repository.
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/utils, src/version.js; do not explore the rest of the repository.
 - It uses no other box.
-- No other box imports it.
-- Tests to run before each commit: node --test test/brokers_plumbing.test.js test/timeframe.test.js test/trend.test.js
+- Used by: PLUGIN-TELEGRAM. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test test/brokers_plumbing.test.js test/timeframe.test.js test/trend.test.js test/version.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -807,7 +807,7 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/notify-telegram; do not explore the rest of the repository.
-- It uses: PM-API (src/core/pluginApi.js); CORE-NOTIFY (src/notify); CORE-SETTINGS (src/settings.js); CORE-STRAT (src/strategy); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-SECRETS (src/secrets). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PM-API (src/core/pluginApi.js); CORE-NOTIFY (src/notify); CORE-SETTINGS (src/settings.js); CORE-STRAT (src/strategy); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-SECRETS (src/secrets); CORE-UTILS (src/utils, src/version.js). Look up only what you need there (grep for the name), do not read them whole.
 - No other box imports it.
 - Tests to run before each commit: node --test src/plugins/notify-telegram/test/mmm.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/reset.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js test/prompts.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
