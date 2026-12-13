@@ -10,7 +10,9 @@ import { activeStop } from '../../../../client/src/stops.js'
 // the profit run) it moves out into the band beyond the outer ring; below the stop-loss, into the band
 // inside the inner ring.
 
-export const RINGS = { core: 40, stop: 62, buy: 120, target: 270, max: 292, min: 48 } // buy ring small (requested twice): more room between buy and take-profit
+// Four fixed rings for every open position: stop-loss, buy price, fees covered, take-profit. A position's price is
+// placed in proportion between the two rings around it, so every position reads on the same scale.
+export const RINGS = { core: 40, stop: 62, buy: 120, fees: 165, target: 270, max: 292, min: 48 } // buy ring small (requested twice): more room between buy and take-profit
 
 // the stop the bot really sells at now: shared with the chart and the tables (client/src/stops.js)
 export { activeStop }
@@ -64,12 +66,24 @@ export function radiusFor(p, last) {
   return longRadius(geo(p), mirrorPrice(p, last))
 }
 
+/** The fees-covered price of a position (break-even) when it lies between its buy price and take-profit, else null. */
+function feeLevel(p) {
+  const { target } = bounds(p)
+  return p.breakEven > p.entry && p.breakEven < target ? p.breakEven : null
+}
+
+// in proportion between two prices -> between two radii
+const between = (v, lo, hi, rLo, rHi) => rLo + ((v - lo) / (hi - lo)) * (rHi - rLo)
+
 function longRadius(p, last) {
   if (!(p?.entry > 0) || !(last > 0)) return RINGS.buy
   const { stop, target } = bounds(p)
+  const fee = feeLevel(p)
   let r
-  if (last >= p.entry) r = RINGS.buy + ((last - p.entry) / (target - p.entry)) * (RINGS.target - RINGS.buy)
-  else r = RINGS.buy - ((p.entry - last) / (p.entry - stop)) * (RINGS.buy - RINGS.stop)
+  if (last < p.entry) r = between(last, stop, p.entry, RINGS.stop, RINGS.buy)
+  else if (fee && last < fee) r = between(last, p.entry, fee, RINGS.buy, RINGS.fees)
+  else if (fee) r = between(last, fee, target, RINGS.fees, RINGS.target)
+  else r = between(last, p.entry, target, RINGS.buy, RINGS.target) // no fees known (real money): straight to the take-profit
   return Math.min(RINGS.max, Math.max(RINGS.min, r))
 }
 
@@ -200,17 +214,17 @@ export function tailPoints(series, { now, since, turnMs, turns, radiusOf, headR,
 export const TAIL_STEP_DEG = 3
 
 /**
- * Where a past price of an asset you only watch sits: it is drawn on the buy ring at today's price, so a past
- * price is above (outside) or below (inside) it, scaled so the biggest move in its tail (at least 0.5%) uses
- * most of the room between the buy and stop rings.
+ * Where a price of an asset you only watch sits: the middle ring is its price when the view was shown (`start`),
+ * so the live price and the past prices are above (outside) or below (inside) it, scaled so the biggest move
+ * (at least 0.5%) uses most of the room between the middle and stop rings.
  */
-export function idleRadius(price, current, maxMove) {
-  if (!(price > 0) || !(current > 0)) return RINGS.buy
+export function idleRadius(price, start, maxMove) {
+  if (!(price > 0) || !(start > 0)) return RINGS.buy
   const room = (RINGS.buy - RINGS.stop) * 0.7
-  return RINGS.buy + ((price - current) / current / Math.max(maxMove, 0.005)) * room
+  return RINGS.buy + ((price - start) / start / Math.max(maxMove, 0.005)) * room
 }
 
-/** The biggest move (as a fraction) between today's price and any price of a series. */
+/** The biggest move (as a fraction) between a start price and any price of a series. */
 export const maxMove = (series, current) => Math.max(0, ...series.map((p) => Math.abs(p.price - current) / current))
 
 /** Split a trail into pieces, oldest first, each with an opacity that grows towards the planet. */
@@ -337,13 +351,11 @@ export function normalizeSpeed(raw) {
 }
 
 /**
- * Where a position's "Fees covered" price (break-even: the gain pays the buy and sell fees) sits on the shared
- * scale: the radius of the amber mark on its own line, or null when there is none (no break-even, e.g. real money).
- * Each position has its own: how far it is from the buy ring depends on its fees compared with its take-profit.
+ * Where a position's "Fees covered" price (break-even: the gain pays the buy and sell fees) sits: always the fixed
+ * fees ring, or null when there is none (no break-even, e.g. real money, or one past the take-profit).
  */
 export function feeRadius(p) {
-  if (!(mirrorPrice(p, p.breakEven) > p.entry)) return null // a short's break-even is below its entry (mirrored: above)
-  return radiusFor(p, p.breakEven)
+  return feeLevel(geo(p)) ? RINGS.fees : null
 }
 
 /** The same points grouped into shared rings (radii closer than 3 px merged): [{ r, symbols }], smallest first. */

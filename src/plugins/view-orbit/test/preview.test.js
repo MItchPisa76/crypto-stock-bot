@@ -37,38 +37,38 @@ test('no price = nothing to draw; zero settings = no ring', () => {
   assert.deepEqual(previewLevels({ price: 100 }), []);
 });
 
-test('radii: the farthest level of each side just fits; a wider stop is a smaller inner ring', () => {
-  const r = byKey(previewRadii(previewLevels({ price: 100, stopPct: 0.05, takeProfitPct: 0.02 })));
-  // one scale for both sides: the stop (5%) is the limit, so it sits on the smallest ring
-  near(r.stop.r, PREVIEW.min, 'stop');
-  assert.ok(r.target.r > PREVIEW.buy && r.target.r < PREVIEW.max);
-  const wider = byKey(previewRadii(previewLevels({ price: 100, stopPct: 0.02, takeProfitPct: 0.02 })));
-  assert.ok(wider.target.r > r.target.r, 'a closer stop leaves more room for the take-profit');
+test('radii: stop-loss, fees covered and take-profit on their fixed rings, whatever their distances', async () => {
+  const { PREVIEW_RINGS } = await import('../ui/preview.js');
+  for (const form of [{ stopPct: 0.05, takeProfitPct: 0.02, feePct: 0.001 }, { stopPct: 0.01, takeProfitPct: 0.2, feePct: 0.003 }]) {
+    const r = byKey(previewRadii(previewLevels({ price: 100, ...form })));
+    near(r.stop.r, PREVIEW_RINGS.stop, 'stop');
+    near(r.fees.r, PREVIEW_RINGS.fees, 'fees');
+    near(r.target.r, PREVIEW_RINGS.target, 'take-profit');
+  }
+  assert.ok(PREVIEW.min < PREVIEW_RINGS.stop && PREVIEW_RINGS.stop < PREVIEW.buy && PREVIEW.buy < PREVIEW_RINGS.fees && PREVIEW_RINGS.fees < PREVIEW_RINGS.target && PREVIEW_RINGS.target < PREVIEW.max);
 });
 
-test('radii: a far liquidation does not squeeze the rings; it is drawn at the edge, marked far', () => {
+test('radii: a far liquidation is kept at the inner edge (it is listed, not drawn as a ring)', () => {
   const levels = previewLevels({ price: 100, short: true, stopPct: 0.05, takeProfitPct: 0.02, liquidationPrice: 199 });
   const r = byKey(previewRadii(levels));
-  near(r.stop.r, PREVIEW.min, 'stop still on the smallest ring');
-  assert.equal(r.liq.far, true);
   assert.equal(r.liq.r, PREVIEW.min - 8);
   near(r.liq.price, 199, 'its price stays as it is');
 });
 
-test('live price: the planet moves out as the trade would gain and in as it would lose, on the rings\' scale', async () => {
-  const { livePlace, previewScale } = await import('../ui/preview.js');
-  const levels = previewLevels({ price: 100, stopPct: 0.05, takeProfitPct: 0.1 });
-  const k = previewScale(levels);
+test('live price: in proportion between the rings around it, out as the trade would gain, in as it would lose', async () => {
+  const { livePlace, PREVIEW_RINGS: R } = await import('../ui/preview.js');
+  const levels = previewLevels({ price: 100, stopPct: 0.05, takeProfitPct: 0.1, feePct: 0.001 });
+  const fees = byKey(levels).fees.pct;
   assert.equal(livePlace({ price: 100, livePrice: 100 }, levels).r, PREVIEW.buy);
+  near(livePlace({ price: 100, livePrice: 97.5 }, levels).r, (R.stop + R.buy) / 2, 'halfway to the stop');
+  near(livePlace({ price: 100, livePrice: 100 * (1 + fees / 2) }, levels).r, (R.buy + R.fees) / 2, 'halfway to fees covered');
+  near(livePlace({ price: 100, livePrice: 110 }, levels).r, R.target, 'on the take-profit ring');
   const up = livePlace({ price: 100, livePrice: 101 }, levels);
-  near(up.r, PREVIEW.buy + 0.01 * k, 'long, price up');
   assert.equal(up.gain, true);
+  assert.ok(up.r > R.fees && up.r < R.target);
   const short = livePlace({ price: 100, livePrice: 101, short: true }, levels);
-  near(short.r, PREVIEW.buy - 0.01 * k, 'short, price up = towards its stop');
+  near(short.r, R.buy - 0.2 * (R.buy - R.stop), 'short, price up 1% = a fifth of the way to its 5% stop');
   assert.equal(short.gain, false);
-  // at the take-profit price the planet is on the take-profit ring
-  const r = byKey(previewRadii(levels));
-  near(livePlace({ price: 100, livePrice: 110 }, levels).r, r.target.r, 'on the take-profit ring');
 });
 
 test('live price: kept just inside and outside the drawing; nothing without both prices; moves with no rings too', async () => {
@@ -92,4 +92,15 @@ test('tail of the live price since the form opened: behind the planet, out for a
   assert.equal(tail.length, 1 + 30 + 30, 'the gaps filled in 3-degree steps');
   assert.ok(livePlace({ price: 100, livePrice: 101 }, levels).r > PREVIEW.buy);
   assert.deepEqual(previewTail(samples, { now: 0, since: 0, draft, levels, tailScale }), [], 'nothing before the form opened');
+});
+
+test('the preview draws four rings: stop-loss, the start price (middle), fees covered and take-profit', async () => {
+  const { previewLevels, ringLevels, previewRadii, PREVIEW, RING_KEYS } = await import('../ui/preview.js');
+  assert.deepEqual(RING_KEYS, ['stop', 'fees', 'target']);
+  const all = previewLevels({ price: 100, stopPct: 0.05, takeProfitPct: 0.1, trailPct: 0.02, feePct: 0.001, liquidationPrice: 60 });
+  assert.deepEqual(all.map((l) => l.key).sort(), ['fees', 'liq', 'stop', 'target', 'trail'], 'the list keeps every level');
+  const rings = previewRadii(ringLevels(all));
+  assert.deepEqual(rings.map((l) => l.key), ['target', 'fees', 'stop']);
+  const r = Object.fromEntries(rings.map((l) => [l.key, l.r]));
+  assert.ok(r.stop < PREVIEW.buy && PREVIEW.buy < r.fees && r.fees < r.target, 'stop inside, fees and take-profit outside');
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, LIGHTNING_DEFAULTS, RINGS, feeRadius, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel } from './orbit.js'
+import { candleTurn, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
 import { isZoomed, viewBoxOf, zoomOf, zoomText, MAX_ZOOM } from './zoom.js'
@@ -98,6 +98,9 @@ function stopText(p) {
   return `${stopKindName(s.kind, p.short)} ${priceIn(s.price, p.symbol)}${moved}`
 }
 
+/** The middle ring's name: the buy price of the open positions and / or the price of the watched assets when shown. */
+const middleLabel = (open, idle) => (open && idle ? 'Buy / start price' : open ? 'Buy price' : 'Start price')
+
 /** Details of an open position, shown while the mouse is on it. */
 function InfoCard({ p, at, now, trend }) {
   if (!p) return null
@@ -170,6 +173,16 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     ...Object.fromEntries(open.map((p) => [p.symbol, p.openedAt ?? nowMs])),
   }
   const { series, lines } = useTails(want, symbols)
+  // a watched asset's middle ring is its price when this view was shown: the planet, its tail and its average
+  // orbits move out (higher) or in (lower) from there, all on one scale per asset
+  const starts = useRef({})
+  for (const s of shownIdle) if (!(starts.current[s.symbol] > 0) && last[s.symbol] > 0) starts.current[s.symbol] = last[s.symbol]
+  const idleScale = (id) => {
+    const start = starts.current[id]
+    const shown = [...series(id), ...AVERAGES.filter(([key]) => averages[key]).flatMap(([key]) => lines(id, key)), { price: last[id] }]
+    return { start, m: maxMove(shown.filter((p) => p.price > 0), start) }
+  }
+  const idleR = (id) => { const { start, m } = idleScale(id); return idleRadius(last[id], start, m) }
   const tailOf = (id) => {
     const p = open.find((x) => x.symbol === id)
     const s = series(id)
@@ -177,8 +190,8 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     const i = shownIdle.findIndex((x) => x.symbol === id)
     const cur = last[id]
     if (i < 0 || !(cur > 0) || !(idleMs > 0)) return []
-    const m = maxMove(s, cur)
-    return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, cur, m), headR: RINGS.buy })
+    const { start, m } = idleScale(id)
+    return tailPoints(s, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, start, m), headR: idleR(id) })
   }
   // the strategy's fast / slow line of one asset as its own orbit, on the same scales as its price
   const averageOf = (id, key) => {
@@ -188,8 +201,8 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
     const i = shownIdle.findIndex((x) => x.symbol === id)
     const cur = last[id]
     if (i < 0 || !(cur > 0) || want[id] === undefined) return null
-    const m = maxMove([...series(id), ...line], cur)
-    return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, cur, m) })
+    const { start, m } = idleScale(id)
+    return averagePath(line, { now: nowMs, since: want[id], turnMs, turns: idleTurns(i) + turnNow, radiusOf: (price) => idleRadius(price, start, m) })
   }
   // which assets show their average orbits: all, or only the position pointed at
   const averageIds = hover ? [hover] : [...open.map((p) => p.symbol), ...shownIdle.map((s) => s.symbol)]
@@ -213,23 +226,32 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         <button className="btn btn--small" onClick={() => setPaused(!paused)} aria-pressed={paused}>{paused ? 'Play' : 'Pause'}</button>
       </div>
       <svg ref={zoom.svg} {...zoom.handlers} viewBox={viewBoxOf(zoom.view)} className={`orbit__svg${zoomed ? ' orbit__svg--zoomed' : ''}`} role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
-        <circle cx="300" cy="300" r={RINGS.target} className="orbit__ring orbit__ring--target" />
+        {/* the four fixed rings of the open positions; with none open only the middle ring (start prices) is drawn */}
+        {open.length > 0 && (
+          <>
+            <circle cx="300" cy="300" r={RINGS.target} className="orbit__ring orbit__ring--target" />
+            <circle cx="300" cy="300" r={RINGS.fees} className="orbit__ring orbit__ring--fees" />
+            <circle cx="300" cy="300" r={RINGS.stop} className="orbit__ring orbit__ring--stop" />
+            <text x="300" y={300 - RINGS.target - 6} className="orbit__ringlabel orbit__ringlabel--target">Take-profit</text>
+            <text x="300" y={300 - RINGS.fees - 6} className="orbit__ringlabel orbit__ringlabel--fees">Fees covered</text>
+            <text x="300" y={300 - RINGS.stop - 6} className="orbit__ringlabel orbit__ringlabel--stop">Stop-loss</text>
+          </>
+        )}
         <circle cx="300" cy="300" r={RINGS.buy} className="orbit__ring orbit__ring--buy" />
-        <circle cx="300" cy="300" r={RINGS.stop} className="orbit__ring orbit__ring--stop" />
-        <text x="300" y={300 - RINGS.target - 6} className="orbit__ringlabel orbit__ringlabel--target">Take-profit</text>
-        <text x="300" y={300 - RINGS.buy - 6} className="orbit__ringlabel">Buy price</text>
-        <text x="300" y={300 - RINGS.stop - 6} className="orbit__ringlabel orbit__ringlabel--stop">Stop-loss</text>
+        <text x="300" y={300 - RINGS.buy - 6} className="orbit__ringlabel">{middleLabel(open.length, shownIdle.length)}</text>
         <circle cx="300" cy="300" r={RINGS.core - 12} className="orbit__core" />
         <text x="300" y="297" className="orbit__corelabel">{open.length} open</text>
         <text x="300" y="311" className="orbit__corelabel orbit__corelabel--small">{idle.length} watching</text>
         {shownIdle.map((s, i) => {
-          // gray, on the buy price ring, spaced evenly and turning with the positions
-          const q = point(RINGS.buy, idleTurns(i) + turnNow)
+          // gray, around the middle ring (its price when the view was shown), spaced evenly and turning with the positions
+          const q = point(idleR(s.symbol), idleTurns(i) + turnNow)
+          const start = starts.current[s.symbol]
+          const moved = start > 0 && s.lastPrice > 0 ? ((s.lastPrice - start) / start) * 100 : null
           const name = splitId(s.symbol).symbol
           return (
             <g key={s.symbol} className="orbit__idle" onClick={() => (onNew ? onNew(s.symbol) : onSelect?.(s.symbol))} style={{ cursor: 'pointer' }}
               role="button" tabIndex={0} aria-label={`${splitId(s.symbol).symbol}: no position, open one`} onKeyDown={(e) => { if (e.key === 'Enter') onNew?.(s.symbol) }}>
-              <title>{`${name}: watching, no position. Price ${priceIn(s.lastPrice, s.symbol)}`}</title>
+              <title>{`${name}: watching, no position. Price ${priceIn(s.lastPrice, s.symbol)}${moved !== null ? `, ${pct(moved, 2, true)} since the view was shown (${priceIn(start, s.symbol)})` : ''}`}</title>
               <circle cx={q.x} cy={q.y} r={s.symbol === selected ? 6 : 4.5} />
               {lightning.which === 'all' && <Lightning x={q.x} y={q.y} flash={flashes[s.symbol]} still={paused} size={0.6} prefs={lightning} />}
               <text x={q.x} y={q.y + (q.y >= 300 ? 16 : -9)}>{name.slice(0, 9)}</text>
@@ -279,17 +301,11 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           const raised = raisedStopRadius(p)
           const turn = Math.atan2(q.x - 300, 300 - q.y) / (2 * Math.PI)
           const mark = raised ? [point(raised, turn - 0.012), point(raised, turn + 0.012)] : null
-          // where the gain covers the buy and sell fees: an amber mark across the position's own line (each its own),
-          // 44 px long so its ends still show when the planet sits on it
-          const feeR = feeRadius(p)
-          const feeHalf = feeR ? 22 / (2 * Math.PI * feeR) : 0
-          const feeMark = feeR ? [point(feeR, turn - feeHalf), point(feeR, turn + feeHalf)] : null
           return (
             <g key={p.symbol} className={`orbit__planet ${tone} ${p.symbol === selected ? 'is-selected' : ''}`} onClick={() => (onPosition ? onPosition(p.symbol) : onSelect?.(p.symbol))} onKeyDown={(e) => { if (e.key === 'Enter') onPosition?.(p.symbol) }} style={{ cursor: 'pointer' }}
               onMouseEnter={() => setHover(p.symbol)} onMouseLeave={() => setHover((h) => (h === p.symbol ? null : h))}
               onFocus={() => setHover(p.symbol)} onBlur={() => setHover((h) => (h === p.symbol ? null : h))} tabIndex={0}
               aria-label={`${name}: ${pct(change, 2, true)}, ${zoneOf(p, now)}`}>
-              {feeMark && <line x1={feeMark[0].x} y1={feeMark[0].y} x2={feeMark[1].x} y2={feeMark[1].y} className="orbit__feemark"><title>{`Fees covered at ${priceIn(p.breakEven, p.symbol)}`}</title></line>}
               {mark && <line x1={mark[0].x} y1={mark[0].y} x2={mark[1].x} y2={mark[1].y} className="orbit__stopmark"><title>{stopText(p)}</title></line>}
               <circle cx={q.x} cy={q.y} r={size} className={p.live ? 'orbit__body orbit__body--real' : 'orbit__body'} />
               <Lightning x={q.x} y={q.y} flash={flashes[p.symbol]} still={paused} prefs={lightning} />

@@ -122,13 +122,13 @@ export default function OrbitSettings({ status }) {
       </div>
       <h3 className="group__title">How to read it</h3>
       <p className="group__hint">
-        Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss the bot really uses now (a trailing stop follows the price up), the same rings for every position. When a stop has climbed above the buy price, a short red mark on the position's line shows where it sits. The short amber mark on a position's line is where its gain covers the buy and sell fees: each position has its own, as its fees and take-profit differ.
+        Four rings at fixed distances, the same for every open position: from the inside, the stop-loss the bot really uses now (red; a trailing stop follows the price up), the buy price (the middle ring), Fees covered (amber: the gain pays the buy and sell fees) and the take-profit (green, outside). Each position sits between the two rings around its price, in proportion. When a stop has climbed above the buy price, a short red mark on the position's line shows where it sits. With no open position only the middle ring is drawn.
       </p>
       <p className="group__hint">
         The positions share the circle at equal distances and all turn together: one turn lasts one candle (the longest candle size here) unless you pick a custom speed. A light green planet is in profit, but the gain does not cover the fees yet. A bigger planet has a longer estimated time to its take-profit or stop-loss.
       </p>
       <p className="group__hint">
-        Each body leaves a tail of its past prices, placed on the same rings and turning with it: an open position's from when it opened, an asset you only watch for the tail angle above (above its gray dot = it was higher then, inside = lower). Point at a planet for its time to the target or stop, its highest and lowest price since the buy and its trend (only its tail stays visible meanwhile); click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. A short (sold first) is drawn the same way: it moves out towards its take-profit when the price falls and in towards its stop when the price rises.
+        Each body leaves a tail of its past prices, placed on the same rings and turning with it: an open position's from when it opened, an asset you only watch for the tail angle above (above its gray dot = it was higher then, inside = lower). Point at a planet for its time to the target or stop, its highest and lowest price since the buy and its trend (only its tail stays visible meanwhile); click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray and start on the middle ring at their price when the view was shown: outside = higher now, inside = lower. A short (sold first) is drawn the same way: it moves out towards its take-profit when the price falls and in towards its stop when the price rises.
       </p>
     </div>
   )
