@@ -220,7 +220,7 @@ saved choice of that tab falls back to Settings. Rebuild the dashboard (`npm sta
 
 ### panel({ id, label, order }) in a dashboard place
 A panel shows in a named place of the dashboard; `id` is the place. Its code is `panels: { <place>: Component }` in
-`ui/index.jsx`. The places: `portfolio-chart` (a chart in the Portfolio view's switch, next to **Account value**, named by its `label`; it gets `status`, `selected`, `onSelect(id)`, `onShowPosition(id)`, `onOpenPosition(id)`; `view-orbit`'s Orbit), `portfolio-trade` (see `trade-history`) and `open-position`, the Open a position form: the component gets `draft` =
+`ui/index.jsx`. The places: `portfolio-chart` (a chart in the Portfolio view's switch, next to **Account value**, named by its `label`; it gets `status`, `selected`, `onSelect(id)`, `onShowPosition(id)` (the position's dialog), `onShowInChart(id)` (the asset's chart), `onOpenPosition(id)`; `view-orbit`'s Orbit), `portfolio-trade` (see `trade-history`) and `open-position`, the Open a position form: the component gets `draft` =
 `{ assetId, price, short, leverage, value, stopPct, takeProfitPct, trailPct, feePct, liquidationPrice }` (fractions,
 0.02 = 2%), new on every change of the form. `view-orbit` uses it for its orbit preview:
 
