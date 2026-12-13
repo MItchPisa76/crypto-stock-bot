@@ -3,7 +3,7 @@ import './orbit.css'
 import { candleTurn, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
-import { FULL, isZoomed, viewBoxOf } from './zoom.js'
+import { FRAME, FULL, isZoomed, viewBoxOf } from './zoom.js'
 import { ToolButtons } from './OrbitTools.jsx'
 import { useToolState } from './toolState.js'
 import { useOrbitPrefs } from './usePrefs.js'
@@ -125,8 +125,9 @@ function InfoCard({ p, at, now, trend, lineNames }) {
   const lh = 17; const h = lines.length * lh + 14
   // beside the planet, kept inside the view
   let x = at.x + 18; let y = at.y - h / 2
-  if (x + w > 596) x = at.x - 18 - w
-  x = Math.max(4, Math.min(596 - w, x))
+  const right = FRAME.x + FRAME.width - 4 // kept inside the frame, which is wider than the orbit
+  if (x + w > right) x = at.x - 18 - w
+  x = Math.max(FRAME.x + 4, Math.min(right - w, x))
   y = Math.max(4, Math.min(596 - h, y))
   return (
     <g className="orbit__card" pointerEvents="none">
