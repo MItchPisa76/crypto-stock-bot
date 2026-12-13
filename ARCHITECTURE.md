@@ -94,10 +94,7 @@ flowchart TD
   %% ───────────── how they connect ─────────────
   CLIENT -->|"HTTP + SSE"| SERVER
   CLIENT --> PLUGUI
-  PLUGUI -->|"ui/index.jsx"| P_ORBIT
-  PLUGUI -->|"ui/index.jsx"| P_CHART
-  PLUGUI -->|"ui/index.jsx"| P_CANDLE
-  PLUGUI -->|"ui/index.jsx"| P_THIST
+  PLUGUI -->|"ui/index.jsx"| G_DISP
   SERVER --> BOOT
   BOT --> BOOT
   BTCLI --> BACKTEST
