@@ -8,17 +8,18 @@ import OrbitView from './Orbit.jsx'
 import OpenPreview from './OpenPreview.jsx'
 import OrbitSettings from './OrbitSettings.jsx'
 import OrbitTools from './OrbitTools.jsx'
-import { oneAsset, averageLabels } from './orbit.js'
+import { oneAsset, averageLabels, sharedLineLabels } from './orbit.js'
 import { savedPrefs } from './usePrefs.js'
 import { COLORS } from './colors.js'
 
-/** In the Portfolio view: every open position and watched asset, tails on open positions only. A click on a position shows it in the chart. */
+/** In the Portfolio view: every open position and watched asset, tails on open positions only. A click on a position shows it in the chart.
+ * The line buttons use the names all assets share, else Fast line / Slow line; a position's card names its own lines. */
 function PortfolioOrbit({ status, selected, onSelect, onShowPosition, onShowInChart, onOpenPosition }) {
   return (
     <OrbitView
       positions={status.positions || []} symbols={status.symbols || []} selected={selected} onSelect={onSelect}
       onPosition={onShowInChart || onShowPosition} onNew={onOpenPosition} idleTails={false}
-      labels={averageLabels(...(status.strategy?.lines || []))} // the strategy's line names, as on the line chart
+      labels={sharedLineLabels(status.symbols)} // the assets' line names when they all share them (each asset's own in its card)
     />
   )
 }

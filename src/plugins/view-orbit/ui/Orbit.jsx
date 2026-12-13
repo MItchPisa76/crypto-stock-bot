@@ -104,7 +104,8 @@ function stopText(p) {
 const middleLabel = (open, idle) => (open && idle ? 'Buy / start price' : open ? 'Buy price' : 'Start price')
 
 /** Details of an open position, shown while the mouse is on it. */
-function InfoCard({ p, at, now, trend }) {
+/** `lineNames` = the asset's own two line names, shown while its average orbits are on (they can differ per asset). */
+function InfoCard({ p, at, now, trend, lineNames }) {
   if (!p) return null
   const name = splitId(p.symbol).symbol
   const change = now ? ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) * dirSign(p) : null
@@ -118,6 +119,7 @@ function InfoCard({ p, at, now, trend }) {
     { text: trend ? `Trend ${arrow}: ${pct(trend.pct * 100, 2, true)} in ${trend.minutes} min` : 'Trend: not enough candles yet' },
     { text: eta ? `ETA ${eta.target}: ${durationText(eta.minutes)}` : p.runHigh || p.runLow ? 'ETA: past the take-profit, letting it run' : 'ETA: no clear direction now', cls: eta ? (eta.target === 'take-profit' ? 'orbit__cardgain' : 'orbit__cardloss') : '' },
     { text: `${stopText(p)} · Take-profit ${p.takeProfit ? priceIn(p.takeProfit, p.symbol) : 'off'}`, cls: 'orbit__cardsmall' },
+    ...(lineNames ? [{ text: `Fast line ${lineNames[0]} · Slow line ${lineNames[1]}`, cls: 'orbit__cardsmall' }] : []),
   ]
   const w = Math.min(560, Math.max(275, ...lines.map((l) => l.text.length * (l.cls === 'orbit__cardsmall' ? 5.4 : 6.4) + 24))) // wide enough for the longest line
   const lh = 17; const h = lines.length * lh + 14
@@ -313,7 +315,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           )
         })}
         {hover && openIds.has(hover) && places[hover] && (
-          <InfoCard p={open.find((x) => x.symbol === hover)} at={places[hover]} now={last[hover]} trend={bySymbol[hover]?.trend} />
+          <InfoCard p={open.find((x) => x.symbol === hover)} at={places[hover]} now={last[hover]} trend={bySymbol[hover]?.trend} lineNames={anyAverage ? bySymbol[hover]?.lines : null} />
         )}
       </svg>
       {!open.length && <p className="group__hint" style={{ textAlign: 'center' }}>No open positions: they appear here when the bot buys something or you open one.</p>}

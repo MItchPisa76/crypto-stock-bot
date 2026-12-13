@@ -388,6 +388,20 @@ export function averageLabels(fastLabel, slowLabel) {
   const own = { fast: fastLabel, slow: slowLabel }
   return Object.fromEntries(AVERAGES.map(([key, label]) => [key, own[key] || label]))
 }
+
+/** The buttons' names when the assets on the orbit use different lines (each asset's own names are in its card). */
+export const MIXED_LINES = { fast: 'Fast line', slow: 'Slow line' }
+
+/**
+ * One pair of button names for several assets (`symbols[].lines` = each asset's own, from the status): the names
+ * they all share, else MIXED_LINES; with no names known, Fast average / Slow average.
+ */
+export function sharedLineLabels(symbols = []) {
+  const known = symbols.map((s) => s.lines).filter((l) => Array.isArray(l) && l[0] && l[1])
+  if (!known.length) return averageLabels()
+  const [fast, slow] = known[0]
+  return known.every((l) => l[0] === fast && l[1] === slow) ? averageLabels(fast, slow) : { ...MIXED_LINES }
+}
 export function normalizeAverages(raw) {
   let o = raw
   if (typeof raw === 'string') { try { o = JSON.parse(raw || '{}') } catch { o = {} } }
