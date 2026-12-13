@@ -72,7 +72,7 @@ test('summary: one entry per server, worst asset wins, real-money and alert chan
   assert.equal(c.checkedAt, NOW - 5000);
 });
 
-test('trader: status lists connections; check now times every venue, also while stopped', async () => {
+test('trader: status lists connections; check now times every venue, also while stopped', async (ctx) => {
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT', 'binance:ETH/USDT', 'alpaca:AAPL']), demo: true });
   let c = t.getConnections();
   assert.deepEqual(c.services.filter(s => s.group === 'market').map(s => s.name), ['Binance', 'Alpaca']);
@@ -80,6 +80,7 @@ test('trader: status lists connections; check now times every venue, also while 
   c = await t.checkConnections();
   assert.ok(c.services.find(s => s.id === 'market:alpaca').check.ok);
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   try {
     c = t.getStatus('alpaca:AAPL').connections;
     assert.equal(c.overall, 'ok');
@@ -98,11 +99,12 @@ test('keys not in use yet are not called refused; platforms show their own name'
   assert.equal(summarizeConnections({ feeds, running: true, now: NOW }).services[0].name, 'Etoro', 'without a name: as before');
 });
 
-test('trader: an asset that could not start is loaded again when the keys change (only while running)', async () => {
+test('trader: an asset that could not start is loaded again when the keys change (only while running)', async (ctx) => {
   const ids = ['binance:BTC/USDT', 'binance:ETH/USDT'];
   const t = new Trader({ assets: parseAssets(ids), demo: true });
   assert.deepEqual(await t.retryFailedAssets(), [], 'stopped: nothing to do (Start loads every asset)');
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   try {
     t.state[ids[1]].error = 'Add the keys in the Configuration section of the Settings tab first'; // as after a start with locked keys
     assert.deepEqual(await t.retryFailedAssets(), [ids[1]]);

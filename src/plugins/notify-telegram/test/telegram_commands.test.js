@@ -132,12 +132,13 @@ test('poller: answers only the connected chat, skips old messages, registers the
   assert.equal(fake.calls.at(-1).body.offset, 14, 'the next poll confirms the updates');
 });
 
-test('poller: does nothing until Telegram is connected, and reports errors', async () => {
+test('poller: does nothing until Telegram is connected, and reports errors', async (ctx) => {
   updateSettings({ telegram: { chatId: null } });
   const tg = fakeTelegram();
   const telegram = new TelegramNotifier({ opts: OPTS, fetchImpl: tg.fetchImpl, demo: false });
   const cmds = new TelegramCommands({ notifier: telegram, trader: {} });
   cmds.start();
+  ctx.after(() => cmds.stop()); // also when a check fails: a running poller would keep the file from ending
   await new Promise(r => setTimeout(r, 20));
   assert.equal(tg.calls.length, 0);
   cmds.stop();

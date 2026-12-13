@@ -116,13 +116,15 @@ test('paper account: prices in the instrument currency, money in the account cur
   assert.ok(Math.abs(legacy.cash - (1000 - 100 - 0.1)) < 1e-9);
 });
 
-test('trader: broker stock in another currency is sized in whole shares at the broker rate', async () => {
+test('trader: broker stock in another currency is sized in whole shares at the broker rate', async (ctx) => {
   clearFxRates();
   const t = new Trader({ assets: parseAssets(['fake:SAP']), demo: true });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   const id = 'fake:SAP';
   assert.equal(t.state[id].asset.currency, 'EUR'); // from the instrument lookup (demo value)
   assert.ok(Math.abs(fxRate('EUR', 'USD') - 1 / 0.92) < 1e-9);
+  t.live.opts.maxOrder = 1e6; // this test is about whole shares and the rate, not the most-per-buy cap (test/order_cap.test.js)
   const s = t.sizing(id, t.state[id].lastPrice);
   assert.ok(Number.isInteger(s.qty) && s.qty > 0);
   const pos = t.openPosition(id, { value: 1000, stopLossPct: 0.05 });

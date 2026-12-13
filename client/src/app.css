@@ -11,6 +11,7 @@
 .brand-block { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.05; margin-right: 4px; }
 .brand-block .brand { margin-right: 0; }
 .brand-block .version { margin-left: 1px; font-size: 11px; }
+.brand-line { align-self: stretch; display: flex; justify-content: space-between; gap: 8px; } /* version left, up time right */
 .pill {
   display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
   font-size: 13px; font-weight: 600; background: var(--panel-2); border: 1px solid var(--rule); color: var(--ink-2);
@@ -477,7 +478,7 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .cell__sub { font-size: 12px; color: var(--ink-2); font-weight: 400; }
 .strats__under { margin-top: 14px; }
 .strats__under > summary { cursor: pointer; }
-.version__up { align-self: flex-end; margin: 0 4px 2px -6px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.version__up { font-weight: 500; white-space: nowrap; }
 
 /* ---------- portfolio tab: account chart + one table of positions and trades ---------- */
 .portfolio__bar { align-items: center; justify-content: space-between; margin-top: 26px; }
@@ -494,6 +495,12 @@ th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sor
 .ledger__row--open td:first-child { box-shadow: inset 3px 0 0 var(--gain); padding-left: 8px; }
 .ledger__row:hover td, .ledger__row--on td { background: var(--warn-bg); }
 .ledger__actions { display: flex; gap: 4px; justify-content: flex-end; }
+.ledger__totals { margin-bottom: 12px; }
+.ledger__totals table { border-collapse: collapse; font-size: 13px; }
+.ledger__totals th, .ledger__totals td { padding: 4px 12px 4px 0; text-align: left; }
+.ledger__totals .num { text-align: right; }
+.ledger__totals tbody th { font-weight: 500; }
+.ledger__totals-count { color: var(--ink-2); font-weight: 400; }
 .ledger__more { color: var(--ink-2); font-size: 13px; }
 .acct__dot--on { filter: drop-shadow(0 0 3px var(--ink)); }
 
@@ -510,3 +517,12 @@ th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sor
 .colors__list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
 .colors__row { display: flex; align-items: center; gap: 10px; font-size: 14px; }
 .colors__row input[type="color"] { width: 36px; height: 26px; padding: 0; border: 1px solid var(--rule); border-radius: 6px; background: none; flex: none; }
+
+/* a position's own reactions to the signals (SignalReactions.jsx) */
+.reactions { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin-top: 8px; }
+.reactions .field { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.reactions__box { margin-top: 12px; }
+.reactions__box > summary { cursor: pointer; font-weight: 600; }
+
+/* signals plugin Settings dialog (src/plugins/signals/ui) */
+.signals__item { margin-top: 12px; }

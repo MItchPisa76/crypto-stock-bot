@@ -105,7 +105,7 @@ A strategy, in a plugin with `"group": "strategies"` (the built-in ones: `strate
 `'hold'`; `p` is `defaults` with the user's values on top. `options` lists what people may change (one entry per
 key of `defaults`: `{ key, label, hint, type: 'int'|'number'|'choice'|'bool', min, max, step, choices }`, checked by
 `src/strategy/options.js`); `order` places it in lists (default 100). Strategy plugins are also loaded on their own
-by `src/strategy/index.js` for the backtester, with an `api` that has only `addStrategy`, so their `register()`
+by `src/strategy/index.js` for the backtester, with an `api` that has only `addStrategy` and `addSignals`, so their `register()`
 must call nothing else. Each one's test calls `checkStrategyContract(id, STRATEGY)` from `src/strategy/contract.js`. Start a new one with `npm run strategy:new -- my-idea` ([docs/strategies.md](strategies.md)).
 ```js
 api.addStrategy('always-hold', {
@@ -115,6 +115,15 @@ api.addStrategy('always-hold', {
   lines: () => ({ smaFast: null, smaSlow: null, rsi: null }), lineLabels: () => [],
 });
 ```
+
+### addSignals(set)
+The position signals (one plugin only: `signals`, group `strategies`, so the backtester loads it too). `set` is
+`{ options, defaults, decide(ctx), checkOwn(values) }`: the options and defaults join every strategy's;
+`decide({ event: 'sell'|'buy'|'candle', position, price, closes, tfMs, breakEven, params, own, now })` returns
+`{ action: 'sell'|'hold'|'stop', stop, reason, signal }` or nothing. The core (trader and backtester) carries it out;
+a `stop` only ever moves closer to the price, so a set can keep or sell a position but never loosen its stops. A
+throw counts as no plugin (a sell signal sells). `checkOwn` cleans a position's own reactions (`POST /api/open`
+`signals`, `POST /api/positions/signals`).
 
 ### beforeEntry(fn, { order })
 Called before each buy, after the risk, news and calendar checks (also when you approve a buy, and again
@@ -207,7 +216,7 @@ A dashboard tab or panel; the dashboard shows it only while the plugin is on. Th
 dashboard code in `src/plugins/<name>/ui/index.jsx`, whose default export names a component per tab id:
 
 ```jsx
-// src/plugins/<name>/ui/index.jsx (an example: no plugin has a tab now; view-orbit had one until it moved into the Portfolio view)
+// src/plugins/<name>/ui/index.jsx (an example; the `signals` plugin has one: its Signals tab)
 function StatsTab({ status, selected, onSelect, onShowPosition, onOpenPosition }) { /* ... */ }
 export default { tabs: { stats: StatsTab } }
 ```
@@ -320,16 +329,17 @@ own tests).
 | Plugin | On by default | What it adds |
 |---|---|---|
 | strategy-crossover, strategy-breakout, strategy-dip, strategy-trend-pullback, strategy-squeeze | yes | the strategies (Strategies section); with all of them off the assets only watch prices |
+| signals | yes | position signals (Strategies section; `api.addSignals`, src/strategy/signals.js): reactions of an open position to the strategy's sell, a buy while holding, a trend turning, a sharp drop, overbought, no progress (the last five off by default); options of every strategy (its Settings dialog: each signal with its description, per strategy), a position may set its own; off = a sell signal always sells |
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; settings dialog on the Plugins tab |
 | daily-summary | yes | end-of-day summary by email and Telegram, its settings dialog on the Plugins tab, `/api/daily-summary` |
 | paper-reset | yes | Reset statistics / Start a fresh paper account (its dialog on the Plugins tab, `/reset_stats`, `/fresh_account`); paper only |
-| notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset (under `npm start` the update runs in its terminal); its settings dialog on the Plugins tab |
+| notify-telegram | yes | Telegram alerts, profit alerts with a Close button, chat commands and /reset (under `npm start` the update runs in its terminal; `/reset main` / `/reset 96` = `MMM.sh start main` / `start 96`, output kept in the same terminal); its settings dialog on the Plugins tab |
 | notify-email | yes | email alerts (SMTP), its settings dialog on the Plugins tab, `POST /api/email/test` |
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
 | chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI, each switchable (row above the chart and its Settings dialog); other chart plugins join the chart switch |
 | trade-history | yes | in the Portfolio view, a click on a closed trade draws its price from a little before the open to a little after the close, with the buy and sell prices (`api.panel` `portfolio-trade` + `ui/`); the prices from `GET /api/trade-history` (`history.js`: the bot's memory, else the exchange read only, else memory with a note) |
 | chart-candles | yes | the candle chart next to it in the chart switch (`api.chart` + `ui/`): red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD, volume, each with an on/off button; auto zoom of the price scale and zoom / move by hand |
-| view-orbit | yes | the Orbit chart of the Portfolio view (`api.panel` `portfolio-chart` + `ui/`; no tab; Fast / Slow average buttons draw the strategy's two lines as their own orbits; zoom + / − / Fit, wheel and drag: `ui/zoom.js` (the shown part of the 600 x 600 drawing = the SVG viewBox) and `ui/useZoom.js`): open positions as planets around their buy price, with stop, take-profit and fees-covered rings; the same orbit for the shown asset alone in the chart switch (`api.chart` `orbit`, order 3, `oneAsset`); its `ui` `settings` (how to read it, Lightning, Tail, Speed) and `recap`; the past prices behind the tails (`onTrader` + `GET /api/orbit/tails`, handle `priceHistory`); and the orbit preview in the Open a position form (`api.panel` `open-position`, rings at real distances, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
+| view-orbit | yes | the Orbit chart of the Portfolio view (`api.panel` `portfolio-chart` + `ui/`; no tab; Fast / Slow average buttons draw the strategy's two lines as their own orbits (named like the strategy's lines, in the Portfolio view the names all assets share (`status.symbols[].lines`) else Fast line / Slow line, each position's own in its card; under an asset with zoom and Pause in the chart switch row as the chart's `Legend`); zoom + / − / Fit, wheel (only over a position or an asset) and drag, orbits widen into ellipses when zoomed in (`stretchOf`): `ui/zoom.js` (the shown part of the drawing = the SVG viewBox: the 600 x 600 orbit centred in a wider 5 : 3 frame that fills the panel; a zoomed view keeps that shape) and `ui/useZoom.js`): open positions as planets on four fixed rings (stop, buy price, fees covered, take-profit; placed in proportion between them), watched assets around the middle ring at their price when the view was shown; the same orbit for the shown asset alone in the chart switch (`api.chart` `orbit`, order 3, `oneAsset`); its `ui` `settings` (how to read it, Lightning, Tail, Speed) and `recap`; the past prices behind the tails (`onTrader` + `GET /api/orbit/tails`, handle `priceHistory`); in the Portfolio view tails (price and averages) on open positions only, watched assets' tails in the chart-switch Orbit; and the orbit preview in the Open a position form (`api.panel` `open-position`, the same four fixed rings with their prices, `ui/preview.js`); its geometry `ui/orbit.js` is tested in its `test/` |
 | live-twin | no | paper vs real money: a paper twin of each real-money trade (its own paper account, opened at the signal price with the paper slippage, fee, stop and targets, fed the same prices; the core `PaperExecutor` with a quiet `logger`), compared per unit (`compare.js`); a trade that differs more than the limits (settings section `liveTwin` `{ pricePct, feePts, pnlPts, alert }`) is marked **Paper ≠ real** in the Portfolio table and Inspect says why (slippage or a late fill, fee rate, stop gap, an exit only one made, a failed real order). Status field `liveTwin`, `GET /api/live-twin`, saved key `liveTwin`, optional alert per flagged trade. Display only |
 | stop-display | yes | the stop the bot really sells at now (trailing / raised): rising line on the chart, current stop in the Portfolio table and properties, "Sells now at" in Telegram /info; each switchable in its settings dialog; display only |
 
@@ -338,7 +348,7 @@ own tests).
 | Call | Used by the core since |
 |---|---|
 | route, `GET /api/plugins` | now |
-| addVenue, addStrategy | now (addStrategy by the strategy plugins; addVenue first by `venue-etoro`) |
+| addVenue, addStrategy, addSignals | now (addStrategy by the strategy plugins; addSignals by `signals`; addVenue first by `venue-etoro`) |
 | configCard | now (first used by `venue-etoro`) |
 | beforeEntry, setting, onTrader | now (first used by `market-close`) |
 | notifier, setting `restore` | now (first used by `notify-email`) |

@@ -1,7 +1,7 @@
 // The fast / slow average orbits: saved choice checked, a line read from the server points, its path ends at its value.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { averagePath, lineSeries, normalizeAverages, point } from '../ui/orbit.js';
+import { averagePath, averageLabels, lineSeries, normalizeAverages, point, sharedLineLabels, MIXED_LINES } from '../ui/orbit.js';
 
 test('average orbits: both off by default, only true switches one on', () => {
   assert.deepEqual(normalizeAverages(''), { fast: false, slow: false });
@@ -25,4 +25,19 @@ test('average orbits: the path runs along the circle and ends at the latest valu
   assert.deepEqual(path.points.at(-1), path.head);
   assert.ok(path.points.length > 2);
   assert.equal(averagePath([], { now: 1, since: 0, turnMs: 1, turns: 0, radiusOf }), null);
+});
+
+test('averageLabels: the strategy own names for the two lines (as on the line chart), else Fast / Slow average', () => {
+  assert.deepEqual(averageLabels('EMA 20', 'EMA 100'), { fast: 'EMA 20', slow: 'EMA 100' });
+  assert.deepEqual(averageLabels(), { fast: 'Fast average', slow: 'Slow average' });
+  assert.deepEqual(averageLabels('SMA 9', ''), { fast: 'SMA 9', slow: 'Slow average' });
+});
+
+test('sharedLineLabels: the names every asset shares, else Fast line / Slow line', () => {
+  const sma = ['SMA 9', 'SMA 21'];
+  assert.deepEqual(sharedLineLabels([{ lines: sma }, { lines: sma }, { lines: null }]), { fast: 'SMA 9', slow: 'SMA 21' }, 'an asset without names does not count');
+  assert.deepEqual(sharedLineLabels([{ lines: sma }, { lines: ['EMA 20', 'EMA 100'] }]), MIXED_LINES);
+  assert.deepEqual(sharedLineLabels([{ lines: ['SMA 9', 'EMA 100'] }, { lines: sma }]), MIXED_LINES, 'both names must match');
+  assert.deepEqual(sharedLineLabels([]), { fast: 'Fast average', slow: 'Slow average' });
+  assert.deepEqual(sharedLineLabels([{}]), { fast: 'Fast average', slow: 'Slow average' });
 });

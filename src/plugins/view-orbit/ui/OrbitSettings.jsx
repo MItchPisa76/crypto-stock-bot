@@ -2,21 +2,27 @@
  * The Orbit plugin's Settings dialog on the Plugins tab: how to read the view, and its Lightning, Trail and Speed
  * choices (saved in this browser, usePrefs.js). The view itself only keeps Pause.
  */
-import { AVERAGES, LIGHTNING_DEFAULTS, SPEED_DEFAULTS, SPEED_LIMITS, TRAIL_MAX, candleTurn, trailMs } from './orbit.js'
+import { AVERAGES, LIGHTNING_DEFAULTS, SPEED_DEFAULTS, SPEED_LIMITS, TRAIL_MAX, candleTurn, trailMs, turnMsFor, refreshTurn } from './orbit.js'
 import { useOrbitPrefs } from './usePrefs.js'
 
 const turnText = (s) => (s >= 60 ? `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}` : `${s} s`)
 
-/** Speed: by default one turn = one candle (the longest candle size on the orbit); or a custom speed. */
-function SpeedPanel({ prefs, onChange, mode, onMode, candle }) {
+/** Speed: by default one turn = one candle (the longest candle size on the orbit); or one refresh; or a custom speed. */
+function SpeedPanel({ prefs, onChange, mode, onMode, candle, refreshMs }) {
   const byCandles = mode === 'candles' && candle
+  const byRefresh = mode === 'refresh' && refreshMs
+  const refreshText = turnText(Math.round(refreshMs / 100) / 10)
   return (
     <details className="orbit__custom" open>
-      <summary>Speed: {byCandles ? `one turn per ${candle.timeframe} candle` : `one turn in ${turnText(prefs.turnSeconds)}`}</summary>
+      <summary>Speed: {byCandles ? `one turn per ${candle.timeframe} candle` : byRefresh ? `one turn per refresh (${refreshText})` : `one turn in ${turnText(prefs.turnSeconds)}`}</summary>
       <div className="orbit__customgrid">
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
           <input type="radio" name="orbit-speed" checked={mode === 'candles'} onChange={() => onMode('candles')} />
           Match the candles: one turn lasts one candle{candle ? ` (${candle.timeframe}, the longest candle size here)` : ' (no candle size known yet)'}
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
+          <input type="radio" name="orbit-speed" checked={mode === 'refresh'} onChange={() => onMode('refresh')} />
+          Match the refresh: one turn per price update{refreshMs ? ` (every ${refreshText}, the Refresh choice in the top bar)` : ''}
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
           <input type="radio" name="orbit-speed" checked={mode === 'custom'} onChange={() => onMode('custom')} />
@@ -35,7 +41,7 @@ function SpeedPanel({ prefs, onChange, mode, onMode, candle }) {
   )
 }
 
-/** Fast / slow average: the strategy's two lines of each asset drawn as their own orbits (dashed, with a dot now). */
+/** Fast / slow average: the strategy's two lines of each asset drawn as their own fading tails (no dot). */
 function AveragesPanel({ prefs, onChange }) {
   const on = AVERAGES.filter(([k]) => prefs[k]).map(([, label]) => label.toLowerCase())
   return (
@@ -48,7 +54,7 @@ function AveragesPanel({ prefs, onChange }) {
             <i className={`orbit__swatch orbit__swatch--${key}`} aria-hidden="true" />{label}
           </label>
         ))}
-        <p className="group__hint" style={{ margin: 0 }}>Each asset's {AVERAGES.map(([, l]) => l.toLowerCase()).join(' and ')} of its strategy (the two lines of the line chart) drawn as their own dashed orbits, on the same scale as its price: the dot is the value now, the line its past over the same time as the price tail. When the price planet is outside a line, the price is above that average. Also switchable above the orbit.</p>
+        <p className="group__hint" style={{ margin: 0 }}>Each asset's {AVERAGES.map(([, l]) => l.toLowerCase()).join(' and ')} of its strategy (the two lines of the line chart) drawn as their own fading tails, on the same scale as its price: the head of the tail is the value now, the rest its past over the same time as the price tail. When the price planet is outside a line, the price is above that average. Also switchable above the orbit.</p>
       </div>
     </details>
   )
@@ -63,6 +69,7 @@ function TrailPanel({ prefs, onChange, turnMs }) {
           <input type="range" min="0" max={TRAIL_MAX} step="15" value={prefs.length} onChange={(e) => onChange({ length: Number(e.target.value) })} aria-label="Trail length in degrees of the orbit" />
           <span>{prefs.length ? `${prefs.length}° of the orbit (${Math.round(trailMs(prefs.length, turnMs) / 1000)} s)` : 'Off'}</span>
         </label>
+        <span className="group__hint" style={{ margin: 0 }}>Used in the Orbit under an asset; the Portfolio view shows tails on open positions only.</span>
         <div><button type="button" className="btn btn--small btn--quiet" onClick={() => onChange({ length: 90 })}>Back to default</button></div>
         <p className="group__hint" style={{ margin: 0 }}>An open position's tail always covers its whole life, from when it opened (squeezed into most of a turn when longer). In the Open a position form the tail starts when the form opens.</p>
       </div>
@@ -111,24 +118,25 @@ export default function OrbitSettings({ status }) {
   const p = useOrbitPrefs()
   const symbols = status?.symbols || []
   const candle = candleTurn(symbols, new Set((status?.positions || []).map((x) => x.symbol)))
-  const turnMs = p.mode === 'candles' && candle ? candle.ms : p.speed.turnSeconds * 1000
+  const refreshMs = refreshTurn(status?.refreshSeconds)
+  const turnMs = turnMsFor(p.mode, { candle, refreshMs, turnSeconds: p.speed.turnSeconds })
   return (
     <div className="orbit__settings">
       <div className="orbit__panels">
         <LightningPanel prefs={p.lightning} onChange={p.setLightning} />
         <AveragesPanel prefs={p.averages} onChange={p.setAverages} />
         <TrailPanel prefs={p.trail} turnMs={turnMs} onChange={p.setTrail} />
-        <SpeedPanel prefs={p.speed} onChange={p.setSpeed} mode={p.mode} onMode={p.setMode} candle={candle} />
+        <SpeedPanel prefs={p.speed} onChange={p.setSpeed} mode={p.mode} onMode={p.setMode} candle={candle} refreshMs={refreshMs} />
       </div>
       <h3 className="group__title">How to read it</h3>
       <p className="group__hint">
-        Open positions circle in color: the outer green ring is their take-profit, the middle ring the buy price, the inner red ring the stop-loss the bot really uses now (a trailing stop follows the price up), the same rings for every position. When a stop has climbed above the buy price, a short red mark on the position's line shows where it sits. The short amber mark on a position's line is where its gain covers the buy and sell fees: each position has its own, as its fees and take-profit differ.
+        Four rings at fixed distances, the same for every open position: from the inside, the stop-loss the bot really uses now (red; a trailing stop follows the price up), the buy price (the middle ring), Fees covered (amber: the gain pays the buy and sell fees) and the take-profit (green, outside). Each position sits between the two rings around its price, in proportion. When a stop has climbed above the buy price, a short red mark on the position's line shows where it sits. With no open position only the middle ring is drawn.
       </p>
       <p className="group__hint">
         The positions share the circle at equal distances and all turn together: one turn lasts one candle (the longest candle size here) unless you pick a custom speed. A light green planet is in profit, but the gain does not cover the fees yet. A bigger planet has a longer estimated time to its take-profit or stop-loss.
       </p>
       <p className="group__hint">
-        Each body leaves a tail of its past prices, placed on the same rings and turning with it: an open position's from when it opened, an asset you only watch for the tail angle above (above its gray dot = it was higher then, inside = lower). Point at a planet for its time to the target or stop, its highest and lowest price since the buy and its trend (only its tail stays visible meanwhile); click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray, on the buy price ring. A short (sold first) is drawn the same way: it moves out towards its take-profit when the price falls and in towards its stop when the price rises.
+        Each body leaves a tail of its past prices, placed on the same rings and turning with it: an open position's from when it opened, an asset you only watch (in the Orbit under an asset; the Portfolio view shows tails on open positions only) for the tail angle above (above its gray dot = it was higher then, inside = lower). Point at a planet for its time to the target or stop, its highest and lowest price since the buy and its trend (only its tail stays visible meanwhile); click it for all its properties. Click a gray asset to open a new position. Assets you only watch are gray and start on the middle ring at their price when the view was shown: outside = higher now, inside = lower. A short (sold first) is drawn the same way: it moves out towards its take-profit when the price falls and in towards its stop when the price rises.
       </p>
     </div>
   )

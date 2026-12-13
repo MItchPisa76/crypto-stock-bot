@@ -1,0 +1,10 @@
+/* The Signals tab (SignalsTab.jsx). */
+.signals__tab { display: grid; gap: 12px; }
+.signals__list { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 4px; font-size: 14px; }
+.signals__table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.signals__table th, .signals__table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, #e3e3e3); vertical-align: top; }
+.signals__table thead th { font-weight: 600; color: var(--muted, #666); }
+.signals__table tbody th { font-weight: 600; white-space: nowrap; }
+.signals__hint { color: var(--muted, #666); }
+.signals__changed { font-weight: 700; }
+.signals__off { margin-left: 8px; font-size: 12px; font-weight: 400; }

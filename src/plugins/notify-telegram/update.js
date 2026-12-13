@@ -26,8 +26,8 @@ import config from '../../config.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..'); // the bot's folder
 export const DELAY_S = 5;
-const LOG = (root) => path.join(root, 'data', 'reset.log');
-const MARK = (root) => path.join(root, 'data', 'reset.json');
+export const LOG = (root) => path.join(root, 'data', 'reset.log');
+export const MARK = (root) => path.join(root, 'data', 'reset.json');
 
 // $BOT_PID, $BOT_PORT, $BOT_HOST, $START_ARGS and $DELAY come from the environment, never from the chat.
 // Stopping the old bot: the npm start that launched it (scripts/run.js, up to 3 levels up) is stopped, which

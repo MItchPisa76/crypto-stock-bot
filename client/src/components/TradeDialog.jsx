@@ -8,6 +8,8 @@ import { dateTime, moneyIn, pct, priceIn, signedIn, splitId, tone, REASONS } fro
 export default function TradeDialog({ trade: t, twin = null, open, onClose, onShow }) {
   if (!t) return <Dialog open={false} onClose={onClose} title="" actions={null} />
   const { symbol, venue } = splitId(t.symbol)
+  const gross = t.pnl === null || t.pnl === undefined ? null : t.pnl + (t.fees || 0)
+  const fee = (v) => (v === null || v === undefined ? '–' : moneyIn(v, t.symbol, 2, t.ccy))
   const rows = [
     ['Money', t.live ? 'Real money' : 'Paper'],
     ...(t.short ? [['Direction', 'Short: sold first, bought back later']] : []),
@@ -16,8 +18,12 @@ export default function TradeDialog({ trade: t, twin = null, open, onClose, onSh
     ['Size', t.qty?.toFixed(t.qty < 1 ? 5 : 3) ?? '–'],
     [t.short ? 'Sold at' : 'Bought at', priceIn(t.entry, t.symbol)],
     [t.short ? 'Bought back at' : 'Sold at', priceIn(t.exit, t.symbol)],
-    ['Profit', <span key="pnl" className={tone(t.pnl)}>{signedIn(t.pnl, t.symbol, t.ccy)} ({pct(t.pnlPct * (t.leverage || 1), 2, true)})</span>],
-    ['Fees', moneyIn(t.fees ?? 0, t.symbol, 2, t.ccy)],
+    // the saved pnl is already after both fees: the trade's own profit is pnl + fees
+    ['Trade profit', <span key="gross" className={tone(gross)}>{signedIn(gross, t.symbol, t.ccy)} ({pct(t.pnlPct * (t.leverage || 1), 2, true)})</span>],
+    ['Buy fee', fee(t.buyFee)],
+    ['Sell fee', fee(t.sellFee)],
+    ['Fees in all', moneyIn(t.fees ?? 0, t.symbol, 2, t.ccy)],
+    ['Net profit', <strong key="net" className={tone(t.pnl)}>{signedIn(t.pnl, t.symbol, t.ccy)}</strong>],
     ['Leverage', `${t.leverage || 1}x`],
     ['Ended by', REASONS[t.reason] || t.reason || '–'],
   ]

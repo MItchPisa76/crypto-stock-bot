@@ -318,6 +318,9 @@
         "error": "null",
         "lastPrice": "number",
         "lastSignal": "string",
+        "lines": [
+          "string"
+        ],
         "live": "boolean",
         "symbol": "string",
         "timeframe": "string",

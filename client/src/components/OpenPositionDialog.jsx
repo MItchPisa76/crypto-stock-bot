@@ -3,6 +3,7 @@ import { api } from '../api.js'
 import { Dialog } from './Controls.jsx'
 import { WaitNote } from './WaitNote.jsx'
 import { priceIn, splitId, usd as money, venueName } from '../format.js'
+import SignalReactions, { ownOnly } from './SignalReactions.jsx'
 
 const pctText = (v) => (v ? String(Math.round(v * 10000) / 100) : '0')
 
@@ -22,10 +23,11 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
   const [trail, setTrail] = useState('')
   const [lev, setLev] = useState(null) // null: the dashboard's leverage
   const [side, setSide] = useState(null) // null: what the plugin chose for this asset ('short' starts on short), else 'long' / 'short'
+  const [reactions, setReactions] = useState({}) // the position's own reactions to the signals; '' = as the strategy says
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  useEffect(() => { if (open) { setId(initial); setError(''); setLev(null); setSide(null) } }, [open, initial])
+  useEffect(() => { if (open) { setId(initial); setError(''); setLev(null); setSide(null); setReactions({}) } }, [open, initial])
   useEffect(() => {
     if (!open || !id) return
     let live = true
@@ -80,6 +82,7 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
     try {
       await api.post('/api/open', {
         symbol: id, value: v, stopLossPct: stopPct, takeProfitPct: Number(target) / 100, trailingStopPct: Number(trail) / 100, leverage, short,
+        ...(Object.keys(ownOnly(reactions)).length ? { signals: ownOnly(reactions) } : {}),
       })
       onOpened(`${short ? 'Sold short' : 'Bought'} ${splitId(id).symbol} for ${money(v)}${leverage > 1 ? ` at ${leverage}x` : ''}`)
     } catch (err) {
@@ -168,6 +171,13 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
                 <input type="number" min="0" max="50" step="0.1" value={trail} onChange={(e) => setTrail(e.target.value)} />
               </label>
             </div>
+            {info.signalChoices?.length > 0 && ( // signals plugin: the position's own reactions
+              <details className="reactions__box">
+                <summary>Reactions to signals{Object.keys(ownOnly(reactions)).length ? ` (${Object.keys(ownOnly(reactions)).length} of its own)` : ': as the strategy says'}</summary>
+                <small className="group__hint">Kept with this position and changeable later in its dialog. {short ? 'Mirrored for a short (a sell signal is a buy signal).' : ''} The stop-loss, take-profit and trailing stop always stay.</small>
+                <SignalReactions choices={info.signalChoices} base={info.signals || {}} values={reactions} onChange={setReactions} />
+              </details>
+            )}
             {previews.map((p) => (
               <p.Component
                 key={p.id + p.label}

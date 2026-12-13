@@ -72,11 +72,12 @@ test('saved to its own file at most once a minute, loaded back, imports the old 
   fs.unlinkSync(copy); fs.unlinkSync(file);
 });
 
-test('trader records every price update and saves the history next to the state file', async () => {
+test('trader records every price update and saves the history next to the state file', async (ctx) => {
   const stateFile = path.join(os.tmpdir(), `state-eqh-${process.pid}.json`);
   assert.equal(historyFileFor(stateFile), stateFile.replace('.json', '.history.json'));
   const t = new Trader({ assets: parseAssets(['binance:BTC/USDT']), demo: true, persist: true, stateFile });
   await t.start();
+  ctx.after(() => t.stop()); // also when a check fails: a running feed would keep the file from ending
   try {
     const id = 'binance:BTC/USDT';
     t.handleTick(id, t.state[id].lastPrice * 1.01);

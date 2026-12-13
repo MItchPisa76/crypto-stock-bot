@@ -20,6 +20,7 @@ test('dashboard: the name MitchMoneyMaker in the tab title, the top bar and the 
   assert.match(read('index.html'), /<title>MitchMoneyMaker<\/title>/);
   assert.match(read('src/App.jsx'), /<strong>MitchMoneyMaker<\/strong>/);
   const bar = read('src/components/TopBar.jsx');
-  assert.match(bar, /<span className="brand-block">\s*<span className="brand">MitchMoneyMaker<\/span>\s*<span className="version"[^>]*>v\{version\}<\/span>\s*<\/span>/);
+  // under the name: one line with the version on the left and the up time on the right
+  assert.match(bar, /<span className="brand-block">\s*<span className="brand">MitchMoneyMaker<\/span>\s*<span className="brand-line">\s*<span className="version"[^>]*>v\{version\}<\/span>[\s\S]*?className="version version__up"[\s\S]*?<\/span>\s*<\/span>/);
   assert.match(read('src/app.css'), /\.brand-block\s*\{[^}]*flex-direction:\s*column/, 'the version sits under the name');
 });

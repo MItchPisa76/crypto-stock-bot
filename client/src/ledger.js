@@ -21,12 +21,18 @@ export function ledgerRows(positions = [], trades = [], lastPrice = {}) {
       openedAt: p.openedAt ?? null, closedAt: null, entry: p.entry, exit: now, qty: p.qty, leverage: p.leverage || 1,
       pnl, pnlPct: now === null ? null : ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) * dirSign(p),
       fees: p.entryFee ?? null, reason: null, position: p,
+      // profit before fees, and net = after the buy fee and about what selling now would cost
+      buyFee: p.entryFee ?? null, sellFee: sellFeeEstimate(p, now),
+      gross: pnl, net: pnl === null ? null : pnl - (p.entryFee || 0) - (sellFeeEstimate(p, now) || 0),
     }
   })
   const closed = trades.map((t) => ({
     kind: 'closed', key: tradeKey(t.symbol, t.exitAt ?? t.exitTime), symbol: t.symbol, asset: splitId(t.symbol).symbol, short: !!t.short, live: !!t.live, manual: false,
     openedAt: t.entryTime, closedAt: t.exitAt ?? t.exitTime, entry: t.entry, exit: t.exit, qty: t.qty, leverage: t.leverage || 1,
     pnl: t.pnl, pnlPct: t.pnlPct * (t.leverage || 1), fees: t.fees ?? null, reason: t.reason, trade: t,
+    // a closed trade's pnl is already after both fees: before fees = pnl + fees
+    gross: t.pnl === null || t.pnl === undefined ? null : t.pnl + (t.fees || 0), net: t.pnl ?? null,
+    buyFee: t.buyFee ?? null, sellFee: t.sellFee ?? null,
   }))
   return [...open, ...closed]
 }
@@ -41,12 +47,48 @@ export function filterRows(rows, f = FILTER_DEFAULTS) {
     && (f.result === 'all' || (r.pnl !== null && (f.result === 'win' ? r.pnl > 0 : r.pnl <= 0))))
 }
 
+/**
+ * About what selling an open position now would cost. Paper positions carry it (executor sellFeeAt); a real-money
+ * position only has the fee its buy paid, so the sale is taken at the same rate: buy fee x value now / value at the buy.
+ * null when unknown.
+ */
+export function sellFeeEstimate(p, now) {
+  if (p.sellFee > 0) return p.sellFee
+  if (!(p.entryFee > 0) || !(now > 0) || !(p.entry > 0)) return null
+  return p.entryFee * (now / p.entry)
+}
+
+/**
+ * Totals of the rows for the strip above the table: paper and real money apart, each currency apart (amounts are in
+ * the asset's money, `signOf(row)` gives its sign), closed trades (done) and open positions (if sold now, fees
+ * estimated) apart. -> [{ money: 'paper'|'real', sign, closed, open }], each part { count, gross, buyFees, sellFees, net }.
+ */
+export function ledgerTotals(rows = [], signOf = () => '') {
+  const empty = () => ({ count: 0, gross: 0, buyFees: 0, sellFees: 0, net: 0 })
+  const groups = new Map()
+  for (const r of rows) {
+    if (r.gross === null || r.gross === undefined) continue // an open position without a price yet
+    const money = r.live ? 'real' : 'paper'
+    const sign = signOf(r)
+    const id = `${money}|${sign}`
+    if (!groups.has(id)) groups.set(id, { money, sign, closed: empty(), open: empty() })
+    const t = groups.get(id)[r.kind === 'open' ? 'open' : 'closed']
+    t.count += 1
+    t.gross += r.gross
+    t.buyFees += r.buyFee || 0
+    t.sellFees += r.sellFee || 0
+    t.net += r.net ?? 0
+  }
+  return [...groups.values()].sort((a, b) => (a.money === b.money ? 0 : a.money === 'paper' ? -1 : 1))
+}
+
 /** The columns that can be sorted, and the value each sorts by. */
 export const SORTS = {
   asset: (r) => r.asset,
   opened: (r) => r.openedAt ?? 0,
   closed: (r) => r.closedAt ?? Infinity, // open rows count as the newest
-  pnl: (r) => r.pnl ?? 0,
+  pnl: (r) => r.gross ?? r.pnl ?? 0, // the Profit column: before fees
+  net: (r) => r.net ?? 0,
   pnlPct: (r) => r.pnlPct ?? 0,
   fees: (r) => r.fees ?? 0,
 }

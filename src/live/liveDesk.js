@@ -2,9 +2,10 @@ import config from '../config.js';
 import logger from '../logger.js';
 import { getBroker, hasLiveKeys, liveKeyNames } from './brokers.js';
 import { getVenue } from '../brokers/index.js';
+import { TRAIL_STEP } from '../risk/stops.js';
 
 const MOVE_STOP_EVERY_MS = 30_000; // trailing stop: at most one cancel + replace per asset every 30 s
-const MOVE_STOP_MIN_STEP = 0.002; // ...and only when it rises by at least 0.2%
+const MOVE_STOP_MIN_STEP = TRAIL_STEP; // ...and only when it rises by at least 0.2% (paper uses the same steps)
 const GAP_SELL = 0.015; // price this far below the stop with the stop still open: sell at market
 const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
 const venueOf = (id) => String(id).split(':')[0];
@@ -268,6 +269,22 @@ export class LiveDesk {
       }
     }
     return null;
+  }
+
+  /**
+   * The strategy's "On a sell signal: tighten the stop": move the exchange stop up to `stop`, only closer to the
+   * price (above the current stop, below the last price), with the same cancel + replace as the trailing stop.
+   * The new level counts as the fixed stop, so a later trailing stop starts from it and a hit reads 'stop-loss'
+   * (as for paper). Returns a promise (true = moved) or false when there is nothing to move.
+   */
+  tightenStop(id, stop) {
+    const pos = this.positions[id];
+    const last = this.lastPrices[id];
+    if (!pos || this.busy.has(id) || !(stop > 0) || !(last > 0) || stop >= last || !(stop > pos.stop)) return false;
+    return this.#moveStop(id, stop).then(() => {
+      if (this.positions[id]?.stop === stop) { this.positions[id].fixedStop = stop; return true; }
+      return false;
+    });
   }
 
   async #moveStop(id, stop) {

@@ -156,6 +156,7 @@ const LIMITED_BY = {
   cap: 'the largest position setting is reached first',
   cash: 'there is not enough cash for more',
   group: 'the most-in-one-market limit is reached first',
+  order: 'the most one buy may spend (the real-money maximum order, LIVE_MAX_ORDER) is reached first',
 }
 
 const MARKET = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex', cfd: 'CFD' }
