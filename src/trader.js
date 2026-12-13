@@ -572,6 +572,7 @@ export class Trader {
     if (st.lastSignal !== st.reentryBlocked) st.reentryBlocked = false;
     const held = !!this.#position(id); // watches only on a position held before this candle's own signal
     if (st.lastSignal !== 'hold') this.#onSignal(id, st.lastSignal, candle.close, params);
+    if (!quiet && held && st.lastSignal === 'hold') this.#buyWhileHolding(id, candle.close, params);
     if (!quiet && held) this.#watchPosition(id, candle.close, params);
 
     const eq = this.executor.getEquity();
@@ -739,6 +740,16 @@ export class Trader {
       logger.info(`[SIGNALS] ${id} sell: ${answer.reason}`);
       this.#onSignal(id, pos.short ? 'cover' : 'sell', price, params, { forced: answer.reason });
     } else if (answer?.action === 'stop') this.#carryOut(id, pos, answer);
+  }
+
+  /**
+   * A buy signal while holding a long: the strategy would buy now if it held nothing. It is asked as if flat,
+   * because in a position a strategy only answers sell or hold. Never a second buy; the signals may move the stop.
+   */
+  #buyWhileHolding(id, price, params) {
+    const pos = this.#position(id);
+    if (!pos || pos.short || this.directionOf(id) !== 'long' || getSettings().behavior === 'signals') return;
+    if (strategySignal(this.state[id].closes, params.strategy, { inPosition: false }) === 'buy') this.#applySignal('buy', id, pos, price, params);
   }
 
   /** The signals' answer for one event on this position (paper or real money). */

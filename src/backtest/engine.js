@@ -142,8 +142,8 @@ function run(candles, opts = {}) {
         const p = executor.getPosition(symbol);
         const ctx = { position: p, price: c.close, closes, tfMs, params: s, now: c.timestamp + tfMs };
         const ask = (event) => reactToSignal({ ...ctx, event, breakEven: executor.breakEven(symbol) });
-        // a buy while holding comes only from a long-only strategy, as in the bot (src/trader.js #signal)
-        const buyAgain = !exit && direction === 'long' && !p.short && strategySignal(closes, s, { inPosition: true }) === 'buy';
+        // a buy while holding: a long-only strategy that would buy now if flat, as in the bot (src/trader.js #buyWhileHolding)
+        const buyAgain = !exit && direction === 'long' && !p.short && strategySignal(closes, s, { inPosition: false }) === 'buy';
         const first = exit ? ask('sell') : buyAgain ? ask('buy') : null;
         if (first?.action === 'sell') pending = 'close';
         else {

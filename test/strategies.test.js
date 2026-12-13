@@ -128,6 +128,10 @@ test('switching strategy while running keeps the position, drops stale orders an
   assert.equal(st.strategy.name, 'dip');
   assert.deepEqual(st.strategy.lines, ['SMA 5', 'EMA 200 trend']);
   assert.equal(t.getStatus('kraken:SOL/USD').strategy.name, 'crossover');
+  // each asset in the status names its own strategy's two lines (the Orbit's average buttons and cards)
+  const lines = Object.fromEntries(st.symbols.map((x) => [x.symbol, x.lines]));
+  assert.deepEqual(lines[id], ['SMA 5', 'EMA 200 trend']);
+  assert.deepEqual(lines['kraken:SOL/USD'], t.getStatus('kraken:SOL/USD').strategy.lines);
 
   await assert.rejects(() => t.setStrategy(id, 'nope'), /one of/);
   assert.equal(t.getStatus(id).strategy.name, 'dip');

@@ -44,3 +44,60 @@ test('sorting: click a header for biggest first, again to flip, a third time bac
   assert.equal(nextSort(s, 'pnl'), null);
   assert.deepEqual(nextSort(null, 'asset'), { col: 'asset', dir: 'asc' }, 'names start A to Z');
 });
+
+// trade profit before fees, the buy and sell fees apart, net profit after them; totals for paper and real money
+test('pairTrades keeps the buy and the sell fee apart (fees = both)', async () => {
+  const [oil] = pairTrades(raw).filter((t) => t.symbol === 'etoro:cfd:OIL');
+  assert.deepEqual([oil.buyFee, oil.sellFee, oil.fees], [0.1, 0.1, 0.2]);
+  const [eth] = pairTrades(raw).filter((t) => t.symbol === 'binance:ETH/USDT');
+  assert.deepEqual([eth.buyFee, eth.sellFee, eth.fees], [null, null, 0], 'no fees recorded');
+});
+
+test('rows: trade profit (gross) before fees, net after both; a closed pnl is already net', async () => {
+  const { sellFeeEstimate } = await import('../client/src/ledger.js');
+  const open = rows[0]; // bought 2 at 100, now 110, buy fee 0.2
+  assert.equal(open.gross, 20);
+  assert.equal(open.buyFee, 0.2);
+  assert.ok(Math.abs(open.sellFee - 0.22) < 1e-12, 'no paper estimate given: at the buy fee\'s rate');
+  assert.ok(Math.abs(open.net - (20 - 0.2 - 0.22)) < 1e-12);
+  const oil = rows.find((r) => r.asset === 'cfd:OIL');
+  assert.ok(Math.abs(oil.gross - 7.2) < 1e-12, 'pnl 7 + fees 0.2');
+  assert.equal(oil.net, 7);
+  assert.deepEqual([oil.buyFee, oil.sellFee], [0.1, 0.1]);
+  // the paper executor's own estimate wins; nothing to go on = unknown
+  assert.equal(sellFeeEstimate({ sellFee: 0.5, entryFee: 0.2, entry: 100 }, 110), 0.5);
+  assert.equal(sellFeeEstimate({ entry: 100 }, 110), null);
+  assert.equal(sellFeeEstimate({ entryFee: 0.2, entry: 100 }, null), null);
+  const noPrice = ledgerRows(positions, [], {})[0];
+  assert.deepEqual([noPrice.gross, noPrice.net], [null, null]);
+});
+
+test('sorting by trade profit and by net profit', async () => {
+  assert.deepEqual(sortRows(rows, { col: 'pnl', dir: 'desc' }).map((r) => r.asset), ['BTC/USDT', 'cfd:OIL', 'ETH/USDT']);
+  assert.deepEqual(sortRows(rows, { col: 'net', dir: 'asc' }).map((r) => r.asset), ['ETH/USDT', 'cfd:OIL', 'BTC/USDT']);
+});
+
+test('ledgerTotals: paper and real money apart, closed and open apart, each currency apart', async () => {
+  const { ledgerTotals } = await import('../client/src/ledger.js');
+  const { currencyFor } = await import('../client/src/format.js');
+  const mixed = ledgerRows(
+    [{ symbol: 'binance:SOL/USDT', entry: 10, qty: 10, entryFee: 0.1, live: true }, { symbol: 'binance:BTC/EUR', entry: 100, qty: 1, entryFee: 0.1 }],
+    pairTrades([...raw, { side: 'buy', symbol: 'binance:ADA/USDT', price: 1, qty: 100, fee: 0.1, time: 5, live: true }, { side: 'sell', symbol: 'binance:ADA/USDT', price: 0.9, qty: 100, fee: 0.09, pnl: -10.19, time: 6, live: true }]),
+    { 'binance:SOL/USDT': 12, 'binance:BTC/EUR': 110 },
+  );
+  const groups = ledgerTotals(mixed, (r) => currencyFor(r.symbol, r.trade?.ccy));
+  assert.deepEqual(groups.map((g) => g.money), ['paper', 'paper', 'real'], 'paper first');
+  assert.deepEqual(groups.map((g) => `${g.money} ${g.sign}`).sort(), ['paper $', 'paper €', 'real $']);
+  const real = groups.find((g) => g.money === 'real');
+  assert.equal(real.closed.count, 1);
+  assert.ok(Math.abs(real.closed.gross - -10) < 1e-9);
+  assert.ok(Math.abs(real.closed.buyFees - 0.1) < 1e-12 && Math.abs(real.closed.sellFees - 0.09) < 1e-12);
+  assert.ok(Math.abs(real.closed.net - -10.19) < 1e-12);
+  assert.equal(real.open.count, 1);
+  assert.ok(Math.abs(real.open.net - (20 - 0.1 - 0.12)) < 1e-9, 'open: if sold now');
+  const eur = groups.find((g) => g.sign === '€');
+  assert.deepEqual([eur.open.count, eur.closed.count], [1, 0]);
+  // every group: net = trade profit - buy fees - sell fees
+  for (const g of groups) for (const part of [g.closed, g.open]) assert.ok(Math.abs(part.net - (part.gross - part.buyFees - part.sellFees)) < 1e-9);
+  assert.deepEqual(ledgerTotals([]), []);
+});

@@ -134,3 +134,36 @@ test('the last sent day is saved with the state, so a restart does not send it a
   assert.equal(b.getStatus().daily.lastDay, '2026-12-06');
   for (const f of [stateFile, stateFile.replace('.json', '.history.json')]) fs.rmSync(f, { force: true });
 });
+
+test('summary text: closed trades with trade profit, buy and sell fees and net profit; open positions net if sold now', () => {
+  const { t, now } = dayTrader();
+  const text = buildDailySummary(traderHandle(t), { now, tz: 'Europe/Rome' }).lines.join('\n');
+  const num = (s) => Number(s.replace(/[,$\s+]/g, '').replace('−', '-'));
+  const m = /Trade profit ([+−-]?[\d.,]+) \$, fees ([\d.,]+) \$ \(buy ([\d.,]+) \$, sell ([\d.,]+) \$\), net profit ([+−-]?[\d.,]+) \$/.exec(text);
+  assert.ok(m, text);
+  const [gross, fees, buy, sell, net] = m.slice(1).map(num);
+  // today's closed trades: BTC bought at 100 sold at 110 (x10), SOL bought at 50 sold at 45 (x4); their own buys' fees
+  const ex = t.executor;
+  const sells = ex.trades.filter((x) => x.side === 'sell' && x.at >= now - 20 * HOUR);
+  const buys = ex.trades.filter((x) => x.side === 'buy').slice(0, 2); // the BTC and SOL buys before those sells
+  const round = (v) => Math.round(v * 100) / 100;
+  assert.equal(sell, round(sells.reduce((s, x) => s + x.fee, 0)));
+  assert.equal(buy, round(buys.reduce((s, x) => s + x.fee, 0)));
+  assert.equal(fees, round(buy + sell));
+  assert.equal(net, round(sells.reduce((s, x) => s + x.pnl, 0)), 'net = the saved pnl (already after fees)');
+  assert.ok(Math.abs(gross - (net + fees)) <= 0.011, 'trade profit = net + fees');
+  assert.ok(text.includes('Closed: 2, won 1, lost 1. Trade profit'), 'on the same line as before');
+  // the open BTC bought near 200 (with slippage), now 210 (x1): its gain, minus its buy fee and about the same rate to sell
+  const pos = ex.positions['binance:BTC/USDT'];
+  const expected = (210 - pos.entry) * pos.qty - pos.entryFee - pos.entryFee * (210 / pos.entry);
+  const open = /stop [\d.]+ \$, net ([+−-][\d.,]+) \$ if sold now/.exec(text);
+  assert.ok(open, text);
+  assert.equal(num(open[1]), round(expected));
+});
+
+test('summary text: real money\'s day is named as net profit after fees', () => {
+  const { t, now } = dayTrader();
+  const h = traderHandle(t);
+  const text = buildDailySummary({ ...h, realMoneySummary: () => ({ assets: ['binance:ETH/USDT'], sandbox: false, todayRealized: -3.5, open: 1 }) }, { now, tz: 'Europe/Rome' }).lines.join('\n');
+  assert.match(text, /Real money today: net profit −?-?3\.50 \$ \(after fees\), 1 open, on ETH\/USDT/);
+});
