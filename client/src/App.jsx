@@ -427,6 +427,7 @@ export default function App() {
         busy={busy}
         currentStop={!!status.stopDisplay?.table}
         twin={showPos ? twinsByKey(status)[`open|${showPos}`] : null}
+        onToast={setToast}
         onClose={() => setShowPos(null)}
         onShow={() => { const id = showPos; setShowPos(null); showInChart(id) }}
         onClosePosition={() => { const id = showPos; setShowPos(null); act(`Closed ${splitId(id).symbol}`, () => api.post('/api/close', { symbol: id })) }}

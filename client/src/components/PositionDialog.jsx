@@ -1,14 +1,12 @@
 import { Fragment } from 'react'
 import { Dialog } from './Controls.jsx'
 import TwinNotes from './TwinNotes.jsx'
+import { PositionSignals } from './SignalReactions.jsx'
 import { dateTime, pct, priceIn, signedIn, splitId, tone, usd, dirSign } from '../format.js'
 import { activeStop, STOP_KIND_SHORT } from '../stops.js'
 
 /** The properties of one open position (from a click in the Orbit view), with Close and Show in chart. */
-// the choice saved on a position by the Open a position form (src/strategy/exitChoice.js); else the strategy's option
-const SIGNAL_EXIT = { sell: 'Closes it', fees: 'Closes it once the fees are covered', tighten: 'Tightens the stop instead', ignore: 'Ignored (stops and target only)' }
-
-export default function PositionDialog({ position: p, now, open, busy, onClose, onClosePosition, onShow, currentStop = false, twin = null }) {
+export default function PositionDialog({ position: p, now, open, busy, onClose, onClosePosition, onShow, currentStop = false, twin = null, onToast }) {
   if (!p) return <Dialog open={false} onClose={onClose} title="" actions={null} />
   const { symbol, venue } = splitId(p.symbol)
   const pnl = now ? (now - p.entry) * p.qty * dirSign(p) : null
@@ -28,7 +26,6 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
     ['Take-profit', price(p.takeProfit)],
     ...(currentStop && activeStop(p) && activeStop(p).kind !== 'stop-loss' ? [[p.short ? 'Buys back now at' : 'Sells now at', `${priceIn(activeStop(p).price, p.symbol)} (${STOP_KIND_SHORT[activeStop(p).kind]})`]] : []), // stop-display plugin
     ['Trailing stop', p.trailingStopPct ? pct(p.trailingStopPct * 100, 1) : 'Off'],
-    ...(p.signalExit && SIGNAL_EXIT[p.signalExit] ? [[p.short ? 'On a buy signal' : 'On a sell signal', SIGNAL_EXIT[p.signalExit]]] : []), // signal-exit plugin
     ['Let the profit run', !p.takeProfitRunPct ? 'Off' : p.short
       ? `buy back on a ${pct(p.takeProfitRunPct * 100, 1)} rise${p.runLow ? `, low so far ${priceIn(p.runLow, p.symbol)}` : ''}`
       : `sell on a ${pct(p.takeProfitRunPct * 100, 1)} drop${p.runHigh ? `, high so far ${priceIn(p.runHigh, p.symbol)}` : ''}`],
@@ -53,6 +50,8 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
         {rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
       </dl>
       <TwinNotes pair={twin} />
+      {/* signals plugin: its own reactions, changed here (nothing when the plugin is off) */}
+      <PositionSignals symbol={p.symbol} own={{ ...(p.signalExit ? { signalExit: p.signalExit } : {}), ...(p.signals || {}) }} onToast={onToast} />
     </Dialog>
   )
 }

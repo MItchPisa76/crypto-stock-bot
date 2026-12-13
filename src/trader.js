@@ -1397,6 +1397,7 @@ export class Trader {
       trailingStopPct: params.risk.trailingStopPct,
       signalExit: params.strategy.signalExit ?? 'sell', // the strategy's "On a sell signal": the form's default
       signals: reactionsOf(params.strategy), // the strategy's reactions (signals plugin): the form's defaults
+      signalChoices: signalOptions().filter((o) => o.type === 'choice').map(({ key, label, choices }) => ({ key, label, choices })), // what a position may set
       ok: check.ok,
       reason: check.ok ? null : check.reason,
     };
