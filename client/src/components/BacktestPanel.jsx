@@ -66,12 +66,27 @@ function FoldBars({ folds }) {
   )
 }
 
+/** Counts the trades of a backtest by the signal that ended them. */
+const signalCounts = (trades) => {
+  const out = {}
+  for (const t of trades || []) if (t.signal) out[t.signal] = (out[t.signal] || 0) + 1
+  return out
+}
+
+/** How many trades each position signal (signals plugin) ended: `counts` = { signal name: trades }. */
+function SignalCount({ counts }) {
+  const parts = Object.entries(counts || {}).map(([name, n]) => `${name}: ${n}`)
+  if (!parts.length) return <p className="group__hint">No trade was ended by a signal: stops, targets and the end of the test ended them.</p>
+  return <p className="group__hint">Trades ended by each signal (sold by it, or the stop it moved was hit): {parts.join(', ')}.</p>
+}
+
 function Single({ r }) {
   return (
     <>
       <Notes items={r.metrics.warnings} />
       <Metrics m={r.metrics} />
       <EquityCurve points={r.equityCurve} startingEquity={r.metrics.startingEquity} />
+      <SignalCount counts={r.signals || signalCounts(r.trades)} />
       <div className="tablewrap">
         <table>
           <thead><tr><th>Closed</th><th className="num">Bought at</th><th className="num">Sold at</th><th className="num">Profit</th><th>Ended by</th></tr></thead>
@@ -82,7 +97,7 @@ function Single({ r }) {
                 <td className="num">{priceIn(t.entryPrice, r.asset)}</td>
                 <td className="num">{priceIn(t.exitPrice, r.asset)}</td>
                 <td className={`num ${tone(t.pnl)}`}>{signedIn(t.pnl, r.asset)} ({pct(t.pnlPct, 1, true)})</td>
-                <td>{REASONS[t.reason] || t.reason}</td>
+                <td>{REASONS[t.reason] || t.reason}{t.signalNote && <span className="bt-why"> · {t.signalNote}</span>}</td>
               </tr>
             ))}
           </tbody>
@@ -201,6 +216,7 @@ function Compare({ r, current, busy, onUse }) {
           </div>
           {isBench && <p className="group__hint" style={{ margin: 0 }}>Buying once at the start and holding to the end, with the same fee. It is not a strategy the bot runs: it is the result each strategy should beat.</p>}
           <EquityCurve points={row.equityCurve} startingEquity={row.metrics.startingEquity} />
+          {!isBench && row.signals && <SignalCount counts={row.signals} />}
         </>
       )}
     </>

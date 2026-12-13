@@ -121,7 +121,8 @@ The position signals (one plugin only: `signals`, group `strategies`, so the bac
 `{ options, defaults, decide(ctx), checkOwn(values) }`: the options and defaults join every strategy's
 (an option may carry `section`, `group` and `groupHint`: the options form folds them into a panel, one box per group);
 `decide({ event: 'sell'|'buy'|'candle', position, price, closes, tfMs, breakEven, params, own, now })` returns
-`{ action: 'sell'|'hold'|'stop', stop, reason, signal }` or nothing. The core (trader and backtester) carries it out;
+`{ action: 'sell'|'hold'|'stop', stop, reason, signal, label }` or nothing (`label` = the signal's plain name; the
+backtester keeps `label` and `reason` on the trade it ended as `signal` / `signalNote`). The core (trader and backtester) carries it out;
 a `stop` only ever moves closer to the price, so a set can keep or sell a position but never loosen its stops. A
 throw counts as no plugin (a sell signal sells). `checkOwn` cleans a position's own reactions (`POST /api/open`
 `signals`, `POST /api/positions/signals`).

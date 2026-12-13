@@ -537,3 +537,6 @@ th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sor
 
 /* signals plugin Settings dialog (src/plugins/signals/ui) */
 .signals__item { margin-top: 12px; }
+
+/* backtest trades: the signal that ended a trade */
+.bt-why { color: var(--ink-2); }

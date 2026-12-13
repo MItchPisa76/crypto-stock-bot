@@ -64,6 +64,9 @@ function run(candles, opts = {}) {
   const lows = [];
   const equityCurve = [];
   let pending = null;
+  // which signal (signals plugin) closed the trade or moved its stop, kept on the trade so the results show it
+  let exitBy = null; // { signal (its plain name), note } of a sale decided at the last close
+  let stopBy = null; // { signal, note } of the last stop a signal moved on the open position
   let cooldownUntil = 0;
   let reentryBlocked = false; // after an exit, the buy signal must go away once before buying again
   let shortReentryBlocked = false; // the same for a short entry and the sell signal
@@ -96,14 +99,22 @@ function run(candles, opts = {}) {
           });
         }
       } else if (pending === 'close' && executor.getPosition(symbol)) {
-        executor.close(symbol, c.open, 'signal', { time: c.timestamp });
+        const t = executor.close(symbol, c.open, 'signal', { time: c.timestamp });
+        if (t && exitBy) markSignal(t, exitBy);
         cooldownUntil = i + s.cooldownCandles;
       }
+      if (!executor.getPosition(symbol)) stopBy = null;
       pending = null;
+      exitBy = null;
       pendingScale = 1;
 
       // 2) intra-candle exits (stop / target / trailing / liquidation)
-      if (executor.markToMarket(symbol, c)) cooldownUntil = i + s.cooldownCandles;
+      const hit = executor.markToMarket(symbol, c);
+      if (hit) {
+        if (stopBy && hit.reason === 'stop-loss') markSignal(hit, stopBy); // the stop a signal moved
+        stopBy = null;
+        cooldownUntil = i + s.cooldownCandles;
+      }
       riskMgr.update(executor.getEquity(), c.timestamp);
     }
 
@@ -145,12 +156,14 @@ function run(candles, opts = {}) {
         // a buy while holding: a long-only strategy that would buy now if flat, as in the bot (src/trader.js #buyWhileHolding)
         const buyAgain = !exit && direction === 'long' && !p.short && strategySignal(closes, s, { inPosition: false }) === 'buy';
         const first = exit ? ask('sell') : buyAgain ? ask('buy') : null;
-        if (first?.action === 'sell') pending = 'close';
+        const sell = (a) => { pending = 'close'; exitBy = whyOf(a); };
+        const stop = (a) => { if (executor.tightenStop(symbol, a.stop)) stopBy = whyOf(a); };
+        if (first?.action === 'sell') sell(first);
         else {
-          if (first?.action === 'stop') executor.tightenStop(symbol, first.stop);
+          if (first?.action === 'stop') stop(first);
           const watch = ask('candle');
-          if (watch?.action === 'sell') pending = 'close';
-          else if (watch?.action === 'stop') executor.tightenStop(symbol, watch.stop);
+          if (watch?.action === 'sell') sell(watch);
+          else if (watch?.action === 'stop') stop(watch);
         }
       }
     }
@@ -180,6 +193,17 @@ function run(candles, opts = {}) {
 function decide(closes, s, pos, direction) {
   if (pos) return { entry: null, exit: positionSignal(closes, s, pos) === 'exit' };
   return { entry: entrySignal(closes, s, direction), exit: false };
+}
+
+/** The signal behind an answer of the signals plugin (null without one: the plain strategy sell). */
+function whyOf(answer) {
+  return answer?.signal ? { signal: answer.label || answer.signal, note: answer.reason || answer.signal } : null;
+}
+
+/** Notes on a closed trade which signal sold it or moved the stop it hit. */
+function markSignal(trade, why) {
+  trade.signal = why.signal;
+  trade.signalNote = why.note;
 }
 
 /** Runs quietly: the executor logs every fill, which would flood the console in optimisation runs. */

@@ -6,9 +6,12 @@
 import { RSI } from 'technicalindicators';
 import { checkValue } from '../../strategy/options.js';
 import { lastOf } from '../../strategy/tools.js';
-import { DEFAULTS, OPTIONS, REACTION_KEYS } from './options.js';
+import { DEFAULTS, OPTIONS, REACTION_KEYS, SIGNAL_LIST } from './options.js';
 
 const BY_KEY = new Map(OPTIONS.map((o) => [o.key, o]));
+const LABELS = new Map(SIGNAL_LIST.map((sig) => [sig.id, sig.label]));
+/** An answer with its signal's plain name (shown in backtest results). */
+const named = (answer) => answer && { ...answer, label: LABELS.get(answer.signal) || answer.signal };
 
 /** A reaction carried out: { action, stop, reason, signal } or null (nothing to do now). */
 export function react(choice, { price, short = false, breakEven = null, tightenPct = DEFAULTS.tightenPct, trailPct = DEFAULTS.feesTrailPct, reason, signal, event }) {
@@ -76,8 +79,12 @@ export function valuesFor(params = {}, own = {}) {
   return out;
 }
 
-/** The decision for one event (see src/strategy/signals.js for ctx). */
-export function decide({ event, position, price, closes = [], tfMs = 0, breakEven = null, params = {}, own = {}, now = Date.now() }) {
+/** The decision for one event (see src/strategy/signals.js for ctx), with the signal's `label`. */
+export function decide(ctx) {
+  return named(decideRaw(ctx));
+}
+
+function decideRaw({ event, position, price, closes = [], tfMs = 0, breakEven = null, params = {}, own = {}, now = Date.now() }) {
   const v = valuesFor(params, own);
   const short = !!position?.short;
   const base = { price, short, breakEven, tightenPct: v.tightenPct, trailPct: v.feesTrailPct, event };
