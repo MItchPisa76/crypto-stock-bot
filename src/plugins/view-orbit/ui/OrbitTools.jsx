@@ -22,7 +22,7 @@ export function ToolButtons({ view, setView, paused, setPaused, labels }) {
       ))}
       <span className="orbit__zoom" role="group" aria-label="Zoom">
         <button type="button" className="btn btn--small" onClick={zoom.zoomOut} disabled={!zoomed} title="Zoom out" aria-label="Zoom out">−</button>
-        <span className="orbit__zoomtext" title="Zoom: the mouse wheel zooms where the mouse is, drag to move, double click to fit">{zoomText(view)}</span>
+        <span className="orbit__zoomtext" title="Zoom: the mouse wheel over a position or an asset zooms there, drag to move, double click to fit">{zoomText(view)}</span>
         <button type="button" className="btn btn--small" onClick={zoom.zoomIn} disabled={zoomOf(view) >= MAX_ZOOM - 0.001} title="Zoom in" aria-label="Zoom in">+</button>
         <button type="button" className="btn btn--small" onClick={zoom.fit} disabled={!zoomed} title="Show the whole orbit">Fit</button>
       </span>
