@@ -3,7 +3,7 @@ import './orbit.css'
 import { candleTurn, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
-import { FRAME, FULL, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
+import { ASPECT, FRAME, FULL, clampView, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
 import { ToolButtons } from './OrbitTools.jsx'
 import { useToolState } from './toolState.js'
 import { useOrbitPrefs } from './usePrefs.js'
@@ -105,7 +105,7 @@ const middleLabel = (open, idle) => (open && idle ? 'Buy / start price' : open ?
 
 /** Details of an open position, shown while the mouse is on it. */
 /** `lineNames` = the asset's own two line names, shown while its average orbits are on (they can differ per asset). */
-function InfoCard({ p, at, now, trend, lineNames }) {
+function InfoCard({ p, at, now, trend, lineNames, view = FULL }) {
   if (!p) return null
   const name = splitId(p.symbol).symbol
   const change = now ? ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) * dirSign(p) : null
@@ -123,16 +123,19 @@ function InfoCard({ p, at, now, trend, lineNames }) {
   ]
   const w = Math.min(560, Math.max(275, ...lines.map((l) => l.text.length * (l.cls === 'orbit__cardsmall' ? 5.4 : 6.4) + 24))) // wide enough for the longest line
   const lh = 17; const h = lines.length * lh + 14
-  // beside the planet, kept inside the view
-  let x = at.x + 18; let y = at.y - h / 2
-  const right = FRAME.x + FRAME.width - 4 // kept inside the frame, which is wider than the orbit
-  if (x + w > right) x = at.x - 18 - w
-  x = Math.max(FRAME.x + 4, Math.min(right - w, x))
-  y = Math.max(4, Math.min(596 - h, y))
+  // the card keeps its size on screen whatever the zoom: drawn at s = 1 / zoom, beside the planet, inside the shown part
+  const v = clampView(view)
+  const s = v.size / FRAME.width
+  const left = v.x + 4 * s; const right = v.x + v.size - 4 * s
+  const top = v.y + 4 * s; const bottom = v.y + v.size / ASPECT - 4 * s
+  let x = at.x + 18 * s; let y = at.y - (h / 2) * s
+  if (x + w * s > right) x = at.x - (18 + w) * s
+  x = Math.max(left, Math.min(right - w * s, x))
+  y = Math.max(top, Math.min(bottom - h * s, y))
   return (
-    <g className="orbit__card" pointerEvents="none">
-      <rect x={x} y={y} width={w} height={h} rx="8" />
-      {lines.map((l, i) => <text key={i} x={x + 12} y={y + 20 + i * lh} className={l.cls || ''}>{l.text}</text>)}
+    <g className="orbit__card" pointerEvents="none" transform={`translate(${x} ${y}) scale(${s})`}>
+      <rect x={0} y={0} width={w} height={h} rx="8" />
+      {lines.map((l, i) => <text key={i} x={12} y={20 + i * lh} className={l.cls || ''}>{l.text}</text>)}
     </g>
   )
 }
@@ -319,7 +322,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           )
         })}
         {hover && openIds.has(hover) && places[hover] && (
-          <InfoCard p={open.find((x) => x.symbol === hover)} at={places[hover]} now={last[hover]} trend={bySymbol[hover]?.trend} lineNames={anyAverage ? bySymbol[hover]?.lines : null} />
+          <InfoCard p={open.find((x) => x.symbol === hover)} at={places[hover]} now={last[hover]} trend={bySymbol[hover]?.trend} lineNames={anyAverage ? bySymbol[hover]?.lines : null} view={zoom.view} />
         )}
       </svg>
       {!open.length && <p className="group__hint" style={{ textAlign: 'center' }}>No open positions: they appear here when the bot buys something or you open one.</p>}
