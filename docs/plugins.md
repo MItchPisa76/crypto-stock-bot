@@ -6,7 +6,7 @@ feature is a plugin you can switch off. This page explains how plugins are found
 plugin folder holds, and every call of the plugin API with an example.
 
 The diagram of the core, the plugin manager and every plugin is in [ARCHITECTURE.md](../ARCHITECTURE.md): a new,
-removed or renamed plugin gets its box, `click` line and table row there in the same commit.
+removed or renamed plugin gets its box, `click` line and table row there in the same commit; then `npm run prompts` gives it its prompt in [prompts.md](prompts.md).
 
 > **Status.** The loader, the API, `GET /api/plugins` and plugin routes work now. The features (alerts,
 > news, calendar, venues, ...) still live in the core and move into plugins one pull request at a time; the

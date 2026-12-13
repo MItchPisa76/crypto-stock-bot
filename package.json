@@ -19,7 +19,8 @@
     "client": "cd client && npm run dev",
     "build": "cd client && npm run build",
     "calendars:check": "node scripts/calendars-check.mjs",
-    "strategy:new": "node scripts/strategy-new.mjs"
+    "strategy:new": "node scripts/strategy-new.mjs",
+    "prompts": "node scripts/prompts.mjs"
   },
   "keywords": [
     "trading",
