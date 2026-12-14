@@ -41,10 +41,10 @@ test('zoomKeeping: the spot under the mouse stays on the same pixel while the or
   assert.deepEqual(zoomKeeping(wide, 1.2, 350, 300), zoomAt(wide, 1.2, 350, 300))
 })
 
-test('pxPerUnit / toDrawing: a box of another shape crops evenly; a bigger box (browser zoom) scales up', () => {
-  const wide = { left: 0, top: 0, width: 1500, height: 600 } // wider than 5:3: crops top and bottom
+test('pxPerUnit / toDrawing: a box of another shape shows the whole frame, centred; a bigger box (browser zoom) scales up', () => {
+  const wide = { left: 0, top: 0, width: 1500, height: 600 } // wider than 5:3: the frame fits its height, room on both sides
   const s = pxPerUnit(wide, FULL)
-  assert.ok(near(s, 1500 / FRAME.width))
+  assert.ok(near(s, 600 / FRAME.height))
   const centre = toDrawing(wide, 750, 300, FULL)
   assert.ok(near(centre.x, 300) && near(centre.y, 300), 'the centre stays the centre')
   const big = { left: 0, top: 0, width: 1500, height: 900 }

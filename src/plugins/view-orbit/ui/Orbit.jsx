@@ -3,7 +3,7 @@ import './orbit.css'
 import { candleTurn, turnMsFor, refreshTurn, glideTurns, stepIndexAt, candleMs, TAIL_STEPS, REFRESH_STEPS, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
-import { ASPECT, FRAME, FULL, clampView, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
+import { FRAME, FULL, shownBox, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
 import { ToolButtons } from './OrbitTools.jsx'
 import { useToolState } from './toolState.js'
 import { useOrbitPrefs } from './usePrefs.js'
@@ -154,10 +154,10 @@ function InfoCard({ p, at, now, trend, lineNames, view = FULL }) {
   const w = Math.min(560, Math.max(275, ...lines.map((l) => l.text.length * (l.cls === 'orbit__cardsmall' ? 5.4 : 6.4) + 24))) // wide enough for the longest line
   const lh = 17; const h = lines.length * lh + 14
   // the card keeps its size on screen whatever the zoom: drawn at s = 1 / zoom, beside the planet, inside the shown part
-  const v = clampView(view)
-  const s = v.size / FRAME.width
-  const left = v.x + 4 * s; const right = v.x + v.size - 4 * s
-  const top = v.y + 4 * s; const bottom = v.y + v.size / ASPECT - 4 * s
+  const b = shownBox(view)
+  const s = b.width / FRAME.width
+  const left = b.x + 4 * s; const right = b.x + b.width - 4 * s
+  const top = b.y + 4 * s; const bottom = b.y + b.height - 4 * s
   let x = at.x + 18 * s; let y = at.y - (h / 2) * s
   if (x + w * s > right) x = at.x - (18 + w) * s
   x = Math.max(left, Math.min(right - w * s, x))
@@ -286,7 +286,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   return (
     <div className="orbit" style={colors}>
       {!sharedTools && <ToolButtons view={view} setView={setView} paused={paused} setPaused={setPaused} labels={labels} />}
-      <svg ref={zoom.svg} {...zoom.handlers} viewBox={viewBoxOf(zoom.view)} preserveAspectRatio="xMidYMid slice" className={`orbit__svg${zoomed ? ' orbit__svg--zoomed' : ''}`} role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
+      <svg ref={zoom.svg} {...zoom.handlers} viewBox={viewBoxOf(zoom.view)} preserveAspectRatio="xMidYMid meet" className={`orbit__svg${zoomed ? ' orbit__svg--zoomed' : ''}`} role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
         {/* the four fixed rings of the open positions; with none open only the middle ring (start prices) is drawn */}
         {open.length > 0 && (
           <>
