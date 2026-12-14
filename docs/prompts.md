@@ -927,7 +927,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-ORBIT] (src/plugins/view-orbit).
-What it does: The Orbit chart of the Portfolio view (switch Account value / Orbit; Fast / Slow average orbits from the strategy's lines): positions as planets around their buy price, stop / take-profit / fees-covered rings (api.panel portfolio-chart + ui/); its Settings dialog with the view's Lightning / Tail / Speed choices (ui/OrbitSettings.jsx, ui/usePrefs.js); tails of past prices from GET /api/orbit/tails (tails.js, trader handle priceHistory); the orbit preview of the chosen asset in the Open a position form (api.panel open-position); the shown asset's orbit in the chart switch (api.chart orbit).
+What it does: The Orbit chart of the Portfolio view (switch Account value / Orbit; Fast / Slow average orbits from the strategy's lines): positions as planets around their buy price (an amber ring while the trailing stop is on), stop / take-profit / fees-covered rings (api.panel portfolio-chart + ui/); its Settings dialog with the view's Lightning / Tail / Speed choices (ui/OrbitSettings.jsx, ui/usePrefs.js); tails of past prices from GET /api/orbit/tails (tails.js, trader handle priceHistory); the orbit preview of the chosen asset in the Open a position form (api.panel open-position); the shown asset's orbit in the chart switch (api.chart orbit).
 
 Task: <write the change here>
 
@@ -945,7 +945,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-CHARTLINE] (src/plugins/chart-line).
-What it does: The line chart under the asset: price, the strategy's lines, buys and sells, stop / take-profit, RSI (api.chart + ui/).
+What it does: The line chart under the asset: price, the strategy's lines, buys and sells, stop / take-profit, RSI, where the trailing stop started (api.chart + ui/; core components/charts/TrailingMark.jsx, trailing.js).
 
 Task: <write the change here>
 
@@ -963,7 +963,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-CANDLES] (src/plugins/chart-candles).
-What it does: The candle chart, next to the line chart in the chart switch: red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD (else RSI), volume, each with an on/off button kept in the browser; price scale with auto zoom (fits the candles) and zoom / move by hand (api.chart + ui/; candle data from status.priceHistory open / high / low / volume).
+What it does: The candle chart, next to the line chart in the chart switch: red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD (else RSI), volume, where the trailing stop started, each with an on/off button kept in the browser; price scale with auto zoom (fits the candles) and zoom / move by hand (api.chart + ui/; candle data from status.priceHistory open / high / low / volume).
 
 Task: <write the change here>
 
