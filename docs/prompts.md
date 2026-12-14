@@ -27,7 +27,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [UI-PLUGINS] (client/src/pluginUi.js, client/src/pluginParts.js).
-What it does: Finds plugins' dashboard parts (src/plugins/*/ui/index.jsx) at build time; shows a plugin's tabs (api.tab), panels (api.panel in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list) and chart tools (api.chart, switch row above the chart) only while GET /api/plugins lists it; a plugin's ui may also bring its Plugins-tab Settings form (settings), recap line (recap) and the theme colors you can change for its own parts (colors; pluginColors.js, usePluginColors.js, components/plugins/PluginColors.jsx).
+What it does: Finds plugins' dashboard parts (src/plugins/*/ui/index.jsx) at build time; shows a plugin's tabs (api.tab), panels (api.panel in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list, whole board views next to Portfolio) and chart tools (api.chart, switch row above the chart) only while GET /api/plugins lists it; a plugin's ui may also bring its Plugins-tab Settings form (settings), recap line (recap) and the theme colors you can change for its own parts (colors; pluginColors.js, usePluginColors.js, components/plugins/PluginColors.jsx).
 
 Task: <write the change here>
 
