@@ -79,6 +79,9 @@ export default function App() {
   const { tabs: extraTabs, charts, panels } = usePluginParts()
   const [trailingTool] = useSharedLocal(TRAILING_KEY, 'on') // the Portfolio view's Trailing stop tool, also used by the position dialog
   // chart tools from plugins (chart-line...): the chosen one, else the first
+  // plugin board views (place 'board-view'): a button under Portfolio each; view = 'board:<label>' while one is shown
+  const boards = (panels || []).filter((p) => p.id === 'board-view')
+  const board = view.startsWith('board:') ? boards.find((b) => `board:${b.label}` === view) || null : null
   const [chartId, setChartId] = useChartChoice()
   const chart = charts?.find((c) => c.id === chartId) || charts?.[0] || null
   const allTabs = [...TABS, ...(extraTabs || [])]
@@ -181,10 +184,10 @@ export default function App() {
   const strategyLabel = status.strategy?.label
   // a position's dialog, and the Open a position form for one asset (plugin tabs and charts may call them)
   const showPosition = (id) => { setSelected(id); setShowPos(id) }
-  // show an asset on the board (leaves the Portfolio view)
-  const selectAsset = (id) => { setSelected(id); setView('asset') }
-  // show an asset in the chart above and scroll up to it
-  const showInChart = (id) => { selectAsset(id); window.scrollTo({ top: 0, behavior: 'smooth' }) }
+  // show an asset on the board (leaves the Portfolio view; a plugin board view stays and shows that asset)
+  const selectAsset = (id) => { setSelected(id); if (!board) setView('asset') }
+  // show an asset in its own chart above and scroll up to it
+  const showInChart = (id) => { setSelected(id); setView('asset'); window.scrollTo({ top: 0, behavior: 'smooth' }) }
   const openPositionFor = (id) => { setSelected(id); setBuyFor(id); setBuyOpen(true) }
   // one strategy for several assets picked in the asset list, one after the other
   const applyToSelected = (ids, name, label) => act(null, async () => {
@@ -219,6 +222,7 @@ export default function App() {
         <Watchlist symbols={status.symbols} positions={status.positions} selected={portfolio ? null : symbol} onSelect={selectAsset} onAdd={() => setAddOpen(true)}
           busy={busy} onApplyStrategy={applyToSelected}
           portfolio={portfolio} onPortfolio={() => setView('portfolio')} openPositions={status.openPositions}
+          boards={boards.map((b) => ({ label: b.label, current: board === b, onShow: () => setView(`board:${b.label}`) }))}
           rowParts={(panels || []).filter((p) => p.id === 'asset-rating')} status={status} onToast={setToast} />
 
         <main className="main">
@@ -275,7 +279,20 @@ export default function App() {
             </section>
           )}
 
-          {!portfolio && <section className="board" aria-label={`${pair} chart`}>
+          {board && (
+            <section className="board" aria-labelledby="board-view-title">
+              <div className="board__head"><h2 className="board__title" id="board-view-title">{board.label}</h2></div>
+              {/* a plugin's own board: it gets the shown asset's chart props, the chart tools and the Portfolio charts */}
+              <board.Component
+                status={status} selected={symbol} onSelect={selectAsset} busy={busy} onToast={setToast}
+                charts={charts || []} portfolioCharts={(panels || []).filter((p) => p.id === 'portfolio-chart')}
+                chartProps={{ status, symbol, position, markers, fastLabel, slowLabel, onShowPosition: showPosition, onOpenPosition: openPositionFor }}
+                onShowPosition={showPosition} onShowInChart={showInChart} onOpenPosition={openPositionFor}
+              />
+            </section>
+          )}
+
+          {!portfolio && !board && <section className="board" aria-label={`${pair} chart`}>
             <div className="board__head">
               <h2 className="board__title">{pair}</h2>
               {status.live?.on && <span className="chip chip--real">{status.live.sandbox ? 'Exchange test account' : 'Real money'}</span>}
