@@ -1,0 +1,8 @@
+{
+  "name": "view-stage",
+  "version": "1.0.0",
+  "description": "The Stage: a board view next to Portfolio. Your favorites on the left, a live line of every signal on top, and in the center a chart of your open positions only, or of the one asset you pick. When a signal changes what happens to a position (a buy opens it, the stop moves, a trailing stop starts, a signal sells it) it can show an animation: funny, clear, simple or none.",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}
