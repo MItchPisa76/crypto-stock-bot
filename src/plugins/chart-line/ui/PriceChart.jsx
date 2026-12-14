@@ -8,6 +8,8 @@ import { activeStop, stopMoves, stopSteps, stopKindName } from '../../../../clie
 import { niceTicks, useWidth } from '../../../../client/src/components/Charts.jsx'
 import { usePluginColors } from '../../../../client/src/usePluginColors.js'
 import { COLORS } from './colors.js'
+import TrailingMark from '../../../../client/src/components/charts/TrailingMark.jsx'
+import { trailingIndex, trailingOf, trailingText } from '../../../../client/src/trailing.js'
 
 /** Axis labels with as many decimals as the tick step needs. */
 const axisFmt = (ticks) => {
@@ -43,9 +45,9 @@ function stepPath(values, x, y) {
 
 /**
  * stopLine: draw the stop the bot really uses as a rising line (stop-display plugin).
- * show: which tools are on ({ lines, rsi, markers }, prefs.js); all on when not given.
+ * show: which tools are on ({ lines, rsi, markers, trailing }, prefs.js); all on when not given.
  */
-export function PriceChart({ data, position, markers, symbolKey, fastLabel, slowLabel, stopLine = false, show = { lines: true, rsi: true, markers: true } }) {
+export function PriceChart({ data, position, markers, symbolKey, fastLabel, slowLabel, stopLine = false, show = { lines: true, rsi: true, markers: true, trailing: true } }) {
   const [ref, w] = useWidth()
   const [hover, setHover] = useState(null)
   const H = 330
@@ -95,6 +97,10 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
   const span = data[n - 1].time - data[0].time
   const label = (t) => (span > 36 * 3600e3 ? dateTime(t) : clock(t))
   const xTicks = (w < 520 ? [0, 0.5, 1] : [0, 0.25, 0.5, 0.75, 1]).map((f) => Math.round(f * (n - 1)))
+
+  // where the open position's trailing stop started (client/src/trailing.js), -1 = before the first point
+  const trail = trailingOf(position)
+  const trailAt = trail ? trailingIndex(data.map((d) => d.time), trail.since) : -1
 
   const idxOf = (time) => {
     let best = -1
@@ -171,6 +177,10 @@ export function PriceChart({ data, position, markers, symbolKey, fastLabel, slow
               {stopKindName(nowStop.kind, position.short)} {fmtPrice(nowStop.price)}
             </text>
           </g>
+        )}
+
+        {show.trailing && trail && trailAt >= 0 && (
+          <TrailingMark x={x(trailAt)} y={y(data[trailAt].price)} top={T} bottom={H - B} title={trailingText(position)} />
         )}
 
         {show.markers && markers.map((m, k) => {

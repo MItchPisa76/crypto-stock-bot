@@ -55,8 +55,8 @@ test('auto zoom is on unless switched off, and the recap says how the scale is f
   assert.equal(autoZoomOf('not json'), true);
   assert.equal(autoZoomOf('{"autoZoom":"no"}'), true);
   const prefs = normalizePrefs(null);
-  assert.equal(toolsRecap(prefs, true), 'Draws Candles, Bollinger, MACD; auto zoom (this browser)');
-  assert.equal(toolsRecap(prefs, false), 'Draws Candles, Bollinger, MACD; scale fits everything (this browser)');
+  assert.equal(toolsRecap(prefs, true), 'Draws Candles, Bollinger, MACD, Trailing stop; auto zoom (this browser)');
+  assert.equal(toolsRecap(prefs, false), 'Draws Candles, Bollinger, MACD, Trailing stop; scale fits everything (this browser)');
   // the tools' saved text keeps only the tools; autoZoom sits next to them without changing them
   assert.deepEqual(normalizePrefs('{"autoZoom":false}'), prefs);
 });
