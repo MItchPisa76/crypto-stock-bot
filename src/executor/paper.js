@@ -17,6 +17,9 @@ import { commissionFee, regulatorySellFee } from '../fees.js';
  *    liquidation are ABOVE the entry, the take-profit below, the trailing stop follows the lowest price.
  *    Trades keep side 'buy' = entry and 'sell' = exit (so statistics and saved files stay the same) and carry short: true.
  */
+/** The trailing stop (TRAILING_STOP_PCT) has passed the fixed stop: it is the one that sells now. */
+const trailingActive = (pos) => pos.trailStop > 0 && (!(pos.stop > 0) || (pos.short ? pos.trailStop < pos.stop : pos.trailStop > pos.stop));
+
 class PaperExecutor {
   constructor(startingEquity = config.risk.startingEquity, opts = {}) {
     this.startingEquity = startingEquity;
@@ -117,6 +120,18 @@ class PaperExecutor {
     return (pos.qty * fill * (pos.feePct ?? this.feePct)
       + (pos.sellFees && !pos.short ? regulatorySellFee(pos.qty, fill, pos.sellFees) : 0) // a short paid them at the open
       + commissionFee(pos.qty, fill, pos.commission)) * fx;
+  }
+
+  /**
+   * Remember when the trailing stop of `symbol` first took over (display only: the charts, Orbit and Portfolio
+   * table mark it). `by` = what started it ('Trailing stop' = TRAILING_STOP_PCT, or a signal's name). Kept once.
+   */
+  markTrailing(symbol, time = Date.now(), by = 'Trailing stop') {
+    const pos = this.positions[symbol];
+    if (!pos || pos.trailingSince) return false;
+    pos.trailingSince = Number.isFinite(time) ? time : Date.now();
+    pos.trailingBy = by;
+    return true;
   }
 
   /**
@@ -255,6 +270,7 @@ class PaperExecutor {
     pos.highest = Math.max(pos.highest, candle.high);
     pos.lowest = Math.min(pos.lowest ?? pos.entry, candle.low ?? candle.close);
     if (pos.trailingStopPct > 0) pos.trailStop = steppedTrail(pos); // used from the next candle on, as before
+    if (trailingActive(pos)) this.markTrailing(symbol, candle.timestamp, 'Trailing stop');
     return null;
   }
 
@@ -291,6 +307,7 @@ class PaperExecutor {
     pos.highest = Math.max(pos.highest, high);
     pos.lowest = Math.min(pos.lowest ?? pos.entry, low);
     if (pos.trailingStopPct > 0) pos.trailStop = steppedTrail(pos); // used from the next candle on, as before
+    if (trailingActive(pos)) this.markTrailing(symbol, candle.timestamp, 'Trailing stop');
     return null;
   }
 

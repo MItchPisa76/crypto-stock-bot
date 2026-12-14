@@ -84,6 +84,13 @@ export function liveBreakEven(pos, feePct) {
   return (pos.entry * pos.qty + (pos.entryFee || 0)) / (pos.qty * (1 - feePct));
 }
 
+/** A signal that starts a trailing stop on a real position: remember when (display only, like executor.markTrailing). */
+function markTrailingOn(pos, answer) {
+  if (!answer.trail || pos.trailingSince) return;
+  pos.trailingSince = Date.now();
+  pos.trailingBy = answer.label || 'Signal';
+}
+
 export class Trader {
   constructor({
     assets = parseAssets(),
@@ -780,11 +787,12 @@ export class Trader {
     if (this.live.isLive(id)) {
       if (answer.action !== 'stop') return;
       const job = this.live.tightenStop(id, answer.stop);
-      if (job) job.then((moved) => moved && logger.info(`[SIGNALS] ${id} real stop moved to ${answer.stop.toFixed(4)}: ${answer.reason}`),
+      if (job) job.then((moved) => moved && (markTrailingOn(pos, answer), logger.info(`[SIGNALS] ${id} real stop moved to ${answer.stop.toFixed(4)}: ${answer.reason}`)),
         (err) => logger.error(`[SIGNALS] ${id} could not move the real stop: ${err.message}`));
       return;
     }
     const moved = answer.action === 'stop' ? this.executor.tightenStop(id, answer.stop) : false;
+    if (moved && answer.trail) this.executor.markTrailing(id, Date.now(), answer.label || 'Signal');
     const key = `${pos.openedAt}|${answer.signal}|${answer.action}`;
     if (moved || st.exitKept !== key) {
       st.exitKept = key;

@@ -34,7 +34,7 @@ export function react(choice, { price, short = false, breakEven = null, tightenP
     const covered = breakEven > 0 && (short ? price <= breakEven : price >= breakEven); // unknown break-even: nothing
     if (!covered) return null;
     const pct = (trailPct > 0 ? trailPct : DEFAULTS.feesTrailPct) / 100;
-    return { action: 'stop', stop: price * (short ? 1 + pct : 1 - pct), reason: `${reason}: trailing stop ${(pct * 100).toFixed(2)}% from the price`, signal };
+    return { action: 'stop', stop: price * (short ? 1 + pct : 1 - pct), reason: `${reason}: trailing stop ${(pct * 100).toFixed(2)}% from the price`, signal, trail: true }; // trail: the core marks when it started
   }
   return asSell ? { action: 'hold', reason: 'sell signals are ignored', signal } : null; // ignore / off
 }
