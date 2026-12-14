@@ -5,9 +5,10 @@ import { PositionSignals } from './SignalReactions.jsx'
 import { dateTime, pct, priceIn, signedIn, splitId, tone, usd, dirSign } from '../format.js'
 import { activeStop, STOP_KIND_SHORT } from '../stops.js'
 import { sellFeeEstimate } from '../ledger.js'
+import { trailingOf, trailingText } from '../trailing.js'
 
 /** The properties of one open position (from a click in the Orbit view), with Close and Show in chart. */
-export default function PositionDialog({ position: p, now, open, busy, onClose, onClosePosition, onShow, currentStop = false, twin = null, onToast }) {
+export default function PositionDialog({ position: p, now, open, busy, onClose, onClosePosition, onShow, currentStop = false, trailingMark = false, twin = null, onToast }) {
   if (!p) return <Dialog open={false} onClose={onClose} title="" actions={null} />
   const { symbol, venue } = splitId(p.symbol)
   const pnl = now ? (now - p.entry) * p.qty * dirSign(p) : null
@@ -31,6 +32,7 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
     ['Take-profit', price(p.takeProfit)],
     ...(currentStop && activeStop(p) && activeStop(p).kind !== 'stop-loss' ? [[p.short ? 'Buys back now at' : 'Sells now at', `${priceIn(activeStop(p).price, p.symbol)} (${STOP_KIND_SHORT[activeStop(p).kind]})`]] : []), // stop-display plugin
     ['Trailing stop', p.trailingStopPct ? pct(p.trailingStopPct * 100, 1) : 'Off'],
+    ...(trailingMark && trailingOf(p) ? [['Trailing stop on', trailingText(p).replace('Trailing stop on since', 'since')]] : []), // stop-display plugin
     ['Let the profit run', !p.takeProfitRunPct ? 'Off' : p.short
       ? `buy back on a ${pct(p.takeProfitRunPct * 100, 1)} rise${p.runLow ? `, low so far ${priceIn(p.runLow, p.symbol)}` : ''}`
       : `sell on a ${pct(p.takeProfitRunPct * 100, 1)} drop${p.runHigh ? `, high so far ${priceIn(p.runHigh, p.symbol)}` : ''}`],

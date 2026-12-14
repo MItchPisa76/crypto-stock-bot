@@ -25,3 +25,7 @@ export function trailingIndex(times, since) {
   const i = times.findIndex((t) => t >= since)
   return i < 0 ? times.length - 1 : i
 }
+
+/** localStorage key of the positions table's Trailing stop tool (Portfolio view and position dialog), on unless switched off. */
+export const TRAILING_KEY = 'bot-portfolio-trailing'
+export const trailingToolOn = (saved) => saved !== 'off'

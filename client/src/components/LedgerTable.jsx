@@ -50,7 +50,7 @@ function FeesCell({ r }) {
  * onHover(key | null) / onPick(row) tell the chart which trade a row is; onInspect / onClose / onShow are the actions.
  * `twins` = real trades compared with their paper twin by key (live-twin plugin): a flagged one gets a Paper ≠ real mark.
  */
-export default function LedgerTable({ positions = [], trades = [], symbols = [], twins = {}, currentStop = false, busy, highlight, picked, onHover, onPick, onInspect, onClose, onShow }) {
+export default function LedgerTable({ positions = [], trades = [], symbols = [], twins = {}, currentStop = false, trailingMark = false, busy, highlight, picked, onHover, onPick, onInspect, onClose, onShow }) {
   const [filters, setFilters] = useState(FILTER_DEFAULTS)
   const [sort, setSort] = useState(null)
   const last = useMemo(() => Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice])), [symbols])
@@ -137,7 +137,7 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
                   <td className={`num ${tone(r.net)}`}><strong>{signedIn(r.net, r.symbol, r.trade?.ccy)}</strong></td>
                   <td>
                     {r.kind === 'open'
-                      ? <>Stop <StopCell p={r.position} current={currentStop} />, target {r.position.takeProfit ? priceIn(r.position.takeProfit, r.symbol) : 'off'}{r.position.liquidation ? <div className="cell__sub">{r.leverage}x, liquidated near {priceIn(r.position.liquidation, r.symbol)}</div> : null}</>
+                      ? <>Stop <StopCell p={r.position} current={currentStop} trailing={trailingMark} />, target {r.position.takeProfit ? priceIn(r.position.takeProfit, r.symbol) : 'off'}{r.position.liquidation ? <div className="cell__sub">{r.leverage}x, liquidated near {priceIn(r.position.liquidation, r.symbol)}</div> : null}</>
                       : <span className={`chip ${reasonTone(r.reason)}`}>{REASONS[r.reason] || r.reason}</span>}
                   </td>
                   <td className="num ledger__actions">

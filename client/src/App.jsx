@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api, setToken } from './api.js'
-import { useConfig, useLiveStatus, useLocalState, useNow, useTrades } from './hooks.js'
+import { useConfig, useLiveStatus, useLocalState, useNow, useSharedLocal, useTrades } from './hooks.js'
+import { TRAILING_KEY, trailingToolOn } from './trailing.js'
 import { clock, dateTime, pairTrades, priceIn, registerCurrencies, setAccountCurrency, splitId, usd, venueName } from './format.js'
 import TopBar from './components/TopBar.jsx'
 import Watchlist from './components/Watchlist.jsx'
@@ -76,6 +77,7 @@ export default function App() {
   }, [setTab, setView])
   // tabs that plugins add (Orbit...), after the core tabs; a saved tab of a plugin that is now off falls back to Settings
   const { tabs: extraTabs, charts, panels } = usePluginParts()
+  const [trailingTool] = useSharedLocal(TRAILING_KEY, 'on') // the Portfolio view's Trailing stop tool, also used by the position dialog
   // chart tools from plugins (chart-line...): the chosen one, else the first
   const [chartId, setChartId] = useChartChoice()
   const chart = charts?.find((c) => c.id === chartId) || charts?.[0] || null
@@ -426,6 +428,7 @@ export default function App() {
         now={status.symbols.find((s) => s.symbol === showPos)?.lastPrice}
         busy={busy}
         currentStop={!!status.stopDisplay?.table}
+        trailingMark={trailingToolOn(trailingTool)}
         twin={showPos ? twinsByKey(status)[`open|${showPos}`] : null}
         onToast={setToast}
         onClose={() => setShowPos(null)}
