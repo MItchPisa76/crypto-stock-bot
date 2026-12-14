@@ -3,6 +3,7 @@ import { dateTime, moneyIn, pct, priceIn, signedIn, tone, REASONS } from '../for
 import { FILTER_DEFAULTS, assetsIn, filterRows, ledgerRows, nextSort, sortRows } from '../ledger.js'
 import { StopCell } from './Tables.jsx'
 import LedgerTotals from './LedgerTotals.jsx'
+import SignalWhy from './SignalWhy.jsx'
 
 const SHOWN = 200 // closed rows drawn at most (open rows always)
 
@@ -138,7 +139,7 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
                   <td>
                     {r.kind === 'open'
                       ? <>Stop <StopCell p={r.position} current={currentStop} trailing={trailingMark} />, target {r.position.takeProfit ? priceIn(r.position.takeProfit, r.symbol) : 'off'}{r.position.liquidation ? <div className="cell__sub">{r.leverage}x, liquidated near {priceIn(r.position.liquidation, r.symbol)}</div> : null}</>
-                      : <span className={`chip ${reasonTone(r.reason)}`}>{REASONS[r.reason] || r.reason}</span>}
+                      : <><span className={`chip ${reasonTone(r.reason)}`}>{REASONS[r.reason] || r.reason}</span><SignalWhy signal={r.trade?.signal} note={r.trade?.signalNote} /></>}
                   </td>
                   <td className="num ledger__actions">
                     <button type="button" className="btn btn--small btn--quiet" onClick={() => onInspect?.(r)} title="All the properties">Inspect</button>

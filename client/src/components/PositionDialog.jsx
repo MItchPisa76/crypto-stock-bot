@@ -4,6 +4,7 @@ import TwinNotes from './TwinNotes.jsx'
 import { PositionSignals } from './SignalReactions.jsx'
 import { dateTime, pct, priceIn, signedIn, splitId, tone, usd, dirSign } from '../format.js'
 import { activeStop, STOP_KIND_SHORT } from '../stops.js'
+import SignalWhy from './SignalWhy.jsx'
 import { sellFeeEstimate } from '../ledger.js'
 import { trailingOf, trailingText } from '../trailing.js'
 
@@ -29,6 +30,7 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
     ['Net profit if sold now', <strong key="net" className={tone(net)}>{signedIn(net, p.symbol)}</strong>],
     ['Fees covered at', p.breakEven ? priceIn(p.breakEven, p.symbol) : '–'],
     ['Stop-loss', price(p.stop)],
+    ...(p.stopBy ? [['Stop moved by', <SignalWhy signal={p.stopBy.signal} note={p.stopBy.note} inline />]] : []),
     ['Take-profit', price(p.takeProfit)],
     ...(currentStop && activeStop(p) && activeStop(p).kind !== 'stop-loss' ? [[p.short ? 'Buys back now at' : 'Sells now at', `${priceIn(activeStop(p).price, p.symbol)} (${STOP_KIND_SHORT[activeStop(p).kind]})`]] : []), // stop-display plugin
     ['Trailing stop', p.trailingStopPct ? pct(p.trailingStopPct * 100, 1) : 'Off'],

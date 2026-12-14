@@ -84,6 +84,9 @@ export function liveBreakEven(pos, feePct) {
   return (pos.entry * pos.qty + (pos.entryFee || 0)) / (pos.qty * (1 - feePct));
 }
 
+/** The signal behind an answer of the signals plugin: its plain name and the note with its values (display only). */
+const signalWhy = (answer) => (answer?.signal ? { signal: answer.label || answer.signal, note: answer.reason || answer.signal } : null);
+
 /** A signal that starts a trailing stop on a real position: remember when (display only, like executor.markTrailing). */
 function markTrailingOn(pos, answer) {
   if (!answer.trail || pos.trailingSince) return;
@@ -639,9 +642,11 @@ export class Trader {
   /**
    * @param forced  why a position signal (src/strategy/signals.js) asks to sell: the sell goes on without asking
    *                the "On a sell signal" reaction again
+   * @param why     { signal, note } of that signal, kept for the paper trade (display only)
    */
-  #onSignal(id, side, price, params, { forced = null } = {}) {
+  #onSignal(id, side, price, params, { forced = null, why = null } = {}) {
     const st = this.state[id];
+    if (!isEntry(side)) st.sellWhy = forced ? why : null; // a later plain sell signal is not that signal
     const behavior = getSettings().behavior;
     const pos = this.#position(id);
     const entry = isEntry(side);
@@ -745,7 +750,7 @@ export class Trader {
     const answer = this.#answerFor('candle', id, pos, price, params);
     if (answer?.action === 'sell') {
       logger.info(`[SIGNALS] ${id} sell: ${answer.reason}`);
-      this.#onSignal(id, pos.short ? 'cover' : 'sell', price, params, { forced: answer.reason });
+      this.#onSignal(id, pos.short ? 'cover' : 'sell', price, params, { forced: answer.reason, why: signalWhy(answer) });
     } else if (answer?.action === 'stop') this.#carryOut(id, pos, answer);
   }
 
@@ -787,11 +792,11 @@ export class Trader {
     if (this.live.isLive(id)) {
       if (answer.action !== 'stop') return;
       const job = this.live.tightenStop(id, answer.stop);
-      if (job) job.then((moved) => moved && (markTrailingOn(pos, answer), logger.info(`[SIGNALS] ${id} real stop moved to ${answer.stop.toFixed(4)}: ${answer.reason}`)),
+      if (job) job.then((moved) => moved && (markTrailingOn(pos, answer), (pos.stopBy = signalWhy(answer)), logger.info(`[SIGNALS] ${id} real stop moved to ${answer.stop.toFixed(4)}: ${answer.reason}`)),
         (err) => logger.error(`[SIGNALS] ${id} could not move the real stop: ${err.message}`));
       return;
     }
-    const moved = answer.action === 'stop' ? this.executor.tightenStop(id, answer.stop) : false;
+    const moved = answer.action === 'stop' ? this.executor.tightenStop(id, answer.stop, signalWhy(answer)) : false;
     if (moved && answer.trail) this.executor.markTrailing(id, Date.now(), answer.label || 'Signal');
     const key = `${pos.openedAt}|${answer.signal}|${answer.action}`;
     if (moved || st.exitKept !== key) {
@@ -908,7 +913,8 @@ export class Trader {
     if (this.live.isLive(id)) return side === 'short' ? null : this.#executeLive(side, id, price, params); // real money never shorts
 
     if (!isEntry(side)) {
-      const trade = this.executor.close(id, price, 'signal', { time: st.lastCandleTime ?? Date.now() });
+      const trade = this.executor.close(id, price, 'signal', { time: st.lastCandleTime ?? Date.now(), why: st.sellWhy });
+      st.sellWhy = null;
       if (trade) st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles;
       return trade;
     }
