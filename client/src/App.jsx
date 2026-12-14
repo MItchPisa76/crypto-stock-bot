@@ -218,7 +218,8 @@ export default function App() {
       <div className="body">
         <Watchlist symbols={status.symbols} positions={status.positions} selected={portfolio ? null : symbol} onSelect={selectAsset} onAdd={() => setAddOpen(true)}
           busy={busy} onApplyStrategy={applyToSelected}
-          portfolio={portfolio} onPortfolio={() => setView('portfolio')} openPositions={status.openPositions} />
+          portfolio={portfolio} onPortfolio={() => setView('portfolio')} openPositions={status.openPositions}
+          rowParts={(panels || []).filter((p) => p.id === 'asset-rating')} status={status} onToast={setToast} />
 
         <main className="main">
           {status.risk?.halted && (

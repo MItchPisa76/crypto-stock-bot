@@ -9,8 +9,10 @@ import StrategyForSelected from './StrategyForSelected.jsx'
  * under the list gives all the picked assets the same strategy (onApplyStrategy).
  * The Portfolio button on top (onPortfolio) shows the account value and the positions history on the board instead
  * of one asset; `portfolio` = that view is shown.
+ * `rowParts` = plugin panels of the place 'asset-rating' (asset-ratings plugin): drawn under each asset's row,
+ * each gets `assetId`, `status` and `onToast`.
  */
-export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy, portfolio = false, onPortfolio, openPositions = 0 }) {
+export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy, portfolio = false, onPortfolio, openPositions = 0, rowParts = [], status = null, onToast }) {
   const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState([])
@@ -74,6 +76,7 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
                 {s.lastSignal === 'buy' && !pos && calendarText(s.calendar) && <span className="asset__cal">{calendarText(s.calendar)}</span>}
                 {s.error && <span className="asset__err">Could not load: {s.error}</span>}
               </button>
+              {!picking && rowParts.map((P) => <P.Component key={P.id + P.label} assetId={s.symbol} status={status} onToast={onToast} />)}
             </li>
           )
         })}

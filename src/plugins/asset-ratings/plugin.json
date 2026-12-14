@@ -1,0 +1,8 @@
+{
+  "name": "asset-ratings",
+  "version": "1.0.0",
+  "description": "Favorites and stars in the assets list: mark an asset as a favorite, give it 1 to 5 stars and, if you like, a short note on why. Saved on the bot, so every browser sees the same ratings.",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}

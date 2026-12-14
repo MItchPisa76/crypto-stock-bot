@@ -223,6 +223,7 @@
       "volume": "number"
     }
   ],
+  "ratings": {},
   "realizedPnl": "number",
   "refreshOptions": [
     "number"
