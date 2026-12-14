@@ -3,7 +3,7 @@ import './orbit.css'
 import { candleTurn, turnMsFor, refreshTurn, glideTurns, stepIndexAt, candleMs, TAIL_STEPS, REFRESH_STEPS, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
-import { ASPECT, FRAME, FULL, clampView, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
+import { FRAME, FULL, shownBox, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
 import { ToolButtons } from './OrbitTools.jsx'
 import { useToolState } from './toolState.js'
 import { useOrbitPrefs } from './usePrefs.js'
@@ -11,6 +11,7 @@ import { dirSign, pct, priceIn, splitId } from '../../../../client/src/format.js
 import { stopKindName } from '../../../../client/src/stops.js'
 import { usePluginColors } from '../../../../client/src/usePluginColors.js'
 import { COLORS } from './colors.js'
+import { trailingOf, trailingText } from '../../../../client/src/trailing.js'
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -149,15 +150,16 @@ function InfoCard({ p, at, now, trend, lineNames, view = FULL }) {
     { text: trend ? `Trend ${arrow}: ${pct(trend.pct * 100, 2, true)} in ${trend.minutes} min` : 'Trend: not enough candles yet' },
     { text: eta ? `ETA ${eta.target}: ${durationText(eta.minutes)}` : p.runHigh || p.runLow ? 'ETA: past the take-profit, letting it run' : 'ETA: no clear direction now', cls: eta ? (eta.target === 'take-profit' ? 'orbit__cardgain' : 'orbit__cardloss') : '' },
     { text: `${stopText(p)} · Take-profit ${p.takeProfit ? priceIn(p.takeProfit, p.symbol) : 'off'}`, cls: 'orbit__cardsmall' },
+    ...(trailingOf(p) ? [{ text: trailingText(p), cls: 'orbit__cardsmall' }] : []),
     ...(lineNames ? [{ text: `Fast line ${lineNames[0]} · Slow line ${lineNames[1]}`, cls: 'orbit__cardsmall' }] : []),
   ]
   const w = Math.min(560, Math.max(275, ...lines.map((l) => l.text.length * (l.cls === 'orbit__cardsmall' ? 5.4 : 6.4) + 24))) // wide enough for the longest line
   const lh = 17; const h = lines.length * lh + 14
   // the card keeps its size on screen whatever the zoom: drawn at s = 1 / zoom, beside the planet, inside the shown part
-  const v = clampView(view)
-  const s = v.size / FRAME.width
-  const left = v.x + 4 * s; const right = v.x + v.size - 4 * s
-  const top = v.y + 4 * s; const bottom = v.y + v.size / ASPECT - 4 * s
+  const b = shownBox(view)
+  const s = b.width / FRAME.width
+  const left = b.x + 4 * s; const right = b.x + b.width - 4 * s
+  const top = b.y + 4 * s; const bottom = b.y + b.height - 4 * s
   let x = at.x + 18 * s; let y = at.y - (h / 2) * s
   if (x + w * s > right) x = at.x - (18 + w) * s
   x = Math.max(left, Math.min(right - w * s, x))
@@ -186,7 +188,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const stretch = stretchOf(zoom.view) // zoomed in, the orbits widen into ellipses (zoom.js)
   const t = useClock(!paused && !hover)
   const flashes = useFlashes(symbols)
-  const { lightning, speed, mode, trail: trailPrefs, averages } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
+  const { lightning, speed, mode, trail: trailPrefs, averages, trailMark } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
   const candle = candleTurn(symbols, new Set(positions.map((p) => p.symbol)))
   const refreshMs = refreshTurn(refreshSeconds)
   // one turn = one candle of the longest size on the orbit, or one refresh, or the custom speed (also while unknown)
@@ -286,7 +288,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   return (
     <div className="orbit" style={colors}>
       {!sharedTools && <ToolButtons view={view} setView={setView} paused={paused} setPaused={setPaused} labels={labels} />}
-      <svg ref={zoom.svg} {...zoom.handlers} viewBox={viewBoxOf(zoom.view)} preserveAspectRatio="xMidYMid slice" className={`orbit__svg${zoomed ? ' orbit__svg--zoomed' : ''}`} role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
+      <svg ref={zoom.svg} {...zoom.handlers} viewBox={viewBoxOf(zoom.view)} preserveAspectRatio="xMidYMid meet" className={`orbit__svg${zoomed ? ' orbit__svg--zoomed' : ''}`} role="img" aria-label={`Orbit view: ${open.length} open ${open.length === 1 ? 'position' : 'positions'}, ${idle.length} other ${idle.length === 1 ? 'asset' : 'assets'}`}>
         {/* the four fixed rings of the open positions; with none open only the middle ring (start prices) is drawn */}
         {open.length > 0 && (
           <>
@@ -367,6 +369,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
               onFocus={() => setHover(p.symbol)} onBlur={() => setHover((h) => (h === p.symbol ? null : h))} tabIndex={0}
               aria-label={`${name}: ${pct(change, 2, true)}, ${zoneOf(p, now)}`}>
               {mark && <line x1={mark[0].x} y1={mark[0].y} x2={mark[1].x} y2={mark[1].y} className="orbit__stopmark"><title>{stopText(p)}</title></line>}
+              {trailMark && trailingOf(p) && <circle cx={q.x} cy={q.y} r={size + 4} className="orbit__trailmark"><title>{trailingText(p)}</title></circle>}
               <circle cx={q.x} cy={q.y} r={size} className={p.live ? 'orbit__body orbit__body--real' : 'orbit__body'} />
               <Lightning x={q.x} y={q.y} flash={flashes[p.symbol]} still={paused} prefs={lightning} />
               {/* name, then the ETA under it (when there is one), then the change: the three lines centred on the planet */}

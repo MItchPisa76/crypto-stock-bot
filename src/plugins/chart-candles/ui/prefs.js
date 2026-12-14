@@ -10,6 +10,7 @@ export const TOOLS = [
   { id: 'ema', label: 'EMA 20 / 50', title: 'Exponential moving averages of 20 and 50 candles', on: false },
   { id: 'macd', label: 'MACD', title: 'MACD (12, 26, 9) in the strip under the chart (off: RSI)', on: true },
   { id: 'volume', label: 'Volume', title: 'Volume per candle at the bottom (only where the platform sends it)', on: false },
+  { id: 'trailing', label: 'Trailing stop', title: "A mark where the open position's trailing stop started (TRAILING_STOP_PCT, or a signal such as Profit covers the fees)", on: true },
 ]
 
 /** Saved text -> { [tool id]: true | false }; anything unknown or broken falls back to the defaults. */

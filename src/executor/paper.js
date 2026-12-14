@@ -17,6 +17,9 @@ import { commissionFee, regulatorySellFee } from '../fees.js';
  *    liquidation are ABOVE the entry, the take-profit below, the trailing stop follows the lowest price.
  *    Trades keep side 'buy' = entry and 'sell' = exit (so statistics and saved files stay the same) and carry short: true.
  */
+/** The trailing stop (TRAILING_STOP_PCT) has passed the fixed stop: it is the one that sells now. */
+const trailingActive = (pos) => pos.trailStop > 0 && (!(pos.stop > 0) || (pos.short ? pos.trailStop < pos.stop : pos.trailStop > pos.stop));
+
 class PaperExecutor {
   constructor(startingEquity = config.risk.startingEquity, opts = {}) {
     this.startingEquity = startingEquity;
@@ -120,16 +123,30 @@ class PaperExecutor {
   }
 
   /**
+   * Remember when the trailing stop of `symbol` first took over (display only: the charts, Orbit and Portfolio
+   * table mark it). `by` = what started it ('Trailing stop' = TRAILING_STOP_PCT, or a signal's name). Kept once.
+   */
+  markTrailing(symbol, time = Date.now(), by = 'Trailing stop') {
+    const pos = this.positions[symbol];
+    if (!pos || pos.trailingSince) return false;
+    pos.trailingSince = Number.isFinite(time) ? time : Date.now();
+    pos.trailingBy = by;
+    return true;
+  }
+
+  /**
    * Move the stop of `symbol` to `price`, only closer to the price: up for a long, down for a short, and never
    * past the last price (that would sell at once). Returns true when the stop moved.
+   * `by` = { signal, note }: the signal that moved it (display only: the positions list and the closed trade).
    */
-  tightenStop(symbol, price) {
+  tightenStop(symbol, price, by = null) {
     const pos = this.positions[symbol];
     const last = this.lastPrices[symbol];
     if (!pos || !(price > 0) || !(last > 0)) return false;
     if (pos.short ? price <= last : price >= last) return false;
     if (pos.stop > 0 && (pos.short ? price >= pos.stop : price <= pos.stop)) return false;
     pos.stop = price;
+    if (by?.signal) pos.stopBy = { signal: by.signal, note: by.note || by.signal };
     return true;
   }
 
@@ -182,7 +199,7 @@ class PaperExecutor {
   }
 
   /** Close a position at `price` (slippage applied) or at an exact fill when `exact` is true. */
-  close(symbol, price, reason = 'signal', { exact = false, time = Date.now() } = {}) {
+  close(symbol, price, reason = 'signal', { exact = false, time = Date.now(), why = null } = {}) {
     const pos = this.positions[symbol];
     if (!pos) return null;
 
@@ -202,7 +219,9 @@ class PaperExecutor {
     delete this.positions[symbol];
     this.lastPrices[symbol] = price;
 
-    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, ...(pos.short ? { short: true } : {}), ...(pos.ccy ? { ccy: pos.ccy, fx } : {}), time, at: Date.now() };
+    // which signal sold it (`why`), or moved the stop it hit: the same fields as a backtest trade (signal, signalNote)
+    const by = why?.signal ? why : reason === 'stop-loss' ? pos.stopBy : null;
+    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, ...(pos.short ? { short: true } : {}), ...(pos.ccy ? { ccy: pos.ccy, fx } : {}), ...(by ? { signal: by.signal, signalNote: by.note } : {}), time, at: Date.now() };
     this.trades.push(trade);
     this.log.info(
       `[PAPER] ${pos.short ? 'COVER' : 'SELL'} (${reason}) ${pos.qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} | ` +
@@ -255,6 +274,7 @@ class PaperExecutor {
     pos.highest = Math.max(pos.highest, candle.high);
     pos.lowest = Math.min(pos.lowest ?? pos.entry, candle.low ?? candle.close);
     if (pos.trailingStopPct > 0) pos.trailStop = steppedTrail(pos); // used from the next candle on, as before
+    if (trailingActive(pos)) this.markTrailing(symbol, candle.timestamp, 'Trailing stop');
     return null;
   }
 
@@ -291,6 +311,7 @@ class PaperExecutor {
     pos.highest = Math.max(pos.highest, high);
     pos.lowest = Math.min(pos.lowest ?? pos.entry, low);
     if (pos.trailingStopPct > 0) pos.trailStop = steppedTrail(pos); // used from the next candle on, as before
+    if (trailingActive(pos)) this.markTrailing(symbol, candle.timestamp, 'Trailing stop');
     return null;
   }
 

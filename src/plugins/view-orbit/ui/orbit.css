@@ -1,6 +1,6 @@
 /* Orbit view */
 .orbit__bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; justify-content: flex-end; margin-bottom: 8px; }
-.orbit__svg { display: block; width: 100%; height: 600px; overflow: hidden; } /* a height in page pixels, so the browser's zoom makes the orbit bigger; a narrower panel crops the frame's sides (preserveAspectRatio slice) */
+.orbit__svg { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; max-height: 600px; overflow: hidden; } /* the frame's shape (zoom.js ASPECT), at most 600 page pixels high: at 1x the whole chart is visible (preserveAspectRatio meet), a narrower panel makes it smaller, never cropped */
 /* zoomed in: what lies outside the shown part is cut off, and the view can be dragged */
 .orbit__svg--zoomed { overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
 .orbit__svg--zoomed:active { cursor: grabbing; }
@@ -83,3 +83,7 @@
 .orbit__swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 .orbit__swatch--fast { background: var(--fast); }
 .orbit__swatch--slow { background: var(--slow); }
+
+/* the Trailing stop tool: a dashed amber ring around a planet whose trailing stop is on */
+.orbit__trailmark { fill: none; stroke: var(--warn, #b7791f); stroke-width: 2; stroke-dasharray: 4 3; }
+.orbit__swatch--trail { width: 8px; height: 8px; border-radius: 50%; border: 2px dashed var(--warn, #b7791f); background: transparent; }

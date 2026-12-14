@@ -333,7 +333,9 @@ app.post('/api/compare', requireToken, async (req, res) => {
       leverage: 1, startingEquity: 10_000,
     });
     result.notes.unshift(...warnings);
-    res.json({ success: true, asset: asset.id, timeframe, current: params.strategy.name, ...result });
+    const answer = { asset: asset.id, timeframe, days, current: params.strategy.name, ...result };
+    plugins.bus.emit('backtest', { at: Date.now(), ...answer }); // e.g. the backtest-history plugin keeps it
+    res.json({ success: true, ...answer });
   } catch (err) {
     res.status(400).json({ success: false, message: err.message });
   } finally {

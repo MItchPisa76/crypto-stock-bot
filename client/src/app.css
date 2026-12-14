@@ -88,6 +88,7 @@
 .chip--gain { background: var(--gain-bg); color: var(--gain); }
 .chip--loss { background: var(--loss-bg); color: var(--loss); }
 .chip--warn { background: var(--warn-bg); color: var(--warn); }
+.chip--signal { background: var(--panel); color: var(--fast); border: 1px solid var(--rule); }
 .chip--real { background: var(--loss); color: #fff; }
 .pill--real { background: var(--loss); color: #fff; border-color: transparent; }
 .realmoney { border: 1px solid var(--loss); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; }
@@ -537,3 +538,6 @@ th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sor
 
 /* signals plugin Settings dialog (src/plugins/signals/ui) */
 .signals__item { margin-top: 12px; }
+
+/* backtest trades: the signal that ended a trade */
+.bt-why { color: var(--ink-2); }

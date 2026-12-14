@@ -487,6 +487,13 @@ export function sharedLineLabels(symbols = []) {
   const [fast, slow] = known[0]
   return known.every((l) => l[0] === fast && l[1] === slow) ? averageLabels(fast, slow) : { ...MIXED_LINES }
 }
+/** The Trailing stop tool (a ring around a planet whose trailing stop is on): saved true / false, on unless switched off. */
+export function normalizeTrailMark(raw) {
+  let v = raw
+  if (typeof raw === 'string') { try { v = JSON.parse(raw || 'true') } catch { v = true } }
+  return v !== false
+}
+
 export function normalizeAverages(raw) {
   let o = raw
   if (typeof raw === 'string') { try { o = JSON.parse(raw || '{}') } catch { o = {} } }

@@ -46,6 +46,7 @@ export function toRoundTrips(trades) {
         // a short gains when the price falls
         pnlPct: ((t.price - entry.price) / entry.price) * 100 * (t.short ? -1 : 1),
         reason: t.reason,
+        ...(t.signal ? { signal: t.signal, signalNote: t.signalNote } : {}), // signals plugin: what sold it or moved its stop
         ...(t.short ? { short: true } : {}),
       });
       entry = null;

@@ -34,11 +34,26 @@ export function buyAndHold(candles, { startingEquity = 10_000, feePct = 0, timef
  * Note: settings are each strategy's own defaults/config, not tuned - use --walkforward for that.
  */
 /**
- * The settings of strategy `name` in a comparison: the shared `strategy`, then that strategy's own values
- * from `strategyParams` (the server passes each strategy's dashboard values there; workers don't see them).
+ * The settings of strategy `name` in a comparison: that strategy's own values from `strategyParams` when given
+ * (the server and `--saved` pass each strategy's full settings there), else the shared `strategy`.
+ * Not both: the shared one is the shown strategy's, and its options (the signals' too) must not reach the others.
  */
 export function strategyOf(baseOpts, name) {
-  return { ...(baseOpts.strategy || {}), ...(baseOpts.strategyParams?.[name] || {}), name };
+  const own = baseOpts.strategyParams?.[name];
+  return { ...(own || baseOpts.strategy || {}), name };
+}
+
+/** The stops, targets and costs every strategy ran with (fractions, 0.02 = 2%). */
+function riskUsed(r) {
+  const { stopLossPct, stopAtrMult, takeProfitPct, trailingStopPct, takeProfitRunPct, feePct, slippagePct } = r;
+  return { stopLossPct, stopAtrMult, takeProfitPct, trailingStopPct, takeProfitRunPct, feePct, slippagePct };
+}
+
+/** Trades ended by each position signal (signals plugin): { signal name: trades }. */
+export function signalCounts(trades) {
+  const out = {};
+  for (const t of trades) if (t.signal) out[t.signal] = (out[t.signal] || 0) + 1;
+  return out;
 }
 
 export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAMES } = {}) {
@@ -54,6 +69,8 @@ export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAM
       metrics: full.metrics,
       recent: recent.metrics,
       halted: full.halted,
+      signals: signalCounts(full.trades),
+      options: strategy, // the values it ran with (the backtest-history plugin keeps a summary of them)
       equityCurve: thin(full.equityCurve),
     };
   });
@@ -90,6 +107,7 @@ export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAM
     recentFrom: candles[recentFrom]?.timestamp,
     buyHoldReturnPct: rows[0]?.metrics.buyHoldReturnPct ?? null,
     best: best?.name ?? null,
+    risk: riskUsed({ ...config.risk, ...(baseOpts.risk || {}) }),
     rows, benchmark, notes,
   };
 }

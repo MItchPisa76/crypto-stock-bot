@@ -63,13 +63,14 @@ test('choices: defaults for every tool, saved true/false kept, junk ignored', ()
   assert.equal(defaults.candles, true);
   assert.equal(defaults.bollinger, true);
   assert.equal(defaults.volume, false);
+  assert.equal(defaults.trailing, true);
   assert.deepEqual(normalizePrefs('{"bollinger":false,"volume":true,"candles":"yes","x":1}'), { ...defaults, bollinger: false, volume: true });
   assert.deepEqual(normalizePrefs('not json'), defaults);
 });
 
 test('recap: the tools that are on, or the line only', async () => {
   const { toolsRecap } = await import('../ui/prefs.js');
-  assert.equal(toolsRecap(normalizePrefs(null)), 'Draws Candles, Bollinger, MACD (this browser)');
+  assert.equal(toolsRecap(normalizePrefs(null)), 'Draws Candles, Bollinger, MACD, Trailing stop (this browser)');
   const none = Object.fromEntries(TOOLS.map(t => [t.id, false]));
   assert.equal(toolsRecap(none), 'Draws a line through the closes only (this browser)');
 });

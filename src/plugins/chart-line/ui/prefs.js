@@ -7,6 +7,7 @@ export const TOOLS = [
   { id: 'lines', label: 'Strategy lines', title: "The strategy's two lines (for the crossover: its fast and slow averages)", on: true },
   { id: 'rsi', label: 'RSI', title: 'The RSI strip under the chart (70 = overbought, 30 = oversold)', on: true },
   { id: 'markers', label: 'Buys and sells', title: 'A triangle where the bot or you bought and sold', on: true },
+  { id: 'trailing', label: 'Trailing stop', title: "A mark where the open position's trailing stop started (TRAILING_STOP_PCT, or a signal such as Profit covers the fees)", on: true },
 ]
 
 /** Saved text -> { [tool id]: true | false }; anything unknown or broken falls back to the defaults. */

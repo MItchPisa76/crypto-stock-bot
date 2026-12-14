@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useLocalState } from '../hooks.js'
+import { useLocalState, useSharedLocal } from '../hooks.js'
+import { TRAILING_KEY, trailingToolOn } from '../trailing.js'
 import AccountHistory from './AccountHistory.jsx'
 import LedgerTable from './LedgerTable.jsx'
 import { twinsByKey } from './TwinNotes.jsx'
@@ -16,6 +17,8 @@ import { twinsByKey } from './TwinNotes.jsx'
  */
 export default function Portfolio({ status, rawTrades, trades, busy, tradeChart, charts = [], chartProps = {}, onOpenPosition, onInspect, onClose, onShow }) {
   const [chartId, setChartId] = useLocalState('bot-portfolio-chart', 'account')
+  const [trailing, setTrailing] = useSharedLocal(TRAILING_KEY, 'on') // the Trailing stop tool above the table (also the position dialog)
+  const trailingOn = trailingToolOn(trailing)
   const plugin = charts.find((c) => c.label === chartId) // by label: they all share the place id; undefined = Account value (also when that plugin is off)
   const [hover, setHover] = useState(null) // key pointed at, on the chart or in the table
   const [pinned, setPinned] = useState(null) // key last clicked (dot or row): stays marked until another is clicked
@@ -51,12 +54,14 @@ export default function Portfolio({ status, rawTrades, trades, busy, tradeChart,
       )}
       <div className="positions__bar portfolio__bar">
         <h3 className="portfolio__title">Positions history</h3>
+        <button className="btn btn--small" aria-pressed={trailingOn} onClick={() => setTrailing(trailingOn ? 'off' : 'on')}
+          title="A Trailing chip next to the stop of a position whose trailing stop is on (point at it: since when)">Trailing stop</button>
         <button className="btn btn--small" onClick={onOpenPosition}>Open a position</button>
       </div>
       {tradeChart && <p className="group__hint">Click a closed trade to see its price from the open to the close.</p>}
       <LedgerTable
         positions={status.positions || []} trades={trades} symbols={status.symbols} twins={twinsByKey(status)}
-        currentStop={!!status.stopDisplay?.table} busy={busy}
+        currentStop={!!status.stopDisplay?.table} trailingMark={trailingOn} busy={busy}
         highlight={shown?.key || marked} picked={picked}
         onHover={setHover} onPick={pickRow}
         onInspect={onInspect} onClose={onClose} onShow={onShow}

@@ -14,6 +14,8 @@ import { bollinger, ema, macd, trendChannel, trendWord } from './indicators.js'
 import { NO_ZOOM, fitRange, isFitted, offScale, panBy, scaleValues, viewRange, zoomBy } from './zoom.js'
 import { usePluginColors } from '../../../../client/src/usePluginColors.js'
 import { COLORS } from './colors.js'
+import TrailingMark from '../../../../client/src/components/charts/TrailingMark.jsx'
+import { trailingIndex, trailingOf, trailingText } from '../../../../client/src/trailing.js'
 
 /** Axis labels with as many decimals as the tick step needs (copied from chart-line). */
 const axisFmt = (ticks) => {
@@ -140,6 +142,10 @@ export function CandleChart({ data, position, markers, symbolKey, tools, autoZoo
   const macMax = Math.max(1e-12, ...macVals.map(Math.abs))
   const ym = (v) => top + LOW_H / 2 - (v / macMax) * (LOW_H / 2 - 6)
   const yr = (v) => top + (1 - v / 100) * (LOW_H - 8) + 4
+
+  // where the open position's trailing stop started (client/src/trailing.js), -1 = before the first candle shown
+  const trail = trailingOf(position)
+  const trailAt = trail ? trailingIndex(data.map((d) => d.time), trail.since) : -1
 
   const idxOf = (time) => {
     let best = -1
@@ -291,6 +297,10 @@ export function CandleChart({ data, position, markers, symbolKey, tools, autoZoo
             <path d={stepPath(steps, x, y)} style={{ stroke: 'var(--loss)', fill: 'none' }} strokeWidth="2" />
             <text x={offScale(nowStop.price, calc) ? L + 8 : w - R - 8} y={offScale(nowStop.price, calc) ? edgeY[stopKindName(nowStop.kind, position.short)] : y(nowStop.price) - 5} textAnchor={offScale(nowStop.price, calc) ? 'start' : 'end'} style={{ fill: 'var(--loss)', ...label }}>{offScale(nowStop.price, calc) ? edgeTag(nowStop.price) : ''}{stopKindName(nowStop.kind, position.short)} {fmtPrice(nowStop.price)}</text>
           </g>
+        )}
+
+        {tools.trailing && trail && trailAt >= 0 && (
+          <TrailingMark x={x(trailAt)} y={y(data[trailAt].price)} top={T} bottom={T + plotH} title={trailingText(position)} />
         )}
 
         {markers.map((m, k) => {

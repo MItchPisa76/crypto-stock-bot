@@ -1,0 +1,11 @@
+/* Rating row under each asset in the assets list (RatingRow.jsx). */
+.rating { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; padding: 0 16px 8px 30px; font-size: 12px; }
+.rating button { background: none; border: 0; padding: 0 1px; cursor: pointer; line-height: 1; font-size: 14px; color: var(--rule); }
+.rating button:disabled { cursor: wait; }
+.rating__fav.is-on { color: var(--loss); }
+.rating__star.is-on { color: var(--warn); }
+.rating__why.linklike { font-size: 12px; color: inherit; opacity: .7; }
+.rating__note { flex-basis: 100%; opacity: .75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rating__label { display: grid; gap: 6px; }
+.rating__label textarea { width: 100%; font: inherit; }
+.rating__count { font-size: 12px; opacity: .7; text-align: right; }

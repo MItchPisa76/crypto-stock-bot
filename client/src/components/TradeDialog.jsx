@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { Dialog } from './Controls.jsx'
 import TwinNotes from './TwinNotes.jsx'
+import SignalWhy from './SignalWhy.jsx'
 import { dateTime, moneyIn, pct, priceIn, signedIn, splitId, tone, REASONS } from '../format.js'
 
 /** The details of one closed trade (Inspect on the Portfolio table), with Show in chart. */
@@ -26,6 +27,7 @@ export default function TradeDialog({ trade: t, twin = null, open, onClose, onSh
     ['Net profit', <strong key="net" className={tone(t.pnl)}>{signedIn(t.pnl, t.symbol, t.ccy)}</strong>],
     ['Leverage', `${t.leverage || 1}x`],
     ['Ended by', REASONS[t.reason] || t.reason || '–'],
+    ...(t.signal ? [['Signal', <SignalWhy signal={t.signal} note={t.signalNote} inline />]] : []), // which signal sold it or moved the stop it hit
   ]
   return (
     <Dialog

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { FULL, STEP, zoomAt, zoomKeeping, panView, toDrawing, isZoomed, pxPerUnit } from './zoom.js'
+import { FULL, zoomInStep, zoomOutStep, zoomKeeping, panView, toDrawing, isZoomed, pxPerUnit } from './zoom.js'
 
 const DRAG_PX = 4 // a move under this is still a click (on a planet or an asset)
 const WHEEL_ON = '.orbit__planet, .orbit__idle' // the wheel zooms only over a position or an asset; elsewhere the page scrolls
@@ -63,8 +63,8 @@ export function useZoom([view, setView]) {
 /** The + / − / Fit buttons' actions on a view setter (also used by OrbitTools, apart from the chart). */
 export function zoomActions(setView) {
   return {
-    zoomIn: () => setView((v) => zoomAt(v, STEP)),
-    zoomOut: () => setView((v) => zoomAt(v, 1 / STEP)),
+    zoomIn: () => setView(zoomInStep),
+    zoomOut: () => setView(zoomOutStep), // below 1×: 0.75, 0.5, 0.3 (zoom.js OUT_LEVELS)
     fit: () => setView(FULL),
   }
 }
