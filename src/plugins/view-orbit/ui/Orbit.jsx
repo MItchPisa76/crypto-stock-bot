@@ -11,6 +11,7 @@ import { dirSign, pct, priceIn, splitId } from '../../../../client/src/format.js
 import { stopKindName } from '../../../../client/src/stops.js'
 import { usePluginColors } from '../../../../client/src/usePluginColors.js'
 import { COLORS } from './colors.js'
+import { trailingOf, trailingText } from '../../../../client/src/trailing.js'
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
@@ -149,6 +150,7 @@ function InfoCard({ p, at, now, trend, lineNames, view = FULL }) {
     { text: trend ? `Trend ${arrow}: ${pct(trend.pct * 100, 2, true)} in ${trend.minutes} min` : 'Trend: not enough candles yet' },
     { text: eta ? `ETA ${eta.target}: ${durationText(eta.minutes)}` : p.runHigh || p.runLow ? 'ETA: past the take-profit, letting it run' : 'ETA: no clear direction now', cls: eta ? (eta.target === 'take-profit' ? 'orbit__cardgain' : 'orbit__cardloss') : '' },
     { text: `${stopText(p)} · Take-profit ${p.takeProfit ? priceIn(p.takeProfit, p.symbol) : 'off'}`, cls: 'orbit__cardsmall' },
+    ...(trailingOf(p) ? [{ text: trailingText(p), cls: 'orbit__cardsmall' }] : []),
     ...(lineNames ? [{ text: `Fast line ${lineNames[0]} · Slow line ${lineNames[1]}`, cls: 'orbit__cardsmall' }] : []),
   ]
   const w = Math.min(560, Math.max(275, ...lines.map((l) => l.text.length * (l.cls === 'orbit__cardsmall' ? 5.4 : 6.4) + 24))) // wide enough for the longest line
@@ -186,7 +188,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const stretch = stretchOf(zoom.view) // zoomed in, the orbits widen into ellipses (zoom.js)
   const t = useClock(!paused && !hover)
   const flashes = useFlashes(symbols)
-  const { lightning, speed, mode, trail: trailPrefs, averages } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
+  const { lightning, speed, mode, trail: trailPrefs, averages, trailMark } = useOrbitPrefs() // chosen in the plugin's Settings dialog (OrbitSettings.jsx)
   const candle = candleTurn(symbols, new Set(positions.map((p) => p.symbol)))
   const refreshMs = refreshTurn(refreshSeconds)
   // one turn = one candle of the longest size on the orbit, or one refresh, or the custom speed (also while unknown)
@@ -367,6 +369,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
               onFocus={() => setHover(p.symbol)} onBlur={() => setHover((h) => (h === p.symbol ? null : h))} tabIndex={0}
               aria-label={`${name}: ${pct(change, 2, true)}, ${zoneOf(p, now)}`}>
               {mark && <line x1={mark[0].x} y1={mark[0].y} x2={mark[1].x} y2={mark[1].y} className="orbit__stopmark"><title>{stopText(p)}</title></line>}
+              {trailMark && trailingOf(p) && <circle cx={q.x} cy={q.y} r={size + 4} className="orbit__trailmark"><title>{trailingText(p)}</title></circle>}
               <circle cx={q.x} cy={q.y} r={size} className={p.live ? 'orbit__body orbit__body--real' : 'orbit__body'} />
               <Lightning x={q.x} y={q.y} flash={flashes[p.symbol]} still={paused} prefs={lightning} />
               {/* name, then the ETA under it (when there is one), then the change: the three lines centred on the planet */}

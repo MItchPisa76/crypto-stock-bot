@@ -83,3 +83,7 @@
 .orbit__swatch { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 .orbit__swatch--fast { background: var(--fast); }
 .orbit__swatch--slow { background: var(--slow); }
+
+/* the Trailing stop tool: a dashed amber ring around a planet whose trailing stop is on */
+.orbit__trailmark { fill: none; stroke: var(--warn, #b7791f); stroke-width: 2; stroke-dasharray: 4 3; }
+.orbit__swatch--trail { width: 8px; height: 8px; border-radius: 50%; border: 2px dashed var(--warn, #b7791f); background: transparent; }
