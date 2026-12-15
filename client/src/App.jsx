@@ -25,6 +25,7 @@ import { CalendarPanel, TodayStrip, calendarText } from './components/Calendar.j
 import Configuration from './components/Configuration.jsx'
 import { useChartChoice } from './chartChoice.js'
 import { usePluginParts } from './pluginUi.js'
+import { boardOf } from './pluginParts.js'
 import PluginsPanel from './components/PluginsPanel.jsx'
 import { applyStrategy, applyText } from './assetSelection.js'
 
@@ -81,7 +82,7 @@ export default function App() {
   // chart tools from plugins (chart-line...): the chosen one, else the first
   // plugin board views (place 'board-view'): a button under Portfolio each; view = 'board:<label>' while one is shown
   const boards = (panels || []).filter((p) => p.id === 'board-view')
-  const board = view.startsWith('board:') ? boards.find((b) => `board:${b.label}` === view) || null : null
+  const board = boardOf(view, boards)
   const [chartId, setChartId] = useChartChoice()
   const chart = charts?.find((c) => c.id === chartId) || charts?.[0] || null
   const allTabs = [...TABS, ...(extraTabs || [])]
@@ -288,6 +289,7 @@ export default function App() {
                 charts={charts || []} portfolioCharts={(panels || []).filter((p) => p.id === 'portfolio-chart')}
                 chartProps={{ status, symbol, position, markers, fastLabel, slowLabel, onShowPosition: showPosition, onOpenPosition: openPositionFor }}
                 onShowPosition={showPosition} onShowInChart={showInChart} onOpenPosition={openPositionFor}
+                onStrategies={() => openTab('strategies')} onBacktest={() => openTab('backtest')}
               />
             </section>
           )}

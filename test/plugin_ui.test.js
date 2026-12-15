@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { makePluginApi } from '../src/core/pluginApi.js';
 import { PluginRegistry } from '../src/core/plugins/registry.js';
 import { pluginsView } from '../src/core/plugins/boot.js';
-import { pluginTabs, pluginCharts, pluginPanels, pluginNameOf } from '../client/src/pluginParts.js';
+import { pluginTabs, pluginCharts, pluginPanels, pluginNameOf, boardOf } from '../client/src/pluginParts.js';
 import registerOrbit from '../src/plugins/view-orbit/index.js';
 import registerLine from '../src/plugins/chart-line/index.js';
 
@@ -73,4 +73,13 @@ test('pluginParts: nothing loaded yet or a plugin switched off = no parts, no er
 test('pluginNameOf: the plugin folder of a found ui file', () => {
   assert.equal(pluginNameOf('../../src/plugins/view-orbit/ui/index.jsx'), 'view-orbit');
   assert.equal(pluginNameOf('/src/plugins/chart-line/ui/index.jsx'), 'chart-line');
+});
+
+test('boardOf: a board-view panel is shown for view board:<label>; anything else is not a board', () => {
+  const boards = [{ id: 'board-view', label: 'Stars' }, { id: 'board-view', label: 'Other' }];
+  assert.equal(boardOf('board:Stars', boards), boards[0]);
+  assert.equal(boardOf('board:Gone', boards), null, 'a removed plugin: back to the asset view');
+  assert.equal(boardOf('portfolio', boards), null);
+  assert.equal(boardOf(undefined, boards), null);
+  assert.equal(boardOf('board:Stars'), null);
 });
