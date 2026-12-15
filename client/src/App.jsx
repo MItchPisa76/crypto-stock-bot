@@ -288,6 +288,7 @@ export default function App() {
                 charts={charts || []} portfolioCharts={(panels || []).filter((p) => p.id === 'portfolio-chart')}
                 chartProps={{ status, symbol, position, markers, fastLabel, slowLabel, onShowPosition: showPosition, onOpenPosition: openPositionFor }}
                 onShowPosition={showPosition} onShowInChart={showInChart} onOpenPosition={openPositionFor}
+                onStrategies={() => openTab('strategies')} onBacktest={() => openTab('backtest')}
               />
             </section>
           )}

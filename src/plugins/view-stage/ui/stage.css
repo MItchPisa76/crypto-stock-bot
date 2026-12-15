@@ -72,3 +72,4 @@
   .stage *, .stage *::before { animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
   .magic { animation: none !important; }
 }
+.stage__strategy { margin: 4px 0 6px; font-size: 13px; }

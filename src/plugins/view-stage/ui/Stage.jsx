@@ -7,6 +7,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { clock, pct, priceIn, splitId } from '../../../../client/src/format.js'
 import { usePluginColors } from '../../../../client/src/usePluginColors.js'
+import AssetStrategy from '../../../../client/src/components/strategies/AssetStrategy.jsx'
 import Magic from './Magic.jsx'
 import { ANIMATIONS } from './prefs.js'
 import { currentSignals, diffEvents, keepEvents } from './events.js'
@@ -76,7 +77,7 @@ function PositionChips({ status, onPick }) {
   )
 }
 
-export default function Stage({ status, selected, onSelect, charts = [], portfolioCharts = [], chartProps, onShowPosition, onShowInChart, onOpenPosition }) {
+export default function Stage({ status, selected, onSelect, charts = [], portfolioCharts = [], chartProps, onShowPosition, onShowInChart, onOpenPosition, onStrategies, onBacktest, busy, onToast }) {
   const [animation, setAnimation] = useAnimation()
   const [mode, setMode] = useState(() => ((status?.positions || []).length ? 'all' : 'asset'))
   const colors = usePluginColors('view-stage', COLORS)
@@ -136,6 +137,7 @@ export default function Stage({ status, selected, onSelect, charts = [], portfol
             </label>
           </div>
           {mode === 'all' && <PositionChips status={status} onPick={pick} />}
+          {mode === 'asset' && status?.strategy?.label && <p className="stage__strategy">Strategy: <strong>{status.strategy.label}</strong>, {status.timeframe} candles</p>}
           <div className="stage__chart">
             {mode === 'all' && !positions.length
               ? <p className="stage__empty">No open positions. Pick a favorite, a signal or an asset to see it here.</p>
@@ -145,6 +147,10 @@ export default function Stage({ status, selected, onSelect, charts = [], portfol
               {animation !== 'off' && playing.map((e) => <Magic key={e.key} event={e} mode={animation} onDone={done} />)}
             </div>
           </div>
+          {/* the shown asset's strategy and its options, as under the asset's own chart */}
+          {mode === 'asset' && asset && (
+            <AssetStrategy assetId={asset} pair={splitId(asset).symbol} current={status?.strategy?.name} busy={busy} onToast={onToast} onStrategies={onStrategies} onBacktest={onBacktest} />
+          )}
         </div>
       </div>
     </div>
