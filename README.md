@@ -8,7 +8,7 @@ Starts in pure paper/simulation mode. Designed so you can later switch to live w
 - Real-time WebSocket klines (Binance)
 - Heartbeat + stale connection monitoring
 - Paper trading executor
-- Five strategies, chosen per asset: follow the trend (moving-average crossover), breakout, buy dips, trend pullback, squeeze breakout
+- Six strategies, chosen per asset: follow the trend (moving-average crossover), breakout, buy dips, trend pullback, squeeze breakout, bias window (a time window that tends to move one way)
 - **Web Dashboard** (React + dark mode) with Start/Stop and live status
 - Custom JavaScript backtester
 - Optional news filter: headlines per asset scored by Claude, blocks buys on bad news (off by default)
@@ -97,7 +97,7 @@ Every buy and sell pays a fee. The rate comes from, in order: a per-asset overri
 ### Strategies
 All five read closed candles only, are long only (with the `trade-cfd` plugin a sell signal can open a short in paper), and use the same stop-loss, take-profit, trailing stop and position sizing. Pick one with `STRATEGY` (default `crossover`), per asset in `bot.config.json` (`"strategy": {"name": "dip"}`), or in the dashboard.
 
-Each strategy is a plugin (`strategy-crossover`, `strategy-breakout`, `strategy-dip`, `strategy-trend-pullback`, `strategy-squeeze`, all on by default, in the Strategies section of the Plugins tab), so you can switch one off or add your own. An asset whose strategy is off uses `crossover` (or the first strategy that is on); its saved choice is kept and comes back when you switch the plugin on again. With every strategy plugin off, the assets only watch prices: no buys and no signal sales (stops and take-profits still work). The backtester loads the same strategy plugins. To write your own (or ask Claude Code to): `npm run strategy:new -- my-idea`, see [docs/strategies.md](docs/strategies.md).
+Each strategy is a plugin (`strategy-crossover`, `strategy-breakout`, `strategy-dip`, `strategy-trend-pullback`, `strategy-squeeze`, `strategy-bias`, all on by default, in the Strategies section of the Plugins tab), so you can switch one off or add your own. An asset whose strategy is off uses `crossover` (or the first strategy that is on); its saved choice is kept and comes back when you switch the plugin on again. With every strategy plugin off, the assets only watch prices: no buys and no signal sales (stops and take-profits still work). The backtester loads the same strategy plugins. To write your own (or ask Claude Code to): `npm run strategy:new -- my-idea`, see [docs/strategies.md](docs/strategies.md).
 
 **Options.** Each strategy lists its options (periods, filters, levels). Change them for every asset using a strategy (its defaults) or for one asset only (`POST /api/strategies/options {"strategy": "crossover", "values": {"fastPeriod": 12}}`, add `"id": "binance:BTC/USDT"` for one asset; `"values": {}` goes back to the defaults; `GET /api/strategies` lists strategies, options, defaults and assets). A value is checked against the option's limits. Weakest first: the strategy's own default < `.env` / `"strategy"` in `bot.config.json` < the dashboard default < the asset's `"strategy"` in `bot.config.json` < the asset's own dashboard value. Saved across restarts (kept even while a strategy's plugin is off). After a change the assets concerned re-read their history with the new values (an open position is kept). Compare strategies and Test filters use each strategy's values on that asset; the command line does so with `--saved`.
 
@@ -108,8 +108,26 @@ Each strategy is a plugin (`strategy-crossover`, `strategy-breakout`, `strategy-
 | `dip` (buy dips) | in an uptrend (above EMA(`DIP_TREND`), 200), RSI(`DIP_RSI_PERIOD`, 2) at or below `DIP_BUY_BELOW` (10) | RSI reaches `DIP_SELL_ABOVE` (70) or the close is above SMA(`DIP_EXIT_PERIOD`, 5) | rising markets with pullbacks | crashes; small frequent gains, rare large losses |
 | `trend-pullback` | a clear uptrend (close 0.2 % above EMA 100, the EMA higher than 10 candles ago), not sideways (efficiency ratio of 20 candles at least 0.15), RSI(7) under 40 in the last 8 candles and the close back above EMA 20 | the mirrored downtrend setup; otherwise the stop, trailing stop or take-profit | trends with pullbacks; in long and short both sides use the same filters | few trades; sharp reversals (counts on the stops); a sell needs a bounce first |
 | `squeeze` (squeeze breakout, made with oil in mind) | after a quiet spell (Bollinger(20, 2) width under 65 % of its usual width in the last 120 candles, at most 6 candles ago), the close above the upper band and above EMA 50 | the mirrored breakout down; otherwise the stop, trailing stop or take-profit | markets that go quiet before news and then move hard (oil before OPEC or the weekly inventory report) | false breakouts; gaps over the weekend; wins rarely, needs a trailing stop |
+| `bias` (bias window, after Andrea Unger's bias systems) | a candle closes in the window's start slot: an hour of the day (default 10:00), a weekday and hour, or a trading day of the month, in the market's own time (crypto UTC, stocks exchange time with daylight saving) | always at the window's end slot (the "On a sell signal" reaction is not asked) or after **Longest hold**; the stop-loss and trailing stop as usual. **Direction** short sells first, only where the short plugin allows shorts. Check the window on the **Bias** chart first |
 
 None of them is guaranteed to make money. Compare them on your own history (dashboard or `npm run compare`) and check a walk-forward test before trusting one.
+
+### Bias study (plugin `bias-study`, on by default)
+After Andrea Unger's report *I sistemi bias*: does an asset tend to move the same way at the same time? The **Bias** button in the chart switch (above the chart) shows, for the shown asset:
+- the average price change per slot as green (up) and red (down) bars: per **Hours** (hour of the day), **Week** (weekday and hour), **Days of month** (trading day of the month) or **Months**, in the market's own time (crypto UTC, stocks exchange time with daylight saving, forex New York);
+- the cumulative curve of the whole history (bold) and of each sub-period (dashed, own colors; **Sub-periods** 2 = first and second half, up to 4);
+- how well the sub-periods agree (correlation, slots that keep their sign) and faded bars for unstable slots (fewer than 30 observations, or the sign changes between sub-periods);
+- the bias strategy's window (shaded, with a strip under the slots) and the best window on this history (gray strip);
+- an honest test: the window is chosen on each training period and traded only on the period after it (walk-forward, with fees and slippage), then a plain verdict (**helps**, **no clear effect**, **hurts**) from a permutation test, with warnings when the average trade is below twice the round-trip cost or there are fewer than 30 trades. Shorts only where the short plugin (`trade-cfd`) allows them on the asset.
+
+Point at a slot (or tap it on a phone) for its numbers. Nothing is computed until the view is open; an answer is kept 10 minutes (`GET /api/bias?id=&kind=hour|week|monthDay|month&days=&parts=&timeframe=`). Candles: 1 hour for hours and weeks, 1 day for days and months (history cached in `data/candles`, as for the comparison). In the terminal:
+
+```bash
+npm run bias -- --asset binance:BTC/USDT --kind hour --days 730
+npm run bias -- --asset alpaca:SPY --kind all          # every slot kind, one after the other
+npm run bias -- --help                                 # --parts, --timeframe 15m|30m|1h|4h|1d, --demo
+```
+To trade a window, pick the strategy **Bias window** for the asset and set its slots on the Strategies tab (or under the chart).
 
 ### Custom parameters
 - **Strategy**: `STRATEGY` (crossover/breakout/dip). Crossover: `STRATEGY_TYPE` (sma/ema), fast/slow periods, `ENTRY_WINDOW` (buy up to N candles after the cross while the filters pass; 1 = the cross candle only), `MIN_GAP` / `GAP_PERIOD` (skip weak crosses; 0 = off), `TREND_PERIOD` (EMA trend filter), `RSI_BUY_MAX`, `RSI_EXIT`, `EXIT_ON_CROSS`. Breakout: `BREAKOUT_ENTRY`, `BREAKOUT_EXIT`, `BREAKOUT_TREND`. Dip: `DIP_TREND`, `DIP_RSI_PERIOD`, `DIP_BUY_BELOW`, `DIP_SELL_ABOVE`, `DIP_EXIT_PERIOD`. Trend pullback and squeeze breakout: their options on the Strategies tab (no `.env` names). All: `COOLDOWN_CANDLES`.
@@ -381,11 +399,12 @@ Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / C
 - `npm run bot` → Run the bot in pure terminal mode
 - `npm run backtest` → Backtest / optimize / walk-forward (see above)
 - `npm run compare` → All strategies side by side on the same history
+- `npm run bias` → Bias study of one asset (see Bias study; plugin `bias-study`)
 - `npm run calendars:check` → Compare the holiday rules with the reference data and list the coming holidays
 - `npm run build` → Build the React dashboard for production
 
 ## Plugins
-**Plugin colors**: the chart plugins (Orbit, line chart, candles chart, trade chart) have a **Colors** part in their **Settings** dialog on the Plugins tab: pick a color for each thing they draw (for example gains, losses, the price line), **Theme** puts one back and **Reset colors** all of them. A color changes only that plugin's chart, and is kept in this browser.
+**Plugin colors**: the chart plugins (Orbit, line chart, candles chart, trade chart, bias) have a **Colors** part in their **Settings** dialog on the Plugins tab: pick a color for each thing they draw (for example gains, losses, the price line), **Theme** puts one back and **Reset colors** all of them. A color changes only that plugin's chart, and is kept in this browser.
 
 Extra features are being moved into plugins (`src/plugins/<name>/`) that you can switch off: in `plugins.json` in the bot folder (`{ "news": false }`, not in git) or with `PLUGINS_DISABLED=news,ibkr` in `.env`. A missing or broken plugin is skipped with one line in the log; the bot still starts. The **Plugins** tab lists every plugin, grouped in sections (Strategies, Connections, Alerts and messages, Display, Trading), with what it adds, a one-line recap of its settings, a **Settings** button that opens them in a dialog (they apply at once), and an on/off switch (saved in `plugins.json`; restart the bot to apply; a choice in `.env` wins and is shown there). `GET /api/plugins` lists what is loaded. How to write one: [docs/plugins.md](docs/plugins.md).
 

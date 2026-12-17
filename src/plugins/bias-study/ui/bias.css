@@ -1,0 +1,41 @@
+/* bias-study plugin: the Bias view. Theme variables only, so light, dark and warm themes all work. */
+.bias { margin-top: 6px; }
+.bias__head { margin-bottom: 4px; }
+.bias__svg { display: block; max-width: 100%; touch-action: pan-y; }
+.bias__grid { stroke: var(--grid); stroke-width: 1; }
+.bias__zero { stroke: var(--ink-3); stroke-width: 1; }
+.bias__tick { fill: var(--ink-3); font-size: 11px; }
+.bias__curve { stroke: var(--price); stroke-width: 2.4; }
+.bias__bar--up { fill: var(--gain); }
+.bias__bar--down { fill: var(--loss); }
+.bias__bar--unstable { fill-opacity: .3; }
+.bias__bar--pick { stroke: var(--ink); stroke-width: 1.2; }
+.bias__window { fill: var(--warn); opacity: .12; }
+.bias__strip--strategy { fill: var(--warn); }
+.bias__strip--best { fill: var(--price); opacity: .55; }
+.bias__hit { fill: transparent; cursor: crosshair; }
+.bias__pick { min-height: 1.4em; margin: 4px 0; color: var(--ink-2); font-size: 13px; }
+.bias__legend { display: flex; flex-wrap: wrap; gap: 4px 14px; list-style: none; padding: 0; margin: 4px 0 10px; font-size: 12px; color: var(--ink-2); }
+.bias__legend li { display: flex; align-items: center; gap: 6px; }
+.bias__sw { display: inline-block; width: 18px; height: 0; border-top: 2px dashed var(--ink-3); }
+.bias__sw--curve { border-top: 3px solid var(--price); }
+.bias__sw--bars { height: 10px; border: 0; background: linear-gradient(90deg, var(--gain) 50%, var(--loss) 50%); }
+.bias__sw--strategy { height: 6px; border: 0; background: var(--warn); }
+.bias__sw--best { height: 6px; border: 0; background: var(--price); opacity: .55; }
+.bias__facts p, .bias__walk p { margin: 6px 0; line-height: 1.45; }
+.bias__walk { border-top: 1px solid var(--rule); margin-top: 10px; padding-top: 8px; }
+.bias__verdict { display: inline-block; padding: 1px 9px; border-radius: 999px; font-weight: 700; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+.bias__verdict--gain { background: var(--gain-bg); color: var(--gain); }
+.bias__verdict--loss { background: var(--loss-bg); color: var(--loss); }
+.bias__verdict--neutral { background: var(--panel-2); color: var(--ink-2); border: 1px solid var(--rule); }
+.bias__tablewrap { overflow-x: auto; }
+.bias__table { border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+.bias__table th, .bias__table td { padding: 3px 10px 3px 0; text-align: left; white-space: nowrap; }
+.bias__table td.gain { color: var(--gain); }
+.bias__table td.loss { color: var(--loss); }
+.bias__choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.bias__kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+.bias__kind { font: inherit; font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--rule); background: transparent; color: var(--ink-3); cursor: pointer; }
+.bias__kind[aria-checked='true'] { background: var(--panel-2); color: var(--ink); border-color: var(--ink-3); font-weight: 600; }
+.bias__parts { font-size: 12px; color: var(--ink-2); }
+.bias__parts select { font: inherit; font-size: 12px; }

@@ -69,6 +69,7 @@ flowchart TD
       P_DIP["[PLUGIN-DIP] Buy dips"]
       P_TPULL["[PLUGIN-TRENDPULLBACK] Trend pullback"]
       P_SQUEEZE["[PLUGIN-SQUEEZE] Squeeze breakout"]
+      P_BIAS["[PLUGIN-BIAS] Bias window"]
       P_SIGNALS["[PLUGIN-SIGNALS] Position signals"]
     end
     subgraph G_CONN["Connections"]
@@ -92,6 +93,7 @@ flowchart TD
       P_CANDLE["[PLUGIN-CANDLES] Candles chart"]
       P_THIST["[PLUGIN-TRADEHISTORY] Trade history chart"]
       P_BTHIST["[PLUGIN-BTHISTORY] Backtest history"]
+      P_BSTUDY["[PLUGIN-BIASSTUDY] Bias study"]
       P_RATE["[PLUGIN-RATINGS] Asset ratings"]
       P_APOS["[PLUGIN-ASSETPOS] Asset positions"]
     end
@@ -156,6 +158,10 @@ flowchart TD
   P_TWIN --> EXEC
   TRADER -->|"liveOrder"| P_TWIN
   P_THIST --> EXCH
+  P_BSTUDY --> BACKTEST
+  P_BSTUDY --> CAL
+  P_BSTUDY --> STRAT
+  P_BSTUDY --> THANDLE
   SERVER -->|"backtest event"| P_BTHIST
   P_BTHIST --> STRAT
   CLIENT -->|"asset-rating panel"| P_RATE
@@ -204,6 +210,7 @@ flowchart TD
   click P_DIP "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-dip"
   click P_TPULL "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-trendpullback"
   click P_SQUEEZE "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-squeeze"
+  click P_BIAS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-bias"
   click P_SIGNALS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-signals"
   click P_ETORO "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-etoro"
   click P_TG "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-telegram"
@@ -218,6 +225,7 @@ flowchart TD
   click P_CHART "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-chartline"
   click P_CANDLE "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-candles"
   click P_THIST "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-tradehistory"
+  click P_BSTUDY "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-biasstudy"
   click P_BTHIST "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-bthistory"
   click P_RATE "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-ratings"
   click P_APOS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-assetpos"
@@ -233,7 +241,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
 | [`[UI]`](docs/prompts.md#ui) | [client/src](client/src) | React 18 + Vite dashboard: the asset list with the Portfolio button (account value + positions history on the board, `components/Portfolio.jsx`), charts, tabs (Settings, Connections, Plugins, Strategies…), dialogs. | CORE-SERVER (HTTP + SSE), UI-PLUGINS |
-| [`[UI-PLUGINS]`](docs/prompts.md#ui-plugins) | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel` in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list, whole board views next to Portfolio, at the bottom of the asset view) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`), recap line (`recap`) and the theme colors you can change for its own parts (`colors`; `pluginColors.js`, `usePluginColors.js`, `components/plugins/PluginColors.jsx`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-RATINGS, PLUGIN-ASSETPOS (and any plugin with `ui/`) |
+| [`[UI-PLUGINS]`](docs/prompts.md#ui-plugins) | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel` in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list, whole board views next to Portfolio, at the bottom of the asset view) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`), recap line (`recap`) and the theme colors you can change for its own parts (`colors`; `pluginColors.js`, `usePluginColors.js`, `components/plugins/PluginColors.jsx`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS (and any plugin with `ui/`) |
 | [`[CORE-SERVER]`](docs/prompts.md#core-server) | [src/server.js](src/server.js), [src/pidFile.js](src/pidFile.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). `pidFile.js`: `data/bot.pid` for `npm run stop` and the busy-port message. | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL |
 | [`[CORE-BOT]`](docs/prompts.md#core-bot) | [src/index.js](src/index.js) | Runs the bot without the web server. | PM-BOOT, CORE-TRADER, CORE-SETTINGS |
 | [`[CORE-BTCLI]`](docs/prompts.md#core-btcli) | [src/backtest.js](src/backtest.js) | `npm run backtest` / `walkforward` / `compare` command line. | CORE-BACKTEST, CORE-STRAT, CORE-NEWS, CORE-CAL, CORE-EVENTS |
@@ -259,9 +267,9 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[CORE-CONN]`](docs/prompts.md#core-conn) | [src/connections.js](src/connections.js) | Connection status per server in plain language. | — |
 | [`[CORE-MARKETS]`](docs/prompts.md#core-markets) | [src/markets](src/markets) | The add dialog's market lists, cached in `data/markets/`. | CORE-BROKERS, CORE-CONN |
 | [`[CORE-NEWS]`](docs/prompts.md#core-news) | [src/news](src/news) | Optional news filter: sources, scoring (keywords or Claude), blocked buys. | — |
-| [`[CORE-CAL]`](docs/prompts.md#core-cal) | [src/calendar](src/calendar) | Exchange calendars, entry rules, filter studies. | CORE-BACKTEST, CORE-EVENTS, CORE-STRAT |
+| [`[CORE-CAL]`](docs/prompts.md#core-cal) | [src/calendar](src/calendar) | Exchange calendars, entry rules, filter studies; `slots.js` = time slots in market time (hour, hour of week, trading day of month, month) for the bias strategy and study. | CORE-BACKTEST, CORE-EVENTS, CORE-STRAT |
 | [`[CORE-EVENTS]`](docs/prompts.md#core-events) | [src/events](src/events) | Event dates from CSV/ICS files and Finnhub earnings. | CORE-BROKERS, CORE-CAL |
-| [`[CORE-BACKTEST]`](docs/prompts.md#core-backtest) | [src/backtest](src/backtest) | Backtester reusing strategy, risk and executor; compare and walk-forward. | CORE-STRAT, CORE-EXEC, CORE-RISK, CORE-EXCH, CORE-NEWS |
+| [`[CORE-BACKTEST]`](docs/prompts.md#core-backtest) | [src/backtest](src/backtest) | Backtester reusing strategy, risk and executor; compare and walk-forward; `history.js` = candle history for the comparison, the filter test and the bias study (saved copy, downloaded when stale; demo prices in demo mode). | CORE-STRAT, CORE-EXEC, CORE-RISK, CORE-EXCH, CORE-NEWS |
 | [`[CORE-NOTIFY]`](docs/prompts.md#core-notify) | [src/notify](src/notify) | Shared alert batching, hourly cap and status for the alert plugins. | CORE-SETTINGS |
 | [`[CORE-LOG]`](docs/prompts.md#core-log) | [src/logger.js](src/logger.js) | Logging (secrets redacted). | — |
 | [`[CORE-UTILS]`](docs/prompts.md#core-utils) | [src/utils](src/utils), [src/version.js](src/version.js) | Money formatting, time zones, trend, time helpers; `version.js`: the app version from package.json. | — |
@@ -289,6 +297,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-DIP]`](docs/prompts.md#plugin-dip) | [src/plugins/strategy-dip](src/plugins/strategy-dip) | Buy-the-dip strategy (group strategies). | PM-API, CORE-STRAT |
 | [`[PLUGIN-TRENDPULLBACK]`](docs/prompts.md#plugin-trendpullback) | [src/plugins/strategy-trend-pullback](src/plugins/strategy-trend-pullback) | Trend pullback strategy (group strategies): slow EMA trend with slope, chop filter (efficiency ratio), entry after an RSI pullback ends; mirrored for shorts. | PM-API, CORE-STRAT |
 | [`[PLUGIN-SQUEEZE]`](docs/prompts.md#plugin-squeeze) | [src/plugins/strategy-squeeze](src/plugins/strategy-squeeze) | Squeeze breakout strategy (group strategies), made with oil in mind: narrow Bollinger bands, then the first close outside them with the trend; mirrored for shorts. | PM-API, CORE-STRAT |
+| [`[PLUGIN-BIAS]`](docs/prompts.md#plugin-bias) | [src/plugins/strategy-bias](src/plugins/strategy-bias) | Bias window strategy (group strategies, after Andrea Unger's bias systems): in at the start slot (hour of day, weekday and hour, or trading day of the month, in market time), always out at the end slot (`finalExit`: no "On a sell signal" reaction) or after the longest hold; long, or short with the short plugin. Reads `ctx.time` / `asset` / `openedAt` / `side`. | PM-API, CORE-STRAT, CORE-CAL (`slots.js`) |
 | [`[PLUGIN-SIGNALS]`](docs/prompts.md#plugin-signals) | [src/plugins/signals](src/plugins/signals) | Position signals (group strategies): what an open position does on a sell signal, a buy signal while held, a trend turning, a sharp drop, an overbought RSI or no progress (sell / sell once fees are covered / tighten the stop / ignore); its options join every strategy, a position may set its own reactions. | PM-API, CORE-STRAT |
 | [`[PLUGIN-ETORO]`](docs/prompts.md#plugin-etoro) | [src/plugins/venue-etoro](src/plugins/venue-etoro) | eToro venue: stocks, crypto, CFD markets, list, Test connection, demo checks, orders for the live desk. | PM-API, CORE-BROKERS, CORE-CAL, CORE-EXCH, CORE-SECRETS |
 | [`[PLUGIN-TELEGRAM]`](docs/prompts.md#plugin-telegram) | [src/plugins/notify-telegram](src/plugins/notify-telegram) | Telegram alerts, profit alerts with Close, chat commands, `/reset` update. | PM-API, CORE-NOTIFY, CORE-SETTINGS, CORE-STRAT, CORE-ASSETS, CORE-SECRETS, CORE-UTILS (version) |
@@ -303,6 +312,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-CANDLES]`](docs/prompts.md#plugin-candles) | [src/plugins/chart-candles](src/plugins/chart-candles) | The candle chart, next to the line chart in the chart switch: red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD (else RSI), volume, where the trailing stop started, each with an on/off button kept in the browser; price scale with auto zoom (fits the candles) and zoom / move by hand (`api.chart` + `ui/`; candle data from `status.priceHistory` open / high / low / volume). | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-TRADEHISTORY]`](docs/prompts.md#plugin-tradehistory) | [src/plugins/trade-history](src/plugins/trade-history) | In the Portfolio view, a click on a closed trade draws its price from a little before the open to a little after the close, with the buy and sell prices (`api.panel` `portfolio-trade` + `ui/`); the prices from `GET /api/trade-history` (`history.js`: the bot's memory, else the exchange read only via `exchange/data.js` `fetchClosedCandles`, else memory with a note). | PM-API, PM-HANDLE, CORE-EXCH, UI (helpers in `client/src`) |
 | [`[PLUGIN-BTHISTORY]`](docs/prompts.md#plugin-bthistory) | [src/plugins/backtest-history](src/plugins/backtest-history) | Keeps every strategy comparison of the Backtest tab (the core's `backtest` bus event from `POST /api/compare`) with its date and time and, per strategy, its result and a short text of its options (`summary.js`: only values changed from the defaults, plus stops and costs); `store.js` = `data/backtest-history.json` (memory only in demo), `GET /api/backtest-history`, `POST /api/backtest-history/delete`; `ui/` = the table under the comparison (`api.panel` `backtest-history`, filters and order in `ui/rows.js`). | PM-API, PM-BUS, CORE-SERVER, CORE-STRAT, UI (helpers in `client/src`) |
+| [`[PLUGIN-BIASSTUDY]`](docs/prompts.md#plugin-biasstudy) | [src/plugins/bias-study](src/plugins/bias-study) | The **Bias** view in the chart switch (`api.chart` `bias` + `ui/`) and `npm run bias` (`cli.js`): average change per hour, weekday and hour, trading day of the month or month in market time, cumulative curves of the whole history and of sub-periods, correlation and unstable slots (`study.js`), the best window (`windows.js`) and its walk-forward test on unseen data with fees, a permutation test and a verdict (`walk.js`, trading strategy-bias); `GET /api/bias` in `worker.js`, only while the view is open. Read only. | PM-API, PM-HANDLE (`directionOf`), CORE-BACKTEST (`history.js`, `engine.js`), CORE-CAL (`slots.js`, `study.js`), CORE-STRAT, UI (helpers in `client/src`) |
 | [`[PLUGIN-RATINGS]`](docs/prompts.md#plugin-ratings) | [src/plugins/asset-ratings](src/plugins/asset-ratings) | Favorites and 0–5 stars with an optional note per asset (`ratings.js` `RatingsStore`, `data/asset-ratings.json`, memory only in demo); status field `ratings`, `GET` / `POST /api/asset-ratings`; `ui/` = the rating row under each asset of the assets list (`api.panel` `asset-rating`, place in `Watchlist.jsx`). | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-ASSETPOS]`](docs/prompts.md#plugin-assetpos) | [src/plugins/asset-positions](src/plugins/asset-positions) | At the bottom of the asset view, the shown asset's open position and closed trades in the core positions table (`LedgerTable` with `asset`: only that asset, no Asset filter, no Chart button), Inspect and Close as in the Portfolio view (`api.panel` `asset-positions` + `ui/`; `ui/counts.js` `countsOf` for the heading). Dashboard only. | PM-API, UI (components and helpers in `client/src`) |
 | [`[PLUGIN-STOPDISPLAY]`](docs/prompts.md#plugin-stopdisplay) | [src/plugins/stop-display](src/plugins/stop-display) | Shows the stop the bot really sells at (chart, table, Telegram). | PM-API, CORE-RISK |

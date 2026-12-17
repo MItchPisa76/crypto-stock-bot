@@ -46,7 +46,8 @@
     "breakout",
     "dip",
     "trend-pullback",
-    "squeeze"
+    "squeeze",
+    "bias"
   ],
   "email": {
     "on": true,

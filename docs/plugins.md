@@ -101,10 +101,11 @@ adapter `liveBroker` returns; the desk still decides every order).
 
 ### addStrategy(id, strategy)
 A strategy, in a plugin with `"group": "strategies"` (the built-in ones: `strategy-crossover`, `strategy-breakout`,
-`strategy-dip`). `signal(closes, p, { inPosition })` reads closing prices only and returns `'buy'`, `'sell'` or
-`'hold'`; `p` is `defaults` with the user's values on top. `options` lists what people may change (one entry per
+`strategy-dip`). `signal(closes, p, { inPosition, side, time, asset, openedAt })` reads closing prices and returns `'buy'`, `'sell'` or
+`'hold'` (`time` = the candle's close time, `asset`, `openedAt` = when the position opened, `side` = 'long' or
+'short': only strategies that trade by the clock read them); `p` is `defaults` with the user's values on top. `options` lists what people may change (one entry per
 key of `defaults`: `{ key, label, hint, type: 'int'|'number'|'choice'|'bool', min, max, step, choices }`, checked by
-`src/strategy/options.js`); `order` places it in lists (default 100). Strategy plugins are also loaded on their own
+`src/strategy/options.js`); `order` places it in lists (default 100); `finalExit: true` = its sell is always carried out, without the "On a sell signal" reaction (strategy-bias). Strategy plugins are also loaded on their own
 by `src/strategy/index.js` for the backtester, with an `api` that has only `addStrategy` and `addSignals`, so their `register()`
 must call nothing else. Each one's test calls `checkStrategyContract(id, STRATEGY)` from `src/strategy/contract.js`. Start a new one with `npm run strategy:new -- my-idea` ([docs/strategies.md](strategies.md)).
 ```js
@@ -196,7 +197,7 @@ current().greeting; // 'hi'
 Called once the trader is built, with a narrow handle (`src/core/traderHandle.js`): `running()`,
 `demo()`, `paperPositions()`, `closePaper(id, reason)`, and read-only copies for reports: `paperAccount()`,
 `equityPoints(from, to)`, `priceHistory(id, since, max)` (an asset's closing prices, with the strategy's lines as `fast` / `slow` when known), `realMoneySummary()` (no orders, keys or limits), `realTrades()` (the real-money trades, copies), `haltState()`, `alertChannels()`
-(send a message, no tokens) and `saveSoon()`. For chat commands: `assets()`, `assetState(id)`, `isLive(id)`,
+(send a message, no tokens) and `saveSoon()`. For chat commands: `assets()`, `assetState(id)`, `isLive(id)`, `directionOf(id)` (long / short / both, read only),
 `openPositions()` (paper and real, read only), `pendingApprovals()`, `equity()`, `riskState()`,
 `portfolioLimits()`, `newsEnabled()`, `newsFor(asset)`, `onUpdate(fn)` (after every dashboard update), and three actions the connected Telegram chat could always
 do: `closePosition(id)`, `panic()` (close everything and halt) and `setMode(behavior)`. They only sell, halt or
@@ -269,7 +270,7 @@ the browser use `useSharedLocal` from `client/src/hooks.js`, so the dialog and t
 no other settings. A changed color replaces that variable only inside the plugin's own parts: put
 `style={usePluginColors('<name>', COLORS)}` (`client/src/usePluginColors.js`) on their root elements. Kept in this
 browser (`bot-colors` = `{ <plugin>: { <var>: '#rrggbb' } }`, checked by `client/src/pluginColors.js`). Used by
-`view-orbit`, `chart-line`, `chart-candles` and `trade-history`.
+`view-orbit`, `chart-line`, `chart-candles`, `trade-history` and `bias-study`.
 
 ### notifier(id, { notify(event, text), status() })
 An alert channel. The `email` notifier (from `notify-email`) is the trader's email channel: trades,
@@ -332,7 +333,7 @@ own tests).
 
 | Plugin | On by default | What it adds |
 |---|---|---|
-| strategy-crossover, strategy-breakout, strategy-dip, strategy-trend-pullback, strategy-squeeze | yes | the strategies (Strategies section); with all of them off the assets only watch prices |
+| strategy-crossover, strategy-breakout, strategy-dip, strategy-trend-pullback, strategy-squeeze, strategy-bias | yes | the strategies (Strategies section); with all of them off the assets only watch prices. strategy-bias trades a time window (`finalExit`: its window end always sells) |
 | signals | yes | position signals (Strategies section; `api.addSignals`, src/strategy/signals.js): reactions of an open position to the strategy's sell, a buy while holding (the strategy would buy if flat), a trend turning, a sharp drop, overbought, no progress, a trailing stop once the profit covers the fees (the last six off by default); the core keeps which signal moved a stop (`stopBy`) or sold a paper position (trade `signal` / `signalNote`) for the Portfolio table; options of every strategy (its Settings dialog: each signal with its description, per strategy), a position may set its own; off = a sell signal always sells |
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; settings dialog on the Plugins tab |
 | daily-summary | yes | end-of-day summary by email and Telegram, its settings dialog on the Plugins tab, `/api/daily-summary` |
@@ -342,6 +343,7 @@ own tests).
 | trade-cfd | no | long and short (CFD-style) in paper and backtests, and Sell short plus leverage for stocks on the Open a position form: direction for every asset and per asset (settings section `cfd`, `CFD_DIRECTION`), its settings dialog on the Plugins tab; real money stays long. The core shows shorts in the dashboard (chart markers and falling stop line, Entry / Exit columns, the Orbit mirrored) and `activeStop` gives a short's real stop (the stop-display plugin uses it). The CFD markets themselves (indices, commodities, currencies) come from venues (`venue-etoro`: `etoro:cfd:SPX500`) |
 | chart-line | yes | the line chart under the asset (`api.chart` + `ui/`): price, the strategy's lines, buys and sells, stop / take-profit, RSI, where the trailing stop started (tool **Trailing stop**, core `client/src/components/charts/TrailingMark.jsx`), each switchable (row above the chart and its Settings dialog); other chart plugins join the chart switch |
 | trade-history | yes | in the Portfolio view, a click on a closed trade draws its price from a little before the open to a little after the close, with the buy and sell prices (`api.panel` `portfolio-trade` + `ui/`); the prices from `GET /api/trade-history` (`history.js`: the bot's memory, else the exchange read only, else memory with a note) |
+| bias-study | yes | the **Bias** view in the chart switch (`api.chart` `bias`, order 4): average change per hour, weekday and hour, trading day of the month or month in market time, cumulative curves of the whole history and of 2-4 sub-periods, correlation and unstable slots, the bias strategy's window and the best one, and a walk-forward test of that window on unseen data with a verdict (`study.js`, `windows.js`, `walk.js`, `report.js`; `GET /api/bias` in `worker.js`, answers kept 10 minutes; reads `directionOf` from the trader handle); `npm run bias` (`cli.js`). Read only |
 | backtest-history | yes | keeps every **Compare strategies** run (event `backtest`) with its date and time and, per strategy, the result and a short text of its options (only those changed from the defaults, plus stops and costs); a table under the comparison with filters, order and delete (`api.panel` `backtest-history` + `ui/`); `data/backtest-history.json`, 200 runs at most, memory only in demo; `GET /api/backtest-history`, `POST /api/backtest-history/delete {ids}` / `{all: true}` |
 | asset-ratings | yes | favorites and stars in the assets list: a heart, 0–5 stars and an optional note on why under each asset (panel `asset-rating`), saved in `data/asset-ratings.json` (memory in demo), status field `ratings` (other dashboard parts read it from there), `GET` / `POST /api/asset-ratings {id, favorite, stars, note}` |
 | asset-positions | yes | at the bottom of the asset view, the shown asset's open position and closed trades in the core positions table (`LedgerTable` `asset` prop: that asset only, no Asset filter); Inspect and Close as in the Portfolio view; dashboard only (panel `asset-positions`) |

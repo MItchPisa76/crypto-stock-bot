@@ -5,7 +5,7 @@
  */
 import { loadStrategyPlugins } from './loadPlugins.js';
 
-export { STRATEGIES, STRATEGY_NAMES, NO_STRATEGY, registerStrategy, fallbackStrategy, resolveStrategy, strategySignal, warmupFor, indicatorLines, describeStrategy, optionsOf, defaultsOf } from './registry.js';
+export { STRATEGIES, STRATEGY_NAMES, NO_STRATEGY, registerStrategy, fallbackStrategy, resolveStrategy, strategySignal, warmupFor, indicatorLines, describeStrategy, hasFinalExit, optionsOf, defaultsOf } from './registry.js';
 export { checkOptions } from './options.js';
 
 await loadStrategyPlugins();
