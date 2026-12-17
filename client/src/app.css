@@ -67,6 +67,7 @@
 .watch__search { flex: 1 1 100%; min-width: 0; padding: 5px 8px; font: inherit; border: 1px solid var(--rule); border-radius: 6px; background: var(--panel); color: var(--ink); }
 .watch__pick select { font: inherit; }
 .watch__count { flex: 1 1 100%; }
+.watch__errors { flex: 1 1 100%; display: flex; gap: 6px; align-items: center; }
 .watch__none { padding: 8px 20px; font-size: 12.5px; color: var(--ink-3); }
 .watch__picktools { display: flex; justify-content: space-between; padding: 0 20px 8px; font-size: 12.5px; color: var(--ink-3); }
 .asset--picking { grid-template-columns: auto auto 1fr auto; }

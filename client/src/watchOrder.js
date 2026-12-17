@@ -6,6 +6,7 @@
  * Order "added": the saved order, but open positions still on top.
  */
 import { venueName } from './format.js'
+import { assetHealth } from './marketState.js'
 
 export const WATCH_SORTS = [
   { value: 'recent', label: 'Last trade' },
@@ -13,6 +14,15 @@ export const WATCH_SORTS = [
 ]
 export const WATCH_SORT_KEY = 'bot-watch-sort'
 export const WATCH_SHOW_KEY = 'bot-watch-show'
+export const WATCH_ERRORS_KEY = 'bot-watch-errors' // 'hide' = assets with a connection error are left out
+
+/**
+ * The assets with a connection error: it could not be loaded (`error`), or its market-data server is down
+ * (status.connections, marketState.js assetHealth). A closed market or a slow answer is not an error.
+ */
+export function errorIds(symbols = [], connections = null) {
+  return new Set(symbols.filter((s) => s.error || assetHealth(connections, s.symbol)?.state === 'down').map((s) => s.symbol))
+}
 
 /** `{ assetId: time }` of each asset's last trade: closed trades (pairTrades) by close, open positions by open. */
 export function lastTradeTimes(trades = [], positions = []) {
@@ -59,12 +69,14 @@ const searchText = (s) => [s.symbol, venueName(String(s.symbol).split(':')[0]), 
 /**
  * The assets that pass the filter. `text` = words that must all appear (symbol, platform, strategy);
  * `show` = all | open | signal | a kind (crypto, stock, forex, cfd). An unknown `show` lets everything through.
+ * `hide` = ids left out (the connection errors when that choice is on); an asset with an open position stays.
  */
-export function filterAssets(symbols = [], { text = '', show = 'all', positions = [] } = {}) {
+export function filterAssets(symbols = [], { text = '', show = 'all', positions = [], hide = null } = {}) {
   const words = String(text).toLowerCase().split(/\s+/).filter(Boolean)
   const open = new Set(positions.map((p) => p.symbol))
   const kinds = ['crypto', 'stock', 'forex', 'cfd']
   return symbols.filter((s) => {
+    if (hide?.has(s.symbol) && !open.has(s.symbol)) return false
     if (show === 'open' && !open.has(s.symbol)) return false
     if (show === 'signal' && !(s.lastSignal && s.lastSignal !== 'hold')) return false
     if (kinds.includes(show) && s.type !== show) return false

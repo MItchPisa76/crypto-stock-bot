@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { orderAssets, filterAssets, lastTradeTimes, showChoices } from '../client/src/watchOrder.js';
+import { orderAssets, filterAssets, lastTradeTimes, showChoices, errorIds } from '../client/src/watchOrder.js';
 
 const sym = (symbol, extra = {}) => ({ symbol, type: 'crypto', ...extra });
 const symbols = [
@@ -52,4 +52,23 @@ test('filter by words (symbol, platform, strategy) and by show', () => {
 test('show choices: kinds only when an asset has them', () => {
   assert.deepEqual(showChoices(symbols).map((c) => c.value), ['all', 'open', 'signal', 'crypto', 'stock', 'forex']);
   assert.deepEqual(showChoices([]).map((c) => c.value), ['all', 'open', 'signal']);
+});
+
+test('connection errors: could not load, or the server is down; hidden unless in position', () => {
+  const list = [
+    sym('binance:BTC/USDT', { error: 'timeout' }),
+    sym('alpaca:AAPL', { type: 'stock' }),
+    sym('alpaca:MSFT', { type: 'stock' }),
+    sym('oanda:EUR/USD', { type: 'forex' }),
+  ];
+  const connections = { services: [
+    { group: 'market', name: 'Alpaca', assets: [{ id: 'alpaca:AAPL', state: 'down' }, { id: 'alpaca:MSFT', state: 'closed' }] },
+    { group: 'market', name: 'OANDA', assets: [{ id: 'oanda:EUR/USD', state: 'slow' }] },
+  ] };
+  const broken = errorIds(list, connections);
+  assert.deepEqual([...broken].sort(), ['alpaca:AAPL', 'binance:BTC/USDT'], 'closed and slow are not errors');
+  assert.deepEqual(ids(filterAssets(list, { hide: broken })), ['alpaca:MSFT', 'oanda:EUR/USD']);
+  assert.deepEqual(ids(filterAssets(list, { hide: broken, positions: [{ symbol: 'alpaca:AAPL' }] })), ['alpaca:AAPL', 'alpaca:MSFT', 'oanda:EUR/USD'], 'an open position stays');
+  assert.equal(filterAssets(list).length, 4, 'nothing hidden without the choice');
+  assert.equal(errorIds(list, null).size, 1, 'no connections yet: only the load error');
 });

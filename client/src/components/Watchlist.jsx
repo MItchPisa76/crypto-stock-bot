@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { keepKnown, toggleId } from '../assetSelection.js'
 import StrategyForSelected from './StrategyForSelected.jsx'
 import { useSharedLocal } from '../hooks.js'
-import { WATCH_SORTS, WATCH_SORT_KEY, WATCH_SHOW_KEY, filterAssets, orderAssets, showChoices } from '../watchOrder.js'
+import { WATCH_SORTS, WATCH_SORT_KEY, WATCH_SHOW_KEY, WATCH_ERRORS_KEY, errorIds, filterAssets, orderAssets, showChoices } from '../watchOrder.js'
 
 /**
  * The asset list. "Select" turns on check boxes: a click then picks assets instead of showing one, and the bar
@@ -15,7 +15,8 @@ import { WATCH_SORTS, WATCH_SORT_KEY, WATCH_SHOW_KEY, filterAssets, orderAssets,
  * each gets `assetId`, `status` and `onToast`.
  * The list is ordered by watchOrder.js: open positions on top, then by the last trade (or as added: the Order
  * choice, localStorage `bot-watch-sort`), and filtered by a search text (memory only) and the Show choice
- * (`bot-watch-show`). Select works on the assets shown.
+ * (`bot-watch-show`); **Hide connection errors** (`bot-watch-errors`) leaves out the assets that could not load or
+ * whose server is down, except one with an open position. Select works on the assets shown.
  * `boards` = plugin board views (place 'board-view'): `{ label, current, onShow }`, a button each under Portfolio.
  * `foldParts` = plugin panels of the place 'strategy-fold' (signals plugin): with one, the asset's strategy becomes
  * a fold-down under its row (StrategyFold), each part drawn only while it is open and given `assetId`, `strategy`,
@@ -30,8 +31,12 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
   const [text, setText] = useState('')
   const choices = showChoices(symbols)
   const showing = choices.some((c) => c.value === show) ? show : 'all' // a kind no asset has any more = all
-  const shown = filterAssets(orderAssets(symbols, { positions, trades, sort }), { text, show: showing, positions })
+  const [errors, setErrors] = useSharedLocal(WATCH_ERRORS_KEY, 'show')
+  const broken = errorIds(symbols, status?.connections)
+  const hiding = errors === 'hide'
+  const shown = filterAssets(orderAssets(symbols, { positions, trades, sort }), { text, show: showing, positions, hide: hiding ? broken : null })
   const filtered = text.trim() !== '' || showing !== 'all'
+  const hiddenErrors = hiding ? filterAssets(symbols, { positions }).length - filterAssets(symbols, { positions, hide: broken }).length : 0
   const order = shown.map((s) => s.symbol)
   const chosen = keepKnown(picked, order)
   const stop = () => { setPicking(false); setPicked([]) }
@@ -71,6 +76,16 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
               {WATCH_SORTS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
             </select>
           </label>
+          <label className="check watch__errors" title="Assets that could not load, or whose server is down. One with an open position is always shown.">
+            <input type="checkbox" checked={hiding} onChange={(e) => setErrors(e.target.checked ? 'hide' : 'show')} />
+            Hide connection errors{broken.size ? ` (${broken.size})` : ''}
+          </label>
+          {hiddenErrors > 0 && !filtered && (
+            <span className="watch__count">
+              {hiddenErrors} with a connection error hidden{' '}
+              <button type="button" className="linklike" onClick={() => setErrors('show')}>Show them</button>
+            </span>
+          )}
           {filtered && (
             <span className="watch__count">
               {shown.length} of {symbols.length} shown{' '}

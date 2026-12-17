@@ -9,7 +9,7 @@ imports of the tests; do not edit by hand.
 
 ```text
 Work only on [UI] (client/src).
-What it does: React 18 + Vite dashboard: the asset list (open positions on top, then by last trade; find and show filters, watchOrder.js) with the Portfolio button (account value + positions history on the board, components/Portfolio.jsx), charts, tabs (Settings, Connections, Plugins, Strategies…), dialogs.
+What it does: React 18 + Vite dashboard: the asset list (open positions on top, then by last trade; find, show and hide-connection-errors filters, watchOrder.js) with the Portfolio button (account value + positions history on the board, components/Portfolio.jsx), charts, tabs (Settings, Connections, Plugins, Strategies…), dialogs.
 
 Task: <write the change here>
 
