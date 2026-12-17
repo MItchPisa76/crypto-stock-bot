@@ -50,12 +50,14 @@ function FeesCell({ r }) {
  * `highlight` = the key of the row to mark (a dot pointed at on the account chart); `picked` = the key to scroll to.
  * onHover(key | null) / onPick(row) tell the chart which trade a row is; onInspect / onClose / onShow are the actions.
  * `twins` = real trades compared with their paper twin by key (live-twin plugin): a flagged one gets a Paper ≠ real mark.
+ * `asset` = one asset id: only its rows, no Asset filter (the asset-positions plugin under the asset's chart).
+ * The Chart button is there only with `onShow`.
  */
-export default function LedgerTable({ positions = [], trades = [], symbols = [], twins = {}, currentStop = false, trailingMark = false, busy, highlight, picked, onHover, onPick, onInspect, onClose, onShow }) {
+export default function LedgerTable({ positions = [], trades = [], symbols = [], twins = {}, currentStop = false, trailingMark = false, busy, highlight, picked, onHover, onPick, onInspect, onClose, onShow, asset = null }) {
   const [filters, setFilters] = useState(FILTER_DEFAULTS)
   const [sort, setSort] = useState(null)
   const last = useMemo(() => Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice])), [symbols])
-  const all = useMemo(() => ledgerRows(positions, trades, last), [positions, trades, last])
+  const all = useMemo(() => filterRows(ledgerRows(positions, trades, last), { ...FILTER_DEFAULTS, asset: asset || 'all' }), [positions, trades, last, asset])
   const rows = useMemo(() => sortRows(filterRows(all, filters), sort), [all, filters, sort])
   const assets = useMemo(() => assetsIn(all), [all])
   const shown = useMemo(() => {
@@ -86,7 +88,7 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
     <>
       <div className="ledger__filters">
         <Pick label="Show" value={filters.status} onChange={set('status')} options={[['all', 'Open and closed'], ['open', 'Open only'], ['closed', 'Closed only']]} />
-        <Pick label="Asset" value={filters.asset} onChange={set('asset')} options={[['all', 'All assets'], ...assets]} />
+        {!asset && <Pick label="Asset" value={filters.asset} onChange={set('asset')} options={[['all', 'All assets'], ...assets]} />}
         <Pick label="Direction" value={filters.side} onChange={set('side')} options={[['all', 'Long and short'], ['long', 'Long'], ['short', 'Short']]} />
         <Pick label="Result" value={filters.result} onChange={set('result')} options={[['all', 'Gains and losses'], ['win', 'Gains'], ['loss', 'Losses']]} />
         {(filtered || sort) && <button type="button" className="linklike" onClick={() => { setFilters(FILTER_DEFAULTS); setSort(null) }}>Clear</button>}
@@ -143,7 +145,7 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
                   </td>
                   <td className="num ledger__actions">
                     <button type="button" className="btn btn--small btn--quiet" onClick={() => onInspect?.(r)} title="All the properties">Inspect</button>
-                    <button type="button" className="btn btn--small btn--quiet" onClick={() => onShow?.(r)} title="Show this asset in the chart above">Chart</button>
+                    {onShow && <button type="button" className="btn btn--small btn--quiet" onClick={() => onShow(r)} title="Show this asset in the chart above">Chart</button>}
                     {r.kind === 'open' && <button type="button" className="btn btn--small" disabled={busy} onClick={() => onClose?.(r)}>Close</button>}
                   </td>
                 </tr>
