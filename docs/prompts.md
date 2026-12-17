@@ -9,7 +9,7 @@ imports of the tests; do not edit by hand.
 
 ```text
 Work only on [UI] (client/src).
-What it does: React 18 + Vite dashboard: the asset list with the Portfolio button (account value + positions history on the board, components/Portfolio.jsx), charts, tabs (Settings, Connections, Plugins, Strategies…), dialogs.
+What it does: React 18 + Vite dashboard: the asset list (open positions on top, then by last trade; find, show and hide-connection-errors filters, watchOrder.js) with the Portfolio button (account value + positions history on the board, components/Portfolio.jsx), charts, tabs (Settings, Connections, Plugins, Strategies…), dialogs.
 
 Task: <write the change here>
 
@@ -17,7 +17,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under client/src; do not explore the rest of the repository.
 - It uses: CORE-SERVER (src/server.js, src/pidFile.js); UI-PLUGINS (client/src/pluginUi.js, client/src/pluginParts.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ASSETNEWS. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/asset-positions/test/asset_positions.test.js src/plugins/stop-display/test/stop_display.test.js test/asset_selection.test.js test/connection_settings.test.js test/key_ring.test.js test/ledger.test.js test/market_list_client.test.js test/market_state.test.js test/plugin_colors.test.js test/plugin_recaps.test.js test/plugin_ui.test.js test/short_stops.test.js test/signal_why.test.js test/since_text.test.js test/trail_step.test.js test/trailing_marker.test.js test/waiting.test.js
+- Tests to run before each commit: node --test src/plugins/asset-positions/test/asset_positions.test.js src/plugins/stop-display/test/stop_display.test.js test/asset_selection.test.js test/connection_settings.test.js test/key_ring.test.js test/ledger.test.js test/market_list_client.test.js test/market_state.test.js test/plugin_colors.test.js test/plugin_recaps.test.js test/plugin_ui.test.js test/short_stops.test.js test/signal_why.test.js test/since_text.test.js test/trail_step.test.js test/trailing_marker.test.js test/waiting.test.js test/watch_order.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
