@@ -881,6 +881,11 @@ export class Trader {
     }
   }
 
+  /** An asset's strategy as { name, label } (e.g. { name: 'dip', label: 'Buy dips' }); null if its settings can't be read. */
+  #strategyName(asset) {
+    try { const { name, label } = describeStrategy(getAssetParams(asset).strategy); return { name, label }; } catch { return null; }
+  }
+
   /** The two line names of an asset's strategy (e.g. ['SMA 9', 'SMA 21']); null if its settings can't be read. */
   #lineNames(asset) {
     try { return describeStrategy(getAssetParams(asset).strategy).lines; } catch { return null; }
@@ -1786,6 +1791,7 @@ export class Trader {
           calendar: s.calendar && Date.now() - s.calendar.at < 6 * 3_600_000 ? s.calendar : null,
           trend: recentTrend(s.closes, s.lastPrice, s.tfMs), // last 12 closed candles + the latest price (Orbit view)
           lines: this.#lineNames(s.asset), // its strategy's two line names (as status.strategy.lines for the shown asset)
+          strategy: this.#strategyName(s.asset), // { name, label } of its strategy, shown in the asset list
         };
       }),
     };
