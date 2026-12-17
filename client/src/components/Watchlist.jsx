@@ -11,8 +11,9 @@ import StrategyForSelected from './StrategyForSelected.jsx'
  * of one asset; `portfolio` = that view is shown.
  * `rowParts` = plugin panels of the place 'asset-rating' (asset-ratings plugin): drawn under each asset's row,
  * each gets `assetId`, `status` and `onToast`.
+ * `boards` = plugin board views (place 'board-view'): `{ label, current, onShow }`, a button each under Portfolio.
  */
-export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy, portfolio = false, onPortfolio, openPositions = 0, rowParts = [], status = null, onToast }) {
+export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy, portfolio = false, onPortfolio, openPositions = 0, rowParts = [], status = null, onToast, boards = [] }) {
   const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState([])
@@ -27,6 +28,11 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
           <span className="asset__sub">Account value and positions history{openPositions ? `, ${openPositions} open` : ''}</span>
         </button>
       )}
+      {boards.map((b) => (
+        <button key={b.label} type="button" className="asset watch__portfolio watch__board" aria-current={b.current} onClick={b.onShow}>
+          <span className="asset__name">{b.label}</span>
+        </button>
+      ))}
       <div className="watch__head">
         <h2 className="watch__title">Assets</h2>
         {onApplyStrategy && symbols.length > 1 && (
@@ -57,7 +63,7 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
                 <span className={`dot ${s.error ? 'dot--off' : s.connected ? 'dot--on' : 'dot--warn'}`} aria-hidden="true" />
                 <span className="asset__name">{symbol}{s.live && <> <span className="chip chip--real" title="Trades with real money">Real</span></>}</span>
                 <span className="asset__price">{s.lastPrice ? priceIn(s.lastPrice, s.symbol) : '–'}</span>
-                <span className="asset__sub">{venueName(venue)}, {s.timeframe}</span>
+                <span className="asset__sub">{venueName(venue)}, {s.timeframe}{s.strategy ? <>, <span className="asset__strategy" title="The strategy this asset trades with">{s.strategy.label}</span></> : null}</span>
                 <span className="asset__tag">
                   {pos ? (
                     <span className={`chip chip--${pnl >= 0 ? 'gain' : 'loss'}`}>{pos.short ? 'Short' : 'In position'} {pct(pnl, 1, true)}</span>

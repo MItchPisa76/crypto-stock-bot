@@ -1,0 +1,8 @@
+{
+  "name": "bias-study",
+  "version": "1.0.0",
+  "description": "Bias study: the average price change per hour, weekday and hour, trading day of the month and month, how stable it is between periods, and a walk-forward test of the best window (chart switch: Bias; npm run bias).",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}

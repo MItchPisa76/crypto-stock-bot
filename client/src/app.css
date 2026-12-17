@@ -79,6 +79,7 @@
 .asset[aria-current='true'] { background: var(--panel); border-left-color: var(--ink); }
 .asset__name { font-weight: 600; font-size: 15px; }
 .asset__sub { grid-column: 2; font-size: 12.5px; color: var(--ink-3); }
+.asset__strategy { color: var(--ink-2); }
 .watch__portfolio { grid-template-columns: 1fr; margin-bottom: 10px; border-bottom: 1px solid var(--rule); }
 .watch__portfolio .asset__sub { grid-column: 1; }
 .asset__price { text-align: right; font-weight: 600; }

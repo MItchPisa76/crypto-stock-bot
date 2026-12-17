@@ -125,3 +125,13 @@ export function pairTrades(raw) {
   }
   return closed.reverse()
 }
+
+// the signal behind a stop or a sale (components/SignalWhy.jsx)
+const firstUpper = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s)
+
+/** The note without the signal's name in front ("profit covers the fees: trailing stop 1%" -> "Trailing stop 1%"). */
+export function noteText(signal, note) {
+  if (!note || note === signal) return null
+  const head = `${String(signal).toLowerCase()}: `
+  return firstUpper(note.toLowerCase().startsWith(head) ? note.slice(head.length) : note)
+}

@@ -7,20 +7,23 @@ import { strategySignal } from './index.js';
  *
  * direction (per asset, from a plugin such as trade-cfd; without one it is always 'long', as before):
  *   'long'  buys only, as always    'short'  shorts only    'both'  a buy signal goes long, else a sell signal goes short
+ *
+ * `when` = { time, asset, openedAt }: the candle's close time, the asset and when the position opened, for strategies
+ * that trade by the clock (strategy-bias); the others ignore it. Each question also says `side`: 'long' or 'short'.
  */
 export const DIRECTIONS = ['long', 'short', 'both'];
 
 /** With no position: 'buy' (open a long), 'short' (open a short) or null. */
-export function entrySignal(closes, params, direction = 'long') {
-  if (direction !== 'short' && strategySignal(closes, params, { inPosition: false }) === 'buy') return 'buy';
-  if (direction !== 'long' && strategySignal(closes, params, { inPosition: true }) === 'sell') return 'short';
+export function entrySignal(closes, params, direction = 'long', when = {}) {
+  if (direction !== 'short' && strategySignal(closes, params, { ...when, inPosition: false, side: 'long' }) === 'buy') return 'buy';
+  if (direction !== 'long' && strategySignal(closes, params, { ...when, inPosition: true, side: 'short' }) === 'sell') return 'short';
   return null;
 }
 
 /** With a position: 'exit' when the strategy says so (a sell for a long, a buy for a short), else 'hold'. */
-export function positionSignal(closes, params, pos) {
-  if (pos.short) return strategySignal(closes, params, { inPosition: false }) === 'buy' ? 'exit' : 'hold';
-  return strategySignal(closes, params, { inPosition: true }) === 'sell' ? 'exit' : 'hold';
+export function positionSignal(closes, params, pos, when = {}) {
+  if (pos.short) return strategySignal(closes, params, { ...when, inPosition: false, side: 'short' }) === 'buy' ? 'exit' : 'hold';
+  return strategySignal(closes, params, { ...when, inPosition: true, side: 'long' }) === 'sell' ? 'exit' : 'hold';
 }
 
 /**

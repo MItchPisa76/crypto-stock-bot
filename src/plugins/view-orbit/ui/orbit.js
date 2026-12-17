@@ -315,7 +315,7 @@ export function spacedPhases(ids) {
 
 /**
  * A planet's color: 'loss' below the buy price, 'fees' in profit but not yet past the break-even (the gain
- * does not cover the buy and sell fees yet: light green), 'gain' past it. null without a price.
+ * does not cover the buy and sell fees yet: amber, like the Fees covered ring), 'gain' past it. null without a price.
  */
 export function toneOf(p, last) {
   if (!(last > 0) || !(p.entry > 0)) return null

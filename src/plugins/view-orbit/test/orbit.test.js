@@ -210,7 +210,7 @@ test('equal spacing: positions sit at equal distances in the order of their ids,
   for (let i = 1; i < four.length; i++) assert.equal(four[i] - four[i - 1], 0.25, 'a quarter of a turn apart');
 });
 
-test('planet color: loss below the buy price, light green until the fees are covered, then gain', async () => {
+test('planet color: loss below the buy price, amber until the fees are covered, then gain', async () => {
   const { toneOf } = await import('../ui/orbit.js');
   const p = { entry: 100, breakEven: 100.4 };
   assert.equal(toneOf(p, 99), 'loss');
