@@ -63,7 +63,7 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
                 <span className={`dot ${s.error ? 'dot--off' : s.connected ? 'dot--on' : 'dot--warn'}`} aria-hidden="true" />
                 <span className="asset__name">{symbol}{s.live && <> <span className="chip chip--real" title="Trades with real money">Real</span></>}</span>
                 <span className="asset__price">{s.lastPrice ? priceIn(s.lastPrice, s.symbol) : '–'}</span>
-                <span className="asset__sub">{venueName(venue)}, {s.timeframe}</span>
+                <span className="asset__sub">{venueName(venue)}, {s.timeframe}{s.strategy ? <>, <span className="asset__strategy" title="The strategy this asset trades with">{s.strategy.label}</span></> : null}</span>
                 <span className="asset__tag">
                   {pos ? (
                     <span className={`chip chip--${pnl >= 0 ? 'gain' : 'loss'}`}>{pos.short ? 'Short' : 'In position'} {pct(pnl, 1, true)}</span>

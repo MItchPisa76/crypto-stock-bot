@@ -321,6 +321,10 @@
         "string"
       ],
       "live": "boolean",
+      "strategy": {
+        "label": "string",
+        "name": "string"
+      },
       "symbol": "string",
       "timeframe": "string",
       "trend": {
