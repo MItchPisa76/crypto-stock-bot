@@ -1,0 +1,8 @@
+{
+  "name": "strategy-hold",
+  "version": "1.0.0",
+  "description": "Buy and hold: buy when there is no position and never sell on a signal; only the stop-loss, take-profit and risk limits close it",
+  "group": "strategies",
+  "needs": [],
+  "enabledByDefault": true
+}

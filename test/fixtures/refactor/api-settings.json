@@ -47,7 +47,8 @@
     "dip",
     "trend-pullback",
     "squeeze",
-    "bias"
+    "bias",
+    "hold"
   ],
   "email": {
     "on": true,
