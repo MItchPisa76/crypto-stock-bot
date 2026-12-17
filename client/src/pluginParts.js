@@ -42,3 +42,9 @@ function partsOf(view, ui, kind, pick) {
 
 /** The plugin name of a found file: '../../src/plugins/view-orbit/ui/index.jsx' -> 'view-orbit'. */
 export const pluginNameOf = (file) => file.split('/').at(-3)
+
+/** The plugin board view shown for `view` ('board:<label>', saved in bot-view), or null (an unknown label = the asset view). */
+export function boardOf(view, boards = []) {
+  if (typeof view !== 'string' || !view.startsWith('board:')) return null
+  return boards.find((b) => `board:${b.label}` === view) || null
+}
