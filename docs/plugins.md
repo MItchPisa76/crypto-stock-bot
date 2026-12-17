@@ -101,8 +101,9 @@ adapter `liveBroker` returns; the desk still decides every order).
 
 ### addStrategy(id, strategy)
 A strategy, in a plugin with `"group": "strategies"` (the built-in ones: `strategy-crossover`, `strategy-breakout`,
-`strategy-dip`). `signal(closes, p, { inPosition })` reads closing prices only and returns `'buy'`, `'sell'` or
-`'hold'`; `p` is `defaults` with the user's values on top. `options` lists what people may change (one entry per
+`strategy-dip`). `signal(closes, p, { inPosition, side, time, asset, openedAt })` reads closing prices and returns `'buy'`, `'sell'` or
+`'hold'` (`time` = the candle's close time, `asset`, `openedAt` = when the position opened, `side` = 'long' or
+'short': only strategies that trade by the clock read them); `p` is `defaults` with the user's values on top. `options` lists what people may change (one entry per
 key of `defaults`: `{ key, label, hint, type: 'int'|'number'|'choice'|'bool', min, max, step, choices }`, checked by
 `src/strategy/options.js`); `order` places it in lists (default 100). Strategy plugins are also loaded on their own
 by `src/strategy/index.js` for the backtester, with an `api` that has only `addStrategy` and `addSignals`, so their `register()`

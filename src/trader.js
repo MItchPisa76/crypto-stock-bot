@@ -624,9 +624,16 @@ export class Trader {
     const st = this.state[id];
     const pos = this.#position(id);
     const direction = this.directionOf(id);
-    if (direction === 'long' && !pos?.short) return strategySignal(st.closes, params.strategy, { inPosition: !!pos });
-    if (pos) return positionSignal(st.closes, params.strategy, pos) === 'exit' ? (pos.short ? 'cover' : 'sell') : 'hold';
-    return entrySignal(st.closes, params.strategy, direction) || 'hold';
+    const when = this.#when(id, pos);
+    if (direction === 'long' && !pos?.short) return strategySignal(st.closes, params.strategy, { ...when, inPosition: !!pos, side: 'long' });
+    if (pos) return positionSignal(st.closes, params.strategy, pos, when) === 'exit' ? (pos.short ? 'cover' : 'sell') : 'hold';
+    return entrySignal(st.closes, params.strategy, direction, when) || 'hold';
+  }
+
+  /** What a strategy that trades by the clock needs (strategy-bias): the last candle's close time, the asset, when the position opened. */
+  #when(id, pos) {
+    const st = this.state[id];
+    return { time: st.lastCandleTime + st.tfMs, asset: st.asset, openedAt: pos?.openedAt ?? null };
   }
 
   /** 'long' | 'short' | 'both' for an asset, from the plugins (api.direction); real money is always 'long'. */
@@ -761,7 +768,7 @@ export class Trader {
   #buyWhileHolding(id, price, params) {
     const pos = this.#position(id);
     if (!pos || pos.short || this.directionOf(id) !== 'long' || getSettings().behavior === 'signals') return;
-    if (strategySignal(this.state[id].closes, params.strategy, { inPosition: false }) === 'buy') this.#applySignal('buy', id, pos, price, params);
+    if (strategySignal(this.state[id].closes, params.strategy, { ...this.#when(id, pos), inPosition: false, side: 'long' }) === 'buy') this.#applySignal('buy', id, pos, price, params);
   }
 
   /** The signals' answer for one event on this position (paper or real money). */

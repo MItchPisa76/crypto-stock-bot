@@ -44,6 +44,7 @@ function run(candles, opts = {}) {
     news = null, // { items (sorted by publishedAt), key, ...thresholds } - see src/news/assess.js
     entryGate = null, // (closeTime) => { allow, scale, reasons } - see src/calendar/rules.js
     direction = 'long',
+    asset = { id: symbol, type: assetType }, // for strategies that trade by the clock (market time zone and calendar)
   } = opts;
   const tfMs = timeframeToMs(timeframe);
   const newsBlocks = [];
@@ -132,7 +133,8 @@ function run(candles, opts = {}) {
         if (t.side === 'sell' && t.short) shortReentryBlocked = true;
         else if (t.side === 'sell') reentryBlocked = true;
       }
-      const { entry, exit } = decide(closes, s, pos, direction);
+      const when = { time: c.timestamp + tfMs, asset, openedAt: pos?.openedAt ?? null }; // as the bot (trader #when)
+      const { entry, exit } = decide(closes, s, pos, direction, when);
       if (entry !== 'buy') reentryBlocked = false;
       if (entry !== 'short') shortReentryBlocked = false;
       const blocked = entry === 'short' ? shortReentryBlocked : reentryBlocked;
@@ -154,7 +156,7 @@ function run(candles, opts = {}) {
         const ctx = { position: p, price: c.close, closes, tfMs, params: s, now: c.timestamp + tfMs };
         const ask = (event) => reactToSignal({ ...ctx, event, breakEven: executor.breakEven(symbol) });
         // a buy while holding: a long-only strategy that would buy now if flat, as in the bot (src/trader.js #buyWhileHolding)
-        const buyAgain = !exit && direction === 'long' && !p.short && strategySignal(closes, s, { inPosition: false }) === 'buy';
+        const buyAgain = !exit && direction === 'long' && !p.short && strategySignal(closes, s, { time: c.timestamp + tfMs, asset, openedAt: p.openedAt ?? null, inPosition: false, side: 'long' }) === 'buy';
         const first = exit ? ask('sell') : buyAgain ? ask('buy') : null;
         const sell = (a) => { pending = 'close'; exitBy = whyOf(a); };
         const stop = (a) => { if (executor.tightenStop(symbol, a.stop)) stopBy = whyOf(a); };
@@ -190,9 +192,9 @@ function run(candles, opts = {}) {
 }
 
 /** What the strategy asks for now: { entry: 'buy' | 'short' | null, exit: boolean }. */
-function decide(closes, s, pos, direction) {
-  if (pos) return { entry: null, exit: positionSignal(closes, s, pos) === 'exit' };
-  return { entry: entrySignal(closes, s, direction), exit: false };
+function decide(closes, s, pos, direction, when) {
+  if (pos) return { entry: null, exit: positionSignal(closes, s, pos, when) === 'exit' };
+  return { entry: entrySignal(closes, s, direction, when), exit: false };
 }
 
 /** The signal behind an answer of the signals plugin (null without one: the plain strategy sell). */
