@@ -37,14 +37,48 @@ export function ledgerRows(positions = [], trades = [], lastPrice = {}) {
   return [...open, ...closed]
 }
 
-export const FILTER_DEFAULTS = Object.freeze({ status: 'all', asset: 'all', side: 'all', result: 'all' })
+export const FILTER_DEFAULTS = Object.freeze({ status: 'all', asset: 'all', side: 'all', result: 'all', money: 'all', ended: 'all' })
 
-/** Keep the rows that pass every filter: status open/closed, one asset, long/short, win/loss. */
+/**
+ * Keep the rows that pass every filter: status open/closed, one asset, long/short, win/loss, paper/real money and
+ * what ended a closed trade (`ended` = a trade reason; open positions have none, so they are left out by it).
+ * A filter missing from `f` lets everything through.
+ */
 export function filterRows(rows, f = FILTER_DEFAULTS) {
-  return rows.filter((r) => (f.status === 'all' || r.kind === f.status)
-    && (f.asset === 'all' || r.symbol === f.asset)
-    && (f.side === 'all' || (f.side === 'short') === r.short)
-    && (f.result === 'all' || (r.pnl !== null && (f.result === 'win' ? r.pnl > 0 : r.pnl <= 0))))
+  const is = (k, v) => !f[k] || f[k] === 'all' || f[k] === v
+  return rows.filter((r) => is('status', r.kind)
+    && is('asset', r.symbol)
+    && is('side', r.short ? 'short' : 'long')
+    && (!f.result || f.result === 'all' || (r.pnl !== null && (f.result === 'win' ? r.pnl > 0 : r.pnl <= 0)))
+    && is('money', r.live ? 'real' : 'paper')
+    && is('ended', r.reason))
+}
+
+/** The reasons that ended the closed rows, for the "Ended by" filter: [reason, ...] in first-seen order. */
+export const reasonsIn = (rows) => [...new Set(rows.filter((r) => r.kind === 'closed' && r.reason).map((r) => r.reason))]
+
+/** The page sizes of the table, and the one used until you pick another. */
+export const PAGE_SIZES = [25, 50, 100]
+export const PAGE_SIZE = 25
+
+/**
+ * One page of the rows: { rows, page, pages, from, to } with `page` counted from 1 and kept inside 1..pages,
+ * `from` / `to` = the row numbers shown (1-based; 0 / 0 with no rows).
+ */
+export function pageOf(rows, page = 1, size = PAGE_SIZE) {
+  const per = PAGE_SIZES.includes(Number(size)) ? Number(size) : PAGE_SIZE
+  const pages = Math.max(1, Math.ceil(rows.length / per))
+  const p = Math.min(pages, Math.max(1, Math.floor(Number(page)) || 1))
+  const start = (p - 1) * per
+  const shown = rows.slice(start, start + per)
+  return { rows: shown, page: p, pages, from: shown.length ? start + 1 : 0, to: start + shown.length }
+}
+
+/** The page (from 1) that holds the row with this key, or null when it is not in the rows. */
+export function pageWith(rows, key, size = PAGE_SIZE) {
+  const i = rows.findIndex((r) => r.key === key)
+  const per = PAGE_SIZES.includes(Number(size)) ? Number(size) : PAGE_SIZE
+  return i < 0 ? null : Math.floor(i / per) + 1
 }
 
 /**
