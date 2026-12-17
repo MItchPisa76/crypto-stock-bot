@@ -12,14 +12,18 @@ import StrategyForSelected from './StrategyForSelected.jsx'
  * `rowParts` = plugin panels of the place 'asset-rating' (asset-ratings plugin): drawn under each asset's row,
  * each gets `assetId`, `status` and `onToast`.
  * `boards` = plugin board views (place 'board-view'): `{ label, current, onShow }`, a button each under Portfolio.
+ * `foldParts` = plugin panels of the place 'strategy-fold' (signals plugin): with one, the asset's strategy becomes
+ * a fold-down under its row (StrategyFold), each part drawn only while it is open and given `assetId`, `strategy`,
+ * `status`, `trades` (closed trades, format.js pairTrades) and `onToast`. Without one the strategy is plain text.
  */
-export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy, portfolio = false, onPortfolio, openPositions = 0, rowParts = [], status = null, onToast, boards = [] }) {
+export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy, portfolio = false, onPortfolio, openPositions = 0, rowParts = [], foldParts = [], trades = [], status = null, onToast, boards = [] }) {
   const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState([])
   const order = symbols.map((s) => s.symbol)
   const chosen = keepKnown(picked, order)
   const stop = () => { setPicking(false); setPicked([]) }
+  const folds = foldParts.length > 0
   return (
     <nav className="watch" aria-label="Assets">
       {onPortfolio && (
@@ -63,7 +67,7 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
                 <span className={`dot ${s.error ? 'dot--off' : s.connected ? 'dot--on' : 'dot--warn'}`} aria-hidden="true" />
                 <span className="asset__name">{symbol}{s.live && <> <span className="chip chip--real" title="Trades with real money">Real</span></>}</span>
                 <span className="asset__price">{s.lastPrice ? priceIn(s.lastPrice, s.symbol) : '–'}</span>
-                <span className="asset__sub">{venueName(venue)}, {s.timeframe}{s.strategy ? <>, <span className="asset__strategy" title="The strategy this asset trades with">{s.strategy.label}</span></> : null}</span>
+                <span className="asset__sub">{venueName(venue)}, {s.timeframe}{s.strategy && !folds ? <>, <span className="asset__strategy" title="The strategy this asset trades with">{s.strategy.label}</span></> : null}</span>
                 <span className="asset__tag">
                   {pos ? (
                     <span className={`chip chip--${pnl >= 0 ? 'gain' : 'loss'}`}>{pos.short ? 'Short' : 'In position'} {pct(pnl, 1, true)}</span>
@@ -82,6 +86,7 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
                 {s.lastSignal === 'buy' && !pos && calendarText(s.calendar) && <span className="asset__cal">{calendarText(s.calendar)}</span>}
                 {s.error && <span className="asset__err">Could not load: {s.error}</span>}
               </button>
+              {folds && s.strategy && !picking && <StrategyFold strategy={s.strategy} parts={foldParts} assetId={s.symbol} trades={trades} status={status} onToast={onToast} />}
               {!picking && rowParts.map((P) => <P.Component key={P.id + P.label} assetId={s.symbol} status={status} onToast={onToast} />)}
             </li>
           )
@@ -91,5 +96,18 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
         ? <StrategyForSelected ids={chosen} busy={busy} onApply={async (name, label) => { await onApplyStrategy(chosen, name, label) }} />
         : <div className="watch__add"><button className="btn btn--small" onClick={onAdd}>Add asset</button></div>}
     </nav>
+  )
+}
+
+/** The asset's strategy as a fold-down under its row; the plugin parts inside are mounted only while it is open. */
+function StrategyFold({ strategy, parts, ...props }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details className="asset__fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary title="The strategy this asset trades with, and its signals">
+        <span className="asset__strategy">{strategy.label}</span>
+      </summary>
+      {open && parts.map((P) => <P.Component key={P.id + P.label} strategy={strategy} {...props} />)}
+    </details>
   )
 }

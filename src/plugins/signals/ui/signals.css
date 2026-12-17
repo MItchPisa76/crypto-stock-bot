@@ -8,3 +8,14 @@
 .signals__hint { color: var(--muted, #666); }
 .signals__changed { font-weight: 700; }
 .signals__off { margin-left: 8px; font-size: 12px; font-weight: 400; }
+
+/* the fold-down under an asset's strategy in the assets list (StrategyFold.jsx) */
+.sigfold { list-style: none; margin: 4px 0 6px; padding: 0 0 0 12px; border-left: 1px solid var(--rule); display: grid; gap: 6px; font-size: 12px; }
+.sigfold__item { display: grid; gap: 1px; }
+.sigfold__head { display: flex; justify-content: space-between; gap: 8px; }
+.sigfold__name { font-weight: 600; color: var(--ink); }
+.sigfold__reaction { color: var(--ink-2); text-align: right; }
+.sigfold__details, .sigfold__stats { color: var(--ink-2); padding-left: 8px; }
+.sigfold__now { color: var(--warn); padding-left: 8px; }
+.sigfold__item--off .sigfold__name, .sigfold__item--off .sigfold__reaction { color: var(--ink-3); font-weight: 400; }
+.sigfold__wait { font-size: 12px; color: var(--ink-2); margin: 4px 0 6px 12px; }
