@@ -256,7 +256,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[CORE-CONN]`](docs/prompts.md#core-conn) | [src/connections.js](src/connections.js) | Connection status per server in plain language. | — |
 | [`[CORE-MARKETS]`](docs/prompts.md#core-markets) | [src/markets](src/markets) | The add dialog's market lists, cached in `data/markets/`. | CORE-BROKERS, CORE-CONN |
 | [`[CORE-NEWS]`](docs/prompts.md#core-news) | [src/news](src/news) | Optional news filter: sources, scoring (keywords or Claude), blocked buys. | — |
-| [`[CORE-CAL]`](docs/prompts.md#core-cal) | [src/calendar](src/calendar) | Exchange calendars, entry rules, filter studies. | CORE-BACKTEST, CORE-EVENTS, CORE-STRAT |
+| [`[CORE-CAL]`](docs/prompts.md#core-cal) | [src/calendar](src/calendar) | Exchange calendars, entry rules, filter studies; `slots.js` = time slots in market time (hour, hour of week, trading day of month, month) for the bias strategy and study. | CORE-BACKTEST, CORE-EVENTS, CORE-STRAT |
 | [`[CORE-EVENTS]`](docs/prompts.md#core-events) | [src/events](src/events) | Event dates from CSV/ICS files and Finnhub earnings. | CORE-BROKERS, CORE-CAL |
 | [`[CORE-BACKTEST]`](docs/prompts.md#core-backtest) | [src/backtest](src/backtest) | Backtester reusing strategy, risk and executor; compare and walk-forward. | CORE-STRAT, CORE-EXEC, CORE-RISK, CORE-EXCH, CORE-NEWS |
 | [`[CORE-NOTIFY]`](docs/prompts.md#core-notify) | [src/notify](src/notify) | Shared alert batching, hourly cap and status for the alert plugins. | CORE-SETTINGS |

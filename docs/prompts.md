@@ -405,7 +405,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [CORE-CAL] (src/calendar).
-What it does: Exchange calendars, entry rules, filter studies.
+What it does: Exchange calendars, entry rules, filter studies; slots.js = time slots in market time (hour, hour of week, trading day of month, month) for the bias strategy and study.
 
 Task: <write the change here>
 
@@ -413,7 +413,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/calendar; do not explore the rest of the repository.
 - It uses: CORE-BACKTEST (src/backtest); CORE-EVENTS (src/events); CORE-STRAT (src/strategy). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-SERVER, CORE-BTCLI, CORE-TRADER, CORE-SETTINGS, CORE-EVENTS, PLUGIN-ETORO, PLUGIN-MARKETCLOSE. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test test/calendar.test.js test/cfd_markets.test.js
+- Tests to run before each commit: node --test test/calendar.test.js test/calendar_slots.test.js test/cfd_markets.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
