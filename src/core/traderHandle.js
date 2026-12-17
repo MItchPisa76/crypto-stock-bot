@@ -72,6 +72,8 @@ export function traderHandle(trader) {
         t: p.time, price: p.price, ...(p.smaFast != null ? { fast: p.smaFast } : {}), ...(p.smaSlow != null ? { slow: p.smaSlow } : {}),
       }));
     },
+    /** 'long' | 'short' | 'both': what the plugins allow this asset (real money is always 'long'). */
+    directionOf: (id) => trader.directionOf(id),
     /** True when this asset trades with real money. */
     isLive: (id) => trader.live.isLive(id),
     /** Open positions, paper and real money, each with `live` and its latest price `last` (copies). */

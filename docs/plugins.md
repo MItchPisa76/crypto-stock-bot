@@ -197,7 +197,7 @@ current().greeting; // 'hi'
 Called once the trader is built, with a narrow handle (`src/core/traderHandle.js`): `running()`,
 `demo()`, `paperPositions()`, `closePaper(id, reason)`, and read-only copies for reports: `paperAccount()`,
 `equityPoints(from, to)`, `priceHistory(id, since, max)` (an asset's closing prices, with the strategy's lines as `fast` / `slow` when known), `realMoneySummary()` (no orders, keys or limits), `realTrades()` (the real-money trades, copies), `haltState()`, `alertChannels()`
-(send a message, no tokens) and `saveSoon()`. For chat commands: `assets()`, `assetState(id)`, `isLive(id)`,
+(send a message, no tokens) and `saveSoon()`. For chat commands: `assets()`, `assetState(id)`, `isLive(id)`, `directionOf(id)` (long / short / both, read only),
 `openPositions()` (paper and real, read only), `pendingApprovals()`, `equity()`, `riskState()`,
 `portfolioLimits()`, `newsEnabled()`, `newsFor(asset)`, `onUpdate(fn)` (after every dashboard update), and three actions the connected Telegram chat could always
 do: `closePosition(id)`, `panic()` (close everything and halt) and `setMode(behavior)`. They only sell, halt or
