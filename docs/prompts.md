@@ -250,8 +250,8 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/strategy; do not explore the rest of the repository.
 - It uses: PM-DISCOVER (src/core/plugins/discover.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-BTCLI, CORE-TRADER, CORE-SETTINGS, CORE-ASSETS, CORE-CAL, CORE-BACKTEST, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-SIGNALS, PLUGIN-TELEGRAM, PLUGIN-BTHISTORY. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/strategy-breakout/test/contract.test.js src/plugins/strategy-crossover/test/contract.test.js src/plugins/strategy-dip/test/contract.test.js src/plugins/strategy-squeeze/test/contract.test.js src/plugins/strategy-trend-pullback/test/contract.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/backtest_direction.test.js test/exit_signal.test.js test/live.test.js test/plugins_loader.test.js test/position_signals.test.js test/signals_registry.test.js test/strategies.test.js test/strategy_options.test.js test/strategy_when.test.js
+- Used by: CORE-BTCLI, CORE-TRADER, CORE-SETTINGS, CORE-ASSETS, CORE-CAL, CORE-BACKTEST, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-SIGNALS, PLUGIN-TELEGRAM, PLUGIN-BTHISTORY. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test src/plugins/strategy-bias/test/bias.test.js src/plugins/strategy-bias/test/contract.test.js src/plugins/strategy-breakout/test/contract.test.js src/plugins/strategy-crossover/test/contract.test.js src/plugins/strategy-dip/test/contract.test.js src/plugins/strategy-squeeze/test/contract.test.js src/plugins/strategy-trend-pullback/test/contract.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/backtest_direction.test.js test/exit_signal.test.js test/live.test.js test/plugins_loader.test.js test/position_signals.test.js test/signals_registry.test.js test/strategies.test.js test/strategy_options.test.js test/strategy_when.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -412,7 +412,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/calendar; do not explore the rest of the repository.
 - It uses: CORE-BACKTEST (src/backtest); CORE-EVENTS (src/events); CORE-STRAT (src/strategy). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-SERVER, CORE-BTCLI, CORE-TRADER, CORE-SETTINGS, CORE-EVENTS, PLUGIN-ETORO, PLUGIN-MARKETCLOSE. Check them only if you change what this box exports or answers.
+- Used by: CORE-SERVER, CORE-BTCLI, CORE-TRADER, CORE-SETTINGS, CORE-EVENTS, PLUGIN-BIAS, PLUGIN-ETORO, PLUGIN-MARKETCLOSE. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/calendar.test.js test/calendar_slots.test.js test/cfd_markets.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -449,7 +449,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/backtest; do not explore the rest of the repository.
 - It uses: CORE-STRAT (src/strategy); CORE-EXEC (src/executor); CORE-RISK (src/risk); CORE-EXCH (src/exchange); CORE-NEWS (src/news). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-SERVER, CORE-BTCLI, CORE-CAL. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test test/backtest.test.js test/backtest_direction.test.js test/calendar.test.js test/exit_signal.test.js test/forex.test.js test/news.test.js test/position_signals.test.js test/risk.test.js test/strategies.test.js test/strategy_when.test.js
+- Tests to run before each commit: node --test src/plugins/strategy-bias/test/bias.test.js test/backtest.test.js test/backtest_direction.test.js test/calendar.test.js test/exit_signal.test.js test/forex.test.js test/news.test.js test/position_signals.test.js test/risk.test.js test/strategies.test.js test/strategy_when.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -592,7 +592,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/pluginApi.js; do not explore the rest of the repository.
 - It uses: PM-REGISTRY (src/core/plugins/registry.js); PM-HOOKS (src/core/plugins/hooks.js); PM-BUS (src/core/bus.js); PM-HANDLE (src/core/traderHandle.js); CORE-BROKERS (src/brokers). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-RATINGS, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
+- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-RATINGS, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugin_ui.test.js test/plugins_loader.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -756,6 +756,24 @@ Keep the job small and cheap:
 - It uses: PM-API (src/core/pluginApi.js); CORE-STRAT (src/strategy). Look up only what you need there (grep for the name), do not read them whole.
 - No other box imports it.
 - Tests to run before each commit: node --test src/plugins/strategy-squeeze/test/contract.test.js src/plugins/strategy-squeeze/test/squeeze.test.js
+  plus any other test that imports a file you change (grep). Not the whole suite.
+- If the task needs another box, name it and say why before changing it.
+- Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
+```
+
+## PLUGIN-BIAS
+
+```text
+Work only on [PLUGIN-BIAS] (src/plugins/strategy-bias).
+What it does: Bias window strategy (group strategies, after Andrea Unger's bias systems): in at the start slot (hour of day, weekday and hour, or trading day of the month, in market time), always out at the end slot (finalExit: no "On a sell signal" reaction) or after the longest hold; long, or short with the short plugin. Reads ctx.time / asset / openedAt / side.
+
+Task: <write the change here>
+
+Keep the job small and cheap:
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/strategy-bias; do not explore the rest of the repository.
+- It uses: PM-API (src/core/pluginApi.js); CORE-STRAT (src/strategy); CORE-CAL (src/calendar). Look up only what you need there (grep for the name), do not read them whole.
+- No other box imports it.
+- Tests to run before each commit: node --test src/plugins/strategy-bias/test/bias.test.js src/plugins/strategy-bias/test/contract.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.

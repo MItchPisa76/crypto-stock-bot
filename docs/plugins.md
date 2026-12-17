@@ -105,7 +105,7 @@ A strategy, in a plugin with `"group": "strategies"` (the built-in ones: `strate
 `'hold'` (`time` = the candle's close time, `asset`, `openedAt` = when the position opened, `side` = 'long' or
 'short': only strategies that trade by the clock read them); `p` is `defaults` with the user's values on top. `options` lists what people may change (one entry per
 key of `defaults`: `{ key, label, hint, type: 'int'|'number'|'choice'|'bool', min, max, step, choices }`, checked by
-`src/strategy/options.js`); `order` places it in lists (default 100). Strategy plugins are also loaded on their own
+`src/strategy/options.js`); `order` places it in lists (default 100); `finalExit: true` = its sell is always carried out, without the "On a sell signal" reaction (strategy-bias). Strategy plugins are also loaded on their own
 by `src/strategy/index.js` for the backtester, with an `api` that has only `addStrategy` and `addSignals`, so their `register()`
 must call nothing else. Each one's test calls `checkStrategyContract(id, STRATEGY)` from `src/strategy/contract.js`. Start a new one with `npm run strategy:new -- my-idea` ([docs/strategies.md](strategies.md)).
 ```js
@@ -333,7 +333,7 @@ own tests).
 
 | Plugin | On by default | What it adds |
 |---|---|---|
-| strategy-crossover, strategy-breakout, strategy-dip, strategy-trend-pullback, strategy-squeeze | yes | the strategies (Strategies section); with all of them off the assets only watch prices |
+| strategy-crossover, strategy-breakout, strategy-dip, strategy-trend-pullback, strategy-squeeze, strategy-bias | yes | the strategies (Strategies section); with all of them off the assets only watch prices. strategy-bias trades a time window (`finalExit`: its window end always sells) |
 | signals | yes | position signals (Strategies section; `api.addSignals`, src/strategy/signals.js): reactions of an open position to the strategy's sell, a buy while holding (the strategy would buy if flat), a trend turning, a sharp drop, overbought, no progress, a trailing stop once the profit covers the fees (the last six off by default); the core keeps which signal moved a stop (`stopBy`) or sold a paper position (trade `signal` / `signalNote`) for the Portfolio table; options of every strategy (its Settings dialog: each signal with its description, per strategy), a position may set its own; off = a sell signal always sells |
 | market-close | yes | sells paper positions before their market closes; no new paper buys in those minutes; settings dialog on the Plugins tab |
 | daily-summary | yes | end-of-day summary by email and Telegram, its settings dialog on the Plugins tab, `/api/daily-summary` |

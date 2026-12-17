@@ -8,7 +8,7 @@ import { loadState, saveState, backupState, STATE_FILE } from './stateStore.js';
 import { fetchClosedCandles } from './exchange/data.js';
 import { createFeed } from './feeds/index.js';
 import { DemoFeed, DemoMarket } from './feeds/demoFeed.js';
-import { strategySignal, warmupFor, indicatorLines, describeStrategy } from './strategy/index.js';
+import { strategySignal, warmupFor, indicatorLines, describeStrategy, hasFinalExit } from './strategy/index.js';
 import { setStrategyOptions, snapshotStrategyOptions, restoreStrategyOptions } from './strategy/userOptions.js';
 import PaperExecutor from './executor/paper.js';
 import { RiskManager } from './risk/riskManager.js';
@@ -715,7 +715,8 @@ export class Trader {
     }
 
     // the "On a sell signal" reaction (signals plugin) may keep the position, or only tighten its stop
-    if (!entry && !forced && behavior !== 'signals' && this.#applySignal('sell', id, pos, price, params)) return;
+    // (not for a strategy whose sell is final, such as the end of a bias window)
+    if (!entry && !forced && behavior !== 'signals' && !hasFinalExit(params.strategy) && this.#applySignal('sell', id, pos, price, params)) return;
 
     // a signal can last several candles (the trend entry window, the sell while below): alert once
     if (behavior !== 'auto' && st.notified?.side === side && st.notified.behavior === behavior) return;

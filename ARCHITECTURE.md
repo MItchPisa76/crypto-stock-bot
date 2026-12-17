@@ -69,6 +69,7 @@ flowchart TD
       P_DIP["[PLUGIN-DIP] Buy dips"]
       P_TPULL["[PLUGIN-TRENDPULLBACK] Trend pullback"]
       P_SQUEEZE["[PLUGIN-SQUEEZE] Squeeze breakout"]
+      P_BIAS["[PLUGIN-BIAS] Bias window"]
       P_SIGNALS["[PLUGIN-SIGNALS] Position signals"]
     end
     subgraph G_CONN["Connections"]
@@ -202,6 +203,7 @@ flowchart TD
   click P_DIP "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-dip"
   click P_TPULL "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-trendpullback"
   click P_SQUEEZE "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-squeeze"
+  click P_BIAS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-bias"
   click P_SIGNALS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-signals"
   click P_ETORO "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-etoro"
   click P_TG "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-telegram"
@@ -286,6 +288,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-DIP]`](docs/prompts.md#plugin-dip) | [src/plugins/strategy-dip](src/plugins/strategy-dip) | Buy-the-dip strategy (group strategies). | PM-API, CORE-STRAT |
 | [`[PLUGIN-TRENDPULLBACK]`](docs/prompts.md#plugin-trendpullback) | [src/plugins/strategy-trend-pullback](src/plugins/strategy-trend-pullback) | Trend pullback strategy (group strategies): slow EMA trend with slope, chop filter (efficiency ratio), entry after an RSI pullback ends; mirrored for shorts. | PM-API, CORE-STRAT |
 | [`[PLUGIN-SQUEEZE]`](docs/prompts.md#plugin-squeeze) | [src/plugins/strategy-squeeze](src/plugins/strategy-squeeze) | Squeeze breakout strategy (group strategies), made with oil in mind: narrow Bollinger bands, then the first close outside them with the trend; mirrored for shorts. | PM-API, CORE-STRAT |
+| [`[PLUGIN-BIAS]`](docs/prompts.md#plugin-bias) | [src/plugins/strategy-bias](src/plugins/strategy-bias) | Bias window strategy (group strategies, after Andrea Unger's bias systems): in at the start slot (hour of day, weekday and hour, or trading day of the month, in market time), always out at the end slot (`finalExit`: no "On a sell signal" reaction) or after the longest hold; long, or short with the short plugin. Reads `ctx.time` / `asset` / `openedAt` / `side`. | PM-API, CORE-STRAT, CORE-CAL (`slots.js`) |
 | [`[PLUGIN-SIGNALS]`](docs/prompts.md#plugin-signals) | [src/plugins/signals](src/plugins/signals) | Position signals (group strategies): what an open position does on a sell signal, a buy signal while held, a trend turning, a sharp drop, an overbought RSI or no progress (sell / sell once fees are covered / tighten the stop / ignore); its options join every strategy, a position may set its own reactions. | PM-API, CORE-STRAT |
 | [`[PLUGIN-ETORO]`](docs/prompts.md#plugin-etoro) | [src/plugins/venue-etoro](src/plugins/venue-etoro) | eToro venue: stocks, crypto, CFD markets, list, Test connection, demo checks, orders for the live desk. | PM-API, CORE-BROKERS, CORE-CAL, CORE-EXCH, CORE-SECRETS |
 | [`[PLUGIN-TELEGRAM]`](docs/prompts.md#plugin-telegram) | [src/plugins/notify-telegram](src/plugins/notify-telegram) | Telegram alerts, profit alerts with Close, chat commands, `/reset` update. | PM-API, CORE-NOTIFY, CORE-SETTINGS, CORE-STRAT, CORE-ASSETS, CORE-SECRETS, CORE-UTILS (version) |

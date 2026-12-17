@@ -3,7 +3,7 @@ import logger from '../logger.js';
 import PaperExecutor from '../executor/paper.js';
 import { RiskManager } from '../risk/riskManager.js';
 import { stopDistance } from '../risk/stops.js';
-import { warmupFor, strategySignal } from '../strategy/index.js';
+import { warmupFor, strategySignal, hasFinalExit } from '../strategy/index.js';
 import { entrySignal, positionSignal } from '../strategy/direction.js';
 import { reactToSignal } from '../strategy/signals.js';
 import { computeMetrics, toRoundTrips } from './metrics.js';
@@ -53,6 +53,7 @@ function run(candles, opts = {}) {
   let pendingScale = 1;
 
   const s = { ...config.strategy, ...strategy };
+  const finalExit = hasFinalExit(s);
   const r = { ...config.risk, ...risk };
   const lev = assetType === 'stock' ? 1 : Math.min(Math.max(1, leverage), r.leverageCeiling);
 
@@ -157,7 +158,8 @@ function run(candles, opts = {}) {
         const ask = (event) => reactToSignal({ ...ctx, event, breakEven: executor.breakEven(symbol) });
         // a buy while holding: a long-only strategy that would buy now if flat, as in the bot (src/trader.js #buyWhileHolding)
         const buyAgain = !exit && direction === 'long' && !p.short && strategySignal(closes, s, { time: c.timestamp + tfMs, asset, openedAt: p.openedAt ?? null, inPosition: false, side: 'long' }) === 'buy';
-        const first = exit ? ask('sell') : buyAgain ? ask('buy') : null;
+        // a strategy whose sell is final (strategy-bias) sells without asking the "On a sell signal" reaction
+        const first = exit ? (finalExit ? { action: 'sell' } : ask('sell')) : buyAgain ? ask('buy') : null;
         const sell = (a) => { pending = 'close'; exitBy = whyOf(a); };
         const stop = (a) => { if (executor.tightenStop(symbol, a.stop)) stopBy = whyOf(a); };
         if (first?.action === 'sell') sell(first);

@@ -4,6 +4,8 @@
  * and returns 'buy' | 'sell' | 'hold':
  *   { label, description, order, defaults, options, signal(closes, p, ctx), warmup(p), lines(closes, p), lineLabels(p) }
  * `order` places it in lists (lower first, default 100; the built-ins use 1, 2, 3).
+ * `finalExit: true` = its sell is always carried out: the position signals' "On a sell signal" reaction is not asked
+ * (strategy-bias: the window end is a mandatory exit). Stops and the other signals still act as usual.
  * `options` is the list of settings people may change (src/strategy/options.js). Every strategy also gets the
  * options of the position signals (src/strategy/signals.js, from the signals plugin: what a sell signal, a trend
  * turning... does to an open position): read a strategy's options and defaults through optionsOf / defaultsOf below.
@@ -76,6 +78,9 @@ export function indicatorLines(closes, strategy) {
   const { def, p } = resolveStrategy(strategy);
   return def.lines(closes, p);
 }
+
+/** Is this strategy's sell always carried out (no "On a sell signal" reaction)? */
+export const hasFinalExit = (strategy) => resolveStrategy(strategy).def.finalExit === true;
 
 export function describeStrategy(strategy) {
   const { name, def, p } = resolveStrategy(strategy);
