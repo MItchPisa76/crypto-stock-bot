@@ -111,6 +111,23 @@ Each strategy is a plugin (`strategy-crossover`, `strategy-breakout`, `strategy-
 
 None of them is guaranteed to make money. Compare them on your own history (dashboard or `npm run compare`) and check a walk-forward test before trusting one.
 
+### Bias study (plugin `bias-study`, on by default)
+After Andrea Unger's report *I sistemi bias*: does an asset tend to move the same way at the same time? The **Bias** button in the chart switch (above the chart) shows, for the shown asset:
+- the average price change per slot as green (up) and red (down) bars: per **Hours** (hour of the day), **Week** (weekday and hour), **Days of month** (trading day of the month) or **Months**, in the market's own time (crypto UTC, stocks exchange time with daylight saving, forex New York);
+- the cumulative curve of the whole history (bold) and of each sub-period (dashed, own colors; **Sub-periods** 2 = first and second half, up to 4);
+- how well the sub-periods agree (correlation, slots that keep their sign) and faded bars for unstable slots (fewer than 30 observations, or the sign changes between sub-periods);
+- the bias strategy's window (shaded, with a strip under the slots) and the best window on this history (gray strip);
+- an honest test: the window is chosen on each training period and traded only on the period after it (walk-forward, with fees and slippage), then a plain verdict (**helps**, **no clear effect**, **hurts**) from a permutation test, with warnings when the average trade is below twice the round-trip cost or there are fewer than 30 trades. Shorts only where the short plugin (`trade-cfd`) allows them on the asset.
+
+Point at a slot (or tap it on a phone) for its numbers. Nothing is computed until the view is open; an answer is kept 10 minutes (`GET /api/bias?id=&kind=hour|week|monthDay|month&days=&parts=&timeframe=`). Candles: 1 hour for hours and weeks, 1 day for days and months (history cached in `data/candles`, as for the comparison). In the terminal:
+
+```bash
+npm run bias -- --asset binance:BTC/USDT --kind hour --days 730
+npm run bias -- --asset alpaca:SPY --kind all          # every slot kind, one after the other
+npm run bias -- --help                                 # --parts, --timeframe 15m|30m|1h|4h|1d, --demo
+```
+To trade a window, pick the strategy **Bias window** for the asset and set its slots on the Strategies tab (or under the chart).
+
 ### Custom parameters
 - **Strategy**: `STRATEGY` (crossover/breakout/dip). Crossover: `STRATEGY_TYPE` (sma/ema), fast/slow periods, `ENTRY_WINDOW` (buy up to N candles after the cross while the filters pass; 1 = the cross candle only), `MIN_GAP` / `GAP_PERIOD` (skip weak crosses; 0 = off), `TREND_PERIOD` (EMA trend filter), `RSI_BUY_MAX`, `RSI_EXIT`, `EXIT_ON_CROSS`. Breakout: `BREAKOUT_ENTRY`, `BREAKOUT_EXIT`, `BREAKOUT_TREND`. Dip: `DIP_TREND`, `DIP_RSI_PERIOD`, `DIP_BUY_BELOW`, `DIP_SELL_ABOVE`, `DIP_EXIT_PERIOD`. Trend pullback and squeeze breakout: their options on the Strategies tab (no `.env` names). All: `COOLDOWN_CANDLES`.
 - **Risk**: risk per trade, stop-loss (`STOP_LOSS_PCT` or `STOP_ATR_MULT`), take-profit, `TRAILING_STOP_PCT`, max open positions, `MAX_GROUP_EXPOSURE_PCT`, daily loss / drawdown limits, fees, slippage, `TIMEZONE`.
@@ -381,11 +398,12 @@ Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / C
 - `npm run bot` → Run the bot in pure terminal mode
 - `npm run backtest` → Backtest / optimize / walk-forward (see above)
 - `npm run compare` → All strategies side by side on the same history
+- `npm run bias` → Bias study of one asset (see Bias study; plugin `bias-study`)
 - `npm run calendars:check` → Compare the holiday rules with the reference data and list the coming holidays
 - `npm run build` → Build the React dashboard for production
 
 ## Plugins
-**Plugin colors**: the chart plugins (Orbit, line chart, candles chart, trade chart) have a **Colors** part in their **Settings** dialog on the Plugins tab: pick a color for each thing they draw (for example gains, losses, the price line), **Theme** puts one back and **Reset colors** all of them. A color changes only that plugin's chart, and is kept in this browser.
+**Plugin colors**: the chart plugins (Orbit, line chart, candles chart, trade chart, bias) have a **Colors** part in their **Settings** dialog on the Plugins tab: pick a color for each thing they draw (for example gains, losses, the price line), **Theme** puts one back and **Reset colors** all of them. A color changes only that plugin's chart, and is kept in this browser.
 
 Extra features are being moved into plugins (`src/plugins/<name>/`) that you can switch off: in `plugins.json` in the bot folder (`{ "news": false }`, not in git) or with `PLUGINS_DISABLED=news,ibkr` in `.env`. A missing or broken plugin is skipped with one line in the log; the bot still starts. The **Plugins** tab lists every plugin, grouped in sections (Strategies, Connections, Alerts and messages, Display, Trading), with what it adds, a one-line recap of its settings, a **Settings** button that opens them in a dialog (they apply at once), and an on/off switch (saved in `plugins.json`; restart the bot to apply; a choice in `.env` wins and is shown there). `GET /api/plugins` lists what is loaded. How to write one: [docs/plugins.md](docs/plugins.md).
 

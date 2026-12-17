@@ -10,10 +10,13 @@ import { DemoMarket } from '../feeds/demoFeed.js';
 import { timeframeToMs } from '../utils/time.js';
 
 export const MAX_COMPARE_CANDLES = 20_000;
-/** Candles for a comparison: the cached history (downloaded when stale), at most MAX_COMPARE_CANDLES. */
-export async function compareCandles(asset, days, warnings, minTimeframe = null) {
+/**
+ * Candles for a comparison: the cached history (downloaded when stale), at most MAX_COMPARE_CANDLES.
+ * The asset's own candle size, at least `minTimeframe`; `timeframe` asks for one size whatever the asset uses.
+ */
+export async function compareCandles(asset, days, warnings, minTimeframe = null, { timeframe: wanted = null } = {}) {
   const params = getAssetParams(asset);
-  const timeframe = minTimeframe && timeframeToMs(minTimeframe) > timeframeToMs(params.timeframe) ? minTimeframe : params.timeframe;
+  const timeframe = wanted || (minTimeframe && timeframeToMs(minTimeframe) > timeframeToMs(params.timeframe) ? minTimeframe : params.timeframe);
   const tf = timeframeToMs(timeframe);
   const since = Date.now() - days * 86_400_000;
   let candles;
