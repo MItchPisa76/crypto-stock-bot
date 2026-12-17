@@ -1,0 +1,8 @@
+{
+  "name": "asset-news",
+  "version": "1.0.0",
+  "description": "At the top of the asset view, the latest news headlines about the shown asset with their scores, shown or hidden with one click (needs the news feed: NEWS_ENABLED).",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}

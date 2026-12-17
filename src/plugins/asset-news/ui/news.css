@@ -1,0 +1,12 @@
+/* asset-news: the strip at the top of the asset view */
+.anews { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--rule); border-radius: 8px; background: var(--panel); font-size: 13px; }
+.anews--off { display: flex; justify-content: space-between; gap: 10px; color: var(--ink-3); }
+.anews__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.anews__title { font-weight: 600; }
+.anews__sum { color: var(--ink-2); }
+.anews__tools { margin-left: auto; display: flex; gap: 12px; }
+.anews__note { margin: 6px 0 0; color: var(--ink-2); }
+.anews__list { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 5px; }
+.anews__list li { display: grid; gap: 1px; }
+.anews__headline a { color: var(--ink); }
+.anews__meta { font-size: 12px; color: var(--ink-3); }

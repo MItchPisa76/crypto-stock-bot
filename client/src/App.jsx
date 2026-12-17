@@ -322,6 +322,10 @@ export default function App() {
               {!position && <button className="btn btn--small" disabled={busy} onClick={() => openPositionFor(symbol)}>Open a position</button>}
               <button className="btn btn--small btn--quiet" onClick={() => setRemoving(true)}>Remove from list</button>
             </div>
+            {/* plugin parts at the top of the asset view, under its header (place 'asset-top': its news) */}
+            {(panels || []).filter((p) => p.id === 'asset-top').map((p) => (
+              <p.Component key={p.label} assetId={symbol} pair={pair} status={status} busy={busy} onToast={setToast} onNews={() => openTab('news')} />
+            ))}
             {/* the chart switch (Line / Candles...) and the shown chart's legend or tool buttons, in one row above it */}
             {chart && (
               <div className="chartbar">
