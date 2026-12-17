@@ -11,8 +11,9 @@ import StrategyForSelected from './StrategyForSelected.jsx'
  * of one asset; `portfolio` = that view is shown.
  * `rowParts` = plugin panels of the place 'asset-rating' (asset-ratings plugin): drawn under each asset's row,
  * each gets `assetId`, `status` and `onToast`.
+ * `boards` = plugin board views (place 'board-view'): `{ label, current, onShow }`, a button each under Portfolio.
  */
-export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy, portfolio = false, onPortfolio, openPositions = 0, rowParts = [], status = null, onToast }) {
+export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy, portfolio = false, onPortfolio, openPositions = 0, rowParts = [], status = null, onToast, boards = [] }) {
   const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState([])
@@ -27,6 +28,11 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
           <span className="asset__sub">Account value and positions history{openPositions ? `, ${openPositions} open` : ''}</span>
         </button>
       )}
+      {boards.map((b) => (
+        <button key={b.label} type="button" className="asset watch__portfolio watch__board" aria-current={b.current} onClick={b.onShow}>
+          <span className="asset__name">{b.label}</span>
+        </button>
+      ))}
       <div className="watch__head">
         <h2 className="watch__title">Assets</h2>
         {onApplyStrategy && symbols.length > 1 && (

@@ -1,0 +1,8 @@
+{
+  "name": "asset-positions",
+  "version": "1.0.0",
+  "description": "Under the shown asset's chart, its own positions: the open one and the closed trades, with the same columns, filters and actions as the Portfolio view.",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}

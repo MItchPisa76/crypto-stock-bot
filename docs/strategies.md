@@ -30,6 +30,10 @@ for an asset under the chart (its defaults for every asset are on the Strategies
 - `signal` reads only the closes it is given (oldest first, up to the last closed candle) and `p`. It returns
   `'buy'`, `'sell'` or `'hold'`, the same answer for the same closes, and never changes the array.
 - `inPosition: true` means a position is open: only `'sell'` or `'hold'` matter then. The bot is long only.
+- A strategy that trades by the clock (such as `strategy-bias`) may also read `ctx.time` (the candle's close time),
+  `ctx.asset` (for its market's time zone and calendar), `ctx.openedAt` (when the position opened, else null) and
+  `ctx.side` (`'long'`, or `'short'` when the short plugin asks about a short). With the same closes and the same
+  `ctx` it must give the same answer. The other strategies ignore these fields.
 - Every key of `DEFAULTS` has an entry in `OPTIONS`, and every default passes its own option's limits.
   Option types: `int`, `number` (with `min`, `max`, `step`), `choice` (`choices: [{ value, label }]`), `bool`.
 - `warmup(p)` is a whole number of candles: the bot reads at least that many before trusting a signal.

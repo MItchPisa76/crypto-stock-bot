@@ -1,0 +1,8 @@
+{
+  "name": "strategy-bias",
+  "version": "1.0.0",
+  "description": "Bias windows: buy (or, with the short plugin, sell short) at a set hour, weekday and hour, or trading day of the month, and always get out when the window ends",
+  "group": "strategies",
+  "needs": [],
+  "enabledByDefault": true
+}
