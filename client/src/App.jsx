@@ -347,6 +347,13 @@ export default function App() {
             {chart && <chart.Component status={status} symbol={symbol} position={position} markers={markers} fastLabel={fastLabel} slowLabel={slowLabel} onShowPosition={showPosition} onOpenPosition={openPositionFor} />}
             {charts && !charts.length && <p className="group__hint">No chart: switch on a chart plugin (such as Line chart) on the Plugins tab and restart the bot.</p>}
             <AssetStrategy assetId={symbol} pair={pair} current={status.strategy?.name} busy={busy} onToast={setToast} onStrategies={() => openTab('strategies')} onBacktest={() => openTab('backtest')} />
+            {/* plugin parts at the bottom of the asset view (place 'asset-positions': its open and closed positions) */}
+            {(panels || []).filter((p) => p.id === 'asset-positions').map((p) => (
+              <p.Component key={p.label} assetId={symbol} pair={pair} status={status} trades={trades} busy={busy}
+                trailingMark={trailingToolOn(trailingTool)}
+                onInspect={(r) => (r.kind === 'open' ? setShowPos(r.symbol) : setShowTrade(r.trade))}
+                onClose={(r) => act(`Closed ${r.asset}`, () => api.post('/api/close', { symbol: r.symbol }))} />
+            ))}
           </section>}
 
           <section>
