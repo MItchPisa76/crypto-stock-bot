@@ -514,7 +514,8 @@ th[aria-sort='ascending'] .ledger__sort, th[aria-sort='descending'] .ledger__sor
 .ledger__totals .num { text-align: right; }
 .ledger__totals tbody th { font-weight: 500; }
 .ledger__totals-count { color: var(--ink-2); font-weight: 400; }
-.ledger__more { color: var(--ink-2); font-size: 13px; }
+.ledger__pager { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; font-size: 13px; color: var(--ink-2); }
+.ledger__pick--inline { display: flex; align-items: center; gap: 6px; margin-left: auto; }
 .acct__dot--on { filter: drop-shadow(0 0 3px var(--ink)); }
 
 /* the Configuration section at the bottom of the Settings tab (master password, dashboard password, Export) */

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ledgerRows, filterRows, sortRows, nextSort, assetsIn, tradeKey, FILTER_DEFAULTS } from '../client/src/ledger.js';
+import { ledgerRows, filterRows, sortRows, nextSort, assetsIn, tradeKey, FILTER_DEFAULTS, reasonsIn, pageOf, pageWith, PAGE_SIZE } from '../client/src/ledger.js';
 import { pairTrades } from '../client/src/format.js';
 
 const positions = [{ symbol: 'binance:BTC/USDT', entry: 100, qty: 2, leverage: 1, openedAt: 5000, entryFee: 0.2 }];
@@ -100,4 +100,31 @@ test('ledgerTotals: paper and real money apart, closed and open apart, each curr
   // every group: net = trade profit - buy fees - sell fees
   for (const g of groups) for (const part of [g.closed, g.open]) assert.ok(Math.abs(part.net - (part.gross - part.buyFees - part.sellFees)) < 1e-9);
   assert.deepEqual(ledgerTotals([]), []);
+});
+
+test('filters: paper / real money and what ended a trade (open positions have no reason)', () => {
+  const live = ledgerRows([{ ...positions[0], live: true }], pairTrades(raw), {});
+  const pick = (f) => filterRows(live, { ...FILTER_DEFAULTS, ...f }).map((r) => r.asset);
+  assert.deepEqual(pick({ money: 'real' }), ['BTC/USDT']);
+  assert.deepEqual(pick({ money: 'paper' }), ['ETH/USDT', 'cfd:OIL']);
+  assert.deepEqual(pick({ ended: 'stop-loss' }), ['ETH/USDT']);
+  assert.deepEqual(reasonsIn(live), ['stop-loss', 'take-profit']);
+  assert.equal(filterRows(live, { status: 'all' }).length, 3, 'a filter left out lets everything through');
+});
+
+test('pages: the rows of one page, numbers shown, the page kept in range, the page of a row', () => {
+  const many = Array.from({ length: 60 }, (_, i) => ({ key: `k${i}` }));
+  const p1 = pageOf(many);
+  assert.equal(PAGE_SIZE, 25);
+  assert.deepEqual([p1.rows.length, p1.page, p1.pages, p1.from, p1.to], [25, 1, 3, 1, 25]);
+  const p3 = pageOf(many, 3, 25);
+  assert.deepEqual([p3.rows.length, p3.from, p3.to, p3.rows[0].key], [10, 51, 60, 'k50']);
+  assert.equal(pageOf(many, 9).page, 3, 'past the end = the last page');
+  assert.equal(pageOf(many, 0).page, 1);
+  assert.equal(pageOf(many, 1, 50).pages, 2);
+  assert.equal(pageOf(many, 1, 7).rows.length, 25, 'an unknown size = the usual one');
+  assert.deepEqual([pageOf([]).pages, pageOf([]).from, pageOf([]).to], [1, 0, 0]);
+  assert.equal(pageWith(many, 'k30'), 2);
+  assert.equal(pageWith(many, 'k30', 100), 1);
+  assert.equal(pageWith(many, 'nope'), null);
 });
