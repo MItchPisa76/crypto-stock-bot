@@ -224,7 +224,8 @@ export default function App() {
           busy={busy} onApplyStrategy={applyToSelected}
           portfolio={portfolio} onPortfolio={() => setView('portfolio')} openPositions={status.openPositions}
           boards={boards.map((b) => ({ label: b.label, current: board === b, onShow: () => setView(`board:${b.label}`) }))}
-          rowParts={(panels || []).filter((p) => p.id === 'asset-rating')} status={status} onToast={setToast} />
+          rowParts={(panels || []).filter((p) => p.id === 'asset-rating')}
+          foldParts={(panels || []).filter((p) => p.id === 'strategy-fold')} trades={trades} status={status} onToast={setToast} />
 
         <main className="main">
           {status.risk?.halted && (
