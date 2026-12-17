@@ -3,6 +3,8 @@ import { calendarText } from './Calendar.jsx'
 import { useState } from 'react'
 import { keepKnown, toggleId } from '../assetSelection.js'
 import StrategyForSelected from './StrategyForSelected.jsx'
+import { useSharedLocal } from '../hooks.js'
+import { WATCH_SORTS, WATCH_SORT_KEY, WATCH_SHOW_KEY, filterAssets, orderAssets, showChoices } from '../watchOrder.js'
 
 /**
  * The asset list. "Select" turns on check boxes: a click then picks assets instead of showing one, and the bar
@@ -11,6 +13,9 @@ import StrategyForSelected from './StrategyForSelected.jsx'
  * of one asset; `portfolio` = that view is shown.
  * `rowParts` = plugin panels of the place 'asset-rating' (asset-ratings plugin): drawn under each asset's row,
  * each gets `assetId`, `status` and `onToast`.
+ * The list is ordered by watchOrder.js: open positions on top, then by the last trade (or as added: the Order
+ * choice, localStorage `bot-watch-sort`), and filtered by a search text (memory only) and the Show choice
+ * (`bot-watch-show`). Select works on the assets shown.
  * `boards` = plugin board views (place 'board-view'): `{ label, current, onShow }`, a button each under Portfolio.
  * `foldParts` = plugin panels of the place 'strategy-fold' (signals plugin): with one, the asset's strategy becomes
  * a fold-down under its row (StrategyFold), each part drawn only while it is open and given `assetId`, `strategy`,
@@ -20,7 +25,14 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
   const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
   const [picking, setPicking] = useState(false)
   const [picked, setPicked] = useState([])
-  const order = symbols.map((s) => s.symbol)
+  const [sort, setSort] = useSharedLocal(WATCH_SORT_KEY, 'recent')
+  const [show, setShow] = useSharedLocal(WATCH_SHOW_KEY, 'all')
+  const [text, setText] = useState('')
+  const choices = showChoices(symbols)
+  const showing = choices.some((c) => c.value === show) ? show : 'all' // a kind no asset has any more = all
+  const shown = filterAssets(orderAssets(symbols, { positions, trades, sort }), { text, show: showing, positions })
+  const filtered = text.trim() !== '' || showing !== 'all'
+  const order = shown.map((s) => s.symbol)
   const chosen = keepKnown(picked, order)
   const stop = () => { setPicking(false); setPicked([]) }
   const folds = foldParts.length > 0
@@ -45,6 +57,28 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
           </button>
         )}
       </div>
+      {symbols.length > 1 && (
+        <div className="watch__tools">
+          <input type="search" className="watch__search" placeholder="Find an asset" aria-label="Find an asset (symbol, platform or strategy)"
+            value={text} onChange={(e) => setText(e.target.value)} />
+          <label className="watch__pick">Show{' '}
+            <select value={showing} onChange={(e) => setShow(e.target.value)}>
+              {choices.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+          </label>
+          <label className="watch__pick">Order{' '}
+            <select value={sort} onChange={(e) => setSort(e.target.value)} title="Assets with an open position are always on top">
+              {WATCH_SORTS.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </select>
+          </label>
+          {filtered && (
+            <span className="watch__count">
+              {shown.length} of {symbols.length} shown{' '}
+              <button type="button" className="linklike" onClick={() => { setText(''); setShow('all') }}>Show all</button>
+            </span>
+          )}
+        </div>
+      )}
       {picking && (
         <div className="watch__picktools">
           <span>{chosen.length} of {order.length} selected</span>
@@ -54,7 +88,8 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
         </div>
       )}
       <ul className="watch__list">
-        {symbols.map((s) => {
+        {shown.length === 0 && symbols.length > 0 && <li className="watch__none">No asset matches.</li>}
+        {shown.map((s) => {
           const { venue, symbol } = splitId(s.symbol)
           const pos = posBy[s.symbol]
           const pnl = pos && s.lastPrice ? ((s.lastPrice - pos.entry) / pos.entry) * 100 * pos.leverage * dirSign(pos) : null
