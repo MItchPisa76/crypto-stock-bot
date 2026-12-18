@@ -521,6 +521,10 @@ const secretsApi = secretsRouter({
 secretsApi.markStarted();
 app.use('/api', secretsApi.router);
 
+// an /api address that no route answers: a plain 404 in JSON, not the dashboard page (every API route, plugin ones
+// included, is registered above this line)
+app.use('/api', (req, res) => res.status(404).json({ success: false, message: `Unknown address: ${req.method} ${req.baseUrl}${req.path}` }));
+
 app.use(express.static(path.join(__dirname, '../client/dist')));
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, '../client/dist/index.html'));
