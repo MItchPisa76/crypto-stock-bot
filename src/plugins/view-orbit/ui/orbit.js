@@ -456,6 +456,40 @@ export function feeRings(positions) {
   return out.sort((a, b) => a.r - b.r)
 }
 
+/**
+ * The "Fees covered" ring, bent to match each position: on a position's spoke it sits where that position's
+ * fees are covered, the fees ring (feeRadius), or the buy ring when the position has no fees-covered price
+ * (no fees known, e.g. real money: its planet goes straight from the buy ring to the take-profit, radiusFor).
+ * spokes = [{ a, r }] (angle in turns, radius); between two neighbouring spokes the radius eases from one to the
+ * other, so with every position alike the ring stays a plain circle. Returns the radius at angle `turn`.
+ */
+export function feeRingAt(spokes, turn) {
+  if (!spokes.length) return RINGS.fees
+  const list = spokes.map((s) => ({ a: ((s.a % 1) + 1) % 1, r: s.r })).sort((x, y) => x.a - y.a)
+  if (list.length === 1) return list[0].r
+  const t = ((turn % 1) + 1) % 1
+  let i = list.length - 1 // the last spoke at or before t; none = the last one, from the turn before
+  list.forEach((s, k) => { if (s.a <= t) i = k })
+  const from = list[i]
+  const to = list[(i + 1) % list.length]
+  const gap = ((to.a - from.a) % 1 + 1) % 1 || 1
+  const f = (((t - from.a) % 1 + 1) % 1) / gap
+  return from.r + (to.r - from.r) * (1 - Math.cos(Math.PI * f)) / 2
+}
+
+/** The spokes for feeRingAt: each open position's angle and fees-covered radius. */
+export const feeSpokes = (positions, angleOf) => positions.map((p) => ({ a: angleOf(p.symbol), r: feeRadius(p) ?? RINGS.buy }))
+
+/** The bent ring as an SVG path (`steps` points round the circle, zoom stretch like point()). */
+export function feeRingPath(spokes, { c = 300, stretch = 1, steps = 180 } = {}) {
+  const pts = []
+  for (let k = 0; k < steps; k++) {
+    const q = point(feeRingAt(spokes, k / steps), k / steps, c, stretch)
+    pts.push(`${k ? 'L' : 'M'}${q.x.toFixed(1)} ${q.y.toFixed(1)}`)
+  }
+  return `${pts.join(' ')} Z`
+}
+
 /** The status cut down to one asset (the orbit in the chart switch): its watched entry and its open position, if any. */
 export function oneAsset(status, id) {
   return {
