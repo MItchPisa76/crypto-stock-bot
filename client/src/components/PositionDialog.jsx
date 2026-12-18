@@ -5,6 +5,9 @@ import { PositionSignals } from './SignalReactions.jsx'
 import { dateTime, pct, priceIn, signedIn, splitId, tone, usd, dirSign } from '../format.js'
 import { activeStop, STOP_KIND_SHORT } from '../stops.js'
 import SignalWhy from './SignalWhy.jsx'
+import OpenClose from './OpenClose.jsx'
+import TradeSignals from './TradeSignals.jsx'
+import { openedText } from '../tradeSignals.js'
 import { sellFeeEstimate } from '../ledger.js'
 import { trailingOf, trailingText } from '../trailing.js'
 
@@ -21,6 +24,7 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
     ['Money', p.live ? 'Real money' : 'Paper'],
     ...(p.short ? [['Direction', 'Short: sold first, gains when the price falls']] : []), // trade-cfd plugin
     ['Opened', p.openedAt ? dateTime(p.openedAt) : '–'],
+    ['Opened by', <OpenClose what={openedText(p.openedBy, p.short)} />], // positions from before: –
     ['Size', p.qty.toFixed(p.qty < 1 ? 5 : 3)],
     [p.short ? 'Sold at' : 'Bought at', priceIn(p.entry, p.symbol)],
     ['Now', price(now)],
@@ -58,6 +62,7 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
       <dl className="params">
         {rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
       </dl>
+      <TradeSignals stats={p.signalLog} title="Signals so far" />
       <TwinNotes pair={twin} />
       {/* signals plugin: its own reactions, changed here (nothing when the plugin is off) */}
       <PositionSignals symbol={p.symbol} own={{ ...(p.signalExit ? { signalExit: p.signalExit } : {}), ...(p.signals || {}) }} onToast={onToast} />

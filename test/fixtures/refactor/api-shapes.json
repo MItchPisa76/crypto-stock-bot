@@ -197,6 +197,13 @@
         "manual": "boolean",
         "margin": "number",
         "openedAt": "number",
+        "openedBy": {
+          "how": "string",
+          "strategy": {
+            "label": "string",
+            "name": "string"
+          }
+        },
         "qty": "number",
         "runHigh": "null",
         "sellFee": "number",
@@ -660,6 +667,13 @@
       "fee": "number",
       "leverage": "number",
       "manual": "boolean",
+      "openedBy": {
+        "how": "string",
+        "strategy": {
+          "label": "string",
+          "name": "string"
+        }
+      },
       "pnl": "number",
       "price": "number",
       "qty": "number",

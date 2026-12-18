@@ -2,7 +2,10 @@ import { Fragment } from 'react'
 import { Dialog } from './Controls.jsx'
 import TwinNotes from './TwinNotes.jsx'
 import SignalWhy from './SignalWhy.jsx'
-import { dateTime, moneyIn, pct, priceIn, signedIn, splitId, tone, REASONS } from '../format.js'
+import OpenClose from './OpenClose.jsx'
+import TradeSignals from './TradeSignals.jsx'
+import { closedText, openedText } from '../tradeSignals.js'
+import { dateTime, moneyIn, pct, priceIn, signedIn, splitId, tone } from '../format.js'
 
 /** The details of one closed trade (Inspect on the Portfolio table), with Show in chart. */
 /** `twin` = its comparison with a paper twin (real trades, live-twin plugin). */
@@ -26,8 +29,9 @@ export default function TradeDialog({ trade: t, twin = null, open, onClose, onSh
     ['Fees in all', moneyIn(t.fees ?? 0, t.symbol, 2, t.ccy)],
     ['Net profit', <strong key="net" className={tone(t.pnl)}>{signedIn(t.pnl, t.symbol, t.ccy)}</strong>],
     ['Leverage', `${t.leverage || 1}x`],
-    ['Ended by', REASONS[t.reason] || t.reason || '–'],
-    ...(t.signal ? [['Signal', <SignalWhy signal={t.signal} note={t.signalNote} inline />]] : []), // which signal sold it or moved the stop it hit
+    ['Opened by', <OpenClose what={openedText(t.openedBy, t.short)} />], // how it was opened (trades from before: –)
+    // what ended it, and the position signal that sold it or moved the stop it hit
+    ['Closed by', <><OpenClose what={closedText(t)} /><SignalWhy signal={t.signal} note={t.signalNote} inline /></>],
   ]
   return (
     <Dialog
@@ -44,6 +48,7 @@ export default function TradeDialog({ trade: t, twin = null, open, onClose, onSh
       <dl className="params">
         {rows.map(([k, v]) => <Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>)}
       </dl>
+      <TradeSignals stats={t.signalStats} />
       <TwinNotes pair={twin} />
     </Dialog>
   )
