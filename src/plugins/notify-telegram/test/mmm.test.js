@@ -1,4 +1,4 @@
-// /reset main, /reset 96: restart with the project's MMM.sh (mmm.js). Fake spawn, and the real script
+// /reset main, /reset lastPR, /reset 96: restart with the project's MMM.sh (mmm.js). Fake spawn, and the real script
 // run against a stand-in MMM.sh in a temporary folder (no network: the pull request check uses a local remote).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,9 +22,9 @@ function fakeSpawn() {
 }
 const withMmm = () => { const root = tmp(); fs.writeFileSync(path.join(root, 'MMM.sh'), '#!/bin/sh\n'); return root; };
 
-test('only main or a pull request number get through', () => {
-  for (const ok of ['main', '96', '1']) assert.ok(TARGET.test(ok), ok);
-  for (const bad of ['merge', '96; rm -rf ~', '$(id)', 'main 2', '', '-1', 'pr-96', '1234567']) assert.ok(!TARGET.test(bad), bad);
+test('only main, lastpr or a pull request number get through', () => {
+  for (const ok of ['main', 'lastpr', '96', '1']) assert.ok(TARGET.test(ok), ok);
+  for (const bad of ['merge', '96; rm -rf ~', '$(id)', 'main 2', '', '-1', 'pr-96', '1234567', 'lastPR', 'lastpr; id', 'last']) assert.ok(!TARGET.test(bad), bad);
   const f = fakeSpawn();
   assert.match(startMmm({ target: '96; reboot', root: withMmm(), spawnImpl: f.impl, platform: 'linux' }), /Use \/reset main/);
   assert.equal(f.calls.length, 0, 'nothing started');
@@ -47,6 +47,30 @@ test('/reset <target> asks for /confirm, then starts MMM.sh; /reset alone still 
   assert.match(await handleCommand('/confirm', {}, ctx), /Nothing to confirm/, 'a refused target asks nothing');
   assert.match(await handleCommand('/reset', { openPositions: () => [] }, ctx), /git pull, npm install, cd client/);
   assert.equal(await handleCommand('/confirm', {}, ctx), 'Updating in 5 seconds');
+});
+
+test('/reset lastPR asks for /confirm (any letter case), then starts MMM.sh with lastpr; the script finds the number', async () => {
+  const seen = [];
+  const ctx = { pending: null, startMmm: (o) => { seen.push(o.target); return 'Restarting in 5 seconds'; } };
+  const ask = await handleCommand('/reset lastPR', { openPositions: () => [] }, ctx);
+  assert.match(ask, /MMM\.sh start <the last pull request number>/);
+  assert.match(ask, /the last pull request on GitHub/);
+  assert.equal(await handleCommand('/confirm', {}, ctx), 'Restarting in 5 seconds');
+  await handleCommand('/reset LASTPR', { openPositions: () => [] }, ctx);
+  await handleCommand('/confirm', {}, ctx);
+  assert.deepEqual(seen, ['lastpr', 'lastpr']);
+  const f = fakeSpawn();
+  const reply = startMmm({ target: 'lastpr', root: withMmm(), spawnImpl: f.impl, platform: 'linux', tty: false });
+  assert.match(reply, /MMM\.sh start <the last pull request number>: the bot stops, switches to the last pull request on GitHub/);
+  assert.equal(f.calls[0].opts.env.MMM_TARGET, 'lastpr', 'a fixed word, never chat text');
+  f.calls[0].c.emit('exit', 0);
+});
+
+test('/help and the Telegram menu list /reset lastPR', async () => {
+  const help = await handleCommand('/help', {}, {});
+  assert.match(help, /\/reset lastPR - restart with the newest pull request on GitHub/);
+  assert.match(help, /\/reset main - /);
+  assert.match(help, /\/reset 96 - /);
 });
 
 test('startMmm: detached bash with the fixed script, the target as a variable; output to the terminal when there is one', () => {
@@ -123,6 +147,26 @@ test('the script: runs MMM.sh start <target>, its output both on the terminal an
   const m = await runScript(root, 'main');
   assert.equal(m.code, 0);
   assert.equal(fs.readFileSync(path.join(root, 'ran.txt'), 'utf8').trim(), 'start main');
+});
+
+test('the script: lastpr runs MMM.sh start <the highest pull request number>', { skip: process.platform === 'win32' }, async () => {
+  const root = scriptFolder();
+  const git = (...a) => execFileSync('git', a, { cwd: root, stdio: 'ignore' });
+  git('push', '-q', 'origin', 'HEAD:refs/pull/12/head');
+  git('push', '-q', 'origin', 'HEAD:refs/pull/9/head'); // 12 > 9 > 7: by number, not by text
+  const r = await runScript(root, 'lastpr');
+  assert.equal(r.code, 0);
+  assert.equal(fs.readFileSync(path.join(root, 'ran.txt'), 'utf8').trim(), 'start 12');
+  assert.match(r.log, /last pull request: 12/);
+});
+
+test('the script: lastpr with no pull request on GitHub stops before MMM.sh runs', { skip: process.platform === 'win32' }, async () => {
+  const root = scriptFolder();
+  execFileSync('git', ['push', '-q', 'origin', ':refs/pull/7/head'], { cwd: root, stdio: 'ignore' });
+  const r = await runScript(root, 'lastpr');
+  assert.equal(r.code, 32);
+  assert.ok(!fs.existsSync(path.join(root, 'ran.txt')));
+  assert.match(r.log, /no pull request found on GitHub: the bot keeps running/);
 });
 
 test('the script: a pull request GitHub does not have stops before MMM.sh runs', { skip: process.platform === 'win32' }, async () => {
