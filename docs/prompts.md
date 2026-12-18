@@ -124,7 +124,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/config.js; do not explore the rest of the repository.
 - It uses: CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-SETTINGS. Check them only if you change what this box exports or answers.
+- Used by: CORE-SETTINGS, PLUGIN-TAXITALY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/forex_optional.test.js test/news.test.js test/saxo.test.js test/secrets.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -592,7 +592,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/pluginApi.js; do not explore the rest of the repository.
 - It uses: PM-REGISTRY (src/core/plugins/registry.js); PM-HOOKS (src/core/plugins/hooks.js); PM-BUS (src/core/bus.js); PM-HANDLE (src/core/traderHandle.js); CORE-BROKERS (src/brokers). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-HOLD, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
+- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-HOLD, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugin_ui.test.js test/plugins_loader.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -664,7 +664,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/traderHandle.js; do not explore the rest of the repository.
 - It uses no other box.
-- Used by: CORE-TRADER, PM-API, PLUGIN-LIVETWIN, PLUGIN-ORBIT, PLUGIN-TRADEHISTORY, PLUGIN-BIASSTUDY. Check them only if you change what this box exports or answers.
+- Used by: CORE-TRADER, PM-API, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-TRADEHISTORY, PLUGIN-BIASSTUDY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js test/trader_handle.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -954,6 +954,24 @@ Keep the job small and cheap:
 - It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); CORE-EXEC (src/executor). Look up only what you need there (grep for the name), do not read them whole.
 - No other box imports it.
 - Tests to run before each commit: node --test src/plugins/live-twin/test/live_twin.test.js
+  plus any other test that imports a file you change (grep). Not the whole suite.
+- If the task needs another box, name it and say why before changing it.
+- Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
+```
+
+## PLUGIN-TAXITALY
+
+```text
+Work only on [PLUGIN-TAXITALY] (src/plugins/tax-italy).
+What it does: Italian taxes for a resident who declares on their own (regime dichiarativo): each closed trade in its tax category, its gain in euro (buy-day and sell-day rates), netted per basket and year, tax at that year's rate (crypto 33% from 2026); Taxes tab with the rule and source of each figure, trades not counted and points not settled. Display only.
+
+Task: <write the change here>
+
+Keep the job small and cheap:
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/tax-italy; do not explore the rest of the repository.
+- It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); CORE-CONFIG (src/config.js). Look up only what you need there (grep for the name), do not read them whole.
+- No other box imports it.
+- Tests to run before each commit: node --test src/plugins/tax-italy/test/lots.test.js src/plugins/tax-italy/test/route.test.js src/plugins/tax-italy/test/rules.test.js src/plugins/tax-italy/test/settings.test.js src/plugins/tax-italy/test/year.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.

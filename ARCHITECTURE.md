@@ -86,6 +86,7 @@ flowchart TD
       P_RESET["[PLUGIN-PAPERRESET] Paper reset"]
       P_CFD["[PLUGIN-CFD] Long and short"]
       P_TWIN["[PLUGIN-LIVETWIN] Paper vs real money"]
+      P_TAX["[PLUGIN-TAXITALY] Italian taxes"]
     end
     subgraph G_DISP["Display"]
       P_STOP["[PLUGIN-STOPDISPLAY] Stop display"]
@@ -173,6 +174,9 @@ flowchart TD
   CLIENT -->|"asset-positions panel"| P_APOS
   CLIENT -->|"asset-top panel"| P_ANEWS
   CLIENT -->|"app panel"| P_DISPLAY
+  CLIENT -->|"Taxes tab"| P_TAX
+  P_TAX --> THANDLE
+  P_TAX --> CONFIG
 
   %% ───────────── links to the code ─────────────
   click CLIENT "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#ui"
@@ -239,6 +243,7 @@ flowchart TD
   click P_APOS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-assetpos"
   click P_ANEWS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-assetnews"
   click P_DISPLAY "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-display"
+  click P_TAX "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-taxitaly"
 ```
 
 ## Reference
@@ -318,6 +323,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-PAPERRESET]`](docs/prompts.md#plugin-paperreset) | [src/plugins/paper-reset](src/plugins/paper-reset) | Reset paper statistics or start a fresh paper account. | PM-API |
 | [`[PLUGIN-CFD]`](docs/prompts.md#plugin-cfd) | [src/plugins/trade-cfd](src/plugins/trade-cfd) | Long and short in paper and backtests, leverage for stocks. | PM-API |
 | [`[PLUGIN-LIVETWIN]`](docs/prompts.md#plugin-livetwin) | [src/plugins/live-twin](src/plugins/live-twin) | Paper vs real money: a paper twin of each real trade (its own paper account), compared per unit; flags a trade that differs and says why (slippage, late fill, fees, stop gap, different exit). Display only. Told about real orders by `api.liveOrder`. | PM-API, PM-HANDLE, CORE-EXEC |
+| [`[PLUGIN-TAXITALY]`](docs/prompts.md#plugin-taxitaly) | [src/plugins/tax-italy](src/plugins/tax-italy) | Italian taxes for a resident who declares on their own (regime dichiarativo): each closed trade in its tax category, its gain in euro (buy-day and sell-day rates), netted per basket and year, tax at that year's rate (crypto 33% from 2026); Taxes tab with the rule and source of each figure, trades not counted and points not settled. Display only. | PM-API, PM-HANDLE, CORE-CONFIG |
 | [`[PLUGIN-ORBIT]`](docs/prompts.md#plugin-orbit) | [src/plugins/view-orbit](src/plugins/view-orbit) | The Orbit chart of the Portfolio view (switch Account value / Orbit; Fast / Slow average orbits from the strategy's lines): positions as planets around their buy price (an amber ring while the trailing stop is on), stop / take-profit / fees-covered rings (`api.panel` `portfolio-chart` + `ui/`); its Settings dialog with the view's Lightning / Tail / Speed choices (`ui/OrbitSettings.jsx`, `ui/usePrefs.js`); tails of past prices from `GET /api/orbit/tails` (`tails.js`, trader handle `priceHistory`); the orbit preview of the chosen asset in the Open a position form (`api.panel` `open-position`); the shown asset's orbit in the chart switch (`api.chart` `orbit`). | PM-API, PM-HANDLE, UI (helpers in `client/src`) |
 | [`[PLUGIN-CHARTLINE]`](docs/prompts.md#plugin-chartline) | [src/plugins/chart-line](src/plugins/chart-line) | The line chart under the asset: price, the strategy's lines, buys and sells, stop / take-profit, RSI, where the trailing stop started (`api.chart` + `ui/`; core `components/charts/TrailingMark.jsx`, `trailing.js`). | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-CANDLES]`](docs/prompts.md#plugin-candles) | [src/plugins/chart-candles](src/plugins/chart-candles) | The candle chart, next to the line chart in the chart switch: red / green candles, Bollinger bands, trend channel, EMA 20 / 50, MACD (else RSI), volume, where the trailing stop started, each with an on/off button kept in the browser; price scale with auto zoom (fits the candles) and zoom / move by hand (`api.chart` + `ui/`; candle data from `status.priceHistory` open / high / low / volume). | PM-API, UI (helpers in `client/src`) |
