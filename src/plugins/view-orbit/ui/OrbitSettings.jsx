@@ -130,7 +130,7 @@ export default function OrbitSettings({ status }) {
       </div>
       <h3 className="group__title">How to read it</h3>
       <p className="group__hint">
-        Four rings at fixed distances, the same for every open position: from the inside, the stop-loss the bot really uses now (red; a trailing stop follows the price up), the buy price (the middle ring), Fees covered (amber: the gain pays the buy and sell fees) and the take-profit (green, outside). Each position sits between the two rings around its price, in proportion. When a stop has climbed above the buy price, a short red mark on the position's line shows where it sits. With no open position only the middle ring is drawn.
+        Four rings: from the inside, the stop-loss the bot really uses now (red; a trailing stop follows the price up), the buy price (the middle ring), Fees covered (amber: the gain pays the buy and sell fees) and the take-profit (green, outside). Each position sits between the two rings around its price, in proportion. The amber ring bends to each position: far out when its fees are big, right next to the buy ring when it pays almost none (like oil at 0%). When a stop has climbed above the buy price, a short red mark on the position's line shows where it sits. With no open position only the middle ring is drawn.
       </p>
       <p className="group__hint">
         The positions share the circle at equal distances and all turn together: one small step at each refresh (the Refresh choice in the top bar), 60 steps per turn, unless you pick one candle or a custom speed below. An amber (orange) planet is in profit, but the gain does not cover the fees yet. A bigger planet has a longer estimated time to its take-profit or stop-loss.
