@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, turnMsFor, refreshTurn, glideTurns, stepIndexAt, candleMs, TAIL_STEPS, REFRESH_STEPS, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels } from './orbit.js'
+import { candleTurn, turnMsFor, refreshTurn, glideTurns, stepIndexAt, candleMs, TAIL_STEPS, REFRESH_STEPS, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels, feeSpokes, feeRingAt, feeRingPath } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
 import { FRAME, FULL, shownBox, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
@@ -218,6 +218,13 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
   const frozenSpin = useRef(0)
   if (!hover) { frozen.current = fresh; frozenSpin.current = spin }
   const turnNow = hover ? frozenSpin.current : spin
+  // the Fees covered ring bends to each position's own fees-covered level on its spoke (orbit.js feeRingAt)
+  const spokes = feeSpokes(open, (id) => polar[id]?.a ?? 0)
+  // its label above the top of the ring, or under the bottom when the ring dips to the buy ring at the top
+  const feeTop = feeRingAt(spokes, 0)
+  const feeBottom = feeRingAt(spokes, 0.5)
+  const feeLabelY = feeTop - RINGS.buy > 14 ? 300 - feeTop - 6 : feeBottom - RINGS.buy > 14 ? 300 + feeBottom + 14 : null
+  const feesShown = spokes.some((x) => x.r !== RINGS.buy) // all without fees: the ring is the buy ring itself
 
   // tails: an open position's covers its whole life; a watched asset's covers the trail angle option (0 = none)
   const stepTimes = valueSteps.steps.times
@@ -293,10 +300,10 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
         {open.length > 0 && (
           <>
             <ellipse cx="300" cy="300" rx={RINGS.target * stretch} ry={RINGS.target} className="orbit__ring orbit__ring--target" />
-            <ellipse cx="300" cy="300" rx={RINGS.fees * stretch} ry={RINGS.fees} className="orbit__ring orbit__ring--fees" />
+            {feesShown && <path d={feeRingPath(spokes, { stretch })} className="orbit__ring orbit__ring--fees" />}
             <ellipse cx="300" cy="300" rx={RINGS.stop * stretch} ry={RINGS.stop} className="orbit__ring orbit__ring--stop" />
             <text x="300" y={300 - RINGS.target - 6} className="orbit__ringlabel orbit__ringlabel--target">Take-profit</text>
-            <text x="300" y={300 - RINGS.fees - 6} className="orbit__ringlabel orbit__ringlabel--fees">Fees covered</text>
+            {feesShown && feeLabelY !== null && <text x="300" y={feeLabelY} className="orbit__ringlabel orbit__ringlabel--fees">Fees covered</text>}
             <text x="300" y={300 - RINGS.stop - 6} className="orbit__ringlabel orbit__ringlabel--stop">Stop-loss</text>
           </>
         )}
