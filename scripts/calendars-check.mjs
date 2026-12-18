@@ -5,7 +5,7 @@
 //  2. compares them with newer exchange_calendars answer files you pass with --csv
 //     (tests/resources/<mic>.csv in https://github.com/gerrymanoim/exchange_calendars);
 //  3. with Alpaca keys, compares NYSE with Alpaca's market calendar (GET /v2/calendar through the
-//     @alpacahq/alpaca-trade-api client's getCalendar): every weekday missing there is a day without trading;
+//     @alpacahq/alpaca-trade-api client's trading.calendar.legacyCalendar): every weekday missing there is a day without trading;
 //  4. lists the coming holidays and half days of each exchange so you can compare them with the exchange's page.
 // A difference means: add the date to ADHOC in exchanges.js (or fix a rule), regenerate the fixture
 // (node scripts/calendar-fixtures.mjs) and move verifiedTo.
@@ -61,12 +61,14 @@ for (const [mic, p] of Object.entries(csvs)) {
 // 3. Alpaca (NYSE), only with keys
 if (process.env.ALPACA_API_KEY && process.env.ALPACA_SECRET_KEY) {
   try {
-    const { default: Alpaca } = await import('@alpacahq/alpaca-trade-api');
-    const client = new Alpaca({ keyId: process.env.ALPACA_API_KEY, secretKey: process.env.ALPACA_SECRET_KEY, paper: true });
+    const { Alpaca } = await import('@alpacahq/alpaca-trade-api');
+    const client = new Alpaca({ keyId: process.env.ALPACA_API_KEY, secret: process.env.ALPACA_SECRET_KEY, paper: true });
     const today = new Date().toISOString().slice(0, 10);
     const end = addDays(today, 365 * years);
-    const days = await client.getCalendar({ start: new Date(`${today}T12:00:00Z`), end: new Date(`${end}T12:00:00Z`) });
-    const sessions = new Set((Array.isArray(days) ? days : []).map(d => String(d?.date || '').slice(0, 10)).filter(Boolean));
+    const days = await client.trading.calendar.legacyCalendar({ start: new Date(`${today}T12:00:00Z`), end: new Date(`${end}T12:00:00Z`) });
+    // the library gives each day's date as a Date at midnight UTC
+    const dayOf = (v) => (v instanceof Date ? v.toISOString() : String(v || '')).slice(0, 10);
+    const sessions = new Set((Array.isArray(days) ? days : []).map(d => dayOf(d?.date)).filter(Boolean));
     if (!sessions.size) throw new Error('Alpaca sent no trading days');
     const holidays = new Set();
     for (let d = today; d <= end; d = addDays(d, 1)) if (weekday(d) % 6 !== 0 && !sessions.has(d)) holidays.add(d);

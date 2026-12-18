@@ -350,7 +350,7 @@ test('alpaca broker: a cancel waits until the order is really cancelled', async 
   const b = new AlpacaBroker({ sandbox: true });
   const states = ['pending_cancel', 'pending_cancel', 'canceled'];
   let gets = 0;
-  b.client = { cancelOrder: async () => {}, getOrder: async () => ({ status: states[Math.min(gets++, states.length - 1)] }) };
+  b.client = { trading: { orders: { deleteOrderByOrderID: async () => {}, getOrderByOrderID: async () => ({ status: states[Math.min(gets++, states.length - 1)] }) } } };
   await b.cancel('AAPL', 'o1');
   assert.equal(gets, 3);
 });

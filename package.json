@@ -32,7 +32,7 @@
   ],
   "license": "MIT",
   "dependencies": {
-    "@alpacahq/alpaca-trade-api": "^3.0.0",
+    "@alpacahq/alpaca-trade-api": "^6.3.0",
     "@anthropic-ai/sdk": "^1.17.0",
     "@stoqey/ib": "1.6.15",
     "ccxt": "^4.4.0",
