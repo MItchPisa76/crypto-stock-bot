@@ -228,7 +228,8 @@ export default { tabs: { stats: StatsTab } }
 
 The dashboard finds these files when it is built (`client/src/pluginUi.js`, `import.meta.glob`; the joins with `GET /api/plugins` are in `client/src/pluginParts.js`), lists the tabs after its
 own ones in `order`, and passes each tab `status`, `selected`, `onSelect(id)`, `onShowPosition(id)`,
-`onOpenPosition(id)`, `busy` and `onToast`. Plugin dashboard code may import the dashboard's helpers from
+`onOpenPosition(id)`, `trades` = closed trades (`format.js` `pairTrades`), `onOpenTab(id)` (opens another tab,
+e.g. `'strategies'`), `busy` and `onToast`. Plugin dashboard code may import the dashboard's helpers from
 `client/src/` and React; its CSS sits next to it (`ui/orbit.css`). A tab whose plugin is off is not shown, and a
 saved choice of that tab falls back to Settings. Rebuild the dashboard (`npm start` does) after adding one.
 
