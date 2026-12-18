@@ -18,7 +18,7 @@ If you think a rule should change, say so and ask; do not quietly work around it
 Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), stocks (Alpaca, Interactive Brokers, Saxo, Webull) and OANDA forex, with a React dashboard. Long-only. Paper by default; real money only with `LIVE_TRADING=true`, live keys, the platform switch (Configuration, on the Settings tab) and the asset switch (`src/live/*`).
 
 ## Commands
-- `npm start` – installs missing deps, builds the dashboard (when `client/src` or `src/plugins` changed: `scripts/buildCheck.js` `needsBuild`, test `test/build_check.test.js`), runs bot + server (http://localhost:3000). Flags: `-- --demo`, `-- --open`
+- `npm start` – installs deps when `node_modules` is missing or `package.json` / `package-lock.json` changed since the last install (after a `git pull`: `scripts/installCheck.js` `needsInstall`, test `test/install_check.test.js`), builds the dashboard (when `client/src` or `src/plugins` changed: `scripts/buildCheck.js` `needsBuild`, test `test/build_check.test.js`), runs bot + server (http://localhost:3000). Flags: `-- --demo`, `-- --open`
 - `npm run dev` – backend auto-restart + Vite hot reload (http://localhost:5173)
 - `npm run stop` – stops the running bot (also one in the background after /reset) via `data/bot.pid` (`src/pidFile.js`; busy port at start = plain message, nothing started)
 - `npm run demo` – synthetic market data, no keys or network
