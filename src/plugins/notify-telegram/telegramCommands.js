@@ -4,7 +4,7 @@ import { getAssetParams } from '../../assets.js';
 import { describeStrategy } from '../../strategy/index.js';
 import { moneyIn, priceIn, signedIn } from '../../utils/money.js';
 import { startReset, afterReset } from './update.js';
-import { startMmm, TARGET } from './mmm.js';
+import { startMmm, TARGET, LAST, whatOf } from './mmm.js';
 import { VERSION } from '../../version.js';
 
 /**
@@ -17,7 +17,7 @@ import { VERSION } from '../../version.js';
  *   /mode [automatic|ask|notify]   show or change how the bot acts on signals (automatic asks for /confirm)
  *   /settings           behavior, risk limits, assets and strategies
  *   /reset (/update)    5 s later: git pull, npm install, npm install in client/, then restart with npm start (asks for /confirm)
- *   /reset main | <PR>  5 s later: MMM.sh start main | <PR> (asks for /confirm; mmm.js)
+ *   /reset main | lastPR | <PR>  5 s later: MMM.sh start main | <last PR number> | <PR> (asks for /confirm; mmm.js)
  *
  * Only messages from the connected chat (TELEGRAM_CHAT_ID or the dashboard's Connect) are obeyed;
  * anything else is ignored. Messages sent while the bot was off are not replayed.
@@ -40,7 +40,7 @@ const MENU = [
   { command: 'stop_all', description: 'Close everything and halt new buys' },
   { command: 'mode', description: 'Show or change the mode: automatic, ask, notify' },
   { command: 'settings', description: 'Mode, risk limits, assets and strategies' },
-  { command: 'reset', description: 'Update and restart (or /reset main, /reset 96 with MMM.sh)' },
+  { command: 'reset', description: 'Update and restart (or /reset main, /reset lastPR, /reset 96 with MMM.sh)' },
   { command: 'help', description: 'List the commands' },
 ];
 
@@ -53,7 +53,9 @@ export const HELP = [
   '/mode - show the mode; /mode automatic, /mode ask or /mode notify to change it',
   '/settings - mode, risk limits, assets and strategies',
   '/reset - update and restart the bot: git pull, npm install (also in client), npm start (asks for /confirm)',
-  '/reset main, /reset 96 - restart with MMM.sh start main / start 96 (pull request 96; asks for /confirm)',
+  '/reset main - restart with MMM.sh start main (asks for /confirm)',
+  '/reset lastPR - restart with the newest pull request on GitHub (MMM.sh; asks for /confirm)',
+  '/reset 96 - restart with pull request 96 (MMM.sh start 96; asks for /confirm)',
   '/help - this list',
   'An asset can be named BTC, BTC/USDT or binance:BTC/USDT.',
 ].join('\n');
@@ -109,10 +111,10 @@ function line(p) {
  * Handle one command text. Returns the reply text.
  * `ctx.pending` holds an action waiting for /confirm: { action, text, expires }.
  */
-/** /reset <target>: ask for /confirm, then MMM.sh start <target> (mmm.js). Only main or a pull request number. */
+/** /reset <target>: ask for /confirm, then MMM.sh start <target> (mmm.js). Only main, lastPR or a pull request number. */
 function askMmm(arg, trader, ctx, now) {
   const target = arg.toLowerCase();
-  if (!TARGET.test(target)) return 'Use /reset main or /reset <pull request number>, for example /reset 96. /reset alone updates the current version.';
+  if (!TARGET.test(target)) return 'Use /reset main, /reset lastPR or /reset <pull request number>, for example /reset 96. /reset alone updates the current version.';
   ctx.pending = {
     expires: now + CONFIRM_MS,
     action: () => {
@@ -121,8 +123,9 @@ function askMmm(arg, trader, ctx, now) {
     },
   };
   const real = positions(trader).filter(p => p.live).length;
-  const what = target === 'main' ? 'main (git pull)' : `pull request ${target}`;
-  return `This restarts the bot with MMM.sh start ${target}, 5 seconds after you confirm: the bot stops, switches to ${what} and runs npm start${real ? `; the ${real} real-money ${real === 1 ? 'position keeps its' : 'positions keep their'} stop-loss on the exchange meanwhile` : ''}. If a step fails after the bot has stopped, it stays stopped and cannot tell you here. Send /confirm within 60 seconds to do it, or any other command to cancel.`;
+  const what = target === 'main' ? 'main (git pull)' : whatOf(target);
+  const run = target === LAST ? '<the last pull request number>' : target;
+  return `This restarts the bot with MMM.sh start ${run}, 5 seconds after you confirm: the bot stops, switches to ${what} and runs npm start${real ? `; the ${real} real-money ${real === 1 ? 'position keeps its' : 'positions keep their'} stop-loss on the exchange meanwhile` : ''}. If a step fails after the bot has stopped, it stays stopped and cannot tell you here. Send /confirm within 60 seconds to do it, or any other command to cancel.`;
 }
 
 export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {

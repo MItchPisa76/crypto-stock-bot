@@ -1,7 +1,7 @@
 {
   "name": "notify-telegram",
-  "version": "1.0.0",
-  "description": "Telegram alerts for trades, approvals and signals, profit alerts with a Close button, and commands from the connected chat (/list, /info, /stop, /stop_all, /mode, /settings, /reset); its settings dialog on the Plugins tab.",
+  "version": "1.1.0",
+  "description": "Telegram alerts for trades, approvals and signals, profit alerts with a Close button, and commands from the connected chat (/list, /info, /stop, /stop_all, /mode, /settings, /reset, /reset main, /reset lastPR, /reset <PR>); its settings dialog on the Plugins tab.",
   "group": "alerts",
   "needs": [],
   "settings": {
