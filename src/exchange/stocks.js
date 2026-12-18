@@ -1,4 +1,4 @@
-import Alpaca from '@alpacahq/alpaca-trade-api';
+import { Alpaca } from '@alpacahq/alpaca-trade-api';
 import config from '../config.js';
 import logger from '../logger.js';
 import { timeframeToMs } from '../utils/time.js';
@@ -7,6 +7,12 @@ function toAlpacaTimeframe(tf) {
   const m = /^(\d+)([mhd])$/.exec(tf);
   if (!m) throw new Error(`Unsupported stock timeframe "${tf}" (use e.g. 5m, 15m, 1h, 1d)`);
   return `${m[1]}${{ m: 'Min', h: 'Hour', d: 'Day' }[m[2]]}`;
+}
+
+/** The library gives clock times as Dates; the bot keeps them as text, as before. */
+function isoText(v) {
+  if (v instanceof Date) return Number.isFinite(v.getTime()) ? v.toISOString() : null;
+  return v ?? null;
 }
 
 /** Alpaca market data + market clock. The client is created lazily so the bot runs without keys. */
@@ -23,9 +29,8 @@ class StocksExchange {
       }
       this.client = new Alpaca({
         keyId: config.stocks.apiKey,
-        secretKey: config.stocks.secret,
-        paper: config.stocks.paper,
-        feed: config.stocks.feed,
+        secret: config.stocks.secret,
+        paper: config.stocks.paper, // passed always: the library's default is paper
       });
       logger.info(`Alpaca connected (${config.stocks.paper ? 'PAPER' : 'LIVE'} account, ${config.stocks.feed} data feed)`);
     }
@@ -40,26 +45,24 @@ class StocksExchange {
     const tfMs = timeframeToMs(timeframe);
     // markets are open ~6.5h/day and closed on weekends: look back generously
     const lookbackMs = since ? Math.max(Date.now() - since, tfMs * 2) + tfMs : limit * tfMs * 3 + 4 * 86_400_000;
-    const start = new Date(since ? since : Date.now() - lookbackMs).toISOString();
+    const start = new Date(since ? since : Date.now() - lookbackMs);
 
     try {
-      const bars = this.#alpaca().getBarsV2(symbol, {
+      // the library walks every page and gives bars as { timestamp: Date, open, high, low, close, volume }
+      const bars = await this.#alpaca().marketData.getStockBarsFor(symbol, {
         start,
         timeframe: toAlpacaTimeframe(timeframe),
         feed: config.stocks.feed,
         adjustment: 'split',
       });
-      const out = [];
-      for await (const bar of bars) {
-        out.push({
-          timestamp: new Date(bar.Timestamp).getTime(),
-          open: bar.OpenPrice,
-          high: bar.HighPrice,
-          low: bar.LowPrice,
-          close: bar.ClosePrice,
-          volume: bar.Volume,
-        });
-      }
+      const out = bars.map((bar) => ({
+        timestamp: new Date(bar.timestamp).getTime(),
+        open: bar.open,
+        high: bar.high,
+        low: bar.low,
+        close: bar.close,
+        volume: bar.volume,
+      }));
       return out.slice(-limit);
     } catch (err) {
       logger.error(`[alpaca] failed to fetch bars ${symbol}: ${err.message}`);
@@ -77,8 +80,8 @@ class StocksExchange {
   async getClock() {
     const now = Date.now();
     if (this.clockCache && now - this.clockCache.at < 60_000) return this.clockCache.value;
-    const c = await this.#alpaca().getClock();
-    const value = { isOpen: !!c.is_open, nextOpen: c.next_open, nextClose: c.next_close };
+    const c = await this.#alpaca().trading.clock.legacyClock();
+    const value = { isOpen: !!c.isOpen, nextOpen: isoText(c.nextOpen), nextClose: isoText(c.nextClose) };
     this.clockCache = { at: now, value };
     return value;
   }

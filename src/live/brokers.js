@@ -1,5 +1,5 @@
 import ccxt from 'ccxt';
-import Alpaca from '@alpacahq/alpaca-trade-api';
+import { Alpaca } from '@alpacahq/alpaca-trade-api';
 import config from '../config.js';
 import logger from '../logger.js';
 import { regulatorySellFee } from '../fees.js';
@@ -195,31 +195,33 @@ export class AlpacaBroker {
     if (this.client) return true;
     const n = liveKeyNames('alpaca');
     const keyId = this.sandbox ? config.stocks.apiKey : env(n.key);
-    const secretKey = this.sandbox ? config.stocks.secret : env(n.secret);
-    if (!keyId || !secretKey) {
+    const secret = this.sandbox ? config.stocks.secret : env(n.secret);
+    if (!keyId || !secret) {
       throw new Error(this.sandbox
         ? 'Alpaca paper keys missing: set ALPACA_API_KEY and ALPACA_SECRET_KEY in .env'
         : `Live keys missing: set ${n.key} and ${n.secret} in .env`);
     }
-    // the address is passed explicitly so APCA_API_BASE_URL can never redirect real orders
-    this.client = new Alpaca({
-      keyId, secretKey, paper: this.sandbox,
-      baseUrl: this.sandbox ? 'https://paper-api.alpaca.markets' : 'https://api.alpaca.markets',
-    });
+    // the library picks the address from `paper` only (paper-api or api.alpaca.markets, no
+    // environment variable can change it); `paper` is passed always since its default is true
+    this.client = new Alpaca({ keyId, secret, paper: this.sandbox });
     logger.warn(`[LIVE alpaca] ${this.sandbox ? 'paper account (no real money)' : 'LIVE account - REAL MONEY'}`);
     return true;
   }
 
+  // the few library calls used, in one place (the library answers in camelCase: filledQty, filledAvgPrice)
+  #clock() { return this.client.trading.clock.legacyClock(); }
+  #getOrder(orderId) { return this.client.trading.orders.getOrderByOrderID({ orderId }); }
+
   async #ensureOpen() {
-    const c = await this.client.getClock();
-    if (!c.is_open) throw new Error('the stock market is closed');
+    const c = await this.#clock();
+    if (!c.isOpen) throw new Error('the stock market is closed');
   }
 
   async #settle(o) {
     for (let i = 0; i < 15 && o.status !== 'filled'; i++) {
       if (ALPACA_DONE.includes(o.status)) break;
       await sleep(1000);
-      o = await this.client.getOrder(o.id);
+      o = await this.#getOrder(o.id);
     }
     if (o.status !== 'filled') throw new Error(`order ${o.id} was not filled (status ${o.status})`);
     return o;
@@ -228,16 +230,16 @@ export class AlpacaBroker {
   async buy(symbol, cost) {
     await this.check();
     await this.#ensureOpen();
-    const o = await this.#settle(await this.client.createOrder({ symbol, notional: (Math.floor(cost * 100) / 100).toFixed(2), side: 'buy', type: 'market', time_in_force: 'day' }));
-    return { orderId: o.id, qty: Number(o.filled_qty), price: Number(o.filled_avg_price), fee: 0 };
+    const o = await this.#settle(await this.client.trading.orders.market({ symbol, notional: (Math.floor(cost * 100) / 100).toFixed(2), side: 'buy', timeInForce: 'day' }));
+    return { orderId: o.id, qty: Number(o.filledQty), price: Number(o.filledAvgPrice), fee: 0 };
   }
 
   async sell(symbol, qty) {
     await this.check();
     await this.#ensureOpen();
-    const o = await this.#settle(await this.client.createOrder({ symbol, qty: String(qty), side: 'sell', type: 'market', time_in_force: 'day' }));
-    const price = Number(o.filled_avg_price);
-    const filled = Number(o.filled_qty);
+    const o = await this.#settle(await this.client.trading.orders.market({ symbol, qty: String(qty), side: 'sell', timeInForce: 'day' }));
+    const price = Number(o.filledAvgPrice);
+    const filled = Number(o.filledQty);
     return { orderId: o.id, qty: filled, price, fee: regulatorySellFee(filled, price, config.risk.stockSellFees) };
   }
 
@@ -245,18 +247,19 @@ export class AlpacaBroker {
   async placeStop(symbol, qty, stop) {
     await this.check();
     const whole = Number.isInteger(Number(qty));
-    const o = await this.client.createOrder({ symbol, qty: String(qty), side: 'sell', type: 'stop', stop_price: stop.toFixed(2), time_in_force: whole ? 'gtc' : 'day' });
+    const o = await this.client.trading.orders.stop({ symbol, qty: String(qty), side: 'sell', stopPrice: stop.toFixed(2), timeInForce: whole ? 'gtc' : 'day' });
     return { orderId: o.id, expires: !whole };
   }
 
   /** Alpaca cancels asynchronously: wait until the order is really done, so its shares are free again. */
   async cancel(symbol, orderId) {
     await this.check();
-    try { await this.client.cancelOrder(orderId); } catch (err) {
-      if (!/404|422|not found|already/i.test(String(err.message || err))) throw err;
+    try { await this.client.trading.orders.deleteOrderByOrderID({ orderId }); } catch (err) {
+      // gone or no longer cancellable: the library's errors carry the HTTP status
+      if (err?.status !== 404 && err?.status !== 422 && !/404|422|not found|already/i.test(String(err?.message || err))) throw err;
     }
     for (let i = 0; i < 10; i++) {
-      const o = await this.client.getOrder(orderId).catch(() => null);
+      const o = await this.#getOrder(orderId).catch(() => null);
       if (!o || o.status === 'filled' || ALPACA_DONE.includes(o.status)) return;
       await sleep(500);
     }
@@ -264,21 +267,21 @@ export class AlpacaBroker {
 
   async order(symbol, orderId) {
     await this.check();
-    const o = await this.client.getOrder(orderId);
+    const o = await this.#getOrder(orderId);
     const status = o.status === 'filled' ? 'filled' : ALPACA_DONE.includes(o.status) ? 'canceled' : 'open';
-    const price = o.filled_avg_price ? Number(o.filled_avg_price) : null;
-    const qty = Number(o.filled_qty || 0);
+    const price = o.filledAvgPrice ? Number(o.filledAvgPrice) : null;
+    const qty = Number(o.filledQty || 0);
     return { status, price, qty, fee: status === 'filled' ? regulatorySellFee(qty, price, config.risk.stockSellFees) : 0 };
   }
 
   async held(symbol) {
     await this.check();
-    try { return Number((await this.client.getPosition(symbol)).qty) || 0; } catch { return 0; }
+    try { return Number((await this.client.trading.positions.getOpenPosition({ symbolOrAssetId: symbol })).qty) || 0; } catch { return 0; }
   }
 
   async freeCash() {
     await this.check();
-    return Number((await this.client.getAccount()).cash) || 0;
+    return Number((await this.client.trading.account.getAccount()).cash) || 0;
   }
 
   async minCost() { return 1; } // Alpaca's smallest fractional order is $1
@@ -287,7 +290,7 @@ export class AlpacaBroker {
 
   async marketOpen() {
     await this.check();
-    return !!(await this.client.getClock()).is_open;
+    return !!(await this.#clock()).isOpen;
   }
 }
 

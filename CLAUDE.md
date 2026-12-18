@@ -83,6 +83,7 @@ Paper-trading bot (Node 22 ESM) for crypto (any ccxt exchange), stocks (Alpaca, 
 ## Conventions
 - Config priority: defaults/env < `bot.config.json` < per-asset overrides < runtime settings. Keys: `.env` < saved in the Configuration section of the Settings tab.
 - `ACCOUNT_CURRENCY` (USD|EUR): the paper account's currency; broker stocks carry `currency` and are converted with `fx.js`. Money formatting puts the symbol last (`client/src/format.js`, `src/utils/money.js`).
+- Dependencies: `@alpacahq/alpaca-trade-api` 6.x (namespaced client: `trading.orders.market` / `.stop`, `getOrderByOrderID`, `trading.clock.legacyClock`, `marketData.getStockBarsFor`; camelCase answers; the trading address comes from `paper` only), used in `src/exchange/stocks.js`, `src/live/brokers.js` `AlpacaBroker` and `scripts/calendars-check.mjs`; requests checked against a fake Alpaca in `test/alpaca_client.test.js`.
 - Dependencies: `package.json` `overrides` gives ccxt `ws` ^8.23.0 (ccxt pins an older 8.x with a DoS advisory); drop it once ccxt ships a newer `ws`.
 - Never commit `.env`, API keys or tokens. Live-order code exists only in `src/live/*`, the broker classes in `src/brokers/*` and the `broker.js` of venue plugins (`venue-etoro`); don't extend it, loosen its limits or enable it by default without an explicit request.
 - Dashboard copy is plain language, sentence case. UI changes: rebuild and check in a browser (Playwright is available).
