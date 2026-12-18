@@ -332,3 +332,28 @@ test('watched assets: the middle ring is the price when the view was shown; the 
   assert.ok(idleRadius(103, start, m) > RINGS.buy, 'higher now: outside');
   assert.ok(idleRadius(98, start, m) < RINGS.buy && idleRadius(98, start, m) > RINGS.stop, 'lower now: inside, never past the stop ring');
 });
+
+test('fees ring: bends to the buy ring on the spoke of a position without fees, a plain circle when all are alike', async () => {
+  const { feeRingAt, feeSpokes, feeRingPath, RINGS } = await import('../ui/orbit.js');
+  const withFees = { symbol: 'a', entry: 100, stopLoss: 98, takeProfit: 110, breakEven: 100.2 };
+  const noFees = { symbol: 'b', entry: 100, stopLoss: 98, takeProfit: 110 }; // e.g. real money: no break-even known
+  const angles = { a: 0, b: 0.5 };
+  const spokes = feeSpokes([withFees, noFees], (id) => angles[id]);
+  assert.deepEqual(spokes, [{ a: 0, r: RINGS.fees }, { a: 0.5, r: RINGS.buy }]);
+  assert.equal(feeRingAt(spokes, 0), RINGS.fees, 'on the spoke with fees: the fees ring');
+  assert.equal(feeRingAt(spokes, 0.5), RINGS.buy, 'on the spoke without fees: the buy ring');
+  assert.ok(Math.abs(feeRingAt(spokes, 0.25) - (RINGS.fees + RINGS.buy) / 2) < 1e-9, 'halfway between: halfway');
+  assert.ok(Math.abs(feeRingAt(spokes, 0.75) - (RINGS.fees + RINGS.buy) / 2) < 1e-9, 'the same on the way round');
+  assert.ok(feeRingAt(spokes, 0.1) > feeRingAt(spokes, 0.4), 'eases down towards the spoke without fees');
+  // the spokes turn with the planets
+  const turned = feeSpokes([withFees, noFees], (id) => angles[id] + 0.3);
+  assert.equal(feeRingAt(turned, 0.8), RINGS.buy);
+  // all alike: a circle at their level; none open: the fees ring
+  const same = feeSpokes([withFees, { ...withFees, symbol: 'c' }], (id) => (id === 'a' ? 0 : 0.5));
+  for (const t of [0, 0.1, 0.33, 0.9]) assert.equal(feeRingAt(same, t), RINGS.fees);
+  assert.equal(feeRingAt([{ a: 0.2, r: RINGS.buy }], 0.7), RINGS.buy);
+  assert.equal(feeRingAt([], 0.3), RINGS.fees);
+  const d = feeRingPath(spokes, { steps: 4 });
+  assert.match(d, /^M300\.0 135\.0 L/);
+  assert.match(d, /Z$/);
+});
