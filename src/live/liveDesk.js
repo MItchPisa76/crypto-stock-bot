@@ -2,7 +2,7 @@ import config from '../config.js';
 import logger from '../logger.js';
 import { getBroker, hasLiveKeys, liveKeyNames } from './brokers.js';
 import { getVenue } from '../brokers/index.js';
-import { TRAIL_STEP } from '../risk/stops.js';
+import { TRAIL_STEP, steppedTrail } from '../risk/stops.js';
 
 const MOVE_STOP_EVERY_MS = 30_000; // trailing stop: at most one cancel + replace per asset every 30 s
 const MOVE_STOP_MIN_STEP = TRAIL_STEP; // ...and only when it rises by at least 0.2% (paper uses the same steps)
@@ -246,13 +246,17 @@ export class LiveDesk {
     const pos = this.positions[id];
     this.lastPrices[id] = price;
     if (!pos || this.busy.has(id)) return null;
+    // Sell at market at the levels paper sells at, from highs before this price only: the trailing stop in
+    // TRAIL_STEP steps (pos.trailLevel) and the let-it-run level (floor = take-profit); the higher one sells and
+    // names the reason, as for paper. The exchange stop may still be lower, because it moves at most every 30 s
+    // and never above the price, so after a fast spike it could miss the drop that paper sells on.
+    const trailAt = pos.trailLevel > pos.stop ? pos.trailLevel : 0;
+    const runAt = pos.runHigh ? Math.max(pos.takeProfit, pos.runHigh * (1 - pos.takeProfitRunPct)) : 0;
+    if (runAt && runAt >= trailAt && price <= runAt) return this.sell(id, price, 'take-profit-run').catch(() => null);
+    if (trailAt && price <= trailAt) return this.sell(id, price, 'trailing-stop').catch(() => null);
     pos.highest = Math.max(pos.highest, high);
+    if (pos.trailingStopPct > 0) pos.trailLevel = steppedTrail({ trailingStopPct: pos.trailingStopPct, highest: pos.highest, stop: pos.stop, trailStop: pos.trailLevel ?? null });
     pos.lowest = Math.min(pos.lowest ?? pos.entry, price); // display only (Orbit view)
-    // letting the profit run: the level comes from highs before this price (as for paper), floor = take-profit
-    if (pos.runHigh) {
-      const level = Math.max(pos.takeProfit, pos.runHigh * (1 - pos.takeProfitRunPct));
-      if (price <= level) return this.sell(id, price, 'take-profit-run').catch(() => null);
-    }
     if (pos.takeProfit && price >= pos.takeProfit) {
       if (!(pos.takeProfitRunPct > 0)) return this.sell(id, price, 'take-profit').catch(() => null);
       if (!pos.runHigh) logger.warn(`[LIVE ${id}] reached the take-profit ${pos.takeProfit}: letting it run until it drops ${(pos.takeProfitRunPct * 100).toFixed(2)}%`);
