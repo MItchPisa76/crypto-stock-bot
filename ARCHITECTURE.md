@@ -98,6 +98,7 @@ flowchart TD
       P_RATE["[PLUGIN-RATINGS] Asset ratings"]
       P_APOS["[PLUGIN-ASSETPOS] Asset positions"]
       P_ANEWS["[PLUGIN-ASSETNEWS] Asset news"]
+      P_DISPLAY["[PLUGIN-DISPLAY] Display"]
     end
   end
 
@@ -169,6 +170,7 @@ flowchart TD
   CLIENT -->|"asset-rating panel"| P_RATE
   CLIENT -->|"asset-positions panel"| P_APOS
   CLIENT -->|"asset-top panel"| P_ANEWS
+  CLIENT -->|"app panel"| P_DISPLAY
 
   %% ───────────── links to the code ─────────────
   click CLIENT "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#ui"
@@ -234,6 +236,7 @@ flowchart TD
   click P_RATE "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-ratings"
   click P_APOS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-assetpos"
   click P_ANEWS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-assetnews"
+  click P_DISPLAY "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-display"
 ```
 
 ## Reference
@@ -246,7 +249,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
 | [`[UI]`](docs/prompts.md#ui) | [client/src](client/src) | React 18 + Vite dashboard: the asset list (open positions on top, then by last trade; find, show and hide-connection-errors filters, `watchOrder.js`) with the Portfolio button (account value + positions history on the board, `components/Portfolio.jsx`), charts, tabs (Settings, Connections, Plugins, Strategies…), dialogs. | CORE-SERVER (HTTP + SSE), UI-PLUGINS |
-| [`[UI-PLUGINS]`](docs/prompts.md#ui-plugins) | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel` in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list, the fold-down of each asset's strategy, whole board views next to Portfolio, at the top and at the bottom of the asset view) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`), recap line (`recap`) and the theme colors you can change for its own parts (`colors`; `pluginColors.js`, `usePluginColors.js`, `components/plugins/PluginColors.jsx`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-SIGNALS, PLUGIN-ASSETNEWS (and any plugin with `ui/`) |
+| [`[UI-PLUGINS]`](docs/prompts.md#ui-plugins) | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel` in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list, the fold-down of each asset's strategy, whole board views next to Portfolio, at the top and at the bottom of the asset view, once for the whole page (`app`)) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`), recap line (`recap`) and the theme colors you can change for its own parts (`colors`; `pluginColors.js`, `usePluginColors.js`, `components/plugins/PluginColors.jsx`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-SIGNALS, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY (and any plugin with `ui/`) |
 | [`[CORE-SERVER]`](docs/prompts.md#core-server) | [src/server.js](src/server.js), [src/pidFile.js](src/pidFile.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). `pidFile.js`: `data/bot.pid` for `npm run stop` and the busy-port message. | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL |
 | [`[CORE-BOT]`](docs/prompts.md#core-bot) | [src/index.js](src/index.js) | Runs the bot without the web server. | PM-BOOT, CORE-TRADER, CORE-SETTINGS |
 | [`[CORE-BTCLI]`](docs/prompts.md#core-btcli) | [src/backtest.js](src/backtest.js) | `npm run backtest` / `walkforward` / `compare` command line. | CORE-BACKTEST, CORE-STRAT, CORE-NEWS, CORE-CAL, CORE-EVENTS |
@@ -322,6 +325,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-RATINGS]`](docs/prompts.md#plugin-ratings) | [src/plugins/asset-ratings](src/plugins/asset-ratings) | Favorites and 0–5 stars with an optional note per asset (`ratings.js` `RatingsStore`, `data/asset-ratings.json`, memory only in demo); status field `ratings`, `GET` / `POST /api/asset-ratings`; `ui/` = the rating row under each asset of the assets list (`api.panel` `asset-rating`, place in `Watchlist.jsx`). | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-ASSETPOS]`](docs/prompts.md#plugin-assetpos) | [src/plugins/asset-positions](src/plugins/asset-positions) | At the bottom of the asset view, the shown asset's open position and closed trades in the core positions table (`LedgerTable` with `asset`: only that asset, no Asset filter, no Chart button), Inspect and Close as in the Portfolio view (`api.panel` `asset-positions` + `ui/`; `ui/counts.js` `countsOf` for the heading). Dashboard only. | PM-API, UI (components and helpers in `client/src`) |
 | [`[PLUGIN-ASSETNEWS]`](docs/prompts.md#plugin-assetnews) | [src/plugins/asset-news](src/plugins/asset-news) | At the top of the asset view, under its header, the shown asset's latest news headlines with their score and the news filter's state (`api.panel` `asset-top` + `ui/`; `ui/pick.js` picks them out of the core `GET /api/news`); **Show** / **Hide** and how many headlines, kept in the browser (`bot-asset-news`). Dashboard only; with the news feed off it says so. | PM-API, UI (helpers in `client/src`), CORE-NEWS (`GET /api/news`, read only) |
+| [`[PLUGIN-DISPLAY]`](docs/prompts.md#plugin-display) | [src/plugins/display](src/plugins/display) | How the dashboard looks in this browser: text size (zoom on `#root`), compact rows (class `display--compact`), number format and clock (core `client/src/format.js` `setDisplayFormat`), kept in the browser (`bot-display`; `ui/prefs.js`). Its part in place `app` (`ui/ApplyDisplay.jsx`, mounted once by `App.jsx`) applies them; the defaults change nothing. Dashboard only. | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-STOPDISPLAY]`](docs/prompts.md#plugin-stopdisplay) | [src/plugins/stop-display](src/plugins/stop-display) | Shows the stop the bot really sells at (chart, table, Telegram). | PM-API, CORE-RISK |
 
 ## Keeping this file true

@@ -1,0 +1,8 @@
+{
+  "name": "display",
+  "version": "1.0.0",
+  "description": "How the dashboard looks in this browser: text size, compact rows, how numbers are written (1,234.56 or 1.234,56) and the clock (24 or 12 hours). The defaults change nothing.",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}

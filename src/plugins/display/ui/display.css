@@ -1,0 +1,6 @@
+/* The display plugin's compact rows (class display--compact on <html>, set by ApplyDisplay.jsx). */
+.display--compact td { padding-top: 5px; padding-bottom: 5px; }
+.display--compact th { padding-top: 4px; padding-bottom: 5px; }
+.display--compact .board { padding: 10px 12px 8px; }
+.display--compact .watch__list button { padding-top: 7px; padding-bottom: 7px; }
+.display--compact .group { gap: 8px; }
