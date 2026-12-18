@@ -500,6 +500,12 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .stratopts .field--idle { opacity: 0.55; }
 .stratopts__actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .cell__sub { font-size: 12px; color: var(--ink-2); font-weight: 400; }
+/* how a trade was opened / closed, and its signals (OpenClose.jsx, TradeSignals.jsx) */
+.open-close__strategy { color: var(--ink-2); }
+.trade-signals { margin-top: 12px; }
+.trade-signals__title { margin: 0 0 4px; font-size: 14px; }
+.trade-signals__list { margin: 0; padding-left: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; }
+.trade-signals__list .cell__sub { display: block; margin-top: 2px; }
 .strats__under { margin-top: 14px; }
 .strats__under > summary { cursor: pointer; }
 .version__up { font-weight: 500; white-space: nowrap; }

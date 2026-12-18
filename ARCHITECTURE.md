@@ -134,6 +134,8 @@ flowchart TD
   LIVE --> BROKERS
   LIVE --> RISK
   EXEC --> RISK
+  EXEC -->|"tradeSignals"| STRAT
+  LIVE -->|"tradeSignals"| STRAT
   TRADER --> NEWS
   TRADER --> CAL
   TRADER --> EVENTS
@@ -266,10 +268,10 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[CORE-ASSETS]`](docs/prompts.md#core-assets) | [src/assets.js](src/assets.js), [src/assetStore.js](src/assetStore.js), [src/fees.js](src/fees.js) | Asset ids and parsing, per-asset parameters, saved asset list, fees. | CORE-BROKERS, CORE-SETTINGS, CORE-STRAT |
 | [`[CORE-FEEDS]`](docs/prompts.md#core-feeds) | [src/feeds](src/feeds) | Live prices: Binance WebSocket, polling feed, demo feed. | CORE-EXCH, CORE-BROKERS |
 | [`[CORE-EXCH]`](docs/prompts.md#core-exch) | [src/exchange](src/exchange) | Candles and prices from ccxt exchanges, Alpaca stocks, OANDA forex. | CORE-BROKERS, CORE-ASSETS (fees) |
-| [`[CORE-STRAT]`](docs/prompts.md#core-strat) | [src/strategy](src/strategy) | Strategy registry, options, per-asset choices; the position-signals registry (`signals.js`, asked by the trader and the backtester); loads the strategy plugins. | PM-DISCOVER |
-| [`[CORE-EXEC]`](docs/prompts.md#core-exec) | [src/executor](src/executor) | Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees. | CORE-ASSETS (fees), CORE-RISK (trailing steps) |
+| [`[CORE-STRAT]`](docs/prompts.md#core-strat) | [src/strategy](src/strategy) | Strategy registry, options, per-asset choices; the position-signals registry (`signals.js`, asked by the trader and the backtester); what opened a trade and what its signals did (`tradeSignals.js`, kept on the position, copied to the closing trade); loads the strategy plugins. | PM-DISCOVER |
+| [`[CORE-EXEC]`](docs/prompts.md#core-exec) | [src/executor](src/executor) | Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees; the closing trade takes `openedBy` / `signalStats`. | CORE-ASSETS (fees), CORE-RISK (trailing steps), CORE-STRAT (tradeSignals) |
 | [`[CORE-RISK]`](docs/prompts.md#core-risk) | [src/risk](src/risk) | Position sizing, loss limits, stop levels (`stops.js`). | — |
-| [`[CORE-LIVE]`](docs/prompts.md#core-live) | [src/live](src/live) | Real-money orders: caps, exchange stop after every buy, reconcile, per-platform switch. | CORE-BROKERS, CORE-ASSETS (fees), CORE-RISK (trailing steps) |
+| [`[CORE-LIVE]`](docs/prompts.md#core-live) | [src/live](src/live) | Real-money orders: caps, exchange stop after every buy, reconcile, per-platform switch; the sell trade takes `openedBy` / `signalStats` (display only). | CORE-BROKERS, CORE-ASSETS (fees), CORE-RISK (trailing steps), CORE-STRAT (tradeSignals) |
 | [`[CORE-BROKERS]`](docs/prompts.md#core-brokers) | [src/brokers](src/brokers) | Venue interface and registry; IBKR, Saxo, Webull; FX rates. | CORE-SECRETS |
 | [`[CORE-SECRETS]`](docs/prompts.md#core-secrets) | [src/secrets](src/secrets) | Saved keys (real-money ones behind the master password), redaction, Test connection, `/api/secrets*`. | CORE-BROKERS, CORE-CONN |
 | [`[CORE-CONN]`](docs/prompts.md#core-conn) | [src/connections.js](src/connections.js) | Connection status per server in plain language. | — |

@@ -2,6 +2,7 @@ import config from '../config.js';
 import logger from '../logger.js';
 import { steppedTrail } from '../risk/stops.js';
 import { commissionFee, regulatorySellFee } from '../fees.js';
+import { closingFields } from '../strategy/tradeSignals.js';
 
 /**
  * Paper executor (long, and short when a plugin allows it: `open(..., { short: true })`) with:
@@ -52,7 +53,7 @@ class PaperExecutor {
   }
 
   /** Open a long (or a short with `short: true`). Returns the position or null if it could not be opened. */
-  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0, feePct = this.feePct, sellFees = null, commission = null, fx = 1, ccy = null, wholeShares = false, short = false, time = Date.now() }) {
+  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0, feePct = this.feePct, sellFees = null, commission = null, fx = 1, ccy = null, wholeShares = false, short = false, time = Date.now(), openedBy = null }) {
     if (this.positions[symbol]) return null;
     if (!(qty > 0) || !(price > 0) || !(fx > 0)) return null;
 
@@ -101,6 +102,7 @@ class PaperExecutor {
       // its loss has no limit: at 1x it is lost when the price about doubles
       liquidation: short ? fill * (1 + 1 / lev - 0.005) : lev > 1 ? fill * (1 - 1 / lev + 0.005) : null,
       openedAt: time,
+      ...(openedBy ? { openedBy } : {}), // how it was opened (display only, src/strategy/tradeSignals.js)
     };
     // trailing stop level, moved in TRAIL_STEP steps like the real-money desk's exchange stop
     if (trailingStopPct > 0) pos.trailStop = steppedTrail(pos);
@@ -221,7 +223,7 @@ class PaperExecutor {
 
     // which signal sold it (`why`), or moved the stop it hit: the same fields as a backtest trade (signal, signalNote)
     const by = why?.signal ? why : reason === 'stop-loss' ? pos.stopBy : null;
-    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, ...(pos.short ? { short: true } : {}), ...(pos.ccy ? { ccy: pos.ccy, fx } : {}), ...(by ? { signal: by.signal, signalNote: by.note } : {}), time, at: Date.now() };
+    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, ...(pos.short ? { short: true } : {}), ...(pos.ccy ? { ccy: pos.ccy, fx } : {}), ...(by ? { signal: by.signal, signalNote: by.note } : {}), ...closingFields(pos), time, at: Date.now() };
     this.trades.push(trade);
     this.log.info(
       `[PAPER] ${pos.short ? 'COVER' : 'SELL'} (${reason}) ${pos.qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} | ` +

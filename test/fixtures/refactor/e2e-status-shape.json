@@ -195,6 +195,13 @@
       "lowest": "number",
       "margin": "number",
       "openedAt": "number",
+      "openedBy": {
+        "how": "string",
+        "strategy": {
+          "label": "string",
+          "name": "string"
+        }
+      },
       "qty": "number",
       "runHigh": "null",
       "sellFee": "number",

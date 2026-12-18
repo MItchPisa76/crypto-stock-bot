@@ -47,6 +47,8 @@ export function toRoundTrips(trades) {
         pnlPct: ((t.price - entry.price) / entry.price) * 100 * (t.short ? -1 : 1),
         reason: t.reason,
         ...(t.signal ? { signal: t.signal, signalNote: t.signalNote } : {}), // signals plugin: what sold it or moved its stop
+        ...(t.openedBy ? { openedBy: t.openedBy } : {}), // how it was opened (src/strategy/tradeSignals.js)
+        ...(t.signalStats ? { signalStats: t.signalStats } : {}), // the position signals' answers while it was open
         ...(t.short ? { short: true } : {}),
       });
       entry = null;
