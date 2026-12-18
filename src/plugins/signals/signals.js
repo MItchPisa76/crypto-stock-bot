@@ -13,8 +13,21 @@ const LABELS = new Map(SIGNAL_LIST.map((sig) => [sig.id, sig.label]));
 /** An answer with its signal's plain name (shown in backtest results). */
 const named = (answer) => answer && { ...answer, label: LABELS.get(answer.signal) || answer.signal };
 
+/**
+ * The fees trail's distance in %: `startPct` at the break-even, shrinking in proportion as the price moves toward
+ * the take-profit, `endPct` at it and beyond (never wider than startPct). Without a take-profit past the
+ * break-even: startPct. A short mirrored (its take-profit is below).
+ */
+export function trailDistance(startPct, endPct, { price, breakEven, takeProfit, short = false }) {
+  const end = Math.min(endPct, startPct);
+  const span = short ? breakEven - takeProfit : takeProfit - breakEven;
+  if (!(takeProfit > 0) || !(span > 0)) return startPct;
+  const done = Math.max(0, Math.min(1, (short ? breakEven - price : price - breakEven) / span));
+  return startPct - done * (startPct - end);
+}
+
 /** A reaction carried out: { action, stop, reason, signal } or null (nothing to do now). */
-export function react(choice, { price, short = false, breakEven = null, tightenPct = DEFAULTS.tightenPct, trailPct = DEFAULTS.feesTrailPct, reason, signal, event }) {
+export function react(choice, { price, short = false, breakEven = null, tightenPct = DEFAULTS.tightenPct, trailPct = DEFAULTS.feesTrailPct, narrow = null, reason, signal, event }) {
   const asSell = event === 'sell'; // the strategy's own sell: "keep it" is an answer too
   if (choice === 'sell') return { action: 'sell', reason, signal };
   if (choice === 'fees') {
@@ -33,8 +46,10 @@ export function react(choice, { price, short = false, breakEven = null, tightenP
   if (choice === 'trail') {
     const covered = breakEven > 0 && (short ? price <= breakEven : price >= breakEven); // unknown break-even: nothing
     if (!covered) return null;
-    const pct = (trailPct > 0 ? trailPct : DEFAULTS.feesTrailPct) / 100;
-    return { action: 'stop', stop: price * (short ? 1 + pct : 1 - pct), reason: `${reason}: trailing stop ${(pct * 100).toFixed(2)}% from the price`, signal, trail: true }; // trail: the core marks when it started
+    const start = trailPct > 0 ? trailPct : DEFAULTS.feesTrailPct;
+    const pct = (narrow ? trailDistance(start, narrow.endPct, { price, breakEven, takeProfit: narrow.takeProfit, short }) : start) / 100;
+    const nearer = narrow && pct * 100 < start - 1e-9 ? ', narrowed near the take-profit' : '';
+    return { action: 'stop', stop: price * (short ? 1 + pct : 1 - pct), reason: `${reason}: trailing stop ${(pct * 100).toFixed(2)}% from the price${nearer}`, signal, trail: true }; // trail: the core marks when it started
   }
   return asSell ? { action: 'hold', reason: 'sell signals are ignored', signal } : null; // ignore / off
 }
@@ -87,7 +102,8 @@ export function decide(ctx) {
 function decideRaw({ event, position, price, closes = [], tfMs = 0, breakEven = null, params = {}, own = {}, now = Date.now() }) {
   const v = valuesFor(params, own);
   const short = !!position?.short;
-  const base = { price, short, breakEven, tightenPct: v.tightenPct, trailPct: v.feesTrailPct, event };
+  const narrow = v.feesTrailNarrow === true ? { endPct: v.feesTrailEndPct, takeProfit: position?.takeProfit ?? null } : null;
+  const base = { price, short, breakEven, tightenPct: v.tightenPct, trailPct: v.feesTrailPct, narrow, event };
   if (event === 'sell') return react(v.signalExit, { ...base, reason: 'sell signal', signal: 'sell' });
   if (event === 'buy') return v.buyAgain === 'breakEven' ? react('breakEven', { ...base, reason: 'buy signal while holding', signal: 'buy' }) : null;
   const ctx = { closes, price, tfMs, short, position, now };
