@@ -3,7 +3,7 @@
  * strategy's two lines on graph paper, trade markers, the open position's stop and target, an RSI strip.
  */
 import { useMemo, useState } from 'react'
-import { price as fmtPrice, clock, dateTime } from '../../../../client/src/format.js'
+import { price as fmtPrice, clock, dateTime, localNumber } from '../../../../client/src/format.js'
 import { activeStop, stopMoves, stopSteps, stopKindName } from '../../../../client/src/stops.js'
 import { niceTicks, useWidth } from '../../../../client/src/components/Charts.jsx'
 import { usePluginColors } from '../../../../client/src/usePluginColors.js'
@@ -14,7 +14,7 @@ import { trailingIndex, trailingOf, trailingText } from '../../../../client/src/
 /** Axis labels with as many decimals as the tick step needs. */
 const axisFmt = (ticks) => {
   const dec = ticks.step >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(ticks.step)))
-  return (v) => Number(v).toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec })
+  return (v) => localNumber(v, { minimumFractionDigits: dec, maximumFractionDigits: dec })
 }
 
 function seriesPath(data, key, x, y) {

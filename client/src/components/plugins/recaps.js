@@ -3,6 +3,7 @@
  * `status` is the live status (email, telegram, daily, paperReset), `settings` the answer of GET /api/settings
  * (marketClose). Returns null when there is nothing to say (the plugin is off or has no settings).
  */
+import { localTime } from '../../format.js'
 
 const EVENT_NAMES = { trade: 'buys and sells', approval: 'orders waiting for you', signal: 'signals' }
 const MOVE_NAMES = { gainLoss: 'losing or winning', recover: 'losing, then back', account: 'whole account today' }
@@ -45,7 +46,7 @@ function daily({ status }) {
 function paperReset({ status }) {
   const r = status?.paperReset
   if (!r) return null
-  return r.statsSince ? `Statistics counted since ${new Date(r.statsSince).toLocaleString()}` : 'Statistics counted from the start'
+  return r.statsSince ? `Statistics counted since ${localTime(r.statsSince)}` : 'Statistics counted from the start'
 }
 
 function stopDisplay({ status }) {

@@ -2,6 +2,7 @@
  * Pure geometry of the trade chart (no React, so the tests can import it): the time and price range to draw,
  * the part of the line inside the trade, and a few evenly spaced time labels.
  */
+import { localTime } from '../../../../client/src/format.js'
 
 /**
  * The trade's open and close on the candle clock (the times of the price points): a closed row of ledger.js keeps
@@ -40,6 +41,6 @@ export function timeLabels(from, to, count = 5) {
   const opts = long ? { month: 'short', day: 'numeric' } : { hour: '2-digit', minute: '2-digit' }
   return Array.from({ length: count }, (_, i) => {
     const t = from + ((to - from) * (i + 0.5)) / count
-    return { t, label: new Date(t).toLocaleString([], opts) }
+    return { t, label: localTime(t, opts) }
   })
 }

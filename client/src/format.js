@@ -1,19 +1,37 @@
+// How numbers and times are written. Nothing set (the default) = this browser's own way, as always.
+// A display plugin may set them (setDisplayFormat); the page shows them at its next update.
+let numberLocale // numbers only (money, prices, percentages), e.g. 'de-DE' = 1.234,56; undefined = the browser's (dates keep the browser's language)
+let hour12 // true = 2:05 PM, false = 14:05, undefined = the browser's
+
+/** Set how numbers and times are written: { locale, hour12 }; undefined = the browser's way. */
+export function setDisplayFormat({ locale, hour12: h12 } = {}) {
+  numberLocale = locale || undefined
+  hour12 = typeof h12 === 'boolean' ? h12 : undefined
+}
+const timeOpts = (o) => (hour12 === undefined ? o : { ...o, hour12 })
+
+/** A time (or date and time) with the clock choice: `opts` as for toLocaleString; none = date and time. */
+export const localTime = (ts, opts) => new Date(ts).toLocaleString([], timeOpts(opts))
+
+/** A plain number with the number choice; `fallback` = the locale used when there is none (e.g. 'en-US' for counts). */
+export const localNumber = (v, opts, fallback) => Number(v).toLocaleString(numberLocale ?? fallback, opts)
+
 export const money = (v, d = 2) =>
   v === null || v === undefined || Number.isNaN(v)
     ? '–'
-    : Number(v).toLocaleString(undefined, { minimumFractionDigits: d, maximumFractionDigits: d })
+    : Number(v).toLocaleString(numberLocale, { minimumFractionDigits: d, maximumFractionDigits: d })
 
 export const price = (v) => {
   if (v === null || v === undefined || Number.isNaN(v)) return '–'
   const a = Math.abs(v)
   const d = a >= 1000 ? 2 : a >= 10 ? 3 : a >= 1 ? 5 : 6 // currency pairs need 5 decimals
-  return Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: d })
+  return Number(v).toLocaleString(numberLocale, { minimumFractionDigits: 2, maximumFractionDigits: d })
 }
 
 export const pct = (v, d = 2, sign = false) =>
   v === null || v === undefined || Number.isNaN(v)
     ? '–'
-    : `${sign && v > 0 ? '+' : ''}${Number(v).toFixed(d)}%`
+    : `${sign && v > 0 ? '+' : ''}${numberLocale ? Number(v).toLocaleString(numberLocale, { minimumFractionDigits: d, maximumFractionDigits: d, useGrouping: false }) : Number(v).toFixed(d)}%`
 
 export const signedMoney = (v) =>
   v === null || v === undefined ? '–' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${money(Math.abs(v))}`
@@ -53,10 +71,10 @@ export const signedIn = (v, id, ccy) => (v === null || v === undefined ? '–' :
 export const tone = (v) => (v > 0 ? 'gain' : v < 0 ? 'loss' : '')
 
 export const clock = (ts) =>
-  ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '–'
+  ts ? new Date(ts).toLocaleTimeString([], timeOpts({ hour: '2-digit', minute: '2-digit' })) : '–'
 
 export const dateTime = (ts) =>
-  ts ? new Date(ts).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '–'
+  ts ? new Date(ts).toLocaleString([], timeOpts({ month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : '–'
 
 export const day = (ts) =>
   ts ? new Date(ts).toLocaleDateString([], { year: 'numeric', month: 'short', day: 'numeric' }) : '–'

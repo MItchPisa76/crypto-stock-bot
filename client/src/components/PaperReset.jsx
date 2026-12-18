@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { api } from '../api.js'
 import { Dialog } from './Controls.jsx'
-import { usd } from '../format.js'
+import { localTime, usd } from '../format.js'
 
 /**
  * Buttons of the paper-reset plugin: reset the statistics, or start a fresh paper account.
@@ -36,7 +36,7 @@ export default function PaperReset({ status, busy, onToast }) {
     <>
       <h3 className="group__title">Paper account</h3>
       <p className="group__hint">
-        {since ? `Statistics counted since ${new Date(since).toLocaleString()}. ` : ''}
+        {since ? `Statistics counted since ${localTime(since)}. ` : ''}
         These change the paper account only. Real money is never touched.
       </p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
