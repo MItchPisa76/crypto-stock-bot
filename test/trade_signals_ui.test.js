@@ -2,7 +2,7 @@
 // (client/src/tradeSignals.js), and pairTrades keeping the fields.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { openedText, closedText, countsText, signalRows, signalsSummary } from '../client/src/tradeSignals.js';
+import { openedText, closedText, strategySold, countsText, signalRows, signalsSummary } from '../client/src/tradeSignals.js';
 import { pairTrades } from '../client/src/format.js';
 
 const FOLLOW = { how: 'signal', strategy: { name: 'crossover', label: 'Follow the trend' } };
@@ -20,6 +20,11 @@ test('closed by: the strategy\'s own sell by name, else the trade reason', () =>
   assert.deepEqual(closedText({ reason: 'signal', openedBy: FOLLOW }), { text: 'Sell signal', strategy: 'Follow the trend' });
   assert.equal(closedText({ reason: 'signal', short: true }).text, 'Buy-back signal');
   assert.deepEqual(closedText({ reason: 'signal', signal: 'Sharp drop' }), { text: 'Signal', strategy: null }, 'a position signal: shown by SignalWhy next to it');
+  // a backtest trade: the signals plugin answered the strategy's sell with "Sell", so it carries that signal
+  assert.deepEqual(closedText({ reason: 'signal', signal: 'Sell signal', signalNote: 'sell signal', openedBy: FOLLOW }), { text: 'Sell signal', strategy: 'Follow the trend' });
+  assert.equal(strategySold({ reason: 'signal', signal: 'Sell signal' }), true);
+  assert.equal(strategySold({ reason: 'signal', signal: 'Sharp drop' }), false);
+  assert.equal(strategySold({ reason: 'stop-loss' }), false);
   assert.equal(closedText({ reason: 'stop-loss' }).text, 'Stop-loss');
   assert.equal(closedText({ reason: 'odd' }).text, 'odd');
   assert.equal(closedText({}), null);

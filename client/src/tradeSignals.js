@@ -18,13 +18,22 @@ export function openedText(openedBy, short = false) {
 }
 
 /**
+ * The label the signals plugin gives the strategy's own sell when its reaction is "Sell" (backtest trades carry
+ * it as `signal`; the bot leaves it out). Such a sale is the strategy's sell, not a position signal.
+ */
+const STRATEGY_SELL = 'Sell signal'
+
+/** true when the strategy's own sell signal ended the trade (with or without the signals plugin answering "Sell"). */
+export const strategySold = (t) => t?.reason === 'signal' && (!t.signal || t.signal === STRATEGY_SELL)
+
+/**
  * What closed it: { text, strategy } where text is the trade reason in words, or the strategy's own sell
  * ("Sell signal" / "Buy-back signal") when a plain signal ended it; the position signal that sold it, or moved
  * the stop it hit, stays in `signal` / `signalNote` (shown next to it by SignalWhy).
  */
 export function closedText(t) {
   if (!t?.reason) return null
-  if (t.reason === 'signal' && !t.signal) return { text: t.short ? 'Buy-back signal' : 'Sell signal', strategy: t.openedBy?.strategy?.label ?? null }
+  if (strategySold(t)) return { text: t.short ? 'Buy-back signal' : 'Sell signal', strategy: t.openedBy?.strategy?.label ?? null }
   return { text: REASONS[t.reason] || t.reason, strategy: null }
 }
 
