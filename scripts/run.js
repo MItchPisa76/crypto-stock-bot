@@ -10,6 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runUpdate, saveSteps } from './updateSteps.js';
 import { needsBuild } from './buildCheck.js';
+import { needsInstall } from './installCheck.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const client = path.join(root, 'client');
@@ -41,8 +42,9 @@ const runStep = (cmd, a, cwd, { capture } = {}) => {
 
 function step(msg) { console.log(`\n> ${msg}`); }
 
-if (!fs.existsSync(path.join(root, 'node_modules'))) { step('Installing bot dependencies'); if (run(npm, ['install']).status) process.exit(1); }
-if (!fs.existsSync(path.join(client, 'node_modules'))) { step('Installing dashboard dependencies'); if (run(npm, ['install'], client).status) process.exit(1); }
+// also after a git pull that changed package.json / package-lock.json (installCheck.js)
+if (needsInstall(root)) { step('Installing bot dependencies'); if (run(npm, ['install']).status) process.exit(1); }
+if (needsInstall(client)) { step('Installing dashboard dependencies'); if (run(npm, ['install'], client).status) process.exit(1); }
 if (!fs.existsSync(path.join(root, '.env')) && fs.existsSync(path.join(root, '.env.example')) && !has('--demo')) {
   console.log('\nNo .env found - running with defaults (paper trading). Copy .env.example to .env to change settings.');
 }

@@ -20,7 +20,7 @@ Starts in pure paper/simulation mode. Designed so you can later switch to live w
 
 ```bash
 cp .env.example .env     # optional: defaults already paper trade
-npm start                # installs what is missing, builds the dashboard, starts bot + server
+npm start                # installs what is missing or changed (also after a git pull), builds the dashboard, starts bot + server
 ```
 
 Then open **http://localhost:3000**. One command does everything; `npm start` also works on a fresh clone.
