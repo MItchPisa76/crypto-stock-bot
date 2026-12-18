@@ -801,7 +801,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-SIGNALS] (src/plugins/signals).
-What it does: Position signals (group strategies): what an open position does on a sell signal, a buy signal while held, a trend turning, a sharp drop, an overbought RSI or no progress (sell / sell once fees are covered / tighten the stop / ignore); its options join every strategy, a position may set its own reactions; in the assets list the fold-down under each asset's strategy (ui/StrategyFold.jsx, place strategy-fold): each signal's reaction for that asset and its closed-trade stats (ui/foldStats.js).
+What it does: Position signals (group strategies): what an open position does on a sell signal, a buy signal while held, a trend turning, a sharp drop, an overbought RSI or no progress (sell / sell once fees are covered / tighten the stop / ignore); its options join every strategy, a position may set its own reactions; in the assets list the fold-down under each asset's strategy (ui/StrategyFold.jsx, place strategy-fold): each signal's reaction for that asset and its closed-trade stats (ui/foldStats.js); the **Signals** tab: one card per signal for a chosen strategy with its record and the positions it acts on (ui/SignalsTab.jsx, ui/tabCards.js).
 
 Task: <write the change here>
 
@@ -809,7 +809,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/signals; do not explore the rest of the repository.
 - It uses: PM-API (src/core/pluginApi.js); CORE-STRAT (src/strategy). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/signals/test/fees_trail.test.js src/plugins/signals/test/fold_stats.test.js src/plugins/signals/test/signals.test.js src/plugins/signals/test/watches.test.js test/exit_signal.test.js test/signals_registry.test.js
+- Tests to run before each commit: node --test src/plugins/signals/test/fees_trail.test.js src/plugins/signals/test/fold_stats.test.js src/plugins/signals/test/signals.test.js src/plugins/signals/test/tab_cards.test.js src/plugins/signals/test/watches.test.js test/exit_signal.test.js test/signals_registry.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.

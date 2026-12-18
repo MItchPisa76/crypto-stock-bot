@@ -373,7 +373,7 @@ export default function App() {
               {pluginTab && (
                 <pluginTab.Component
                   status={status} selected={symbol} onSelect={selectAsset} busy={busy} onToast={setToast}
-                  onShowPosition={showPosition} onOpenPosition={openPositionFor}
+                  onShowPosition={showPosition} onOpenPosition={openPositionFor} trades={trades} onOpenTab={openTab}
                 />
               )}
               {tab === 'settings' && (
