@@ -8,7 +8,7 @@
 import { DEFAULTS, OPTIONS, SIGNAL_LIST } from '../options.js'
 
 const BY_KEY = Object.fromEntries(OPTIONS.map((o) => [o.key, o]))
-const UNITS = { tightenPct: '%', trendPct: '%', dropPct: '%', stallPct: '%', feesTrailPct: '%', trendMinutes: ' min', dropMinutes: ' min', stallHours: ' h' }
+const UNITS = { tightenPct: '%', trendPct: '%', dropPct: '%', stallPct: '%', feesTrailPct: '%', feesTrailEndPct: '%', trendMinutes: ' min', dropMinutes: ' min', stallHours: ' h' }
 const OFF = ['off', 'ignore']
 
 /** A value as the dashboard shows it: a choice by its label, a number with its unit. */
@@ -16,6 +16,7 @@ export function valueText(key, value) {
   if (value === undefined || value === null || value === '') return '–'
   const o = BY_KEY[key]
   if (o?.type === 'choice') return o.choices.find((c) => c.value === value)?.label ?? String(value)
+  if (o?.type === 'bool') return value ? 'On' : 'Off'
   return `${value}${UNITS[key] || ''}`
 }
 

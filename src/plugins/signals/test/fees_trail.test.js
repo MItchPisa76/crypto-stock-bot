@@ -38,3 +38,37 @@ test('asked last: a selling watch that fires goes first', () => {
   const a = decide({ event: 'candle', position: { entry: 100, openedAt: 1 }, price: 116, closes, tfMs: 60000, breakEven: 100.4, params: { feesTrail: 'trail', sharpDrop: 'sell', dropPct: 3, dropMinutes: 1 }, now: 2 });
   assert.equal(a.signal, 'drop');
 });
+
+// "Narrow it near the take-profit": the distance shrinks from feesTrailPct at the break-even to feesTrailEndPct at the take-profit.
+import { trailDistance } from '../signals.js';
+
+const near = (price, extra = {}, { short = false, breakEven = 100, takeProfit = 110 } = {}) =>
+  decide({ event: 'candle', position: { entry: 99.6, openedAt: 1, short, takeProfit }, price, closes: [100, 100, price], tfMs: 60000, breakEven, params: { feesTrail: 'trail', feesTrailPct: 1, feesTrailNarrow: true, feesTrailEndPct: 0.3, ...extra }, now: 2 });
+
+test('narrowing is off by default: the same distance all the way', () => {
+  assert.equal(DEFAULTS.feesTrailNarrow, false);
+  const a = decide({ event: 'candle', position: { entry: 99.6, openedAt: 1, takeProfit: 110 }, price: 109, closes: [100, 100, 109], tfMs: 60000, breakEven: 100, params: { feesTrail: 'trail', feesTrailPct: 1 }, now: 2 });
+  assert.ok(Math.abs(a.stop - 109 * 0.99) < 1e-9);
+});
+
+test('the distance shrinks in proportion between the break-even and the take-profit', () => {
+  assert.equal(trailDistance(1, 0.3, { price: 100, breakEven: 100, takeProfit: 110 }), 1);
+  assert.ok(Math.abs(trailDistance(1, 0.3, { price: 105, breakEven: 100, takeProfit: 110 }) - 0.65) < 1e-9);
+  assert.ok(Math.abs(trailDistance(1, 0.3, { price: 110, breakEven: 100, takeProfit: 110 }) - 0.3) < 1e-9);
+  assert.ok(Math.abs(trailDistance(1, 0.3, { price: 125, breakEven: 100, takeProfit: 110 }) - 0.3) < 1e-9, 'past the take-profit: the end distance');
+  assert.equal(trailDistance(1, 0.3, { price: 105, breakEven: 100, takeProfit: null }), 1, 'no take-profit: unchanged');
+  assert.equal(trailDistance(1, 2, { price: 110, breakEven: 100, takeProfit: 110 }), 1, 'never wider than the trailing distance');
+});
+
+test('the stop follows that distance, and says so', () => {
+  const a = near(105);
+  assert.ok(Math.abs(a.stop - 105 * (1 - 0.0065)) < 1e-9);
+  assert.match(a.reason, /0\.65% from the price, narrowed near the take-profit/);
+  assert.doesNotMatch(near(100).reason, /narrowed/);
+  assert.ok(Math.abs(near(110).stop - 110 * 0.997) < 1e-9);
+});
+
+test('a short is mirrored: its take-profit is below', () => {
+  const a = near(95, {}, { short: true, breakEven: 100, takeProfit: 90 });
+  assert.ok(Math.abs(a.stop - 95 * 1.0065) < 1e-9);
+});
