@@ -1,0 +1,15 @@
+{
+  "name": "tax-italy",
+  "version": "1.0.0",
+  "description": "Italian taxes on trading, for a private person resident in Italy who declares the gains on their own (regime dichiarativo: foreign platforms such as Binance, Kraken, Alpaca, IBKR, eToro). Each closed trade is put in its tax category (stocks and ETCs, ETFs, crypto, euro stablecoins, CFDs, forex), its gain worked out in euro, the year's gains and losses netted, and the tax estimated at the rate of that year (26%; crypto 33% from 2026). A Taxes tab shows the year's figures, the rule and the law behind each one, and the points that still need checking. An estimate to prepare your return with an adviser: it files nothing and pays nothing.",
+  "group": "trading",
+  "needs": [],
+  "settings": {
+    "includePaper": "also show the paper trades, as a what-if (default off)",
+    "categories": "tax category per asset, overriding the one guessed from its type: { assetId: stock | etf | etc | crypto | emt | cfd | forex }",
+    "rates": "rates in %: diversi (default 26), etfGains (26), emt (26), crypto per year (2023-2025: 26, from 2026: 33)",
+    "cryptoLossesOffsetOthers": "let crypto losses and the other financial gains offset each other (default off: not settled, see the Taxes tab)",
+    "stablecoinSwapTaxable": "a crypto sold for a dollar stablecoin (USDT, USDC) counts as a taxable sale (default on: the careful reading)"
+  },
+  "enabledByDefault": false
+}

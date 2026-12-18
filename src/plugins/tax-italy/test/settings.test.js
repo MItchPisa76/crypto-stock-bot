@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { defaults, validate, restore } from '../settings.js';
+
+test('defaults: paper off, careful readings, the rates of the law', () => {
+  const d = defaults();
+  assert.equal(d.includePaper, false);
+  assert.equal(d.cryptoLossesOffsetOthers, false);
+  assert.equal(d.stablecoinSwapTaxable, true);
+  assert.equal(d.rates.crypto[2026], 33);
+});
+
+test('validate merges a patch and refuses what is not a setting', () => {
+  const v = validate({ includePaper: true, categories: { 'alpaca:SPY': 'etf' }, rates: { diversi: 27.5, crypto: { 2027: 30 } } });
+  assert.equal(v.includePaper, true);
+  assert.equal(v.categories['alpaca:SPY'], 'etf');
+  assert.equal(v.rates.diversi, 27.5);
+  assert.equal(v.rates.crypto[2026], 33);
+  assert.equal(v.rates.crypto[2027], 30);
+  assert.equal(validate({ categories: { 'alpaca:SPY': null } }, v).categories['alpaca:SPY'], undefined);
+  assert.throws(() => validate({ includePaper: 'yes' }), /true or false/);
+  assert.throws(() => validate({ categories: { a: 'bond' } }), /must be one of/);
+  assert.throws(() => validate({ rates: { diversi: 80 } }), /0 to 60/);
+  assert.throws(() => validate({ rates: { crypto: { 2020: 26 } } }), /not a year/);
+  assert.throws(() => validate({ other: 1 }), /not a setting/);
+});
+
+test('restore keeps good saved values and drops broken ones', () => {
+  const r = restore({ includePaper: true, categories: { a: 'etf', b: 'bond' }, rates: { diversi: 'x', emt: 20, crypto: { 2026: 33, 2027: 99 } } });
+  assert.equal(r.includePaper, true);
+  assert.deepEqual(r.categories, { a: 'etf' });
+  assert.equal(r.rates.diversi, 26);
+  assert.equal(r.rates.emt, 20);
+  assert.deepEqual(r.rates.crypto, { 2026: 33 });
+  assert.deepEqual(restore(null), defaults());
+});
