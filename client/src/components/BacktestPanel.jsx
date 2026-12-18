@@ -3,6 +3,7 @@ import { api } from '../api.js'
 import { EquityCurve } from './Charts.jsx'
 import FilterTest from './FilterTest.jsx'
 import { day, localNumber, pct, priceIn, signedIn, tone, usd, REASONS } from '../format.js'
+import { closedText, signalRows, signalsSummary, strategySold } from '../tradeSignals.js'
 
 const n2 = (v) => (v === null || v === undefined ? '–' : v === Infinity ? 'No losses' : Number(v).toFixed(2))
 
@@ -89,7 +90,7 @@ function Single({ r }) {
       <SignalCount counts={r.signals || signalCounts(r.trades)} />
       <div className="tablewrap">
         <table>
-          <thead><tr><th>Closed</th><th className="num">Bought at</th><th className="num">Sold at</th><th className="num">Profit</th><th>Ended by</th></tr></thead>
+          <thead><tr><th>Closed</th><th className="num">Bought at</th><th className="num">Sold at</th><th className="num">Profit</th><th>Ended by</th><th title="The position signals that answered while it was open">Signals during the trade</th></tr></thead>
           <tbody>
             {[...r.trades].reverse().slice(0, 60).map((t, i) => (
               <tr key={i}>
@@ -97,7 +98,8 @@ function Single({ r }) {
                 <td className="num">{priceIn(t.entryPrice, r.asset)}</td>
                 <td className="num">{priceIn(t.exitPrice, r.asset)}</td>
                 <td className={`num ${tone(t.pnl)}`}>{signedIn(t.pnl, r.asset)} ({pct(t.pnlPct, 1, true)})</td>
-                <td>{REASONS[t.reason] || t.reason}{t.signalNote && <span className="bt-why"> · {t.signalNote}</span>}</td>
+                <td>{closedText(t)?.text ?? (REASONS[t.reason] || t.reason)}{t.signalNote && !strategySold(t) && <span className="bt-why"> · {t.signalNote}</span>}</td>
+                <td title={signalRows(t.signalStats).map((x) => `${x.label}: ${x.text}`).join('\n') || undefined}>{signalsSummary(t.signalStats) ?? '–'}</td>
               </tr>
             ))}
           </tbody>

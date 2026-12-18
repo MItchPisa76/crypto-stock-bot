@@ -157,7 +157,7 @@ test('speed: one turn in 180 s by default, kept between 30 s and 15 min, broken 
   assert.equal(SPEED_DEFAULTS.turnSeconds, 180);
 });
 
-test('fees covered: one fixed ring between the buy price and the take-profit, shared by every position with fees', async () => {
+test('fees covered: each position\'s own level between the buy price and the take-profit, by how big its fees are', async () => {
   const { feeRings, RINGS } = await import('../ui/orbit.js');
   assert.ok(RINGS.stop < 85 && RINGS.min < RINGS.stop && RINGS.core < RINGS.min);
   assert.ok(RINGS.stop < RINGS.buy && RINGS.buy < RINGS.fees && RINGS.fees < RINGS.target, 'the four rings in order');
@@ -165,24 +165,26 @@ test('fees covered: one fixed ring between the buy price and the take-profit, sh
   const b = { symbol: 'b', entry: 50, stop: 45, takeProfit: 60, breakEven: 50.1 };
   const c = { symbol: 'c', entry: 10, stop: 9, takeProfit: 12, breakEven: 10.5 };
   const rings = feeRings([a, b, c, { symbol: 'live', entry: 5 }]);
-  assert.deepEqual(rings, [{ r: RINGS.fees, symbols: ['a', 'b', 'c'] }], 'whatever the fees, the same ring; none without a break-even');
+  const at = (p) => RINGS.buy + ((p.breakEven - p.entry) / (p.takeProfit - p.entry)) * (RINGS.target - RINGS.buy);
+  assert.deepEqual(rings, [{ r: at(a), symbols: ['a', 'b'] }, { r: at(c), symbols: ['c'] }], 'same share of the way = same ring; bigger fees further out; none without a break-even');
+  assert.ok(at(a) - RINGS.buy < 3, '0.2% fees of a 20% take-profit: right next to the buy ring');
 });
 
-test('a position is placed in proportion between the four fixed rings around its price', async () => {
-  const { radiusFor, RINGS } = await import('../ui/orbit.js');
+test('a position is placed in proportion: stop to buy price, then buy price to take-profit (its fees do not stretch the scale)', async () => {
+  const { radiusFor, feeRadius, RINGS } = await import('../ui/orbit.js');
   const p = { entry: 100, stop: 90, takeProfit: 120, breakEven: 101 };
   assert.equal(radiusFor(p, 90), RINGS.stop);
   assert.equal(radiusFor(p, 95), (RINGS.stop + RINGS.buy) / 2, 'halfway to the stop = halfway between the rings');
   assert.equal(radiusFor(p, 100), RINGS.buy);
-  assert.equal(radiusFor(p, 100.5), (RINGS.buy + RINGS.fees) / 2, 'halfway to fees covered');
-  assert.equal(radiusFor(p, 101), RINGS.fees);
-  assert.equal(radiusFor(p, 110.5), (RINGS.fees + RINGS.target) / 2, 'halfway from fees covered to the take-profit');
+  assert.equal(radiusFor(p, 110), (RINGS.buy + RINGS.target) / 2, 'halfway to the take-profit');
+  assert.equal(radiusFor(p, 101), feeRadius(p), 'at its break-even = on its own fees level');
+  assert.equal(feeRadius(p), RINGS.buy + (RINGS.target - RINGS.buy) / 20);
   assert.equal(radiusFor(p, 120), RINGS.target);
   // no break-even (real money): straight from the buy price to the take-profit
   assert.equal(radiusFor({ entry: 100, stop: 90, takeProfit: 120 }, 110), (RINGS.buy + RINGS.target) / 2);
   // a short, mirrored: its fees are covered below its entry
   const s = { short: true, entry: 100, stop: 110, takeProfit: 80, breakEven: 99 };
-  assert.equal(radiusFor(s, 99), RINGS.fees);
+  assert.equal(radiusFor(s, 99), RINGS.buy + (RINGS.target - RINGS.buy) / 20);
   assert.equal(radiusFor(s, 105), (RINGS.stop + RINGS.buy) / 2);
 });
 
@@ -291,18 +293,19 @@ test('speed: one turn can last one candle of the longest size on the orbit; the 
   assert.equal(speedMode('weird'), 'refresh');
 });
 
-test('fees covered: the fixed ring, where the position\'s break-even is drawn; none without one, past the take-profit or on the wrong side', async () => {
+test('fees covered: where the position\'s break-even is drawn, by its size; none without one, past the take-profit or on the wrong side', async () => {
   const { feeRadius, radiusFor, RINGS } = await import('../ui/orbit.js');
-  const near = { entry: 100, stop: 90, takeProfit: 120, breakEven: 100.2 };
+  const near = { entry: 100, stop: 90, takeProfit: 120, breakEven: 100.2 }; // tiny fees, like oil at 0% (slippage only)
   const far = { entry: 10, stop: 9, takeProfit: 12, breakEven: 10.5 };
-  assert.equal(feeRadius(near), RINGS.fees);
-  assert.equal(feeRadius(far), RINGS.fees);
-  assert.equal(radiusFor(near, 100.2), RINGS.fees, 'the price at its break-even is on the ring');
+  assert.ok(Math.abs(feeRadius(near) - (RINGS.buy + 1.5)) < 1e-9, '1% of the way: next to the buy ring');
+  assert.equal(feeRadius(far), RINGS.buy + (RINGS.target - RINGS.buy) / 4);
+  assert.ok(feeRadius(far) > feeRadius(near), 'bigger fees, further out');
+  assert.equal(radiusFor(near, 100.2), feeRadius(near), 'the price at its break-even is on its fees level');
   assert.equal(feeRadius({ entry: 5 }), null);
   assert.equal(feeRadius({ ...near, breakEven: 125 }), null, 'fees not covered before the take-profit');
   const short = { short: true, entry: 100, stop: 105, takeProfit: 90, breakEven: 99.8 };
-  assert.equal(feeRadius(short), RINGS.fees);
-  assert.equal(radiusFor(short, 99.8), RINGS.fees);
+  assert.ok(Math.abs(feeRadius(short) - (RINGS.buy + 3)) < 1e-9, 'a short mirrored: 2% of the way');
+  assert.equal(radiusFor(short, 99.8), feeRadius(short));
   assert.equal(feeRadius({ ...short, breakEven: 100.2 }), null);
 });
 
@@ -334,23 +337,25 @@ test('watched assets: the middle ring is the price when the view was shown; the 
 });
 
 test('fees ring: bends to the buy ring on the spoke of a position without fees, a plain circle when all are alike', async () => {
-  const { feeRingAt, feeSpokes, feeRingPath, RINGS } = await import('../ui/orbit.js');
-  const withFees = { symbol: 'a', entry: 100, stopLoss: 98, takeProfit: 110, breakEven: 100.2 };
+  const { feeRingAt, feeSpokes, feeRingPath, feeRadius, RINGS } = await import('../ui/orbit.js');
+  const withFees = { symbol: 'a', entry: 100, stopLoss: 98, takeProfit: 110, breakEven: 103 }; // 30% of the way: r = 165
+  const level = feeRadius(withFees);
+  assert.equal(level, RINGS.buy + 0.3 * (RINGS.target - RINGS.buy));
   const noFees = { symbol: 'b', entry: 100, stopLoss: 98, takeProfit: 110 }; // e.g. real money: no break-even known
   const angles = { a: 0, b: 0.5 };
   const spokes = feeSpokes([withFees, noFees], (id) => angles[id]);
-  assert.deepEqual(spokes, [{ a: 0, r: RINGS.fees }, { a: 0.5, r: RINGS.buy }]);
-  assert.equal(feeRingAt(spokes, 0), RINGS.fees, 'on the spoke with fees: the fees ring');
+  assert.deepEqual(spokes, [{ a: 0, r: level }, { a: 0.5, r: RINGS.buy }]);
+  assert.equal(feeRingAt(spokes, 0), level, 'on the spoke with fees: its own level');
   assert.equal(feeRingAt(spokes, 0.5), RINGS.buy, 'on the spoke without fees: the buy ring');
-  assert.ok(Math.abs(feeRingAt(spokes, 0.25) - (RINGS.fees + RINGS.buy) / 2) < 1e-9, 'halfway between: halfway');
-  assert.ok(Math.abs(feeRingAt(spokes, 0.75) - (RINGS.fees + RINGS.buy) / 2) < 1e-9, 'the same on the way round');
+  assert.ok(Math.abs(feeRingAt(spokes, 0.25) - (level + RINGS.buy) / 2) < 1e-9, 'halfway between: halfway');
+  assert.ok(Math.abs(feeRingAt(spokes, 0.75) - (level + RINGS.buy) / 2) < 1e-9, 'the same on the way round');
   assert.ok(feeRingAt(spokes, 0.1) > feeRingAt(spokes, 0.4), 'eases down towards the spoke without fees');
   // the spokes turn with the planets
   const turned = feeSpokes([withFees, noFees], (id) => angles[id] + 0.3);
   assert.equal(feeRingAt(turned, 0.8), RINGS.buy);
   // all alike: a circle at their level; none open: the fees ring
   const same = feeSpokes([withFees, { ...withFees, symbol: 'c' }], (id) => (id === 'a' ? 0 : 0.5));
-  for (const t of [0, 0.1, 0.33, 0.9]) assert.equal(feeRingAt(same, t), RINGS.fees);
+  for (const t of [0, 0.1, 0.33, 0.9]) assert.equal(feeRingAt(same, t), level);
   assert.equal(feeRingAt([{ a: 0.2, r: RINGS.buy }], 0.7), RINGS.buy);
   assert.equal(feeRingAt([], 0.3), RINGS.fees);
   const d = feeRingPath(spokes, { steps: 4 });

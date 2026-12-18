@@ -3,9 +3,10 @@ import logger from '../logger.js';
 import PaperExecutor from '../executor/paper.js';
 import { RiskManager } from '../risk/riskManager.js';
 import { stopDistance } from '../risk/stops.js';
-import { warmupFor, strategySignal, hasFinalExit } from '../strategy/index.js';
+import { warmupFor, strategySignal, hasFinalExit, describeStrategy } from '../strategy/index.js';
 import { entrySignal, positionSignal } from '../strategy/direction.js';
 import { reactToSignal } from '../strategy/signals.js';
+import { openedBy, noteSignal, noteMoved } from '../strategy/tradeSignals.js';
 import { computeMetrics, toRoundTrips } from './metrics.js';
 import { assessNews } from '../news/assess.js';
 import { timeframeToMs } from '../utils/time.js';
@@ -98,6 +99,7 @@ function run(candles, opts = {}) {
             qty: q, leverage: lev, stopLossPct: stop.pct, takeProfitPct: r.takeProfitPct,
             trailingStopPct: r.trailingStopPct, takeProfitRunPct: r.takeProfitRunPct, feePct: r.feePct, sellFees: assetType === 'stock' ? r.sellFees : null, time: c.timestamp,
             ...(openShort ? { short: true } : {}),
+            openedBy: openedBy('signal', strategyName(s)),
           });
         }
       } else if (pending === 'close' && executor.getPosition(symbol)) {
@@ -155,13 +157,13 @@ function run(candles, opts = {}) {
         // while holding, then the watches (trend, sharp drop, overbought, no progress)
         const p = executor.getPosition(symbol);
         const ctx = { position: p, price: c.close, closes, tfMs, params: s, now: c.timestamp + tfMs };
-        const ask = (event) => reactToSignal({ ...ctx, event, breakEven: executor.breakEven(symbol) });
+        const ask = (event) => { const a = reactToSignal({ ...ctx, event, breakEven: executor.breakEven(symbol) }); noteSignal(p, a, c.timestamp + tfMs); return a; };
         // a buy while holding: a long-only strategy that would buy now if flat, as in the bot (src/trader.js #buyWhileHolding)
         const buyAgain = !exit && direction === 'long' && !p.short && strategySignal(closes, s, { time: c.timestamp + tfMs, asset, openedAt: p.openedAt ?? null, inPosition: false, side: 'long' }) === 'buy';
         // a strategy whose sell is final (strategy-bias) sells without asking the "On a sell signal" reaction
         const first = exit ? (finalExit ? { action: 'sell' } : ask('sell')) : buyAgain ? ask('buy') : null;
         const sell = (a) => { pending = 'close'; exitBy = whyOf(a); };
-        const stop = (a) => { if (executor.tightenStop(symbol, a.stop)) stopBy = whyOf(a); };
+        const stop = (a) => { if (executor.tightenStop(symbol, a.stop)) { stopBy = whyOf(a); noteMoved(p, a); } };
         if (first?.action === 'sell') sell(first);
         else {
           if (first?.action === 'stop') stop(first);
@@ -197,6 +199,11 @@ function run(candles, opts = {}) {
 function decide(closes, s, pos, direction, when) {
   if (pos) return { entry: null, exit: positionSignal(closes, s, pos, when) === 'exit' };
   return { entry: entrySignal(closes, s, direction, when), exit: false };
+}
+
+/** { name, label } of the strategy run, for the trades' `openedBy`; null when it can't be described. */
+function strategyName(s) {
+  try { const { name, label } = describeStrategy(s); return { name, label }; } catch { return null; }
 }
 
 /** The signal behind an answer of the signals plugin (null without one: the plain strategy sell). */

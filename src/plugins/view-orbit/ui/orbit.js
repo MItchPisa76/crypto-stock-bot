@@ -78,12 +78,9 @@ const between = (v, lo, hi, rLo, rHi) => rLo + ((v - lo) / (hi - lo)) * (rHi - r
 function longRadius(p, last) {
   if (!(p?.entry > 0) || !(last > 0)) return RINGS.buy
   const { stop, target } = bounds(p)
-  const fee = feeLevel(p)
-  let r
-  if (last < p.entry) r = between(last, stop, p.entry, RINGS.stop, RINGS.buy)
-  else if (fee && last < fee) r = between(last, p.entry, fee, RINGS.buy, RINGS.fees)
-  else if (fee) r = between(last, fee, target, RINGS.fees, RINGS.target)
-  else r = between(last, p.entry, target, RINGS.buy, RINGS.target) // no fees known (real money): straight to the take-profit
+  // above the buy price: in proportion up to the take-profit, so the fees-covered price shows how big the
+  // fees are (0% fees = right next to the buy ring); the amber ring bends to it on each spoke (feeRingAt)
+  const r = last < p.entry ? between(last, stop, p.entry, RINGS.stop, RINGS.buy) : between(last, p.entry, target, RINGS.buy, RINGS.target)
   return Math.min(RINGS.max, Math.max(RINGS.min, r))
 }
 
@@ -436,11 +433,14 @@ export function normalizeSpeed(raw) {
 }
 
 /**
- * Where a position's "Fees covered" price (break-even: the gain pays the buy and sell fees) sits: always the fixed
- * fees ring, or null when there is none (no break-even, e.g. real money, or one past the take-profit).
+ * Where a position's "Fees covered" price (break-even: the gain pays the buy and sell fees, slippage included)
+ * sits on its spoke: in proportion between the buy ring and the take-profit, so small fees = close to the buy
+ * ring; null when there is none (no break-even, e.g. real money, or one past the take-profit).
  */
 export function feeRadius(p) {
-  return feeLevel(geo(p)) ? RINGS.fees : null
+  const g = geo(p)
+  const fee = feeLevel(g)
+  return fee ? longRadius(g, fee) : null
 }
 
 /** The same points grouped into shared rings (radii closer than 3 px merged): [{ r, symbols }], smallest first. */
@@ -458,8 +458,8 @@ export function feeRings(positions) {
 
 /**
  * The "Fees covered" ring, bent to match each position: on a position's spoke it sits where that position's
- * fees are covered, the fees ring (feeRadius), or the buy ring when the position has no fees-covered price
- * (no fees known, e.g. real money: its planet goes straight from the buy ring to the take-profit, radiusFor).
+ * fees are covered (feeRadius: far out for big fees, next to the buy ring for none), or on the buy ring when
+ * the position has no fees-covered price (no fees known, e.g. real money).
  * spokes = [{ a, r }] (angle in turns, radius); between two neighbouring spokes the radius eases from one to the
  * other, so with every position alike the ring stays a plain circle. Returns the radius at angle `turn`.
  */

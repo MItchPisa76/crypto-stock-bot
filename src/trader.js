@@ -27,6 +27,7 @@ import { getVenue } from './brokers/index.js';
 import { fxForAsset, setFxRate, accountCurrency } from './brokers/fx.js';
 import { runBeforeEntry } from './core/plugins/hooks.js';
 import { reactToSignal, checkOwnSignals, ownSignalsOf, signalOptions, signalDefaults } from './strategy/signals.js';
+import { openedBy, noteSignal, noteMoved } from './strategy/tradeSignals.js';
 import { entrySignal, positionSignal, directionFor } from './strategy/direction.js';
 import { traderHandle } from './core/traderHandle.js';
 
@@ -729,7 +730,7 @@ export class Trader {
       return;
     }
     if (behavior === 'auto') {
-      this.#execute(side, id, price);
+      this.#execute(side, id, price, 'signal');
       return;
     }
     // approve
@@ -779,6 +780,7 @@ export class Trader {
     const breakEven = live ? liveBreakEven(pos, params.risk.feePct) : this.executor.breakEven(id);
     const answer = reactToSignal({ event, position: pos, price, closes: st.closes, tfMs: st.tfMs, breakEven, params: params.strategy, own: ownSignalsOf(pos), now: Date.now() });
     if (answer?.note) logger.warn(`[SIGNALS] ${id}: ${answer.note}`);
+    noteSignal(pos, answer); // counted on the position, copied to its closing trade (display only)
     return answer;
   }
 
@@ -800,12 +802,13 @@ export class Trader {
     if (this.live.isLive(id)) {
       if (answer.action !== 'stop') return;
       const job = this.live.tightenStop(id, answer.stop);
-      if (job) job.then((moved) => moved && (markTrailingOn(pos, answer), (pos.stopBy = signalWhy(answer)), logger.info(`[SIGNALS] ${id} real stop moved to ${answer.stop.toFixed(4)}: ${answer.reason}`)),
+      if (job) job.then((moved) => moved && (markTrailingOn(pos, answer), (pos.stopBy = signalWhy(answer)), noteMoved(pos, answer), logger.info(`[SIGNALS] ${id} real stop moved to ${answer.stop.toFixed(4)}: ${answer.reason}`)),
         (err) => logger.error(`[SIGNALS] ${id} could not move the real stop: ${err.message}`));
       return;
     }
     const moved = answer.action === 'stop' ? this.executor.tightenStop(id, answer.stop, signalWhy(answer)) : false;
     if (moved && answer.trail) this.executor.markTrailing(id, Date.now(), answer.label || 'Signal');
+    if (moved) noteMoved(pos, answer);
     const key = `${pos.openedAt}|${answer.signal}|${answer.action}`;
     if (moved || st.exitKept !== key) {
       st.exitKept = key;
@@ -900,7 +903,7 @@ export class Trader {
   }
 
   /** Real-money order: runs in the background; the result (or the error) shows up in the status. */
-  #executeLive(side, id, price, params) {
+  #executeLive(side, id, price, params, how = 'signal') {
     const st = this.state[id];
     const plan = {
       stopLossPct: stopDistance(params.risk, st, price).pct, // fixed or ATR stop, as for paper buys
@@ -910,7 +913,7 @@ export class Trader {
     };
     const job = side === 'sell'
       ? this.live.sell(id, price, 'signal').then((t) => { st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles; return t; })
-      : this.live.buy(st.asset, price, { wantCost: this.#liveCost(id, price, params), ...plan });
+      : this.live.buy(st.asset, price, { wantCost: this.#liveCost(id, price, params), ...plan, openedBy: openedBy(how, this.#strategyName(st.asset)) });
     // what paper would have assumed for the same order (for the paper-vs-real comparison plugins); no effect on the order
     const told = { id, side, signalPrice: price, plan: { ...plan, feePct: params.risk.feePct, slippagePct: this.executor.slippagePct }, at: Date.now() };
     this.#tellLiveOrder({ ...told, phase: 'placed' });
@@ -920,10 +923,11 @@ export class Trader {
     return job;
   }
 
-  #execute(side, id, price) {
+  /** @param how  'signal' (automatic) or 'approved': how a new position is opened, kept on it (display only) */
+  #execute(side, id, price, how = 'signal') {
     const st = this.state[id];
     const params = getAssetParams(st.asset);
-    if (this.live.isLive(id)) return side === 'short' ? null : this.#executeLive(side, id, price, params); // real money never shorts
+    if (this.live.isLive(id)) return side === 'short' ? null : this.#executeLive(side, id, price, params, how); // real money never shorts
 
     if (!isEntry(side)) {
       const trade = this.executor.close(id, price, 'signal', { time: st.lastCandleTime ?? Date.now(), why: st.sellWhy });
@@ -973,6 +977,7 @@ export class Trader {
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
       short: side === 'short',
+      openedBy: openedBy(how, this.#strategyName(st.asset)),
     });
   }
 
@@ -1129,7 +1134,7 @@ export class Trader {
     } else if (!pos) {
       throw new Error('No open position to sell');
     }
-    this.#execute(p.side, p.symbol, price);
+    this.#execute(p.side, p.symbol, price, 'approved');
     this.#emit();
     return { ...p, executedAt: price };
   }
@@ -1539,6 +1544,7 @@ export class Trader {
       sellFees: params.risk.sellFees,
       time: st.lastCandleTime ?? Date.now(),
       short: !!short,
+      openedBy: openedBy('manual', this.#strategyName(st.asset)),
     });
     if (!pos) throw new Error('The position could not be opened');
     pos.manual = true;

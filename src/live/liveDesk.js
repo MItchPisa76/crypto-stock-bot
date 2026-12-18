@@ -3,6 +3,7 @@ import logger from '../logger.js';
 import { getBroker, hasLiveKeys, liveKeyNames } from './brokers.js';
 import { getVenue } from '../brokers/index.js';
 import { TRAIL_STEP, steppedTrail } from '../risk/stops.js';
+import { closingFields } from '../strategy/tradeSignals.js';
 
 const MOVE_STOP_EVERY_MS = 30_000; // trailing stop: at most one cancel + replace per asset every 30 s
 const MOVE_STOP_MIN_STEP = TRAIL_STEP; // ...and only when it rises by at least 0.2% (paper uses the same steps)
@@ -148,7 +149,7 @@ export class LiveDesk {
   // ---------- orders ----------
 
   /** Real market buy of about `wantCost` (capped), then a protective stop on the exchange. */
-  async buy(asset, price, { wantCost, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0 }) {
+  async buy(asset, price, { wantCost, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0, openedBy = null }) {
     const check = this.canBuy(asset.id);
     if (!check.ok) throw new Error(`real buy blocked: ${check.reason}`);
     if (!(stopLossPct > 0)) throw new Error('real buys need a stop-loss');
@@ -174,6 +175,7 @@ export class LiveDesk {
         stop, fixedStop: stop, takeProfit: takeProfitPct > 0 ? fill.price * (1 + takeProfitPct) : null,
         trailingStopPct, takeProfitRunPct: takeProfitPct > 0 && takeProfitRunPct > 0 ? takeProfitRunPct : 0, runHigh: null,
         highest: fill.price, stopOrderId: null, stopExpires: false, openedAt: time,
+        ...(openedBy ? { openedBy } : {}), // how it was opened (display only, src/strategy/tradeSignals.js)
       };
       this.positions[asset.id] = pos;
       this.lastPrices[asset.id] = fill.price;
@@ -231,7 +233,7 @@ export class LiveDesk {
     this.#rollDay();
     this.daily.realized += pnl;
     delete this.positions[id];
-    const trade = { side: 'sell', symbol: id, price, qty: pos.qty, pnl, reason, fee, time: this.now(), live: true };
+    const trade = { side: 'sell', symbol: id, price, qty: pos.qty, pnl, reason, fee, ...closingFields(pos), time: this.now(), live: true }; // closingFields: display only
     this.trades.push(trade);
     logger.warn(`[LIVE] SELL (${reason}) ${pos.qty} ${id} @ ${price} | PnL ${pnl.toFixed(2)} | today ${this.daily.realized.toFixed(2)}`);
     this.onChange();

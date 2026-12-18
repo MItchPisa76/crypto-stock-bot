@@ -5,8 +5,24 @@ import { useSharedLocal } from '../hooks.js'
 import { StopCell } from './Tables.jsx'
 import LedgerTotals from './LedgerTotals.jsx'
 import SignalWhy from './SignalWhy.jsx'
+import OpenClose from './OpenClose.jsx'
+import { closedText, openedText, signalsSummary } from '../tradeSignals.js'
 
 const PAGE_SIZE_KEY = 'bot-ledger-page-size' // this browser: rows per page
+
+/** Under the stop or what ended it: how the position was opened and how many signals answered while it was open. */
+function OpenedLine({ openedBy, short, stats }) {
+  const opened = openedText(openedBy, short)
+  const signals = signalsSummary(stats)
+  if (!opened && !signals) return null
+  return (
+    <div className="cell__sub">
+      {opened && <>opened by {opened.text.toLowerCase()}{opened.strategy ? ` (${opened.strategy})` : ''}</>}
+      {opened && signals && ' · '}
+      {signals}
+    </div>
+  )
+}
 
 const reasonTone = (r) => (r === 'stop-loss' || r === 'liquidation' ? 'chip--loss' : r === 'take-profit' || r === 'take-profit-run' ? 'chip--gain' : '')
 
@@ -168,8 +184,8 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
                   <td className={`num ${tone(r.net)}`}><strong>{signedIn(r.net, r.symbol, r.trade?.ccy)}</strong></td>
                   <td>
                     {r.kind === 'open'
-                      ? <>Stop <StopCell p={r.position} current={currentStop} trailing={trailingMark} />, target {r.position.takeProfit ? priceIn(r.position.takeProfit, r.symbol) : 'off'}{r.position.liquidation ? <div className="cell__sub">{r.leverage}x, liquidated near {priceIn(r.position.liquidation, r.symbol)}</div> : null}</>
-                      : <><span className={`chip ${reasonTone(r.reason)}`}>{REASONS[r.reason] || r.reason}</span><SignalWhy signal={r.trade?.signal} note={r.trade?.signalNote} /></>}
+                      ? <>Stop <StopCell p={r.position} current={currentStop} trailing={trailingMark} />, target {r.position.takeProfit ? priceIn(r.position.takeProfit, r.symbol) : 'off'}{r.position.liquidation ? <div className="cell__sub">{r.leverage}x, liquidated near {priceIn(r.position.liquidation, r.symbol)}</div> : null}<OpenedLine openedBy={r.position.openedBy} short={r.short} stats={r.position.signalLog} /></>
+                      : <><OpenClose what={closedText(r.trade)} chip={reasonTone(r.reason)} plain /><SignalWhy signal={r.trade?.signal} note={r.trade?.signalNote} /><OpenedLine openedBy={r.trade?.openedBy} short={r.short} stats={r.trade?.signalStats} /></>}
                   </td>
                   <td className="num ledger__actions">
                     <button type="button" className="btn btn--small btn--quiet" onClick={() => onInspect?.(r)} title="All the properties">Inspect</button>
