@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
-import { money, pct, signedIn, signedUsd, tone, usd } from '../format.js'
+import { localTime, money, pct, signedIn, signedUsd, tone, usd } from '../format.js'
 import { tradeKey } from '../ledger.js'
 import { niceTicks, useWidth } from './Charts.jsx'
 
@@ -22,7 +22,7 @@ const R = 84
 const T = 14
 const B = 30
 
-const fmtTime = (t, opts) => new Date(t).toLocaleString([], opts)
+const fmtTime = (t, opts) => localTime(t, opts)
 const stamp = (t) => fmtTime(t, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 /** Time-axis ticks on local clock boundaries (midnight, whole hours...). */

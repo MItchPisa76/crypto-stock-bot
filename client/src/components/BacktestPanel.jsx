@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { EquityCurve } from './Charts.jsx'
 import FilterTest from './FilterTest.jsx'
-import { day, pct, priceIn, signedIn, tone, usd, REASONS } from '../format.js'
+import { day, localNumber, pct, priceIn, signedIn, tone, usd, REASONS } from '../format.js'
 
 const n2 = (v) => (v === null || v === undefined ? '–' : v === Infinity ? 'No losses' : Number(v).toFixed(2))
 
@@ -177,7 +177,7 @@ function Compare({ r, current, busy, onUse }) {
   return (
     <>
       <p className="group__hint">
-        {r.asset ? `${r.asset}, ${r.timeframe} candles, ` : ''}{day(r.from)} to {day(r.to)} ({r.candles.toLocaleString('en-US')} candles).
+        {r.asset ? `${r.asset}, ${r.timeframe} candles, ` : ''}{day(r.from)} to {day(r.to)} ({localNumber(r.candles, undefined, 'en-US')} candles).
         Same fees, stops and position size for every strategy. "Recent third" is the result since {day(r.recentFrom)} only.
       </p>
       <Notes items={r.notes} />

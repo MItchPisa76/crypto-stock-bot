@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../../../client/src/api.js'
+import { localNumber } from '../../../../client/src/format.js'
 import { niceTicks, useWidth } from '../../../../client/src/components/Charts.jsx'
 import { usePluginColors } from '../../../../client/src/usePluginColors.js'
 import { COLORS } from './colors.js'
@@ -65,7 +66,7 @@ export default function BiasChart({ symbol, choice }) {
     <div className="bias" style={colors} ref={ref}>
       <div className="bias__head">
         <strong>Average change by {KIND_WORDS[study.kind]}</strong>
-        <span className="group__hint"> {study.tz} time, {data.timeframe} candles, {day(study.from)} to {day(study.to)}, {study.observations.toLocaleString('en-US')} observations</span>
+        <span className="group__hint"> {study.tz} time, {data.timeframe} candles, {day(study.from)} to {day(study.to)}, {localNumber(study.observations, undefined, 'en-US')} observations</span>
       </div>
       <svg className="bias__svg" width={w} height={H} role="img" aria-label={`Bias of ${symbol} by ${KIND_WORDS[study.kind]}`} onPointerLeave={() => setPick(null)}>
         {/* the strategy's window, shaded over both charts */}

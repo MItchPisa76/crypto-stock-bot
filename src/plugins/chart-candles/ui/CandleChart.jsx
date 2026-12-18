@@ -7,7 +7,7 @@
  * + / − / Fit buttons, zoom and move it; prices past the edge get an arrow tag at the edge.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { price as fmtPrice, clock, dateTime } from '../../../../client/src/format.js'
+import { price as fmtPrice, clock, dateTime, localNumber } from '../../../../client/src/format.js'
 import { activeStop, stopMoves, stopSteps, stopKindName } from '../../../../client/src/stops.js'
 import { niceTicks, useWidth } from '../../../../client/src/components/Charts.jsx'
 import { bollinger, ema, macd, trendChannel, trendWord } from './indicators.js'
@@ -20,7 +20,7 @@ import { trailingIndex, trailingOf, trailingText } from '../../../../client/src/
 /** Axis labels with as many decimals as the tick step needs (copied from chart-line). */
 const axisFmt = (ticks) => {
   const dec = ticks.step >= 1 ? 0 : Math.min(6, Math.ceil(-Math.log10(ticks.step)))
-  return (v) => Number(v).toLocaleString(undefined, { minimumFractionDigits: dec, maximumFractionDigits: dec })
+  return (v) => localNumber(v, { minimumFractionDigits: dec, maximumFractionDigits: dec })
 }
 
 /** A line through one value per point (null = a gap). */
@@ -359,7 +359,7 @@ export function CandleChart({ data, position, markers, symbolKey, tools, autoZoo
               ]
               if (bands?.[hover]) rows.push([`Bands ${fmtPrice(bands[hover].lower)} – ${fmtPrice(bands[hover].upper)}`, 'var(--warn)'])
               if (ema20?.[hover] != null) rows.push([`EMA 20 ${fmtPrice(ema20[hover])}${ema50?.[hover] != null ? `  50 ${fmtPrice(ema50[hover])}` : ''}`, 'var(--fast)'])
-              if (h.volume > 0 && tools.volume) rows.push([`Volume ${Number(h.volume).toLocaleString(undefined, { maximumFractionDigits: 2 })}`, 'var(--ink-2)'])
+              if (h.volume > 0 && tools.volume) rows.push([`Volume ${localNumber(h.volume, { maximumFractionDigits: 2 })}`, 'var(--ink-2)'])
               const bw = 210
               const bh = 26 + rows.length * 16
               const bx = Math.min(Math.max(x(hover) + 12, L), w - R - bw - 8)

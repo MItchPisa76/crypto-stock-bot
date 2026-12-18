@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '../api.js'
 import { Dialog } from './Controls.jsx'
 import { WaitNote } from './WaitNote.jsx'
-import { pct, price, venueName } from '../format.js'
+import { localNumber, localTime, pct, price, venueName } from '../format.js'
 import { useLocalState } from '../hooks.js'
 import { filterRows, loadMarketList, quotesOf, sortRows, volumeText } from '../marketList.js'
 
@@ -290,7 +290,7 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
       {d.note && <p className="group__hint">{d.note}</p>}
       <ServerInfo server={d.server} hours={d.hours} />
       <label className="field">
-        <span>Search {rows.length.toLocaleString('en-US')} {thing} on {name}</span>
+        <span>Search {localNumber(rows.length, undefined, 'en-US')} {thing} on {name}</span>
         <input
           type="search" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey}
           placeholder={mixed ? 'Ticker, company, coin or market, for example AAPL, BTC or GOLD' : kind === 'stock' ? 'Ticker or company, for example AAPL' : kind === 'forex' ? 'EUR, USD/JPY…' : 'Coin, for example BTC'}
@@ -305,7 +305,7 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
             <span className="visually-hidden">Quote currency</span>
             <select value={quote} onChange={(e) => setQuote(e.target.value)} aria-label="Quote currency">
               <option value="">All quote currencies</option>
-              {quotes.map((x) => <option key={x.quote} value={x.quote}>{x.quote} ({x.count.toLocaleString('en-US')})</option>)}
+              {quotes.map((x) => <option key={x.quote} value={x.quote}>{x.quote} ({localNumber(x.count, undefined, 'en-US')})</option>)}
             </select>
           </label>
         )}
@@ -325,7 +325,7 @@ function MarketPicker({ venue, list, rows, matches, shown, quotes, hasVolume, q,
         )}
       </div>
       <p className="markets__count" aria-live="polite">
-        {matches.length === 0 ? 'No matches' : `${matches.length.toLocaleString('en-US')} ${matches.length === 1 ? 'match' : 'matches'}`}
+        {matches.length === 0 ? 'No matches' : `${localNumber(matches.length, undefined, 'en-US')} ${matches.length === 1 ? 'match' : 'matches'}`}
         {matches.length > shown.length && `, showing the first ${shown.length}: type to narrow it down`}
         {!hasVolume && rows.length > 0 && ` · A to Z${kind === 'crypto' ? `: ${name} gives no 24h volumes here` : ''}`}
         {selected.length > 0 && ` · ${selected.length} selected`}
@@ -378,7 +378,7 @@ function priceText(v) {
   if (Math.abs(v) > 0 && Math.abs(v) < 0.001) return Number(v.toPrecision(3)).toString()
   return price(v)
 }
-const plain = (v) => Number(v).toLocaleString(undefined, { maximumSignificantDigits: 6 })
+const plain = (v) => localNumber(v, { maximumSignificantDigits: 6 })
 const feeText = (f) => `${(f * 100).toFixed(f * 100 < 0.1 ? 3 : 2).replace(/0+$/, '').replace(/\.$/, '')}%`
 const CFD_MARKET = { index: 'index CFD', commodity: 'commodity CFD', forex: 'currency CFD' }
 /** Second line: the name, then where it trades. */
@@ -407,7 +407,7 @@ function isOpenNow(h, now = Date.now()) {
   if (h.open) return !h.nextClose || now < h.nextClose
   return !!h.nextOpen && now >= h.nextOpen
 }
-const when = (ts) => new Date(ts).toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+const when = (ts) => localTime(ts, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
 
 /** Where the prices come from and when the market is open. */
 function ServerInfo({ server, hours }) {
@@ -421,7 +421,7 @@ function ServerInfo({ server, hours }) {
         <p>
           <span className={`dot ${st ? (st.state === 'down' ? 'dot--off' : st.state === 'slow' ? 'dot--warn' : 'dot--on') : ''}`} aria-hidden="true" />{' '}
           <strong>Server: {server.name}</strong> · {server.how}
-          {conn && <> · {conn}{st.lastAt && st.state !== 'down' ? `, last price ${new Date(st.lastAt).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}` : ''}</>}
+          {conn && <> · {conn}{st.lastAt && st.state !== 'down' ? `, last price ${localTime(st.lastAt, { hour: '2-digit', minute: '2-digit' })}` : ''}</>}
           {st?.error && <span className="loss"> ({st.error})</span>}
         </p>
       )}

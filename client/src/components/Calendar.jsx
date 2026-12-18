@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api.js'
-import { clock, dateTime, splitId } from '../format.js'
+import { clock, dateTime, localTime, splitId } from '../format.js'
 
 const DAY_SHORT = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 const WEEK = [1, 2, 3, 4, 5, 6, 0]
@@ -13,7 +13,7 @@ const inMinutes = (ms) => {
   if (m < 48 * 60) return `in ${Math.round(m / 60)} h`
   return `in ${Math.round(m / 1440)} days`
 }
-const weekdayTime = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })
+const weekdayTime = (t) => localTime(t, { weekday: 'short', hour: '2-digit', minute: '2-digit' })
 const shortDate = (d) => new Date(`${d}T12:00:00Z`).toLocaleDateString([], { day: 'numeric', month: 'short' })
 
 /** Market open or closed, the next holiday, and the next important events for your assets. */

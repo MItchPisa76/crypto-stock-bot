@@ -78,6 +78,9 @@ export default function App() {
   }, [setTab, setView])
   // tabs that plugins add (Orbit...), after the core tabs; a saved tab of a plugin that is now off falls back to Settings
   const { tabs: extraTabs, charts, panels } = usePluginParts()
+  // a plugin part in place 'app' (display) may change how numbers are written: draw the page again when it does
+  const [, setRedraw] = useState(0)
+  const redraw = useCallback(() => setRedraw((n) => n + 1), [])
   const [trailingTool] = useSharedLocal(TRAILING_KEY, 'on') // the Portfolio view's Trailing stop tool, also used by the position dialog
   // chart tools from plugins (chart-line...): the chosen one, else the first
   // plugin board views (place 'board-view'): a button under Portfolio each; view = 'board:<label>' while one is shown
@@ -199,6 +202,8 @@ export default function App() {
 
   return (
     <div className="desk">
+      {/* plugin parts for the whole page (place 'app': the display plugin's text size, rows and number format) */}
+      {(panels || []).filter((p) => p.id === 'app').map((p) => <p.Component key={p.label} status={status} onApplied={redraw} />)}
       <TopBar
         version={UI_VERSION}
         serverVersion={config?.version}

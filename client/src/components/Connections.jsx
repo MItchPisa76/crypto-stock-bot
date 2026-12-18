@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { clock, splitId } from '../format.js'
+import { clock, localTime, splitId } from '../format.js'
 import { keysRecap, serviceForConnection, servicesWithoutRow } from '../connectionSettings.js'
 import { useSecrets } from './config/useSecrets.js'
 import { ServiceDialog } from './config/ServiceDialog.jsx'
@@ -17,14 +17,14 @@ export const STATE_TEXT = {
 /** Exact time of the last answer: 14:32:05 today, or Dec 5, 14:32:05 on another day. */
 const exactTime = (ts) => {
   const d = new Date(ts)
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  const time = localTime(ts, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   return d.toDateString() === new Date().toDateString() ? time : `${d.toLocaleDateString([], { month: 'short', day: 'numeric' })}, ${time}`
 }
 
 /** When a closed market opens next, in your time: 3:30 PM today, Tomorrow 3:30 PM, or Mon 3:30 PM. */
 export const opensAt = (ts) => {
   const d = new Date(ts)
-  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  const time = localTime(ts, { hour: '2-digit', minute: '2-digit' })
   const day = new Date(); day.setHours(0, 0, 0, 0)
   const days = Math.round((new Date(d).setHours(0, 0, 0, 0) - day) / 86_400_000)
   if (days <= 0) return `today at ${time}`
