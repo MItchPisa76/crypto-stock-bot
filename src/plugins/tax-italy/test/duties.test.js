@@ -2,7 +2,8 @@
 // year x share; values in euro at the ECB rate of their day; never guessed when a price or a rate is missing.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { botLines, manualLines, dutiesReport, platformOf } from '../duties.js';
+import { botLines, manualLines, dutiesReport, platformOf, monthNeeds } from '../duties.js';
+import { RateBook } from '../rateBook.js';
 import { realHoldings } from '../holdings.js';
 import { defaults, validate } from '../settings.js';
 
@@ -69,7 +70,24 @@ test('a missing 31 December price: not counted, with what to download', () => {
 test('a missing exchange rate: not counted, the rate asked for', () => {
   const r = botLines(aapl, 2025, ctx(defaults(), { monthRates: () => ({ rate: null, why: 'not downloaded yet' }) }));
   assert.match(r.excluded[0].why, /no USD to euro average rate for 2025-03 \(not downloaded yet\)/);
-  assert.deepEqual(r.excluded[0].needs.rates, [{ ccy: 'USD', day: '2025-03-01' }, { ccy: 'USD', day: '2025-09-01' }], 'a month is asked by its first day');
+  assert.deepEqual(r.excluded[0].needs.rates, [
+    { ccy: 'USD', day: '2025-03-01' }, { ccy: 'USD', day: '2025-03-31' }, { ccy: 'USD', day: '2025-09-01' }, { ccy: 'USD', day: '2025-09-30' },
+  ], 'a month is asked by its first and last day');
+});
+
+test('a month\'s rates: first and last day, today while it runs, February in a leap year', () => {
+  assert.deepEqual(monthNeeds('USD', '2024-02-10', '2026-01-01'), [{ ccy: 'USD', day: '2024-02-01' }, { ccy: 'USD', day: '2024-02-29' }]);
+  assert.deepEqual(monthNeeds('USD', '2026-12-05', '2026-12-19'), [{ ccy: 'USD', day: '2026-12-01' }, { ccy: 'USD', day: '2026-12-19' }]);
+});
+
+test('a download that stopped in mid-month is not enough: the month\'s needs ask for the rest', () => {
+  const book = new RateBook({ file: null, now: () => Date.parse('2026-05-10T12:00:00Z') });
+  book.covered.USD = { from: '2026-02-20', to: '2026-03-15' };
+  book.rates.USD = { '2026-03-02': 0.9 };
+  assert.match(book.monthAverage('USD', '2026-03-10').why, /not downloaded yet/);
+  const plan = book.plan(monthNeeds('USD', '2026-03-10', '2026-05-10'));
+  assert.ok(plan, 'the end of March is still to download');
+  assert.equal(plan.to, '2026-05-10');
 });
 
 test('CFDs are in quadro RW for the monitoring (code 9); their IVAFE counts only with the setting', () => {

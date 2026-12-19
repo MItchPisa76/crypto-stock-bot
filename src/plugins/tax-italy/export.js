@@ -12,7 +12,8 @@ const SEP = ';';
 export function field(v) {
   if (v === null || v === undefined) return '';
   if (typeof v === 'number') return Number.isFinite(v) ? String(Math.round(v * 1e6) / 1e6).replace('.', ',') : '';
-  const s = String(v);
+  // text starting like a formula (=, +, -, @) gets a ' in front, so a spreadsheet shows it and never runs it
+  const s = /^[=+\-@\t\r]/.test(String(v)) ? `'${v}` : String(v);
   return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 export const csv = (rows) => `${rows.map((r) => r.map(field).join(SEP)).join('\r\n')}\r\n`;

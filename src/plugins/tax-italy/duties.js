@@ -25,6 +25,18 @@ export function platformOf(venue, platforms = {}) {
   return { country: set.country || PLATFORM_COUNTRIES[venue] || '', italian: !!set.italian, haven: !!set.haven }; // blank = the known one
 }
 
+/**
+ * What to download for a month's average rate: its first day and its last (or today, while it runs), so a
+ * download that stopped in the middle of the month is not taken as enough.
+ */
+export function monthNeeds(ccy, day, today) {
+  const month = day.slice(0, 7);
+  const next = new Date(`${month}-01T00:00:00Z`);
+  next.setUTCMonth(next.getUTCMonth() + 1);
+  const last = new Date(next.getTime() - 86_400_000).toISOString().slice(0, 10);
+  return [{ ccy, day: `${month}-01` }, { ccy, day: last < today ? last : today }];
+}
+
 /** The rate in % of a duty in a year. */
 function dutyRate(duty, year, haven, rates) {
   if (duty === 'ivca') return rates.ivca;
@@ -38,7 +50,7 @@ const dutyRatesOf = (settings) => ({ ...DEFAULT_DUTY_RATES, ...(settings.dutyRat
  * The bot's lines for one year. ctx: { today ('YYYY-MM-DD'), prices(id, day) -> { price, day } | { price: null,
  * why }, monthRates(ccy, day, { partial }) -> { rate, day: 'YYYY-MM' } | { rate: null, why }, livePrice(id),
  * settings }. Returns { lines, excluded }; an excluded line may carry `needs` = { prices: [{ id, day }], rates:
- * [{ ccy, day }] } (what to download: a month's rates are asked by its first day).
+ * [{ ccy, day }] } (what to download: a month's rates by its first and last day, monthNeeds).
  */
 export function botLines(holdings, year, { today, prices, monthRates, livePrice = () => null, settings }) {
   const rates = dutyRatesOf(settings);
@@ -65,7 +77,7 @@ export function botLines(holdings, year, { today, prices, monthRates, livePrice 
     /** qty x price at the monthly average rate of the day's month, or null (the reason and the need are noted). */
     const euro = (price, day, partial = false) => {
       const r = eurRate(h.ccy, day, (c, d) => monthRates(c, d, { partial }));
-      if (!r.rate) { why.push(`no ${h.ccy} to euro average rate for ${day.slice(0, 7)}${r.why ? ` (${r.why})` : ''}`); needs.rates.push({ ccy: h.ccy, day: `${day.slice(0, 7)}-01` }); return null; }
+      if (!r.rate) { why.push(`no ${h.ccy} to euro average rate for ${day.slice(0, 7)}${r.why ? ` (${r.why})` : ''}`); needs.rates.push(...monthNeeds(h.ccy, day, today)); return null; }
       return h.qty * price * r.rate;
     };
     /** The closing price of a 31 December, or null. */

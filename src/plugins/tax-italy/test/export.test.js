@@ -8,6 +8,9 @@ test('fields: decimal comma, quotes only when needed, empty for nothing', () => 
   assert.equal(field(null), '');
   assert.equal(field('a;b'), '"a;b"');
   assert.equal(field('say "hi"'), '"say ""hi"""');
+  assert.equal(field('=HYPERLINK("x")'), `"'=HYPERLINK(""x"")"`, 'a formula is shown, never run');
+  assert.equal(field('@bank'), "'@bank");
+  assert.equal(field(-12.5), '-12,5', 'negative numbers stay numbers');
   assert.equal(csv([['a', 1], ['b', 2.25]]), 'a;1\r\nb;2,25\r\n');
 });
 
