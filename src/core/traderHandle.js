@@ -48,8 +48,8 @@ export function traderHandle(trader) {
     })),
     /** Reset the paper statistics (they count from now on); cash, positions and trades stay. Paper only. */
     resetPaperStats: () => trader.resetPaperStats(),
-    /** Start a fresh paper account (backed up first). Real money and a halt are not touched. */
-    freshPaperAccount: () => trader.freshPaperAccount(),
+    /** Start a fresh paper account (backed up first), optionally with a new starting cash `{ amount }`. Real money and a halt are not touched. */
+    freshPaperAccount: (opts) => trader.freshPaperAccount(opts),
     /** One line with the account value, as at the end of the alerts. */
     accountLine: () => trader.accountLine(),
     /** The watched assets (copies of the asset objects). */

@@ -56,6 +56,8 @@ function tradeAlert(t, asset) {
   return { short: `Sold ${pair} ${pnl}`, line: `Sold ${qty} ${pair} at ${priceIn(t.price, t.symbol)}: ${REASON_TEXT[t.reason] || t.reason}, profit ${pnl} (${where}).` };
 }
 const MAX_ASSETS = 30;
+/** The largest starting cash a fresh paper account may be given (paper-reset's amount field). */
+export const MAX_PAPER_START = 1_000_000_000;
 
 // Signals: 'buy' and 'short' open a position, 'sell' and 'cover' close one (short = paper only, see #signal)
 const SIDE_WORD = { buy: 'Buy', sell: 'Sell', short: 'Short', cover: 'Cover' };
@@ -198,7 +200,8 @@ export class Trader {
     if (!s) return;
     try {
       // a new STARTING_EQUITY means a new paper account: keep the settings, back up the old account
-      const savedStart = s.executor?.startingEquity;
+      // (an amount chosen at a fresh start is kept: it is compared by the STARTING_EQUITY it replaced)
+      const savedStart = s.executor?.configuredStart ?? s.executor?.startingEquity;
       const wantStart = this.executor.startingEquity;
       if (Number.isFinite(savedStart) && Math.abs(savedStart - wantStart) > 1e-9) {
         restoreSettings(s.settings);
@@ -1377,9 +1380,13 @@ export class Trader {
    * Start a fresh paper account: the starting cash, no open paper positions, no paper trades, a new chart.
    * The saved state and the chart are backed up first. Waiting paper approvals are dropped. Real-money
    * positions, orders and limits are not touched, and a halt stays (only Resume clears it).
+   * `amount` (optional) = the new starting cash, from 1 to MAX_PAPER_START; else the current starting cash.
    * Returns { closed: number of paper positions dropped, backup: backup file or null }.
    */
-  freshPaperAccount() {
+  freshPaperAccount({ amount } = {}) {
+    if (amount !== undefined && !(Number.isFinite(amount) && amount >= 1 && amount <= MAX_PAPER_START)) {
+      throw new Error(`The starting amount must be a number from 1 to ${MAX_PAPER_START.toLocaleString('en-US')}.`);
+    }
     let backup = null;
     if (this.persist) {
       this.save(); // back up what is there right now
@@ -1387,7 +1394,7 @@ export class Trader {
     }
     this.history.backup();
     const closed = this.executor.openCount();
-    this.executor.startFresh();
+    this.executor.startFresh(amount);
     this.risk.rebase(this.executor.getEquity());
     for (const [pid, p] of this.pending) if (!p.live) this.pending.delete(pid);
     for (const st of Object.values(this.state)) {
