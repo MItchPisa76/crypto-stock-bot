@@ -27,13 +27,13 @@ Keep the job small and cheap:
 
 ```text
 Work only on [UI-PLUGINS] (client/src/pluginUi.js, client/src/pluginParts.js).
-What it does: Finds plugins' dashboard parts (src/plugins/*/ui/index.jsx) at build time; shows a plugin's tabs (api.tab), panels (api.panel in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list, the fold-down of each asset's strategy, whole board views next to Portfolio, at the top and at the bottom of the asset view, once for the whole page (app)) and chart tools (api.chart, switch row above the chart) only while GET /api/plugins lists it; a plugin's ui may also bring its Plugins-tab Settings form (settings), recap line (recap) and the theme colors you can change for its own parts (colors; pluginColors.js, usePluginColors.js, components/plugins/PluginColors.jsx).
+What it does: Finds plugins' dashboard parts (src/plugins/*/ui/index.jsx) at build time; shows a plugin's tabs (api.tab), panels (api.panel in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list, the fold-down of each asset's strategy, whole board views next to Portfolio, at the top and at the bottom of the asset view, once for the whole page (app), in the top bar (top-bar)) and chart tools (api.chart, switch row above the chart) only while GET /api/plugins lists it; a plugin's ui may also bring its Plugins-tab Settings form (settings), recap line (recap) and the theme colors you can change for its own parts (colors; pluginColors.js, usePluginColors.js, components/plugins/PluginColors.jsx).
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under client/src/pluginUi.js, client/src/pluginParts.js; do not explore the rest of the repository.
-- It uses: PLUGIN-ORBIT (src/plugins/view-orbit); PLUGIN-CHARTLINE (src/plugins/chart-line); PLUGIN-CANDLES (src/plugins/chart-candles); PLUGIN-TRADEHISTORY (src/plugins/trade-history); PLUGIN-BTHISTORY (src/plugins/backtest-history); PLUGIN-BIASSTUDY (src/plugins/bias-study); PLUGIN-RATINGS (src/plugins/asset-ratings); PLUGIN-ASSETPOS (src/plugins/asset-positions); PLUGIN-SIGNALS (src/plugins/signals); PLUGIN-ASSETNEWS (src/plugins/asset-news); PLUGIN-DISPLAY (src/plugins/display); PLUGIN-MARKETCLOSE (src/plugins/market-close); PLUGIN-PAPERRESET (src/plugins/paper-reset); PLUGIN-CFD (src/plugins/trade-cfd); PLUGIN-STOPDISPLAY (src/plugins/stop-display). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PLUGIN-ORBIT (src/plugins/view-orbit); PLUGIN-CHARTLINE (src/plugins/chart-line); PLUGIN-CANDLES (src/plugins/chart-candles); PLUGIN-TRADEHISTORY (src/plugins/trade-history); PLUGIN-BTHISTORY (src/plugins/backtest-history); PLUGIN-BIASSTUDY (src/plugins/bias-study); PLUGIN-RATINGS (src/plugins/asset-ratings); PLUGIN-ASSETPOS (src/plugins/asset-positions); PLUGIN-SIGNALS (src/plugins/signals); PLUGIN-ASSETNEWS (src/plugins/asset-news); PLUGIN-DISPLAY (src/plugins/display); PLUGIN-MARKETCLOSE (src/plugins/market-close); PLUGIN-PAPERRESET (src/plugins/paper-reset); PLUGIN-CFD (src/plugins/trade-cfd); PLUGIN-STOPDISPLAY (src/plugins/stop-display); PLUGIN-ACCOUNTS (src/plugins/accounts). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugin_ui.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
@@ -855,15 +855,15 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-ACCOUNTS] (src/plugins/accounts).
-What it does: User accounts with Google sign-in: npm run accounts gateway checks the Cloudflare Access token and passes each allowed email to its own bot (own port, DATA_DIR, ENV_FILE), started again when it stops; inside a bot GET /api/account.
+What it does: User accounts with Google sign-in: npm run accounts gateway checks the Cloudflare Access token and passes each allowed email to its own bot (own port, DATA_DIR, ENV_FILE), started again when it stops; inside a bot GET /api/account, status field account and the signed-in email + Sign out in the top bar (place top-bar).
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/accounts; do not explore the rest of the repository.
 - It uses: PM-API (src/core/pluginApi.js); CORE-SERVER (src/server.js, src/pidFile.js); CORE-DATADIR (src/dataDir.js); CORE-CONFIG (src/config.js, src/loadEnv.js). Look up only what you need there (grep for the name), do not read them whole.
-- No other box imports it.
-- Tests to run before each commit: node --test src/plugins/accounts/test/access.test.js src/plugins/accounts/test/accountList.test.js src/plugins/accounts/test/bots.test.js src/plugins/accounts/test/gateway.test.js
+- Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test src/plugins/accounts/test/access.test.js src/plugins/accounts/test/accountList.test.js src/plugins/accounts/test/bots.test.js src/plugins/accounts/test/gateway.test.js src/plugins/accounts/test/ui.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.

@@ -355,6 +355,7 @@ Set up once (Cloudflare's free Zero Trust plan):
 - An email taken off `ACCOUNTS_ALLOWED` keeps its folder, but its bot is not started; new emails are picked up at the next start (`accounts/accounts.json` keeps each email's folder and port).
 - Telegram `/reset` is off inside account bots: update the code and restart `npm run accounts` on the server.
 - The account bots listen on this computer only; anyone with a login on this computer can reach them, so run it on a machine only you use.
+- The top bar shows the signed-in email and **Sign out** (Cloudflare's sign-out address). Nothing is shown without the gateway.
 - Without `npm run accounts`, `npm start` works exactly as before (one bot, `data/`).
 
 ### Interactive Brokers, Saxo and Webull

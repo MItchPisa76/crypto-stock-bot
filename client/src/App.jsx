@@ -222,6 +222,7 @@ export default function App() {
         onToken={() => setTokenOpen(true)}
         onConnections={() => openTab('connections')}
         onConfiguration={() => openTab('configuration')}
+        parts={(panels || []).filter((p) => p.id === 'top-bar')}
       />
 
       <div className="body">
