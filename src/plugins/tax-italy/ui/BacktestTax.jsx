@@ -3,7 +3,7 @@
  * worked out here in the browser with the plugin's own rules (backtestTax.js) on the comparison's sales lists.
  * The asset's tax category and the plugin's settings come from GET /api/taxes and GET /api/settings.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../../../../client/src/api.js'
 import { comparisonAfterTax } from '../backtestTax.js'
 import { categoryOf } from '../rules.js'
@@ -41,10 +41,14 @@ function Row({ r, bench }) {
 
 export default function BacktestTax({ latest }) {
   const inputs = useTaxInputs()
+  // worked out once per comparison: a long test takes a moment, and the page redraws at every status update
+  const { category, taxed } = useMemo(() => {
+    if (!latest || !inputs) return {}
+    const asset = inputs.assets.find((a) => a.id === latest.asset) || { id: latest.asset, type: 'unknown' } // not watched any more: taxed as a stock
+    const cat = categoryOf(asset, inputs.settings.categories)
+    return { category: cat, taxed: comparisonAfterTax(latest, cat, inputs.settings) }
+  }, [latest, inputs])
   if (!latest || !inputs) return null
-  const asset = inputs.assets.find((a) => a.id === latest.asset) || { id: latest.asset, type: 'unknown' } // not watched any more: taxed as a stock
-  const category = categoryOf(asset, inputs.settings.categories)
-  const taxed = comparisonAfterTax(latest, category, inputs.settings)
   return (
     <section className="group taxes taxes__backtest">
       <h3 className="group__title">After Italian tax</h3>
