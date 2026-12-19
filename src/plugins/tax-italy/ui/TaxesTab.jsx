@@ -4,11 +4,28 @@
  * and the law behind each figure, the trades it could not count and why, and the points not settled.
  */
 import { useEffect, useState } from 'react'
-import { api } from '../../../../client/src/api.js'
-import { dateTime, localNumber, money, splitId } from '../../../../client/src/format.js'
+import { api, getToken } from '../../../../client/src/api.js'
+import { dateTime, localNumber, splitId } from '../../../../client/src/format.js'
+import DutiesPanel from './DutiesPanel.jsx'
+import { eur, fileNameOf } from './dutyText.js'
 import './taxes.css'
 
-const eur = (v) => (v === null || v === undefined ? '–' : `${v < 0 ? '−' : ''}${money(Math.abs(v))} €`)
+/** Save a CSV of the year (GET /api/taxes/export, with the dashboard token like every other request). */
+async function downloadCsv(query) {
+  const token = getToken()
+  const res = await fetch(`/api/taxes/export?${query}`, { headers: token ? { 'X-Auth-Token': token } : {} })
+  if (!res.ok) {
+    let message = `Download failed (${res.status})`
+    try { message = (await res.json()).error || message } catch { /* not JSON */ }
+    throw new Error(message)
+  }
+  const url = URL.createObjectURL(await res.blob())
+  const a = document.createElement('a')
+  a.href = url
+  a.download = fileNameOf(res.headers.get('Content-Disposition'))
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
 
 function Baskets({ report, rules }) {
   if (!report.baskets.length) return <p className="taxes__empty">No closed trades counted in {report.year}.</p>
@@ -124,6 +141,8 @@ export default function TaxesTab() {
   const [error, setError] = useState(null)
   const [reload, setReload] = useState(0)
   const [updating, setUpdating] = useState(false)
+  const [downloading, setDownloading] = useState(false)
+  const [downloadError, setDownloadError] = useState(null)
   useEffect(() => {
     let alive = true
     const q = new URLSearchParams({ money: money_, ...(year ? { year } : {}) })
@@ -141,6 +160,12 @@ export default function TaxesTab() {
     try { await api.post('/api/taxes/rates', {}) } catch { /* the error is in the rates line after the reload */ }
     setUpdating(false)
     setReload((n) => n + 1)
+  }
+  const download = async (part) => {
+    setDownloading(true)
+    setDownloadError(null)
+    try { await downloadCsv(new URLSearchParams({ money: money_, part, year: data.report.year })) } catch (e) { setDownloadError(e.message) }
+    setDownloading(false)
   }
   if (error) return <p className="taxes__empty">{error}</p>
   if (!data) return <p className="taxes__empty">Loading the tax figures…</p>
@@ -166,6 +191,10 @@ export default function TaxesTab() {
       <LossesLeft report={report} rules={rules} />
       <Lots lots={report.lots} rules={rules} title="Trades counted" />
       <Lots lots={report.excluded} rules={rules} title="Trades not counted" why />
+      {data.duties
+        ? <DutiesPanel duties={data.duties} rules={rules} onDownload={download} downloading={downloading} />
+        : <div className="taxes__ratesline"><button className="btn btn--small" disabled={downloading} onClick={() => download('trades')}>Download the sales (CSV)</button></div>}
+      {downloadError && <p className="taxes__error">{downloadError}</p>}
       <details className="taxes__fold">
         <summary>How it is worked out</summary>
         <ul className="taxes__list">
@@ -174,6 +203,7 @@ export default function TaxesTab() {
           <li>Gains and losses are netted within a basket in the same year. A net loss gives no tax and reduces gains of the same basket in the next 4 years, the oldest loss first (TUIR art. 68 c. 5; crypto c. 9-bis). Real money only: losses from earlier returns are set in the plugin's Settings.</li>
           <li>ETF gains are taxed on their own (redditi di capitale): ETF losses go with the other financial losses and cannot reduce them.</li>
           <li>The tax year is the year of the sale, in Italian time.</li>
+          <li>Held abroad: IVAFE is 0.2% a year of the value of financial products at a foreign platform (0.4% in a tax haven, from 2024), and the crypto tax (IVCA) 0.2% of the value of crypto-assets (from 2023). The value is the one at 31 December, or at the sale when sold earlier, in proportion to the days held (both the buy and the sale day count). A foreign current account pays a flat 34.20 € a year when its average balance is over 5,000 €. A platform marked as an Italian intermediary is left out: it charges the stamp duty itself.</li>
         </ul>
       </details>
       <details className="taxes__fold">

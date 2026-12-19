@@ -1,11 +1,13 @@
 /**
  * Dashboard parts of the tax-italy plugin, found by client/src/pluginUi.js: its Settings dialog on the Plugins tab
- * (rates, the open points, the category of each asset) and the Taxes tab (TaxesTab.jsx).
+ * (rates, the open points, the year-end duties part DutySettings.jsx, the category of each asset) and the Taxes
+ * tab (TaxesTab.jsx with DutiesPanel.jsx).
  */
 import { useEffect, useState } from 'react'
 import { api } from '../../../../client/src/api.js'
 import { money } from '../../../../client/src/format.js'
 import TaxesTab from './TaxesTab.jsx'
+import DutySettings from './DutySettings.jsx'
 import './taxes.css'
 
 const RATES = [
@@ -55,6 +57,7 @@ const SWITCHES = [
   { id: 'downloadRates', label: 'Download the ECB euro exchange rates for trades in other currencies (from the ECB website)' },
   { id: 'stablecoinSwapTaxable', label: 'A crypto sold for USDT or USDC counts as a taxable sale (the careful reading; not settled)' },
   { id: 'cryptoLossesOffsetOthers', label: 'Crypto losses and the other financial gains offset each other (not settled: off counts on nothing)' },
+  { id: 'ivafeOnContracts', label: 'Count CFDs and forex positions for IVAFE (not settled: off leaves them out)' },
 ]
 
 function Settings({ busy, onToast }) {
@@ -97,6 +100,7 @@ function Settings({ busy, onToast }) {
         {Object.entries(s.rates.crypto).map(([y, v]) => [<span key={y}>Crypto from {y}</span>, <span key={`${y}-v`}>{rateInput(v, (n) => save({ rates: { crypto: { [y]: n } } }, `Crypto from ${y}: ${n}%`))}</span>])}
       </div>
       <EarlierLosses list={s.earlierLosses || []} busy={busy} onSave={(list, text) => save({ earlierLosses: list }, text)} />
+      <DutySettings s={s} info={info} busy={busy} save={save} />
       <h4 className="group__title">Category of each asset</h4>
       <p className="group__hint">Guessed from the asset's type. ETFs and ETCs look like stocks to the bot: set them here.</p>
       <div className="taxes__cats">
@@ -117,7 +121,7 @@ function Settings({ busy, onToast }) {
 const recap = ({ status }) => {
   const t = status?.taxItaly
   if (!t) return null
-  return `${t.year}: ${t.trades} real ${t.trades === 1 ? 'trade' : 'trades'} counted, estimated tax ${money(t.tax)} €${t.excluded ? `, ${t.excluded} not counted` : ''}`
+  return `${t.year}: ${t.trades} real ${t.trades === 1 ? 'trade' : 'trades'} counted, estimated tax ${money(t.tax)} €${t.excluded ? `, ${t.excluded} not counted` : ''}${t.duties ? `, year-end duties ${money(t.duties)} €` : ''}`
 }
 
 export default { settings: Settings, recap, tabs: { taxes: TaxesTab } }

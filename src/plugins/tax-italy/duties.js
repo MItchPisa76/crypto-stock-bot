@@ -14,11 +14,12 @@ import { eurRate } from './currency.js';
 import { shiftDay } from './rateBook.js';
 
 const round2 = (v) => Math.round(v * 100) / 100;
+const euroText = (v) => `${String(v).replace(/\B(?=(\d{3})+(?!\d))/g, ',')} euro`; // 15000 -> "15,000 euro"
 
 /** The platform's settings: { country, italian, haven } (the setting for it, else the known country). */
 export function platformOf(venue, platforms = {}) {
   const set = platforms[venue] || {};
-  return { country: set.country ?? PLATFORM_COUNTRIES[venue] ?? '', italian: !!set.italian, haven: !!set.haven };
+  return { country: set.country || PLATFORM_COUNTRIES[venue] || '', italian: !!set.italian, haven: !!set.haven }; // blank = the known one
 }
 
 /** The rate in % of a duty in a year. */
@@ -103,9 +104,9 @@ export function manualLines(list, year, settings) {
       // A current account: a flat amount when the average balance is over the limit (all accounts at that bank
       // together); left out of the monitoring when its highest value never passed RW_MONITOR_MIN.
       const due = m.averageBalance > ACCOUNT_MIN_AVERAGE;
-      if (!due) base.notes.push(`average balance not over ${ACCOUNT_MIN_AVERAGE} euro: no IVAFE (count all your accounts at that bank together)`);
+      if (!due) base.notes.push(`average balance not over ${euroText(ACCOUNT_MIN_AVERAGE)}: no IVAFE (count all your accounts at that bank together)`);
       const monitored = !(m.maxValue >= 0 && m.maxValue <= RW_MONITOR_MIN);
-      if (!monitored) base.notes.push(`highest value not over ${RW_MONITOR_MIN} euro: not in quadro RW for the monitoring${due ? ', but its IVAFE is still declared there' : ''}`);
+      if (!monitored) base.notes.push(`highest value not over ${euroText(RW_MONITOR_MIN)}: not in quadro RW for the monitoring${due ? ', but its IVAFE is still declared there' : ''}`);
       return { ...base, duty: 'ivafe', ratePct: null, flat: dutyRates.accountFlat, monitored: monitored || due, amount: due ? round2(dutyRates.accountFlat * days / yearDays * share) : 0 };
     }
     const duty = m.kind === 'crypto' ? 'ivca' : 'ivafe';

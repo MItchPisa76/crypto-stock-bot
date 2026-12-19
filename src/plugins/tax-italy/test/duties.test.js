@@ -113,7 +113,7 @@ test('holdings entered by hand: accounts pay the flat amount over 5,000 euro, wi
   assert.equal(a.monitored, true, 'IVAFE due: declared in quadro RW even under 15,000 euro');
   assert.equal(b.amount, 0);
   assert.equal(b.monitored, false);
-  assert.match(b.notes.join(' '), /not over 5000 euro/);
+  assert.match(b.notes.join(' '), /not over 5,000 euro/);
   assert.equal(c.monitored, true);
   assert.equal(p.amount, 0.4); // 2000 x 0.2% x 73 / 365 x 50%
   assert.equal(manualLines(s.holdings, 2024, s).length, 1, 'only the lines of that year');
@@ -128,4 +128,8 @@ test('the year\'s report: totals, the quadro RW lines, the codes not yet checked
   assert.equal(r.rw.length, 2, 'the account under both limits is left out');
   assert.equal(r.codesChecked, false);
   assert.equal(dutiesReport([], 2025, ctx(validate({ rwCodes: { product: 20 } }))).codesChecked, true);
+});
+
+test('a blank country falls back to the known one', () => {
+  assert.equal(platformOf('alpaca', { alpaca: { country: '' } }).country, 'United States');
 });
