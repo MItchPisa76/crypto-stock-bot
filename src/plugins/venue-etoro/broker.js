@@ -28,7 +28,8 @@ import { allowedStop, limitsFor, orderProblem, readEligibility } from './eligibi
  * kept for the session) and refuses an order that does not fit them, with the reason; it never widens a stop to fit.
  * A stop moved closer than eToro allows is set at the closest allowed rate and returned as `stop`, so the live desk
  * knows the rate in force and sells at its own level itself. Overnight fees are read back when such a position closes,
- * and while it is open with each check of its stop (order), so the dashboard shows them so far.
+ * and while it is open with each check of its stop (order), so the dashboard shows them so far. A position closed
+ * by eToro's own stop reports the fees as last read while it was open (eToro's history row is not read for them).
  */
 const env = (k) => (process.env[k] || '').trim();
 const same = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
@@ -50,6 +51,7 @@ export class EtoroBroker {
     this.mine = new Set();      // positions the bot opened in this session
     this.stops = new Map();     // positionId -> the stop rate the bot set
     this.released = new Set();  // positionIds whose stop the desk let go of (see cancel)
+    this.carried = new Map();   // positionId -> overnight fees last read (CFDs and shorts), for a close by eToro's stop
     this.limits = new Map();    // instrumentId -> eToro's limits (eligibility.js), read once per session
     this.shorts = new Set();    // the bot's short positionIds (for the demo checks)
   }
@@ -239,12 +241,16 @@ export class EtoroBroker {
       const status = !this.released.has(id) && p.stopLossRate > 0 ? 'open' : 'canceled';
       // CFDs and shorts: the overnight fees charged so far, shown on the open position (long stocks and coins: as before)
       const carry = status === 'open' && needsLimits(market, !p.isBuy) ? { carryFee: p.fees } : {};
+      if (carry.carryFee !== undefined) this.carried.set(id, p.fees);
       return { status, price: null, qty: p.units, fee: 0, ...carry };
     }
     // the position is gone: closed by its stop (or by hand on eToro); without a listed rate, the stop the bot set
     const price = (await this.#closeRate(id)) ?? this.stops.get(id) ?? null;
     if (!(price > 0)) throw new Error(`eToro closed position ${id} but its close rate is not known yet`);
-    return { status: 'filled', price, qty: null, fee: 0 };
+    // CFDs and shorts: the overnight fees as last read while it was open, like a sell by the bot (else none, as before)
+    const fee = this.carried.get(id) ?? 0;
+    this.carried.delete(id);
+    return { status: 'filled', price, qty: null, fee };
   }
 
   async held(market, opt) {

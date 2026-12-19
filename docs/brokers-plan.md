@@ -333,7 +333,8 @@ What this means for real CFD and short orders (built in 2.10.0: `src/live/liveDe
   sells at market itself at its own trailing level, as it does for every real position (`liveDesk.onPrice`).
 - Overnight fees (`totalFees`) are read back when a position closes, so real results include them; paper has none. While a
   CFD or short is open, `order()` on its stop also returns them as `carryFee` (the live desk keeps it as the position's
-  `carryFee`, shown in the dashboard only).
+  `carryFee`, shown in the dashboard only). A position closed by eToro's own stop reports, as its close fee, the fees
+  last read while it was open (up to 30 s old; the trade history row is not read for fees, its fields are unverified).
 
 Still unverified for these: the exact values eToro gives for each CFD market and for shorts (only the example above), whether
 `orders:lookup` is on `/api/v2` for the demo account as named, and the short's close rate in the trade history. The demo checks

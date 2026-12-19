@@ -131,6 +131,27 @@ test('an open CFD or short: its stop check carries the overnight fees so far; a 
   } finally { restore(); }
 });
 
+test('a CFD short closed by eToro\'s own stop reports the overnight fees last read; a long stock none', async () => {
+  const restore = withKeys(DEMO_KEYS);
+  try {
+    const { broker, acct } = setup();
+    acct.state.fees = 0.75;
+    await broker.openShort('cfd:SPX500', 100, 5000, { stop: 5150 });
+    const short = await broker.placeStop('cfd:SPX500', 0.02, 5150, { short: true });
+    assert.equal((await broker.order('cfd:SPX500', short.orderId)).carryFee, 0.75);
+    await broker.buy('AAPL', 50, 200, { stop: 180 });
+    const long = await broker.placeStop('AAPL', 0.25, 180);
+    await broker.order('AAPL', long.orderId);
+    // eToro closes both by their stops, outside the bot
+    for (const p of acct.state.positions) acct.state.closed.push({ positionId: p.positionID, closeRate: p.stopLossRate });
+    acct.state.positions = [];
+    const shortClosed = await broker.order('cfd:SPX500', short.orderId);
+    assert.equal(shortClosed.status, 'filled');
+    assert.equal(shortClosed.fee, 0.75, 'the fees eToro charged, not 0');
+    assert.equal((await broker.order('AAPL', long.orderId)).fee, 0, 'a long stock: none, as before');
+  } finally { restore(); }
+});
+
 test('demo checks: a demo short and a demo CFD trade through the bot unlock real CFDs (with the long checks)', async () => {
   const restore = withKeys(DEMO_KEYS);
   try {
