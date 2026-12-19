@@ -97,7 +97,8 @@ export function realSalesNow(holdings, buys, priceOf, now) {
 
 /**
  * Paper: one sale per open paper position at its last price, with its profit after both fees (the sell fee
- * at the position's fee rate; no slippage, no commission on the sale). account: handle.paperAccount().
+ * at the position's fee rate; no slippage, no commission on the sale; a stock in another currency keeps the
+ * exchange rate of its buy, the paper account gives no newer one). account: handle.paperAccount().
  */
 export function paperSalesNow(account, now) {
   const trades = [];

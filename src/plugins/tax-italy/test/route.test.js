@@ -199,3 +199,33 @@ test('GET /api/taxes: profit after tax, each sale\'s share, and the open positio
   const past = await call(a.routes['get /taxes'], { year: String(y - 1) });
   assert.equal(past.body.afterTax.open, null, 'only the running year has an estimate');
 });
+
+test('an open dollar position: its estimate asks for the rates it needs (buy day and today)', async () => {
+  const asked = [];
+  const csv = fs.readFileSync(new URL('./fixtures/ecb-usd-gbp.csv', import.meta.url), 'utf8');
+  const fetch = async (url) => { asked.push(url); return { status: 200, ok: true, text: async () => csv }; };
+  const a = fakeApi({ book: new RateBook({ file: null, fetch }) });
+  a.give({
+    assets: () => [{ id: 'alpaca:AAPL', venue: 'alpaca', symbol: 'AAPL', type: 'stock' }],
+    assetState: () => ({ lastPrice: 120 }),
+    realTrades: () => [{ side: 'buy', symbol: 'alpaca:AAPL', price: 100, qty: 1, fee: 0, time: Date.now() - 3 * 86_400_000 }],
+    paperAccount: () => ({ trades: [] }),
+  });
+  await call(a.routes['post /taxes/rates'], {});
+  assert.ok(asked.some((u) => /USD/.test(u)), 'the dollar rates were asked for');
+});
+
+test('an open paper position in a dollar account: its estimate asks for the rate of today', async () => {
+  const asked = [];
+  const csv = fs.readFileSync(new URL('./fixtures/ecb-usd-gbp.csv', import.meta.url), 'utf8');
+  const fetch = async (url) => { asked.push(url); return { status: 200, ok: true, text: async () => csv }; };
+  const a = fakeApi({ book: new RateBook({ file: null, fetch }) });
+  a.set({ includePaper: true });
+  a.give({
+    assets: () => [{ id: 'kraken:BTC/USD', venue: 'kraken', symbol: 'BTC/USD', type: 'crypto' }],
+    realTrades: () => [],
+    paperAccount: () => ({ trades: [], positions: [{ symbol: 'kraken:BTC/USD', qty: 1, entry: 100, entryFee: 0, feePct: 0 }], lastPrices: { 'kraken:BTC/USD': 120 } }),
+  });
+  await call(a.routes['post /taxes/rates'], {});
+  assert.ok(asked.some((u) => /USD/.test(u)), 'the dollar rates were asked for');
+});

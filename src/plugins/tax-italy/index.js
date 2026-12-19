@@ -91,10 +91,20 @@ export default function register(api, {
   };
 
   /** The rates the trades and the year-end values wait for (real money, and paper while it is shown). */
-  const needs = () => [
-    ...[...lotsFor('real'), ...(current().includePaper ? lotsFor('paper') : [])].flatMap((l) => l.rateNeeds || []),
-    ...dutyNeeds().rates,
-  ];
+  const needs = () => {
+    const moneys = current().includePaper ? ['real', 'paper'] : ['real'];
+    return [
+      ...moneys.flatMap((m) => lotsFor(m)).flatMap((l) => l.rateNeeds || []),
+      // the open positions as if sold now (afterTax.js): their buy day and today
+      ...moneys.flatMap((m) => estimateLots(m)).flatMap((l) => l.rateNeeds || []),
+      ...dutyNeeds().rates,
+    ];
+  };
+  /** The lots of the open positions as if sold now (only those: estimate: true). */
+  const estimateLots = (money) => {
+    const { trades } = salesNow(money);
+    return trades.length ? lotsFor(money, trades).filter((l) => l.estimate) : [];
+  };
   /** Why nothing is downloaded: the switch is off, or demo mode (no network). null = downloads allowed. */
   const noDownload = () => (api.config?.demo ? 'Demo mode: the ECB rates are not downloaded' : !current().downloadRates ? 'Downloading the ECB rates is off in the plugin\'s Settings' : null);
   /** Download the missing rates (in the background unless awaited). */
