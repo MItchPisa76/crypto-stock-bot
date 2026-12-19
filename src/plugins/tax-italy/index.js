@@ -194,4 +194,6 @@ export default function register(api, {
   });
 
   if (api.tab) api.tab({ id: 'taxes', label: 'Taxes', order: 60 });
+  // the strategy comparison after tax (ui/BacktestTax.jsx, worked out in the browser with backtestTax.js)
+  if (api.panel) api.panel({ id: 'backtest-result', label: 'After Italian tax' });
 }

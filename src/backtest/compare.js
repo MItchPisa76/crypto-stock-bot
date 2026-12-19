@@ -56,6 +56,10 @@ export function signalCounts(trades) {
   return out;
 }
 
+const round2 = (v) => Math.round(v * 100) / 100;
+/** The sales of a run, small: [{ time, pnl }] (profit after fees, in the test's money), oldest first. */
+export const closedOf = (trades) => (trades || []).map((t) => ({ time: t.exitTime, pnl: round2(t.pnl) }));
+
 export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAMES } = {}) {
   const n = candles.length;
   const recentFrom = Math.floor((n * 2) / 3);
@@ -70,6 +74,7 @@ export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAM
       recent: recent.metrics,
       halted: full.halted,
       signals: signalCounts(full.trades),
+      closed: closedOf(full.trades), // each sale's time and profit (the tax-italy plugin taxes them per year)
       options: strategy, // the values it ran with (the backtest-history plugin keeps a summary of them)
       equityCurve: thin(full.equityCurve),
     };
@@ -87,6 +92,8 @@ export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAM
     metrics: bhFull.metrics,
     recent: bhRecent?.metrics ?? bhFull.metrics,
     equityCurve: thin(bhFull.equityCurve),
+    // one sale at the end of the test
+    closed: [{ time: candles[n - 1].timestamp, pnl: round2(bhFull.equityCurve.at(-1).equity - bhOpts.startingEquity) }],
   };
   const best = rows
     .filter(r => r.metrics.trades >= 5 && r.metrics.totalReturnPct > 0)

@@ -27,3 +27,7 @@
 .taxes__aftertax .taxes__table { width: auto; min-width: 460px; }
 .taxes__aftertax h3, .taxes__aftertax h4 { margin: 8px 0; }
 .taxes__aftertax-open { margin-top: 12px; }
+
+/* After Italian tax, under the strategy comparison (BacktestTax.jsx) */
+.taxes__backtest { margin-top: 16px; }
+.taxes__bench th, .taxes__bench td { opacity: .8; font-style: italic; }
