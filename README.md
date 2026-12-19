@@ -302,7 +302,7 @@ npm run backtest -- --calendar-report --asset alpaca:SPY --tz Europe/Rome
 ### Reset the paper account
 On the Plugins tab, paper-reset → **Settings**, two buttons (each asks you to confirm first; also `/reset_stats` and `/fresh_account` in Telegram):
 - **Reset statistics**: trades, win rate, realized profit and fees count from now on, and the account-value chart starts again (the old chart file is backed up). Cash, open positions and the trades list stay.
-- **Start a fresh paper account**: the open paper positions are closed, cash goes back to the starting balance, the paper trades and the chart are cleared. The old `data/state.json` is backed up next to it first.
+- **Start a fresh paper account**: the open paper positions are closed, cash starts at the amount in **Starting paper money** (filled with the current starting cash; quick picks 1,000 / 2,000 / 5,000 / 10,000 / 20,000, any amount from 1 to 1,000,000,000; `POST /api/paper/fresh-account {"amount": 5000}`, left out = the same as before; `/fresh_account` in Telegram keeps the current amount), the paper trades and the chart are cleared. The old `data/state.json` is backed up next to it first. The amount is saved in `data/state.json` (the paper account's `startingEquity`) and kept after a restart; `STARTING_EQUITY` in `.env` is the amount of a brand-new account, and changing it still starts a fresh account with the new value.
 
 Both change paper money only: real-money positions, orders and limits are never touched, and a halted bot stays halted until you press Resume. It is the `paper-reset` plugin: `PLUGINS_DISABLED=paper-reset` removes it.
 

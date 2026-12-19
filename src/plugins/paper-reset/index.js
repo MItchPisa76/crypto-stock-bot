@@ -19,8 +19,12 @@ export default function register(api) {
   });
   api.route('post', '/paper/fresh-account', (req, res) => {
     if (!trader) return notReady(res);
-    const { closed, backup } = trader.freshPaperAccount();
-    res.json({ success: true, closed, backedUp: !!backup });
+    // `amount` (optional) = the new starting cash; left out = the same as before
+    const raw = req.body?.amount;
+    const amount = raw === undefined || raw === null || raw === '' ? undefined : Number(raw);
+    let result;
+    try { result = trader.freshPaperAccount({ amount }); } catch (err) { return res.status(400).json({ success: false, message: err.message }); }
+    res.json({ success: true, closed: result.closed, backedUp: !!result.backup });
   });
 
   api.chatCommand('reset_stats', {
