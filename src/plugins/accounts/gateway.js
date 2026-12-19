@@ -1,4 +1,5 @@
 import { forward as forwardToBot } from './proxy.js';
+import { sendPage, registerHtml, REGISTER_PATH } from './pages.js';
 
 const plain = (res, status, text) => {
   res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
@@ -7,8 +8,20 @@ const plain = (res, status, text) => {
 
 /** A short page that loads itself again after a few seconds (a new account's bot is starting). */
 export function waitPage(res, text) {
-  res.writeHead(503, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '5' });
-  res.end(`<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>One moment</title><p style="font-family:sans-serif">${text} This page reloads by itself.</p>`);
+  sendPage(res, 503, 'One moment', `<p>${text} This page reloads by itself.</p>`, { refresh: 5 });
+}
+
+const isPage = (req) => req.method === 'GET' && String(req.headers.accept || '').includes('text/html');
+
+/** The `back` field of a small form body (back=%2Fx), only a path on this site. */
+async function backFrom(req) {
+  let body = '';
+  for await (const chunk of req) {
+    body += chunk;
+    if (body.length > 4096) break; // a form with one short field
+  }
+  const back = new URLSearchParams(body).get('back') || '/';
+  return back.startsWith('/') && !back.startsWith('//') && !back.startsWith('/\\') ? back : '/';
 }
 
 /**
@@ -17,6 +30,7 @@ export function waitPage(res, text) {
  */
 export function cloudflareAuth(verify, publicUrl) {
   return {
+    signOut: '/cdn-cgi/access/logout',
     who: (req) => verify(req.headers['cf-access-jwt-assertion']),
     notSignedIn: (req, res, err) => plain(res, 403, `Not signed in (${err.message}). Open ${publicUrl} to sign in with Google through Cloudflare Access.`),
   };
@@ -24,13 +38,14 @@ export function cloudflareAuth(verify, publicUrl) {
 
 /**
  * The gateway's request handler: a request reaches an account's bot only when signed in, for an email that
- * is not blocked, and (when it has an Origin) only from ACCOUNTS_PUBLIC_URL.
- * The first visit of a new email creates its account (book.js) and shows a page that reloads itself.
+ * is not blocked and has an account, and (when it has an Origin) only from ACCOUNTS_PUBLIC_URL.
+ * A signed-in email without an account gets the Register a new account page; its button (a POST to
+ * /auth/register from this site) makes the account (book.js) and starts its bot.
  *
- * @param auth        who(req) -> { email } (throws when not signed in), notSignedIn(req, res, err), and
- *                    optional routes(req, res) -> true when it answered (google.js sign-in addresses);
+ * @param auth        who(req) -> { email } (throws when not signed in), notSignedIn(req, res, err), signOut (address),
+ *                    and optional routes(req, res) -> true when it answered (google.js sign-in addresses);
  *                    cloudflareAuth(verify) when only `verify` is given
- * @param book        AccountBook: find(email) -> { account, created } | { refused }
+ * @param book        AccountBook: look(email) / find(email) -> { account, created } | { missing } | { refused }
  * @param publicUrl   the address people open, e.g. https://bot.example.com
  */
 export function makeGateway({ auth, verify, book, publicUrl, max, forward = forwardToBot }) {
@@ -45,10 +60,20 @@ export function makeGateway({ auth, verify, book, publicUrl, max, forward = forw
     }
     const origin = req.headers.origin;
     if (origin && origin !== publicUrl) return plain(res, 403, 'Blocked: this request came from another website');
-    const found = book.find(email);
+    const register = req.method === 'POST' && req.url.split('?')[0] === REGISTER_PATH;
+    // registering must come from this site's own form (a browser always sends Origin with a form POST)
+    if (register && origin !== publicUrl) return plain(res, 403, 'Blocked: register from the bot\'s own page');
+    const found = register ? book.find(email) : book.look(email);
     if (found.refused === 'blocked') return plain(res, 403, `${email} cannot use this bot. Ask the owner if this is a mistake.`);
     if (found.refused === 'full') return plain(res, 503, `This bot has no room for another account (${max} at most). Ask the owner.`);
-    if (found.created) return waitPage(res, `Setting up your account (${email}).`);
+    if (register) {
+      res.writeHead(303, { location: await backFrom(req), 'cache-control': 'no-store' }); // its bot is starting there
+      return res.end();
+    }
+    if (found.missing) {
+      if (!isPage(req)) return plain(res, 403, `There is no account for ${email} yet. Open ${publicUrl} to register one.`);
+      return sendPage(res, 200, 'Register a new account', registerHtml({ email, back: req.url, signOut: signIn.signOut || '/' }));
+    }
     forward(req, res, found.account);
   };
 }

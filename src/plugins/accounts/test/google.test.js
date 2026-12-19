@@ -30,11 +30,12 @@ test('checkIdToken: issuer, audience, expiry, nonce and a verified email', () =>
 
 // A fake account bot, a fake Google, and the gateway with Google sign-in in front.
 const seen = [];
+const made = []; // accounts registered
 const bot = http.createServer((req, res) => { seen.push(req.headers); res.end('dashboard'); });
 await new Promise((r) => bot.listen(0, '127.0.0.1', r));
 const book = new AccountBook({
   accounts: [{ email: 'a@x.com', id: 'a', port: bot.address().port, allowed: true }],
-  rule: { deny: ['blocked@x.com'] }, firstPort: 1, max: 5, save: () => {}, start: () => {},
+  rule: { deny: ['blocked@x.com'] }, firstPort: 1, max: 5, save: () => {}, start: (a) => { made.push(a.email); a.port = bot.address().port; },
 });
 const PUBLIC = 'https://bot.example.com';
 let googleSays = null; // what the fake token address answers
@@ -43,7 +44,7 @@ const fakeFetch = async (url, init) => {
   asked.push({ url, body: new URLSearchParams(init.body) });
   return { ok: !googleSays.error, status: googleSays.error ? 400 : 200, json: async () => googleSays };
 };
-const auth = new GoogleSignIn({ clientId: CLIENT, clientSecret: 'shh', publicUrl: PUBLIC, secret: 'k', fetch: fakeFetch, now: () => NOW });
+const auth = new GoogleSignIn({ clientId: CLIENT, clientSecret: 'shh', publicUrl: PUBLIC, secret: 'k', register: (email) => book.find(email), fetch: fakeFetch, now: () => NOW });
 const gateway = http.createServer(makeGateway({ auth, book, publicUrl: PUBLIC, max: 5, forward }));
 await new Promise((r) => gateway.listen(0, '127.0.0.1', r));
 const GW = `http://127.0.0.1:${gateway.address().port}`;
@@ -52,8 +53,8 @@ const get = (p, headers = {}) => fetch(`${GW}${p}`, { redirect: 'manual', header
 const cookieOf = (res) => res.headers.getSetCookie().map((c) => c.split(';')[0]).filter((c) => !c.endsWith('=')).join('; ');
 
 /** Login -> Google -> callback with Google answering `claims`; returns the callback's answer. */
-async function signIn(claimsFor, back = '/') {
-  const login = await get(`/auth/google/login?back=${encodeURIComponent(back)}`);
+async function signIn(claimsFor, back = '/', register = false) {
+  const login = await get(`/auth/google/login?back=${encodeURIComponent(back)}${register ? '&register=1' : ''}`);
   assert.equal(login.status, 302);
   const to = new URL(login.headers.get('location'));
   assert.equal(`${to.origin}${to.pathname}`, AUTH_URL);
@@ -63,10 +64,13 @@ async function signIn(claimsFor, back = '/') {
   return get(`${CALLBACK_PATH}?code=c1&state=${to.searchParams.get('state')}`, { cookie: cookieOf(login) });
 }
 
-test('not signed in: a page goes to the Google sign-in, an API call gets 401; nothing reaches a bot', async () => {
+test('not signed in: a page goes to the sign-in page (Sign in / Register a new account), an API call gets 401; nothing reaches a bot', async () => {
   const page = await get('/portfolio?x=1', { accept: 'text/html' });
   assert.equal(page.status, 302);
-  assert.equal(page.headers.get('location'), '/auth/google/login?back=%2Fportfolio%3Fx%3D1');
+  assert.equal(page.headers.get('location'), '/auth/sign-in?back=%2Fportfolio%3Fx%3D1');
+  const signIn = await (await get(page.headers.get('location'))).text();
+  assert.match(signIn, /href="\/auth\/google\/login\?back=%2Fportfolio%3Fx%3D1">Sign in with Google/);
+  assert.match(signIn, /href="\/auth\/google\/login\?back=%2Fportfolio%3Fx%3D1&#38;register=1">Register a new account/);
   const api = await get('/api/status');
   assert.equal(api.status, 401);
   assert.equal(seen.length, 0);
@@ -106,4 +110,18 @@ test('a blocked email signs in with Google but reaches no bot; sign out clears t
   assert.equal(seen.length, before);
   const out = await get('/auth/sign-out', { cookie });
   assert.match(out.headers.getSetCookie()[0], /^bot_session=; .*Max-Age=0/);
+});
+
+test('Sign in with an email that has no account: the Register page; Register a new account through Google makes it at once', async () => {
+  const plain = await signIn((nonce) => ({ ...good(nonce), email: 'new@x.com' }));
+  const cookie = plain.headers.getSetCookie()[0].split(';')[0];
+  const page = await get('/', { cookie, accept: 'text/html' });
+  assert.match(await page.text(), /no account for <b>new@x\.com<\/b>.*href="\/auth\/sign-out">Use another Google account/s);
+  assert.deepEqual(made, []);
+  const reg = await signIn((nonce) => ({ ...good(nonce), email: 'fresh@x.com' }), '/', true);
+  assert.equal(reg.status, 302);
+  assert.deepEqual(made, ['fresh@x.com']);
+  const blocked = await signIn((nonce) => ({ ...good(nonce), email: 'blocked@x.com' }), '/', true);
+  assert.equal(blocked.status, 403);
+  assert.deepEqual(made, ['fresh@x.com']);
 });
