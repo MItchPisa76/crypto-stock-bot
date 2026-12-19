@@ -1,10 +1,11 @@
 import fs from 'fs';
 import path from 'path';
+import { dataPath } from './dataDir.js';
 
 // The paper account (cash, open positions, trade history), risk state, dashboard settings and whether
 // the bot was running are saved here, so a restart picks up where it left off.
 // Delete the file (or set STATE_FILE to a new path) to start over with a fresh account.
-const FILE = process.env.STATE_FILE || 'data/state.json';
+const FILE = process.env.STATE_FILE || dataPath('state.json');
 const VERSION = 1;
 
 export function loadState(file = FILE) {

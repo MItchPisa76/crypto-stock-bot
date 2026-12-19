@@ -228,6 +228,9 @@ export async function handleCommand(text, trader, ctx = {}, now = Date.now()) {
 
     case '/reset':
     case '/update': {
+      // One bot of several (accounts plugin, ACCOUNT_EMAIL from the gateway): git pull and npm start would restart the
+      // wrong thing, so updates are the owner's job on the server.
+      if (ctx.accountEmail ?? process.env.ACCOUNT_EMAIL) return 'This bot is one account of several, so /reset is off here. The owner updates and restarts all accounts on the server.';
       if (arg) return askMmm(arg, trader, ctx, now); // /reset main, /reset 96: MMM.sh start <arg>
       ctx.pending = {
         expires: now + CONFIRM_MS,

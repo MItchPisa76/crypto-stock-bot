@@ -7,6 +7,7 @@ import { LocalStore } from './localStore.js';
 import { KeyRing } from './keyRing.js';
 import { allServices, fieldByEnv, secretEnvNames } from './catalog.js';
 import { registerSecret } from './redact.js';
+import { dataPath } from '../dataDir.js';
 
 /**
  * Saved settings over .env: a value saved in the Configuration section of the Settings tab beats the same name in .env,
@@ -74,7 +75,7 @@ export function applySavedKeys() { applySaved(); }
  * Set up the saved keys (keyRing.js): real-money keys in the master-password file, the others in
  * secrets.local.json next to it, in use from the start. Memory only in demo mode (nothing is written).
  */
-export function initSecrets({ file = process.env.SECRETS_FILE || 'data/secrets.enc.json', demo = config.demo, kdf } = {}) {
+export function initSecrets({ file = process.env.SECRETS_FILE || dataPath('secrets.enc.json'), demo = config.demo, kdf } = {}) {
   const master = demo ? new SecretStore({ file: null }) : new SecretStore({ file, ...(kdf ? { kdf } : {}) });
   const local = new LocalStore({ file: demo ? null : path.join(path.dirname(file), 'secrets.local.json') });
   if (local.error) logger.warn(`Saved keys: ${local.error}. Keys from .env are used instead.`);

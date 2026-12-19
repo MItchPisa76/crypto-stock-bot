@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { dataPath } from '../dataDir.js';
 
 /**
  * Encrypted secrets file (data/secrets.enc.json).
@@ -32,7 +33,7 @@ const headerOf = (doc) => JSON.stringify({ v: doc.v, kdf: doc.kdf, N: doc.N, r: 
 
 export class SecretStore {
   /** @param {{file?: string|null, kdf?: {N:number,r:number,p:number}}} opts */
-  constructor({ file = 'data/secrets.enc.json', kdf = DEFAULT_KDF } = {}) {
+  constructor({ file = dataPath('secrets.enc.json'), kdf = DEFAULT_KDF } = {}) {
     this.file = file;
     this.kdf = kdf;
     this.key = null;

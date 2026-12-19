@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { dataPath } from '../../dataDir.js';
 
 /**
  * What must have worked on the eToro demo account before real money is allowed (step 3 of the eToro plan):
@@ -12,7 +13,7 @@ import path from 'node:path';
  * Saved in data/etoro.checks.json ({ readAt, roundTripAt, shortRoundTripAt, cfdRoundTripAt }, times in ms). `file: null` keeps it in memory (demo mode, tests).
  * Delete the file to lock real money again.
  */
-export const CHECKS_FILE = 'data/etoro.checks.json';
+export const CHECKS_FILE = dataPath('etoro.checks.json');
 
 export class DemoChecks {
   constructor({ file = CHECKS_FILE, now = () => Date.now() } = {}) {

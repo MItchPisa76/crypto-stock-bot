@@ -1,9 +1,8 @@
+import { ENV_FILE } from './loadEnv.js'; // first: .env is read before the modules below look at process.env
 import fs from 'fs';
-import dotenv from 'dotenv';
 import { loadStoredAssets } from './assetStore.js';
 import { validTimeZone } from './utils/tz.js';
 import { setAccountCurrency } from './utils/money.js';
-dotenv.config();
 
 const DEMO_MODE = ['true', '1', 'yes', 'on'].includes(String(process.env.DEMO).toLowerCase()) || process.argv.includes('--demo');
 
@@ -248,5 +247,7 @@ const config = {
 };
 
 setAccountCurrency(config.account.currency);
+
+export { ENV_FILE };
 
 export default config;

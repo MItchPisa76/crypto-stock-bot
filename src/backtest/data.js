@@ -2,10 +2,11 @@ import fs from 'fs';
 import path from 'path';
 import { fetchClosedCandles } from '../exchange/data.js';
 import { timeframeToMs } from '../utils/time.js';
+import { dataPath } from '../dataDir.js';
 
 const DAY = 86_400_000;
 
-export function cachePath(asset, timeframe, dir = 'data/candles') {
+export function cachePath(asset, timeframe, dir = dataPath('candles')) {
   return path.join(dir, `${asset.venue}_${asset.symbol.replace(/[^A-Za-z0-9]+/g, '-')}_${timeframe}.json`);
 }
 

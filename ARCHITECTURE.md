@@ -28,6 +28,7 @@ flowchart TD
     SETTINGS["[CORE-SETTINGS] Runtime settings"]
     STATE["[CORE-STATE] Saved state"]
     HIST["[CORE-HIST] Equity history"]
+    DATADIR["[CORE-DATADIR] Data folder"]
     ASSETS["[CORE-ASSETS] Assets and fees"]
     FEEDS["[CORE-FEEDS] Price feeds"]
     EXCH["[CORE-EXCH] Market data"]
@@ -75,6 +76,7 @@ flowchart TD
     end
     subgraph G_CONN["Connections"]
       P_ETORO["[PLUGIN-ETORO] eToro venue"]
+      P_ACCOUNTS["[PLUGIN-ACCOUNTS] Accounts and sign-in"]
     end
     subgraph G_ALERT["Alerts"]
       P_TG["[PLUGIN-TELEGRAM] Telegram"]
@@ -108,6 +110,7 @@ flowchart TD
   CLIENT --> PLUGUI
   PLUGUI -->|"ui/index.jsx"| G_DISP
   PLUGUI -->|"ui/index.jsx"| G_TRADE
+  PLUGUI -->|"ui/index.jsx"| G_CONN
   SERVER --> BOOT
   BOT --> BOOT
   BTCLI --> BACKTEST
@@ -154,10 +157,16 @@ flowchart TD
   SECRETS --> CONFIG
   SETTINGS --> CONFIG
   MARKETS --> BROKERS
+  STATE --> DATADIR
+  ASSETS --> DATADIR
+  SECRETS --> DATADIR
+  SERVER --> DATADIR
+  BACKTEST --> DATADIR
 
   G_STRAT --> STRAT
   P_ETORO --> BROKERS
   P_ETORO --> CAL
+  P_ACCOUNTS -->|"one bot per account"| SERVER
   P_TG --> NOTIFY
   P_MAIL --> NOTIFY
   P_CLOSE --> CAL
@@ -191,6 +200,7 @@ flowchart TD
   click SETTINGS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-settings"
   click STATE "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-state"
   click HIST "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-hist"
+  click DATADIR "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-datadir"
   click ASSETS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-assets"
   click FEEDS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-feeds"
   click EXCH "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-exch"
@@ -227,6 +237,7 @@ flowchart TD
   click P_HOLD "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-hold"
   click P_SIGNALS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-signals"
   click P_ETORO "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-etoro"
+  click P_ACCOUNTS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-accounts"
   click P_TG "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-telegram"
   click P_MAIL "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-email"
   click P_DAILY "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-daily"
@@ -258,8 +269,8 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
 | [`[UI]`](docs/prompts.md#ui) | [client/src](client/src) | React 18 + Vite dashboard: the asset list (open positions on top, then by last trade; find, show and hide-connection-errors filters, `watchOrder.js`) with the Portfolio button (account value + positions history on the board, `components/Portfolio.jsx`), charts, tabs (Settings, Connections, Plugins, Strategies…), dialogs. | CORE-SERVER (HTTP + SSE), UI-PLUGINS |
-| [`[UI-PLUGINS]`](docs/prompts.md#ui-plugins) | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel` in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list, the fold-down of each asset's strategy, whole board views next to Portfolio, at the top and at the bottom of the asset view, once for the whole page (`app`)) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`), recap line (`recap`) and the theme colors you can change for its own parts (`colors`; `pluginColors.js`, `usePluginColors.js`, `components/plugins/PluginColors.jsx`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-SIGNALS, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-STOPDISPLAY (and any plugin with `ui/`) |
-| [`[CORE-SERVER]`](docs/prompts.md#core-server) | [src/server.js](src/server.js), [src/pidFile.js](src/pidFile.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). `pidFile.js`: `data/bot.pid` for `npm run stop` and the busy-port message. | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL |
+| [`[UI-PLUGINS]`](docs/prompts.md#ui-plugins) | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel` in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list, the fold-down of each asset's strategy, whole board views next to Portfolio, at the top and at the bottom of the asset view, once for the whole page (`app`), in the top bar (`top-bar`)) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`), recap line (`recap`) and the theme colors you can change for its own parts (`colors`; `pluginColors.js`, `usePluginColors.js`, `components/plugins/PluginColors.jsx`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-SIGNALS, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-STOPDISPLAY, PLUGIN-ACCOUNTS (and any plugin with `ui/`) |
+| [`[CORE-SERVER]`](docs/prompts.md#core-server) | [src/server.js](src/server.js), [src/pidFile.js](src/pidFile.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). `pidFile.js`: `data/bot.pid` for `npm run stop` and the busy-port message. | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL, CORE-DATADIR |
 | [`[CORE-BOT]`](docs/prompts.md#core-bot) | [src/index.js](src/index.js) | Runs the bot without the web server. | PM-BOOT, CORE-TRADER, CORE-SETTINGS |
 | [`[CORE-BTCLI]`](docs/prompts.md#core-btcli) | [src/backtest.js](src/backtest.js) | `npm run backtest` / `walkforward` / `compare` command line. | CORE-BACKTEST, CORE-STRAT, CORE-NEWS, CORE-CAL, CORE-EVENTS |
 
@@ -268,11 +279,12 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
 | [`[CORE-TRADER]`](docs/prompts.md#core-trader) | [src/trader.js](src/trader.js) | Runs every asset: feed → strategy → behavior (auto/approve/signals) → risk → executor; add/remove assets. | CORE-FEEDS, CORE-STRAT, CORE-RISK, CORE-EXEC, CORE-LIVE, CORE-NEWS, CORE-CAL, CORE-EVENTS, CORE-CONN, CORE-STATE, CORE-HIST, CORE-ASSETS, PM-HOOKS, PM-HANDLE |
-| [`[CORE-CONFIG]`](docs/prompts.md#core-config) | [src/config.js](src/config.js) | Defaults, `.env` and `bot.config.json` into one config object. | CORE-ASSETS (asset store) |
+| [`[CORE-CONFIG]`](docs/prompts.md#core-config) | [src/config.js](src/config.js), [src/loadEnv.js](src/loadEnv.js) | Defaults, `.env` and `bot.config.json` into one config object. `loadEnv.js` reads the `.env` file (or `ENV_FILE`) before anything else. | CORE-ASSETS (asset store) |
 | [`[CORE-SETTINGS]`](docs/prompts.md#core-settings) | [src/settings.js](src/settings.js) | Settings changed at runtime (behavior, leverage, risk overrides, refresh rate, plugin sections). | CORE-CONFIG, CORE-STRAT, CORE-CAL |
-| [`[CORE-STATE]`](docs/prompts.md#core-state) | [src/stateStore.js](src/stateStore.js) | Saves and restores the paper account, risk state, settings (`data/state.json`). | — |
+| [`[CORE-STATE]`](docs/prompts.md#core-state) | [src/stateStore.js](src/stateStore.js) | Saves and restores the paper account, risk state, settings (`data/state.json`). | CORE-DATADIR |
 | [`[CORE-HIST]`](docs/prompts.md#core-hist) | [src/equityHistory.js](src/equityHistory.js) | Long account-value history (`data/state.history.json`). | — |
-| [`[CORE-ASSETS]`](docs/prompts.md#core-assets) | [src/assets.js](src/assets.js), [src/assetStore.js](src/assetStore.js), [src/fees.js](src/fees.js) | Asset ids and parsing, per-asset parameters, saved asset list, fees. | CORE-BROKERS, CORE-SETTINGS, CORE-STRAT |
+| [`[CORE-DATADIR]`](docs/prompts.md#core-datadir) | [src/dataDir.js](src/dataDir.js) | The folder for every saved file (`data`, or `DATA_DIR`), `dataPath(...)` for the paths in it; used by the core stores and the plugins that save files (tax-italy, asset-ratings, venue-etoro, backtest-history). | — |
+| [`[CORE-ASSETS]`](docs/prompts.md#core-assets) | [src/assets.js](src/assets.js), [src/assetStore.js](src/assetStore.js), [src/fees.js](src/fees.js) | Asset ids and parsing, per-asset parameters, saved asset list, fees. | CORE-BROKERS, CORE-SETTINGS, CORE-STRAT, CORE-DATADIR |
 | [`[CORE-FEEDS]`](docs/prompts.md#core-feeds) | [src/feeds](src/feeds) | Live prices: Binance WebSocket, polling feed, demo feed. | CORE-EXCH, CORE-BROKERS |
 | [`[CORE-EXCH]`](docs/prompts.md#core-exch) | [src/exchange](src/exchange) | Candles and prices from ccxt exchanges, Alpaca stocks, OANDA forex. | CORE-BROKERS, CORE-ASSETS (fees) |
 | [`[CORE-STRAT]`](docs/prompts.md#core-strat) | [src/strategy](src/strategy) | Strategy registry, options, per-asset choices; the position-signals registry (`signals.js`, asked by the trader and the backtester); what opened a trade and what its signals did (`tradeSignals.js`, kept on the position, copied to the closing trade); loads the strategy plugins. | PM-DISCOVER |
@@ -280,13 +292,13 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[CORE-RISK]`](docs/prompts.md#core-risk) | [src/risk](src/risk) | Position sizing, loss limits, stop levels (`stops.js`). | — |
 | [`[CORE-LIVE]`](docs/prompts.md#core-live) | [src/live](src/live) | Real-money orders: caps, exchange stop after every buy, reconcile, per-platform switch; the sell trade takes `openedBy` / `signalStats` (display only). | CORE-BROKERS, CORE-ASSETS (fees), CORE-RISK (trailing steps), CORE-STRAT (tradeSignals) |
 | [`[CORE-BROKERS]`](docs/prompts.md#core-brokers) | [src/brokers](src/brokers) | Venue interface and registry; IBKR, Saxo, Webull; FX rates. | CORE-SECRETS |
-| [`[CORE-SECRETS]`](docs/prompts.md#core-secrets) | [src/secrets](src/secrets) | Saved keys (real-money ones behind the master password), redaction, Test connection, `/api/secrets*`. | CORE-BROKERS, CORE-CONN |
+| [`[CORE-SECRETS]`](docs/prompts.md#core-secrets) | [src/secrets](src/secrets) | Saved keys (real-money ones behind the master password), redaction, Test connection, `/api/secrets*`. | CORE-BROKERS, CORE-CONN, CORE-DATADIR |
 | [`[CORE-CONN]`](docs/prompts.md#core-conn) | [src/connections.js](src/connections.js) | Connection status per server in plain language. | — |
 | [`[CORE-MARKETS]`](docs/prompts.md#core-markets) | [src/markets](src/markets) | The add dialog's market lists, cached in `data/markets/`. | CORE-BROKERS, CORE-CONN |
 | [`[CORE-NEWS]`](docs/prompts.md#core-news) | [src/news](src/news) | Optional news filter: sources, scoring (keywords or Claude), blocked buys. | — |
 | [`[CORE-CAL]`](docs/prompts.md#core-cal) | [src/calendar](src/calendar) | Exchange calendars, entry rules, filter studies; `slots.js` = time slots in market time (hour, hour of week, trading day of month, month) for the bias strategy and study. | CORE-BACKTEST, CORE-EVENTS, CORE-STRAT |
 | [`[CORE-EVENTS]`](docs/prompts.md#core-events) | [src/events](src/events) | Event dates from CSV/ICS files and Finnhub earnings. | CORE-BROKERS, CORE-CAL |
-| [`[CORE-BACKTEST]`](docs/prompts.md#core-backtest) | [src/backtest](src/backtest) | Backtester reusing strategy, risk and executor; compare (each row's sales as `closed`) and walk-forward; `history.js` = candle history for the comparison, the filter test and the bias study (saved copy, downloaded when stale; demo prices in demo mode). | CORE-STRAT, CORE-EXEC, CORE-RISK, CORE-EXCH, CORE-NEWS |
+| [`[CORE-BACKTEST]`](docs/prompts.md#core-backtest) | [src/backtest](src/backtest) | Backtester reusing strategy, risk and executor; compare (each row's sales as `closed`) and walk-forward; `history.js` = candle history for the comparison, the filter test and the bias study (saved copy, downloaded when stale; demo prices in demo mode). | CORE-STRAT, CORE-EXEC, CORE-RISK, CORE-EXCH, CORE-NEWS, CORE-DATADIR |
 | [`[CORE-NOTIFY]`](docs/prompts.md#core-notify) | [src/notify](src/notify) | Shared alert batching, hourly cap and status for the alert plugins. | CORE-SETTINGS |
 | [`[CORE-LOG]`](docs/prompts.md#core-log) | [src/logger.js](src/logger.js) | Logging (secrets redacted). | — |
 | [`[CORE-UTILS]`](docs/prompts.md#core-utils) | [src/utils](src/utils), [src/version.js](src/version.js) | Money formatting, time zones, trend, time helpers; `version.js`: the app version from package.json. | — |
@@ -318,6 +330,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-HOLD]`](docs/prompts.md#plugin-hold) | [src/plugins/strategy-hold](src/plugins/strategy-hold) | Buy and hold strategy (group strategies, id `hold`): buys when there is no position, never sells on a signal, no options; only the stops, take-profit, risk limits or a manual close end a position, and the core re-entry rule keeps it out afterwards. | PM-API, CORE-STRAT |
 | [`[PLUGIN-SIGNALS]`](docs/prompts.md#plugin-signals) | [src/plugins/signals](src/plugins/signals) | Position signals (group strategies): what an open position does on a sell signal, a buy signal while held, a trend turning, a sharp drop, an overbought RSI or no progress (sell / sell once fees are covered / tighten the stop / ignore); its options join every strategy, a position may set its own reactions; in the assets list the fold-down under each asset's strategy (`ui/StrategyFold.jsx`, place `strategy-fold`): each signal's reaction for that asset and its closed-trade stats (`ui/foldStats.js`); the **Signals** tab: one card per signal for a chosen strategy with its record and the positions it acts on (`ui/SignalsTab.jsx`, `ui/tabCards.js`). | PM-API, CORE-STRAT |
 | [`[PLUGIN-ETORO]`](docs/prompts.md#plugin-etoro) | [src/plugins/venue-etoro](src/plugins/venue-etoro) | eToro venue: stocks, crypto, CFD markets, list, Test connection, demo checks, orders for the live desk (longs; shorts and CFDs at 1x behind LIVE_CFD, eToro's limits). | PM-API, CORE-BROKERS, CORE-CAL, CORE-EXCH, CORE-SECRETS |
+| [`[PLUGIN-ACCOUNTS]`](docs/prompts.md#plugin-accounts) | [src/plugins/accounts](src/plugins/accounts) | User accounts with Google sign-in: `npm run accounts` gateway checks the Cloudflare Access token and passes each allowed email to its own bot (own port, `DATA_DIR`, `ENV_FILE`), started again when it stops; inside a bot `GET /api/account`, status field `account` and the signed-in email + Sign out in the top bar (place `top-bar`). | PM-API, CORE-SERVER (runs it), CORE-DATADIR (`DATA_DIR`), CORE-CONFIG (`ENV_FILE`) |
 | [`[PLUGIN-TELEGRAM]`](docs/prompts.md#plugin-telegram) | [src/plugins/notify-telegram](src/plugins/notify-telegram) | Telegram alerts, profit alerts with Close, chat commands, `/reset` update. | PM-API, CORE-NOTIFY, CORE-SETTINGS, CORE-STRAT, CORE-ASSETS, CORE-SECRETS, CORE-UTILS (version) |
 | [`[PLUGIN-EMAIL]`](docs/prompts.md#plugin-email) | [src/plugins/notify-email](src/plugins/notify-email) | Email alerts over SMTP. | PM-API, CORE-NOTIFY |
 | [`[PLUGIN-DAILY]`](docs/prompts.md#plugin-daily) | [src/plugins/daily-summary](src/plugins/daily-summary) | End-of-day summary by email and Telegram. | PM-API, CORE-SETTINGS |

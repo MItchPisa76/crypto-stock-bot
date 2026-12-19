@@ -1,0 +1,8 @@
+{
+  "name": "accounts",
+  "version": "1.0.0",
+  "description": "User accounts with Google sign-in through Cloudflare Access: `npm run accounts` starts a gateway that runs one bot per allowed email, each with its own strategies, settings, portfolio and keys. Inside a bot it tells the dashboard who is signed in.",
+  "group": "connections",
+  "needs": [],
+  "enabledByDefault": true
+}

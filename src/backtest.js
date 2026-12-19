@@ -24,6 +24,7 @@ import { STRATEGY_NAMES } from './strategy/index.js';
 import { startPlugins } from './core/plugins/boot.js';
 import { DIRECTIONS, directionFor } from './strategy/direction.js';
 import path from 'path';
+import { dataPath } from './dataDir.js';
 
 const HELP = `
 Usage: npm run backtest -- [options]
@@ -295,7 +296,7 @@ async function calendarModes(args) {
   const ids = String(args.assets || args.asset || config.assets[0]).split(',').map(x => x.trim()).filter(Boolean);
   const days = numArg(args.days) || 730;
   const tz = args.tz || config.timezone;
-  const evPath = typeof args.events === 'string' ? args.events : (fs.existsSync(path.resolve('data/events')) ? path.resolve('data/events') : null);
+  const evPath = typeof args.events === 'string' ? args.events : (fs.existsSync(path.resolve(dataPath('events'))) ? path.resolve(dataPath('events')) : null);
   const events = evPath ? (fs.statSync(evPath).isDirectory() ? loadEventFolder(evPath) : loadEventFile(evPath)) : null;
   if (events) {
     const s = events.summary();

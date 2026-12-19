@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { dataPath } from '../dataDir.js';
 
 /**
  * Saved keys that need no master password (everything but real-money keys, see keyRing.js):
@@ -12,7 +13,7 @@ import path from 'path';
  * With `file: null` it lives in memory only (demo mode and tests).
  */
 export class LocalStore {
-  constructor({ file = 'data/secrets.local.json', keyFile = file ? file.replace(/\.json$/, '.key') : null } = {}) {
+  constructor({ file = dataPath('secrets.local.json'), keyFile = file ? file.replace(/\.json$/, '.key') : null } = {}) {
     this.file = file;
     this.keyFile = keyFile;
     this.values = {};

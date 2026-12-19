@@ -3,6 +3,7 @@ import path from 'path';
 import { newsKey, fetchAlpacaNews } from './sources.js';
 import { mergeItems, storyId } from './dedupe.js';
 import { EVENT_TYPES } from './assess.js';
+import { dataDir } from '../dataDir.js';
 
 /**
  * Historical news for backtests: a file you provide (--news) or Alpaca's news history scored by
@@ -61,7 +62,7 @@ export function loadNewsFile(file) {
   return [...items.values()].sort((a, b) => a.publishedAt - b.publishedAt);
 }
 
-export const newsCachePath = (asset) => path.join('data', 'news', `${newsKey(asset)}.json`);
+export const newsCachePath = (asset) => path.join(dataDir(), 'news', `${newsKey(asset)}.json`);
 
 /**
  * Download Alpaca's news for `asset` between `from` and `to` (stocks, and crypto as BTCUSD),

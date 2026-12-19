@@ -2,6 +2,7 @@ import path from 'path';
 import logger from '../logger.js';
 import { EventStore, loadEventFolder, fetchFinnhubEarnings } from './index.js';
 import { calendarFor } from '../calendar/exchanges.js';
+import { dataPath } from '../dataDir.js';
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
@@ -15,7 +16,7 @@ const iso = (t) => new Date(t).toISOString().slice(0, 10);
  * event rules do nothing, and the dashboard says so.
  */
 export class EventsDesk {
-  constructor({ dir = path.resolve('data/events'), demo = false, apiKey = () => process.env.FINNHUB_API_KEY, fetchFn, now = () => Date.now() } = {}) {
+  constructor({ dir = path.resolve(dataPath('events')), demo = false, apiKey = () => process.env.FINNHUB_API_KEY, fetchFn, now = () => Date.now() } = {}) {
     this.dir = dir;
     this.demo = demo;
     this.apiKey = apiKey;
