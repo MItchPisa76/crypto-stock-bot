@@ -467,3 +467,160 @@ test('trader: a real buy spends the same risk-based size as a paper buy, never m
     t.stop();
   }
 });
+
+// ---------- shorts (only with a broker that can short; the trader does not ask for them yet) ----------
+
+/** The fake exchange that can also sell short: shorted units are kept apart from held ones. */
+class FakeShortBroker extends FakeBroker {
+  constructor() { super(); this.canShort = true; this.shorted = 0; }
+  async held(symbol, opt) { return opt?.short ? this.shorted : this.base; }
+  async openShort(symbol, cost, price, planned) {
+    this.calls.push(['short', cost, planned.stop]);
+    const qty = cost / this.price;
+    this.shorted += qty;
+    return { orderId: `x${++this.seq}`, qty, price: this.price, fee: cost * 0.001 };
+  }
+  async cover(symbol, qty) {
+    this.calls.push(['cover', qty]);
+    this.shorted -= qty;
+    return { orderId: `c${++this.seq}`, qty, price: this.price, fee: qty * this.price * 0.001 };
+  }
+  async placeStop(symbol, qty, stop, opt) {
+    const out = await super.placeStop(symbol, qty, stop);
+    this.calls.at(-1).push(opt?.short ? 'short' : 'long');
+    return out;
+  }
+  fillStop(id, price) { const o = this.orders[id]; o.status = 'filled'; o.fill = price; this.shorted -= o.qty; }
+}
+function shortDesk(over = {}) {
+  const broker = new FakeShortBroker();
+  let t = 1_000_000;
+  const d = new LiveDesk({ opts: { ...OPTS, ...over }, brokerFor: () => broker, now: () => t });
+  d.setVenueLive('binance', true);
+  d.setLive(BTC, true);
+  return { d, broker, tick: (ms) => { t += ms; } };
+}
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+
+test('short: refused with a broker that cannot short, nothing is ordered', async () => {
+  const { d, broker } = desk();
+  await assert.rejects(() => d.short(BTC, 100, BUY), /cannot open short positions with real money/);
+  assert.deepEqual(broker.calls, []);
+  assert.equal(d.getPosition(BTC.id), null);
+  const { d: d2 } = shortDesk();
+  await assert.rejects(() => d2.short(BTC, 100, { ...BUY, stopLossPct: 0 }), /real shorts need a stop-loss/);
+});
+
+test('short: capped like a buy, the stop above the price on the exchange, the take-profit below', async () => {
+  const { d, broker } = shortDesk();
+  const pos = await d.short(BTC, 100, BUY);
+  assert.deepEqual(broker.calls[0], ['short', 50, 105]); // the cap, and the planned stop sent with the order
+  assert.equal(pos.short, true);
+  assert.ok(near(pos.stop, 105) && near(pos.fixedStop, 105));
+  assert.ok(near(pos.takeProfit, 90));
+  assert.deepEqual(broker.calls[1], ['stop', pos.stop, 'short']);
+  assert.deepEqual(d.trades[0], { side: 'buy', symbol: BTC.id, price: 100, qty: 0.5, fee: 0.05, time: 1_000_000, live: true, orderId: 'x1', short: true });
+  await assert.rejects(() => d.short(BTC, 100, BUY), /position already open/);
+  await assert.rejects(() => d.buy(BTC, 100, BUY), /position already open/);
+});
+
+test('short: the take-profit buys back at market, a gain when the price fell', async () => {
+  const { d, broker } = shortDesk();
+  const pos = await d.short(BTC, 100, BUY);
+  broker.price = 89;
+  assert.equal(d.onPrice(BTC.id, 95), null);
+  await d.onPrice(BTC.id, 89);
+  const t = d.trades.at(-1);
+  assert.equal(t.reason, 'take-profit');
+  assert.equal(t.short, true);
+  assert.equal(t.side, 'sell');
+  assert.ok(near(t.pnl, (100 - 89) * 0.5 - 0.5 * 89 * 0.001 - 0.05));
+  assert.deepEqual(broker.calls.filter(c => c[0] === 'cancel').length, 1);
+  assert.equal(broker.calls.at(-1)[0], 'cover');
+  assert.ok(pos && d.getPosition(BTC.id) === null);
+});
+
+test('short: if the stop cannot be placed, the short is bought back again', async () => {
+  const { d, broker } = shortDesk();
+  broker.failStop = true;
+  await assert.rejects(() => d.short(BTC, 100, BUY), /position was bought back/);
+  assert.equal(broker.calls.at(-1)[0], 'cover');
+  assert.equal(d.getPosition(BTC.id), null);
+});
+
+test('short: the trailing stop comes down on the exchange at most every 30 s; after a fast drop and rise the bot buys back itself', async () => {
+  const { d, broker, tick } = shortDesk();
+  const pos = await d.short(BTC, 100, { ...BUY, takeProfitPct: 0, trailingStopPct: 0.03 });
+  await d.onPrice(BTC.id, 90, 90, 90);
+  assert.ok(near(pos.stop, 90 * 1.03));
+  assert.equal(broker.calls.at(-1).at(-1), 'short');
+  assert.equal(d.onPrice(BTC.id, 84, 84, 84), null); // too soon to move the exchange stop again: it stays at 92.7
+  assert.ok(near(pos.stop, 90 * 1.03));
+  broker.price = 87;
+  await d.onPrice(BTC.id, 87, 87, 87); // above the trailing level from the low of 84 (86.52), under the exchange stop
+  const t = d.trades.at(-1);
+  assert.equal(t.reason, 'trailing-stop');
+  assert.equal(t.price, 87);
+  assert.ok(t.pnl > 0);
+  tick(31_000); // nothing left to move
+  assert.equal(d.onPrice(BTC.id, 80, 80, 80), null);
+});
+
+test('short: let it run below the take-profit, the first rise buys back, never above the take-profit', async () => {
+  const { d, broker } = shortDesk();
+  await d.short(BTC, 100, { ...BUY, takeProfitRunPct: 0.02 });
+  await d.onPrice(BTC.id, 89, 89, 89); // past the take-profit: held, the exchange stop comes down to 90
+  assert.equal(d.trades.length, 1);
+  assert.ok(near(d.getPosition(BTC.id).stop, 90));
+  await d.onPrice(BTC.id, 85, 85, 85);
+  broker.price = 86.8;
+  await d.onPrice(BTC.id, 86.8, 86.8, 86.8); // 85 x 1.02 = 86.7
+  assert.equal(d.trades.at(-1).reason, 'take-profit-run');
+});
+
+test('short: reconcile reads a filled stop as a loss, buys back after a gap above the stop, re-places a missing stop', async () => {
+  let { d, broker } = shortDesk();
+  let pos = await d.short(BTC, 100, BUY);
+  broker.fillStop(pos.stopOrderId, 105);
+  await d.reconcile();
+  assert.equal(d.trades.at(-1).reason, 'stop-loss');
+  assert.ok(d.todayRealized() < 0);
+
+  ({ d, broker } = shortDesk());
+  pos = await d.short(BTC, 100, BUY);
+  broker.price = 110;
+  d.onPrice(BTC.id, 110, 110, 110); // far above the 105 stop, stop still open
+  await d.reconcile();
+  assert.equal(d.getPosition(BTC.id), null);
+  assert.equal(broker.calls.at(-1)[0], 'cover');
+
+  ({ d, broker } = shortDesk());
+  pos = await d.short(BTC, 100, BUY);
+  broker.orders[pos.stopOrderId].status = 'canceled';
+  await d.reconcile();
+  assert.deepEqual(broker.calls.filter(c => c[0] === 'stop').map(c => c.at(-1)), ['short', 'short']);
+
+  ({ d, broker } = shortDesk());
+  pos = await d.short(BTC, 100, BUY);
+  broker.orders[pos.stopOrderId].status = 'canceled';
+  broker.shorted = 0; // bought back in the exchange app
+  await d.reconcile();
+  assert.equal(d.trades.at(-1).reason, 'outside');
+});
+
+test('short: tightenStop only moves the stop down, and never under the price', async () => {
+  const { d } = shortDesk();
+  const pos = await d.short(BTC, 100, BUY);
+  d.onPrice(BTC.id, 98, 98, 98);
+  assert.equal(d.tightenStop(BTC.id, 106), false); // deeper
+  assert.equal(d.tightenStop(BTC.id, 97), false); // under the price
+  assert.equal(await d.tightenStop(BTC.id, 101), true);
+  assert.ok(near(pos.stop, 101) && near(pos.fixedStop, 101));
+});
+
+test('long positions do not send the short option to the broker', async () => {
+  const { d, broker } = shortDesk();
+  await d.buy(BTC, 100, BUY);
+  assert.deepEqual(broker.calls.map(c => c[0]), ['buy', 'stop']);
+  assert.equal(broker.calls[1].at(-1), 'long');
+});

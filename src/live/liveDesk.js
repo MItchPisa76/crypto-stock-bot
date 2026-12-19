@@ -14,6 +14,10 @@ const venueOf = (id) => String(id).split(':')[0];
 const marketOf = (asset) => asset.id.slice(asset.venue.length + 1);
 const PLATFORM_NAMES = { ibkr: 'Interactive Brokers', saxo: 'Saxo', webull: 'Webull', binance: 'Binance', bybit: 'Bybit', okx: 'OKX', kraken: 'Kraken', coinbase: 'Coinbase', kucoin: 'KuCoin', bitget: 'Bitget', gate: 'Gate', alpaca: 'Alpaca', oanda: 'OANDA' };
 export const platformName = (v) => PLATFORM_NAMES[v] || v.charAt(0).toUpperCase() + v.slice(1);
+// a broker that can short says so (canShort) and has the two extra methods (src/brokers/interface.js)
+export const canShortWith = (broker) => broker?.canShort === true && typeof broker.openShort === 'function' && typeof broker.cover === 'function';
+// the broker calls that differ for a short get { short: true }; a long's calls stay exactly as they were
+const sideOpt = (pos) => (pos.short ? [{ short: true }] : []);
 
 /**
  * Real-money positions, separate from the paper account.
@@ -23,6 +27,9 @@ export const platformName = (v) => PLATFORM_NAMES[v] || v.charAt(0).toUpperCase(
  * Take-profit and the trailing stop are handled by the bot while it runs. With `takeProfitRunPct` the take-profit
  * does not sell: the bot holds while the price rises, sells at market on a drop of that size from the high
  * (never below the take-profit) and raises the exchange stop to that level, like the trailing stop.
+ * A short (`short()`, only with a broker that can short: `canShortWith`) is the mirror, like paper shorts: sold
+ * first and bought back later, stop above the price, take-profit and trailing stop below it, the same caps and
+ * limits. Its trades keep side 'buy' = entry and 'sell' = exit with short: true, as paper does.
  */
 export class LiveDesk {
   constructor({ opts = config.live, brokerFor = getBroker, now = () => Date.now() } = {}) {
@@ -149,12 +156,22 @@ export class LiveDesk {
   // ---------- orders ----------
 
   /** Real market buy of about `wantCost` (capped), then a protective stop on the exchange. */
-  async buy(asset, price, { wantCost, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0, openedBy = null }) {
+  async buy(asset, price, plan) { return this.#open(asset, price, plan, false); }
+
+  /**
+   * Real short of about `wantCost` (capped): sold first, bought back later, protected by a stop above the price.
+   * Only with a broker that can short; the trader decides when a short may be asked for at all.
+   */
+  async short(asset, price, plan) { return this.#open(asset, price, plan, true); }
+
+  async #open(asset, price, { wantCost, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0, openedBy = null }, short) {
+    const word = short ? 'short' : 'buy';
     const check = this.canBuy(asset.id);
-    if (!check.ok) throw new Error(`real buy blocked: ${check.reason}`);
-    if (!(stopLossPct > 0)) throw new Error('real buys need a stop-loss');
+    if (!check.ok) throw new Error(`real ${word} blocked: ${check.reason}`);
+    if (!(stopLossPct > 0)) throw new Error(`real ${word}s need a stop-loss`);
     return this.#locked(asset.id, async () => {
       const broker = this.brokerFor(asset.venue);
+      if (short && !canShortWith(broker)) throw new Error(`${platformName(asset.venue)} cannot open short positions with real money`);
       const market = marketOf(asset);
       await broker.check();
       const free = await broker.freeCash(market);
@@ -164,38 +181,41 @@ export class LiveDesk {
         throw new Error(`order of ${cost.toFixed(2)} is below the exchange minimum of ${min.toFixed(2)} (cash available ${free.toFixed(2)}, cap ${this.opts.maxOrder})`);
       }
 
+      const sign = short ? -1 : 1; // levels below the entry for a long are above it for a short
       // the planned stop goes with the order: a broker that can attach it (eToro) protects the position from the start
-      const fill = await broker.buy(market, cost, price, { stop: price * (1 - stopLossPct) });
+      const planned = { stop: price * (1 - sign * stopLossPct) };
+      const fill = short ? await broker.openShort(market, cost, price, planned) : await broker.buy(market, cost, price, planned);
       const time = this.now();
-      this.trades.push({ side: 'buy', symbol: asset.id, price: fill.price, qty: fill.qty, fee: fill.fee, time, live: true, orderId: fill.orderId });
-      const stop = fill.price * (1 - stopLossPct);
+      this.trades.push({ side: 'buy', symbol: asset.id, price: fill.price, qty: fill.qty, fee: fill.fee, time, live: true, orderId: fill.orderId, ...(short ? { short: true } : {}) });
+      const stop = fill.price * (1 - sign * stopLossPct);
       const pos = {
         symbol: asset.id, venue: asset.venue, market, live: true,
         qty: fill.qty, entry: fill.price, margin: fill.qty * fill.price, leverage: 1, entryFee: fill.fee,
-        stop, fixedStop: stop, takeProfit: takeProfitPct > 0 ? fill.price * (1 + takeProfitPct) : null,
+        stop, fixedStop: stop, takeProfit: takeProfitPct > 0 ? fill.price * (1 + sign * takeProfitPct) : null,
         trailingStopPct, takeProfitRunPct: takeProfitPct > 0 && takeProfitRunPct > 0 ? takeProfitRunPct : 0, runHigh: null,
         highest: fill.price, stopOrderId: null, stopExpires: false, openedAt: time,
+        ...(short ? { short: true, lowest: fill.price, runLow: null } : {}),
         ...(openedBy ? { openedBy } : {}), // how it was opened (display only, src/strategy/tradeSignals.js)
       };
       this.positions[asset.id] = pos;
       this.lastPrices[asset.id] = fill.price;
-      logger.warn(`[LIVE] BUY ${fill.qty} ${asset.id} @ ${fill.price} for ${(fill.qty * fill.price).toFixed(2)} (fee ${fill.fee.toFixed(4)})`);
+      logger.warn(`[LIVE] ${short ? 'SHORT' : 'BUY'} ${fill.qty} ${asset.id} @ ${fill.price} for ${(fill.qty * fill.price).toFixed(2)} (fee ${fill.fee.toFixed(4)})`);
 
       try {
-        const s = await broker.placeStop(market, pos.qty, stop);
+        const s = await broker.placeStop(market, pos.qty, stop, ...sideOpt(pos));
         pos.stopOrderId = s.orderId;
         pos.stopExpires = !!s.expires;
       } catch (err) {
         // never keep a real position without protection
-        logger.error(`[LIVE ${asset.id}] could not place the stop-loss (${err.message}): selling again`);
+        logger.error(`[LIVE ${asset.id}] could not place the stop-loss (${err.message}): ${short ? 'buying back' : 'selling again'}`);
         await this.#sellNow(asset.id, price, 'no-stop');
-        throw new Error(`could not place the stop-loss on the exchange, so the position was sold again: ${err.message}`);
+        throw new Error(`could not place the stop-loss on the exchange, so the position was ${short ? 'bought back' : 'sold again'}: ${err.message}`);
       }
       return pos;
     });
   }
 
-  /** Sell a real position at market (cancels its stop first). */
+  /** Sell a real position at market (cancels its stop first); a short is bought back. */
   async sell(id, price, reason = 'signal') {
     if (!this.positions[id]) throw new Error('No real position for this asset');
     return this.#locked(id, () => this.#sellNow(id, price, reason));
@@ -215,27 +235,31 @@ export class LiveDesk {
       if (st?.status === 'open') throw new Error('the stop-loss order could not be cancelled, so nothing was sold; try again');
       pos.stopOrderId = null;
     }
-    const held = await broker.held(pos.market);
+    const held = await broker.held(pos.market, ...sideOpt(pos));
     const qty = Math.min(pos.qty, held);
     if (!(qty > 0)) return this.#closed(id, price, 0, 'outside');
-    const fill = await broker.sell(pos.market, qty, price);
+    const fill = pos.short ? await broker.cover(pos.market, qty, price) : await broker.sell(pos.market, qty, price);
     return this.#closed(id, fill.price, fill.fee, reason);
   }
 
   #stopReason(pos) {
+    if (pos.short) { // the mirror: a short's stop only moves down
+      if (pos.runLow && pos.takeProfit && pos.stop <= pos.takeProfit * (1 + 1e-9)) return 'take-profit-run';
+      return pos.stop < pos.fixedStop * (1 - 1e-9) ? 'trailing-stop' : 'stop-loss';
+    }
     if (pos.runHigh && pos.takeProfit && pos.stop >= pos.takeProfit * (1 - 1e-9)) return 'take-profit-run';
     return pos.stop > pos.fixedStop * (1 + 1e-9) ? 'trailing-stop' : 'stop-loss';
   }
 
   #closed(id, price, fee, reason) {
     const pos = this.positions[id];
-    const pnl = (price - pos.entry) * pos.qty - fee - pos.entryFee;
+    const pnl = (pos.short ? pos.entry - price : price - pos.entry) * pos.qty - fee - pos.entryFee; // a short gains when the price falls
     this.#rollDay();
     this.daily.realized += pnl;
     delete this.positions[id];
-    const trade = { side: 'sell', symbol: id, price, qty: pos.qty, pnl, reason, fee, ...closingFields(pos), time: this.now(), live: true }; // closingFields: display only
+    const trade = { side: 'sell', symbol: id, price, qty: pos.qty, pnl, reason, fee, ...(pos.short ? { short: true } : {}), ...closingFields(pos), time: this.now(), live: true }; // closingFields: display only
     this.trades.push(trade);
-    logger.warn(`[LIVE] SELL (${reason}) ${pos.qty} ${id} @ ${price} | PnL ${pnl.toFixed(2)} | today ${this.daily.realized.toFixed(2)}`);
+    logger.warn(`[LIVE] ${pos.short ? 'COVER' : 'SELL'} (${reason}) ${pos.qty} ${id} @ ${price} | PnL ${pnl.toFixed(2)} | today ${this.daily.realized.toFixed(2)}`);
     this.onChange();
     return trade;
   }
@@ -244,10 +268,11 @@ export class LiveDesk {
    * Price update: take-profit and the trailing stop (the fixed stop is on the exchange).
    * Returns a promise when it started an order, else null. Never throws.
    */
-  onPrice(id, price, high = price) {
+  onPrice(id, price, high = price, low = price) {
     const pos = this.positions[id];
     this.lastPrices[id] = price;
     if (!pos || this.busy.has(id)) return null;
+    if (pos.short) return this.#onPriceShort(id, pos, price, low);
     // Sell at market at the levels paper sells at, from highs before this price only: the trailing stop in
     // TRAIL_STEP steps (pos.trailLevel) and the let-it-run level (floor = take-profit); the higher one sells and
     // names the reason, as for paper. The exchange stop may still be lower, because it moves at most every 30 s
@@ -278,6 +303,37 @@ export class LiveDesk {
   }
 
   /**
+   * onPrice for a short, the mirror of a long (as the paper executor's #markShort): the trailing stop and the
+   * let-it-run level are above the price and follow its lows, the take-profit is below it. A rise to one of them
+   * buys back at market; the exchange stop is lowered towards them, at most every 30 s.
+   */
+  #onPriceShort(id, pos, price, low) {
+    const trailAt = pos.trailLevel > 0 && pos.trailLevel < pos.stop ? pos.trailLevel : Infinity;
+    const runAt = pos.runLow ? Math.min(pos.takeProfit, pos.runLow * (1 + pos.takeProfitRunPct)) : Infinity;
+    if (runAt < Infinity && runAt <= trailAt && price >= runAt) return this.sell(id, price, 'take-profit-run').catch(() => null);
+    if (trailAt < Infinity && price >= trailAt) return this.sell(id, price, 'trailing-stop').catch(() => null);
+    pos.lowest = Math.min(pos.lowest ?? pos.entry, low);
+    if (pos.trailingStopPct > 0) pos.trailLevel = steppedTrail({ short: true, trailingStopPct: pos.trailingStopPct, lowest: pos.lowest, stop: pos.stop, trailStop: pos.trailLevel ?? null });
+    pos.highest = Math.max(pos.highest ?? pos.entry, price); // display only (Orbit view)
+    if (pos.takeProfit && price <= pos.takeProfit) {
+      if (!(pos.takeProfitRunPct > 0)) return this.sell(id, price, 'take-profit').catch(() => null);
+      if (!pos.runLow) logger.warn(`[LIVE ${id}] short reached the take-profit ${pos.takeProfit}: letting it run until it rises ${(pos.takeProfitRunPct * 100).toFixed(2)}%`);
+      pos.runLow = Math.min(pos.runLow || Infinity, low, price);
+    }
+    if (pos.trailingStopPct > 0 || pos.runLow) {
+      const trail = pos.trailingStopPct > 0 ? pos.lowest * (1 + pos.trailingStopPct) : Infinity;
+      const run = pos.runLow ? Math.min(pos.takeProfit, pos.runLow * (1 + pos.takeProfitRunPct)) : Infinity;
+      const want = Math.min(trail, run);
+      const due = this.now() - (this.lastStopMove[id] || 0) >= MOVE_STOP_EVERY_MS;
+      if (want < pos.stop * (1 - MOVE_STOP_MIN_STEP) && want > price && due) {
+        this.lastStopMove[id] = this.now();
+        return this.#moveStop(id, want).catch(() => null);
+      }
+    }
+    return null;
+  }
+
+  /**
    * The strategy's "On a sell signal: tighten the stop": move the exchange stop up to `stop`, only closer to the
    * price (above the current stop, below the last price), with the same cancel + replace as the trailing stop.
    * The new level counts as the fixed stop, so a later trailing stop starts from it and a hit reads 'stop-loss'
@@ -286,7 +342,8 @@ export class LiveDesk {
   tightenStop(id, stop) {
     const pos = this.positions[id];
     const last = this.lastPrices[id];
-    if (!pos || this.busy.has(id) || !(stop > 0) || !(last > 0) || stop >= last || !(stop > pos.stop)) return false;
+    if (!pos || this.busy.has(id) || !(stop > 0) || !(last > 0)) return false;
+    if (pos.short ? stop <= last || !(stop < pos.stop) : stop >= last || !(stop > pos.stop)) return false; // a short's stop only comes down
     return this.#moveStop(id, stop).then(() => {
       if (this.positions[id]?.stop === stop) { this.positions[id].fixedStop = stop; return true; }
       return false;
@@ -305,11 +362,11 @@ export class LiveDesk {
         if (st?.status === 'open') throw new Error('could not raise the stop: the old stop order could not be cancelled (it stays in place)');
       }
       try {
-        const s = await broker.placeStop(pos.market, pos.qty, stop);
+        const s = await broker.placeStop(pos.market, pos.qty, stop, ...sideOpt(pos));
         Object.assign(pos, { stop, stopOrderId: s.orderId, stopExpires: !!s.expires });
       } catch (err) {
         try { // put the old stop back; if even that fails, do not stay unprotected
-          const s = await broker.placeStop(pos.market, pos.qty, pos.stop);
+          const s = await broker.placeStop(pos.market, pos.qty, pos.stop, ...sideOpt(pos));
           Object.assign(pos, { stopOrderId: s.orderId, stopExpires: !!s.expires });
         } catch {
           pos.stopOrderId = null;
@@ -320,7 +377,7 @@ export class LiveDesk {
     });
   }
 
-  /** Check every real position against the exchange: stop filled, stop missing, sold elsewhere, price gapped below. */
+  /** Check every real position against the exchange: stop filled, stop missing, sold elsewhere, price gapped past the stop. */
   async reconcile() {
     for (const id of Object.keys(this.positions)) {
       if (this.busy.has(id)) continue;
@@ -332,15 +389,16 @@ export class LiveDesk {
           const st = await broker.order(pos.market, pos.stopOrderId);
           if (st.status === 'filled') return this.#closed(id, st.price, st.fee, this.#stopReason(pos));
           if (st.status === 'open') {
-            if (last && last < pos.stop * (1 - GAP_SELL)) return this.#sellNow(id, last, this.#stopReason(pos)); // stop-limit skipped by a gap
+            const gapped = pos.short ? last > pos.stop * (1 + GAP_SELL) : last < pos.stop * (1 - GAP_SELL);
+            if (last && gapped) return this.#sellNow(id, last, this.#stopReason(pos)); // stop-limit skipped by a gap
             return null;
           }
           pos.stopOrderId = null; // cancelled or expired
         }
-        const held = await broker.held(pos.market);
+        const held = await broker.held(pos.market, ...sideOpt(pos));
         if (held < pos.qty * 0.5) return this.#closed(id, last ?? pos.entry, 0, 'outside');
         if (broker.marketOpen && !(await broker.marketOpen(pos.market))) return null; // stocks: re-place when the market opens
-        const s = await broker.placeStop(pos.market, Math.min(pos.qty, held), pos.stop);
+        const s = await broker.placeStop(pos.market, Math.min(pos.qty, held), pos.stop, ...sideOpt(pos));
         Object.assign(pos, { stopOrderId: s.orderId, stopExpires: !!s.expires });
         logger.warn(`[LIVE ${id}] stop-loss placed again at ${pos.stop}`);
         return null;
