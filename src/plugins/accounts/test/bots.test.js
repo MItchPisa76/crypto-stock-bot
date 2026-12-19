@@ -59,3 +59,14 @@ test('stopAll: every bot gets SIGTERM and none is started again', () => {
   spawned[0].child.emit('exit', 0);
   assert.equal(timers.length, 0);
 });
+
+test('start: an account without a .env gets a starter one; an existing .env is never changed', () => {
+  const { dir, runner } = setup();
+  runner.start(account);
+  const file = path.join(dir, 'a-x-com', '.env');
+  assert.match(fs.readFileSync(file, 'utf8'), /^# Settings for the account a@x\.com/);
+  if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+  fs.writeFileSync(file, 'ASSETS=demo:X\n');
+  runner.start(account);
+  assert.equal(fs.readFileSync(file, 'utf8'), 'ASSETS=demo:X\n');
+});
