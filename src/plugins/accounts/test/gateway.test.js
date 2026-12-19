@@ -57,12 +57,29 @@ test('no sign-in, or a blocked email (saved or new): refused, nothing reaches a 
   assert.deepEqual(started, []);
 });
 
-test('a new email gets its account at the first visit: a page that reloads itself; then no room past the cap', async () => {
-  const res = await call('/', { token: 'new@x.com' });
-  assert.equal(res.status, 503);
-  assert.equal(res.headers.get('retry-after'), '5');
-  assert.match(await res.text(), /Setting up your account \(new@x\.com\).*http-equiv="refresh"|http-equiv="refresh".*Setting up your account \(new@x\.com\)/s);
+test('a new email sees Register a new account; only the button (a POST from this site) makes the account; then no room past the cap', async () => {
+  const res = await call('/portfolio', { token: 'new@x.com', headers: { accept: 'text/html' } });
+  assert.equal(res.status, 200);
+  const html = await res.text();
+  assert.match(html, /There is no account for <b>new@x\.com<\/b> yet/);
+  assert.match(html, /<form method="post" action="\/auth\/register"><input type="hidden" name="back" value="\/portfolio">/);
+  assert.match(html, /href="\/cdn-cgi\/access\/logout">Use another Google account/);
+  const api = await call('/api/status', { token: 'new@x.com' });
+  assert.equal(api.status, 403);
+  assert.match(await api.text(), /no account for new@x\.com yet/);
+  assert.deepEqual(started, []); // looking never makes an account
+  const forged = await call('/auth/register', { token: 'new@x.com', method: 'POST', body: 'back=/' }); // no Origin
+  assert.equal(forged.status, 403);
+  const other = await call('/auth/register', { token: 'new@x.com', method: 'POST', body: 'back=/', headers: { origin: 'https://evil.example' } });
+  assert.equal(other.status, 403);
+  assert.deepEqual(started, []);
+  const made = await call('/auth/register', { token: 'new@x.com', method: 'POST', redirect: 'manual', body: 'back=%2Fportfolio', headers: { origin: PUBLIC, 'content-type': 'application/x-www-form-urlencoded' } });
+  assert.equal(made.status, 303);
+  assert.equal(made.headers.get('location'), '/portfolio');
   assert.deepEqual(started, ['new@x.com']);
+  const away = await call('/auth/register', { token: 'new@x.com', method: 'POST', redirect: 'manual', body: 'back=//evil.com', headers: { origin: PUBLIC } });
+  assert.equal(away.headers.get('location'), '/'); // never back to another site
+  assert.deepEqual(started, ['new@x.com']); // registering twice starts nothing more
   const full = await call('/', { token: 'other@x.com' });
   assert.equal(full.status, 503);
   assert.match(await full.text(), /no room for another account \(3 at most\)/);

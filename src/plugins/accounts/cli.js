@@ -66,7 +66,7 @@ function startGateway() {
     save: (list) => saveAccounts(listFile, list),
     start: (account) => { console.log(`Accounts: new account for ${account.email}`); runner.start(account); },
   });
-  const server = http.createServer(makeGateway({ auth: signInFor(dir), book, publicUrl: settings.publicUrl, max: settings.max }));
+  const server = http.createServer(makeGateway({ auth: signInFor(dir, book), book, publicUrl: settings.publicUrl, max: settings.max }));
   server.on('error', (err) => {
     // usually the normal bot (npm start) or an earlier gateway still holds the port
     console.error(err.code === 'EADDRINUSE'
@@ -89,7 +89,7 @@ function startGateway() {
 }
 
 /** How people sign in: Cloudflare Access when it is set up, else the gateway's own Google sign-in. */
-function signInFor(dir) {
+function signInFor(dir, book) {
   if (mode === 'cloudflare') {
     const checker = new AccessChecker({ teamDomain: settings.teamDomain, aud: settings.aud });
     return cloudflareAuth((t) => checker.verify(t), settings.publicUrl);
@@ -97,5 +97,6 @@ function signInFor(dir) {
   return new GoogleSignIn({
     clientId: settings.googleId, clientSecret: settings.googleSecret, publicUrl: settings.publicUrl,
     secret: sessionSecret(path.join(dir, 'session.key')),
+    register: (email) => book.find(email), // a sign-in started from Register a new account
   });
 }

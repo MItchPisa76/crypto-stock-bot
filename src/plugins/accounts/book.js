@@ -1,9 +1,10 @@
 import { isAllowed, addAccount } from './accountList.js';
 
 /**
- * The accounts while the gateway runs. Anyone signed in (Cloudflare Access, or the gateway's own Google sign-in) gets an account at their
- * first visit (folder, port, bot started), unless the email is blocked or the bot already has `max` accounts
- * (each account is a bot process, so the number is capped: ACCOUNTS_MAX).
+ * The accounts while the gateway runs. Anyone signed in (Cloudflare Access, or the gateway's own Google sign-in)
+ * can register an account (folder, port, bot started), unless the email is blocked or the bot already has `max`
+ * accounts (each account is a bot process, so the number is capped: ACCOUNTS_MAX). The gateway asks `look` on
+ * each visit and `find` only when the person presses Register a new account.
  */
 export class AccountBook {
   /**
@@ -16,7 +17,16 @@ export class AccountBook {
     Object.assign(this, { accounts, rule, firstPort, max, save, start });
   }
 
-  /** { account } (its bot runs), { account, created: true } (its bot just started), or { refused: 'blocked' | 'full' } */
+  /** Like find, but never makes an account: { missing: true } for an email that may register. */
+  look(email) {
+    if (!isAllowed(email, this.rule)) return { refused: 'blocked' };
+    const known = this.accounts.find((a) => a.email === email);
+    if (known) return { account: known };
+    if (this.accounts.filter((a) => a.allowed).length >= this.max) return { refused: 'full' };
+    return { missing: true };
+  }
+
+  /** Register (or find): { account } (its bot runs), { account, created: true } (its bot just started), or { refused: 'blocked' | 'full' } */
   find(email) {
     if (!isAllowed(email, this.rule)) return { refused: 'blocked' };
     const known = this.accounts.find((a) => a.email === email);

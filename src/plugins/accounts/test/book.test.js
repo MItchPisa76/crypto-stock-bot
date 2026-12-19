@@ -41,3 +41,13 @@ test('no room past ACCOUNTS_MAX; a known account still gets in', () => {
   assert.equal(book.find('a@x.com').account.email, 'a@x.com');
   assert.deepEqual(started, []);
 });
+
+test('look never makes an account: missing for a new email, the same refusals as find', () => {
+  const { book, saved, started } = makeBook({ accounts: [{ email: 'a@x.com', id: 'a', port: 3101, allowed: true }], rule: { deny: ['b@x.com'] }, max: 2 });
+  assert.deepEqual(book.look('new@x.com'), { missing: true });
+  assert.deepEqual(book.look('b@x.com'), { refused: 'blocked' });
+  assert.equal(book.look('a@x.com').account.email, 'a@x.com');
+  assert.deepEqual([saved, started], [[], []]);
+  book.find('new@x.com');
+  assert.deepEqual(book.look('z@x.com'), { refused: 'full' });
+});
