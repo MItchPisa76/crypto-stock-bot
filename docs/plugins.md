@@ -22,7 +22,7 @@ strongest:
    ```json
    { "news": false, "my-plugin": true }
    ```
-   The dashboard's **Plugins** tab writes this file for you: one switch per plugin, grouped in sections by the plugin's `group` (Strategies, Connections, Alerts and messages, Display, Trading, Other). Each row also has a recap of the plugin's settings and a **Settings** button with its form in a dialog: add the form to `client/src/components/plugins/PluginSettings.jsx` and the recap to `plugins/recaps.js`.
+   The dashboard's **Plugins** tab writes this file for you: one switch per plugin, grouped in sections by the plugin's `group` (Strategies, Connections, Alerts and messages, Display, Trading, Other). Each row also has a recap of the plugin's settings and a **Settings** button with its form in a dialog: a plugin brings both in its own `ui/index.jsx` (`export default { settings, recap }`, e.g. `market-close`, `paper-reset`, `stop-display`, `trade-cfd`, the chart plugins). Only the alert plugins' forms (email, Telegram, daily summary) are still in the core, in `client/src/components/plugins/PluginSettings.jsx` and `plugins/recaps.js`, because they use save functions built in `App.jsx`.
 3. `.env`: `PLUGINS_DISABLED=news,ibkr` and `PLUGINS_ENABLED=my-plugin`
 
 Restart the bot after a change. A plugin that is off is not even imported. These never stop the bot,

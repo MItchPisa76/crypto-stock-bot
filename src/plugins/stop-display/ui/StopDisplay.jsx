@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../../api.js'
+import { api } from '../../../../client/src/api.js'
 
 const PLACES = [
   { key: 'chart', label: 'Price chart', hint: 'A red line that steps up with the price, labelled with the stop the bot sells at now. The first stop-loss stays as a faint dotted line.' },
