@@ -1,0 +1,43 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { AccountBook } from '../book.js';
+
+function makeBook({ accounts = [], rule = {}, max = 20 } = {}) {
+  const saved = [];
+  const started = [];
+  const book = new AccountBook({ accounts, rule, firstPort: 3101, max, save: (list) => saved.push(list.map((a) => a.email)), start: (a) => started.push(a.email) });
+  return { book, saved, started };
+}
+
+test('a first sign-in makes the account, saves the list and starts its bot; the next visit finds it', () => {
+  const { book, saved, started } = makeBook();
+  const first = book.find('a@x.com');
+  assert.equal(first.created, true);
+  assert.deepEqual(first.account, { email: 'a@x.com', id: 'a-x-com', port: 3101, allowed: true });
+  assert.deepEqual(saved, [['a@x.com']]);
+  assert.deepEqual(started, ['a@x.com']);
+  const again = book.find('a@x.com');
+  assert.equal(again.created, undefined);
+  assert.equal(again.account, first.account);
+  assert.deepEqual(started, ['a@x.com']); // not started twice
+});
+
+test('a blocked email (ACCOUNTS_DENY) gets nothing, even with a saved account', () => {
+  const { book, started } = makeBook({ accounts: [{ email: 'b@x.com', id: 'b', port: 3101, allowed: false }], rule: { deny: ['b@x.com', 'c@x.com'] } });
+  assert.deepEqual(book.find('b@x.com'), { refused: 'blocked' });
+  assert.deepEqual(book.find('c@x.com'), { refused: 'blocked' });
+  assert.deepEqual(started, []);
+});
+
+test('with an allow-list, other emails are blocked', () => {
+  const { book } = makeBook({ rule: { allowed: ['a@x.com'] } });
+  assert.deepEqual(book.find('z@x.com'), { refused: 'blocked' });
+  assert.equal(book.find('a@x.com').created, true);
+});
+
+test('no room past ACCOUNTS_MAX; a known account still gets in', () => {
+  const { book, started } = makeBook({ accounts: [{ email: 'a@x.com', id: 'a', port: 3101, allowed: true }], max: 1 });
+  assert.deepEqual(book.find('new@x.com'), { refused: 'full' });
+  assert.equal(book.find('a@x.com').account.email, 'a@x.com');
+  assert.deepEqual(started, []);
+});

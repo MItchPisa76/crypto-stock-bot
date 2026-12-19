@@ -2,9 +2,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 /**
- * Which accounts exist: one per allowed email, each with a folder name (`id`) and a port of its own.
- * Saved in <ACCOUNTS_DIR>/accounts.json so an account keeps its folder and port when the list changes.
- * An email taken off ACCOUNTS_ALLOWED keeps its entry and folder (nothing is deleted); its bot is not started.
+ * Which accounts exist: one per email that signed in (or is listed in ACCOUNTS_ALLOWED), each with a folder
+ * name (`id`) and a port of its own. Saved in <ACCOUNTS_DIR>/accounts.json so an account keeps its folder and
+ * port. A blocked email (ACCOUNTS_DENY) keeps its entry and folder (nothing is deleted); its bot is not started.
  */
 
 /** 'a@x.com, B@y.com' -> ['a@x.com', 'b@y.com'] (lowercase, no repeats) */
@@ -19,22 +19,39 @@ export function slugOf(email) {
 }
 
 /**
- * The saved accounts plus a new entry for each allowed email not seen before.
+ * Who may have an account: every signed-in email, except those in ACCOUNTS_DENY; when ACCOUNTS_ALLOWED
+ * lists emails, only those (deny still wins).
+ */
+export function isAllowed(email, { allowed = [], deny = [] } = {}) {
+  if (deny.includes(email)) return false;
+  return allowed.length === 0 || allowed.includes(email);
+}
+
+/** A new account for an email: the next free folder name and port. Adds it to the list and returns it. */
+export function addAccount(accounts, email, firstPort) {
+  const ids = new Set(accounts.map((a) => a.id));
+  let id = slugOf(email);
+  for (let n = 2; ids.has(id); n++) id = `${slugOf(email)}-${n}`;
+  const port = Math.max(firstPort - 1, ...accounts.map((a) => a.port)) + 1;
+  const account = { email, id, port };
+  accounts.push(account);
+  return account;
+}
+
+/**
+ * The saved accounts, plus one for each email in ACCOUNTS_ALLOWED not seen before (others are made at their
+ * first sign-in, AccountBook). `allowed` on each = isAllowed now.
  * @returns { accounts: [{ email, id, port, allowed }], added: [emails] }
  */
-export function planAccounts(saved, allowed, firstPort) {
+export function planAccounts(saved, rule, firstPort) {
   const accounts = (saved || []).map((a) => ({ email: a.email, id: a.id, port: a.port }));
   const added = [];
-  for (const email of allowed) {
-    if (accounts.some((a) => a.email === email)) continue;
-    const ids = new Set(accounts.map((a) => a.id));
-    let id = slugOf(email);
-    for (let n = 2; ids.has(id); n++) id = `${slugOf(email)}-${n}`;
-    const port = Math.max(firstPort - 1, ...accounts.map((a) => a.port)) + 1;
-    accounts.push({ email, id, port });
+  for (const email of rule.allowed || []) {
+    if (accounts.some((a) => a.email === email) || !isAllowed(email, rule)) continue;
+    addAccount(accounts, email, firstPort);
     added.push(email);
   }
-  for (const a of accounts) a.allowed = allowed.includes(a.email);
+  for (const a of accounts) a.allowed = isAllowed(a.email, rule);
   return { accounts, added };
 }
 

@@ -14,8 +14,9 @@ export function forward(req, res, account) {
     answer.pipe(res);
   });
   upstream.on('error', () => {
-    if (!res.headersSent) res.writeHead(502, { 'content-type': 'text/plain; charset=utf-8' });
-    res.end('Your bot is starting. Try again in a few seconds.');
+    if (res.headersSent) return res.end();
+    res.writeHead(502, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': '5' });
+    res.end('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="5"><title>One moment</title><p style="font-family:sans-serif">Your bot is starting. This page reloads by itself.</p>');
   });
   res.on('close', () => upstream.destroy()); // the browser left (or the answer ended)
   req.pipe(upstream);
