@@ -5,6 +5,7 @@
  */
 import { CATEGORIES, DEFAULT_RATES, FIRST_CRYPTO_YEAR } from './rules.js';
 import { CARRY_BASKETS } from './carry.js';
+import { romeYear } from './currency.js';
 
 const BOOLS = ['includePaper', 'cryptoLossesOffsetOthers', 'stablecoinSwapTaxable', 'downloadRates'];
 const RATE_KEYS = ['diversi', 'etfGains', 'emt'];
@@ -48,10 +49,14 @@ function checkLoss(l, i) {
   return { basket: l.basket, year: l.year, amount: Math.round(l.amount * 100) / 100 };
 }
 
-const checkLosses = (v) => {
+/** Saving refuses a loss of a year that has not started; a saved list is kept as it is (restore). */
+const checkLosses = (v, maxYear = Infinity) => {
   if (!Array.isArray(v)) throw new Error('taxItaly.earlierLosses must be a list');
   if (v.length > MAX_LOSSES) throw new Error(`taxItaly.earlierLosses: at most ${MAX_LOSSES}`);
-  return v.map(checkLoss).sort((a, b) => a.year - b.year);
+  const list = v.map(checkLoss);
+  const late = list.find((l) => l.year > maxYear);
+  if (late) throw new Error(`taxItaly.earlierLosses: ${late.year} is after the current year`);
+  return list.sort((a, b) => a.year - b.year);
 };
 
 /** Merge a patch: categories { assetId: category or null to remove }, rates, booleans. */
@@ -70,7 +75,7 @@ export function validate(patch, current = defaults()) {
         out.categories[id] = c;
       }
     } else if (k === 'rates') out.rates = checkRates(v, out.rates);
-    else if (k === 'earlierLosses') out.earlierLosses = checkLosses(v);
+    else if (k === 'earlierLosses') out.earlierLosses = checkLosses(v, romeYear(Date.now()));
     else throw new Error(`taxItaly.${k} is not a setting`);
   }
   return out;

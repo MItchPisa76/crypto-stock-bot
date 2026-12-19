@@ -47,5 +47,8 @@ test('earlierLosses: losses declared before, checked, rounded to the cent, sorte
   assert.throws(() => validate({ earlierLosses: [{ basket: 'crypto', year: 2025, amount: -5 }] }), /positive number/);
   assert.throws(() => validate({ earlierLosses: [{ basket: 'crypto', year: 25, amount: 5 }] }), /must be a year/);
   assert.throws(() => validate({ earlierLosses: {} }), /must be a list/);
+  const next = new Date().getUTCFullYear() + 2; // surely after the current year in Rome
+  assert.throws(() => validate({ earlierLosses: [{ basket: 'crypto', year: next, amount: 5 }] }), /after the current year/);
+  assert.deepEqual(restore({ earlierLosses: [{ basket: 'crypto', year: next, amount: 5 }] }).earlierLosses, [{ basket: 'crypto', year: next, amount: 5 }], 'a saved list is kept as it is');
   assert.deepEqual(restore({ earlierLosses: [{ basket: 'x' }, { basket: 'emt', year: 2024, amount: 3 }] }).earlierLosses, [{ basket: 'emt', year: 2024, amount: 3 }]);
 });

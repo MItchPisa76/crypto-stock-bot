@@ -84,3 +84,12 @@ test('a year with no trades still carries the losses on; no reports = null', () 
   assert.deepEqual(basket(r, 'diversi').used, [{ from: 2023, amount: 100 }]);
   assert.equal(applyCarry([]), null);
 });
+
+test('a loss of a year with no rate (crypto before 2023, old regime) is not carried, and a note says so', () => {
+  const r = carried([lot('crypto', -100, 2022), lot('crypto', 100, 2023)], 2022, 2023);
+  const b = basket(r, 'crypto');
+  assert.deepEqual(b.used, []);
+  assert.equal(b.taxable, 100);
+  assert.deepEqual(r.lossesLeft, []);
+  assert.ok(r.notes.some((n) => /loss of 2022 is not carried forward/.test(n)), r.notes.join(' | '));
+});

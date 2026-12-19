@@ -31,7 +31,7 @@ function EarlierLosses({ list, busy, onSave }) {
   return (
     <>
       <h4 className="group__title">Losses from earlier returns</h4>
-      <p className="group__hint">Losses you declared in the return of their year (quadro RT) and have not used yet, for example from another broker. They reduce the bot's gains of the same kind for 4 years after their year, the oldest first. Enter what is still left.</p>
+      <p className="group__hint">Losses you declared in the return of their year (quadro RT) and have not used yet, for example from another broker. They reduce the bot's gains of the same kind for 4 years after their year, the oldest first. Enter each loss as declared, less any part you already used against gains made outside the bot.</p>
       <div className="taxes__losses">
         {list.map((l, i) => [
           <span key={`b${i}`}>{LOSS_BASKETS.find((b) => b.id === l.basket)?.label}</span>,

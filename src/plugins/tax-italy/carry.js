@@ -28,6 +28,7 @@ export function applyCarry(reports, earlier = []) {
   for (const l of earlier) if (l.year < reports[0].year) addLoss(l.basket, l.year, l.amount);
 
   let result = null;
+  const notCarried = []; // notes kept until the last year's report
   for (const report of reports) {
     const year = report.year;
     for (const l of earlier) if (l.year === year) addLoss(l.basket, l.year, l.amount); // usable from the next year
@@ -55,12 +56,17 @@ export function applyCarry(reports, earlier = []) {
       }
       return { ...b, used, taxable: round2(gain), tax: b.rate === null ? null : round2(gain * b.rate / 100) };
     });
-    for (const b of baskets) if (b.lossToCarry > 0) addLoss(b.id, year, b.lossToCarry);
+    for (const b of baskets) {
+      if (!(b.lossToCarry > 0)) continue;
+      // No rate = a regime not handled here (crypto before 2023): its loss is not carried into later years.
+      if (b.rate === null) notCarried.push(`The ${b.label} loss of ${year} is not carried forward: that year's regime is not handled here.`);
+      else addLoss(b.id, year, b.lossToCarry);
+    }
 
     const lossesLeft = Object.entries(pool).flatMap(([basket, list]) => list
       .filter((e) => e.left > 0.005)
       .map((e) => ({ basket, from: e.from, left: round2(e.left), until: e.from + CARRY_YEARS })));
-    result = { ...report, baskets, tax: round2(baskets.reduce((s, b) => s + (b.tax || 0), 0)), lossesLeft, expired };
+    result = { ...report, notes: [...(report.notes || []), ...notCarried], baskets, tax: round2(baskets.reduce((s, b) => s + (b.tax || 0), 0)), lossesLeft, expired };
   }
   return result;
 }
