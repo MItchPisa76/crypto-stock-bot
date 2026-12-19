@@ -153,19 +153,6 @@ export default function App() {
     [rawTrades, symbol],
   )
 
-  // the plugins' settings dialogs (Plugins tab) save through these
-  const pluginActions = {
-    onEmail: (patch) => act(patch.on === false ? 'Email alerts off' : patch.on ? 'Email alerts on' : null, () => api.post('/api/settings', { email: patch })),
-    onTestEmail: () => act(`Test email sent to ${status.email?.to}`, () => api.post('/api/email/test')),
-    onTelegram: (patch) => act(patch.chatId === null ? 'Telegram chat disconnected' : patch.on === false ? 'Telegram alerts off' : patch.on ? 'Telegram alerts on' : null, () => api.post('/api/settings', { telegram: patch })),
-    onTelegramConnect: () => act(null, async () => { const r = await api.post('/api/telegram/connect'); setToast({ text: `Connected to ${r.name} in Telegram` }) }),
-    onTelegramTest: () => act('Test message sent to Telegram', () => api.post('/api/telegram/test')),
-    onDaily: (patch) => act(`Daily summary at ${patch.time}`, () => api.post('/api/settings', { daily: patch })),
-    onDailyChannel: (ch, on) => act(`Daily summary ${on ? 'on' : 'off'} ${ch === 'email' ? 'by email' : 'in Telegram'}`, () => api.post('/api/settings', { [ch]: { daily: on } })),
-    onDailyPreview: async () => { try { return (await api.get('/api/daily-summary')).text } catch (e) { setToast({ text: e.message, error: true }); return null } },
-    onDailySend: () => act(null, async () => { const r = await api.post('/api/daily-summary/send'); setToast({ text: `Daily summary sent ${r.sent.map((c) => (c === 'email' ? 'by email' : 'to Telegram')).join(' and ')}` }) }),
-  }
-
   if (!status) {
     return (
       <div className="splash" role="status">
@@ -425,7 +412,7 @@ export default function App() {
               )}
               {tab === 'calendar' && <CalendarPanel status={status} symbol={symbol} pair={pair} busy={busy} onToast={setToast} />}
               {tab === 'strategies' && <StrategiesPanel busy={busy} onToast={setToast} onPlugins={() => setTab('plugins')} />}
-              {tab === 'plugins' && <PluginsPanel status={status} busy={busy} onToast={setToast} actions={pluginActions} />}
+              {tab === 'plugins' && <PluginsPanel status={status} busy={busy} onToast={setToast} />}
               {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={setStrategy} history={(panels || []).filter((p) => p.id === 'backtest-history')} results={(panels || []).filter((p) => p.id === 'backtest-result')} />}
             </div>
           </section>

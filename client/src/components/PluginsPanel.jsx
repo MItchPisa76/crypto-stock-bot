@@ -27,7 +27,7 @@ function stateOf(p) {
  * button that opens its settings in a dialog, and an on/off switch saved in plugins.json. Plugins load
  * only at start-up, so switching one on or off applies after a restart; its settings apply at once.
  */
-export default function PluginsPanel({ status, busy, onToast, actions }) {
+export default function PluginsPanel({ status, busy, onToast }) {
   const [data, setData] = useState(null)
   const [settings, setSettings] = useState(null) // GET /api/settings, for the recaps not in the status
   const [saving, setSaving] = useState('')
@@ -135,7 +135,7 @@ export default function PluginsPanel({ status, busy, onToast, actions }) {
       >
         {open && (
           <div className="group">
-            <PluginSettings name={open.name} status={status} busy={busy} onToast={onToast} actions={actions} />
+            <PluginSettings name={open.name} status={status} busy={busy} onToast={onToast} />
           </div>
         )}
       </Dialog>

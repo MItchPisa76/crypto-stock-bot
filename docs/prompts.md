@@ -16,7 +16,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under client/src; do not explore the rest of the repository.
 - It uses: CORE-SERVER (src/server.js, src/pidFile.js); UI-PLUGINS (client/src/pluginUi.js, client/src/pluginParts.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
+- Used by: PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/asset-positions/test/asset_positions.test.js src/plugins/display/test/prefs.test.js src/plugins/stop-display/test/stop_display.test.js test/asset_selection.test.js test/connection_settings.test.js test/key_ring.test.js test/ledger.test.js test/market_list_client.test.js test/market_state.test.js test/plugin_colors.test.js test/plugin_recaps.test.js test/plugin_ui.test.js test/short_stops.test.js test/signal_why.test.js test/since_text.test.js test/trade_signals_ui.test.js test/trail_step.test.js test/trailing_marker.test.js test/waiting.test.js test/watch_order.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -33,7 +33,7 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under client/src/pluginUi.js, client/src/pluginParts.js; do not explore the rest of the repository.
-- It uses: PLUGIN-ORBIT (src/plugins/view-orbit); PLUGIN-CHARTLINE (src/plugins/chart-line); PLUGIN-CANDLES (src/plugins/chart-candles); PLUGIN-TRADEHISTORY (src/plugins/trade-history); PLUGIN-BTHISTORY (src/plugins/backtest-history); PLUGIN-BIASSTUDY (src/plugins/bias-study); PLUGIN-RATINGS (src/plugins/asset-ratings); PLUGIN-ASSETPOS (src/plugins/asset-positions); PLUGIN-SIGNALS (src/plugins/signals); PLUGIN-ASSETNEWS (src/plugins/asset-news); PLUGIN-DISPLAY (src/plugins/display); PLUGIN-MARKETCLOSE (src/plugins/market-close); PLUGIN-PAPERRESET (src/plugins/paper-reset); PLUGIN-CFD (src/plugins/trade-cfd); PLUGIN-STOPDISPLAY (src/plugins/stop-display); PLUGIN-ACCOUNTS (src/plugins/accounts). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PLUGIN-ORBIT (src/plugins/view-orbit); PLUGIN-CHARTLINE (src/plugins/chart-line); PLUGIN-CANDLES (src/plugins/chart-candles); PLUGIN-TRADEHISTORY (src/plugins/trade-history); PLUGIN-BTHISTORY (src/plugins/backtest-history); PLUGIN-BIASSTUDY (src/plugins/bias-study); PLUGIN-RATINGS (src/plugins/asset-ratings); PLUGIN-ASSETPOS (src/plugins/asset-positions); PLUGIN-SIGNALS (src/plugins/signals); PLUGIN-ASSETNEWS (src/plugins/asset-news); PLUGIN-DISPLAY (src/plugins/display); PLUGIN-MARKETCLOSE (src/plugins/market-close); PLUGIN-PAPERRESET (src/plugins/paper-reset); PLUGIN-CFD (src/plugins/trade-cfd); PLUGIN-STOPDISPLAY (src/plugins/stop-display); PLUGIN-ACCOUNTS (src/plugins/accounts); PLUGIN-EMAIL (src/plugins/notify-email); PLUGIN-TELEGRAM (src/plugins/notify-telegram); PLUGIN-DAILY (src/plugins/daily-summary). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugin_ui.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
@@ -873,15 +873,15 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-TELEGRAM] (src/plugins/notify-telegram).
-What it does: Telegram alerts, profit alerts with Close, chat commands, /reset update.
+What it does: Telegram alerts, profit alerts with Close, chat commands, /reset update. Its Settings form and recap line in ui/.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/notify-telegram; do not explore the rest of the repository.
-- It uses: PM-API (src/core/pluginApi.js); CORE-NOTIFY (src/notify); CORE-SETTINGS (src/settings.js); CORE-STRAT (src/strategy); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-SECRETS (src/secrets); CORE-UTILS (src/utils, src/version.js). Look up only what you need there (grep for the name), do not read them whole.
-- No other box imports it.
-- Tests to run before each commit: node --test src/plugins/notify-telegram/test/mmm.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/reset.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js test/prompts.test.js
+- It uses: PM-API (src/core/pluginApi.js); CORE-NOTIFY (src/notify); CORE-SETTINGS (src/settings.js); CORE-STRAT (src/strategy); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-SECRETS (src/secrets); CORE-UTILS (src/utils, src/version.js); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
+- Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test src/plugins/notify-telegram/test/mmm.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/recap.test.js src/plugins/notify-telegram/test/reset.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js test/prompts.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -891,15 +891,15 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-EMAIL] (src/plugins/notify-email).
-What it does: Email alerts over SMTP.
+What it does: Email alerts over SMTP. Its Settings form and recap line in ui/.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/notify-email; do not explore the rest of the repository.
-- It uses: PM-API (src/core/pluginApi.js); CORE-NOTIFY (src/notify). Look up only what you need there (grep for the name), do not read them whole.
-- No other box imports it.
-- Tests to run before each commit: node --test src/plugins/notify-email/test/email.test.js
+- It uses: PM-API (src/core/pluginApi.js); CORE-NOTIFY (src/notify); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
+- Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test src/plugins/notify-email/test/email.test.js src/plugins/notify-email/test/recap.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -909,15 +909,15 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-DAILY] (src/plugins/daily-summary).
-What it does: End-of-day summary by email and Telegram.
+What it does: End-of-day summary by email and Telegram. Its Settings form and recap line in ui/.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/daily-summary; do not explore the rest of the repository.
-- It uses: PM-API (src/core/pluginApi.js); CORE-SETTINGS (src/settings.js). Look up only what you need there (grep for the name), do not read them whole.
-- No other box imports it.
-- Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js
+- It uses: PM-API (src/core/pluginApi.js); CORE-SETTINGS (src/settings.js); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
+- Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/daily-summary/test/recap.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.

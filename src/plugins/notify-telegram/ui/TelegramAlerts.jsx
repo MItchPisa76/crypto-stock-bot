@@ -1,43 +1,12 @@
 import { useEffect, useState } from 'react'
-import { dateTime } from '../../format.js'
+import { api } from '../../../../client/src/api.js'
+import { dateTime } from '../../../../client/src/format.js'
+import { AlertEvents, AlertFooter, useAct } from '../../../../client/src/components/plugins/alertParts.jsx'
 
 /**
- * Settings forms of the alert plugins (notify-email, notify-telegram, daily-summary), shown in their
- * dialog on the Plugins tab. Each form gets the plugin's status and the actions to save its settings.
+ * Settings of the notify-telegram plugin (its dialog on the Plugins tab): how to set it up, Connect, on / off,
+ * which alerts, the profit alerts with a Close button, a test message.
  */
-
-export const EMAIL_CHOICES = [
-  { value: 'trade', name: 'Buys and sells', desc: 'Every position opened or closed, including stop-loss, take-profit and trailing stop.' },
-  { value: 'approval', name: 'Orders waiting for you', desc: 'In "Ask first" mode, when a buy or sell needs your approval.' },
-  { value: 'signal', name: 'Signals', desc: 'In "Alerts only" mode, when the strategy would buy or sell.' },
-]
-
-function AlertEvents({ name, prefs, busy, onChange }) {
-  const toggle = (ev) => onChange({ events: prefs.events.includes(ev) ? prefs.events.filter((e) => e !== ev) : [...prefs.events, ev] })
-  return (
-    <div className={`choice ${prefs.on ? '' : 'choice--off'}`} role="group" aria-label={`${name}: send me`}>
-      {EMAIL_CHOICES.map((c) => (
-        <label key={c.value}>
-          <input type="checkbox" disabled={busy || !prefs.on} checked={prefs.events.includes(c.value)} onChange={() => toggle(c.value)} />
-          <span className="choice__name">{c.name}</span>
-          <span className="choice__desc">{c.desc}</span>
-        </label>
-      ))}
-    </div>
-  )
-}
-
-function AlertFooter({ prefs, what, grouping }) {
-  return (
-    <>
-      <p className="group__hint">
-        {grouping} at most {prefs.maxPerHour} {what} an hour.
-        {prefs.lastSentAt ? ` Last one sent ${dateTime(prefs.lastSentAt)}.` : ''}
-      </p>
-      {prefs.lastError && <p className="loss" role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>The last one failed: {prefs.lastError.message}</p>}
-    </>
-  )
-}
 
 export const MOVE_CHOICES = [
   { value: 'gainLoss', name: 'Losing or winning (recommended)', hint: (l, g) => `A red message when a position falls below −${l}%, a green one when it rises above +${g}%.` },
@@ -97,8 +66,14 @@ function ProfitAlerts({ moves, busy, onTelegram }) {
   )
 }
 
-export function TelegramAlerts({ telegram, busy, onTelegram, onTelegramConnect, onTelegramTest }) {
+export default function TelegramAlerts({ status, busy: appBusy, onToast }) {
+  const telegram = status?.telegram
+  const [working, act] = useAct(onToast)
+  const busy = appBusy || working
   if (!telegram) return null
+  const onTelegram = (patch) => act(patch.chatId === null ? 'Telegram chat disconnected' : patch.on === false ? 'Telegram alerts off' : patch.on ? 'Telegram alerts on' : null, () => api.post('/api/settings', { telegram: patch }))
+  const onTelegramConnect = () => act(null, async () => { const r = await api.post('/api/telegram/connect'); onToast?.({ text: `Connected to ${r.name} in Telegram` }) })
+  const onTelegramTest = () => act('Test message sent to Telegram', () => api.post('/api/telegram/test'))
   if (!telegram.hasToken) {
     return (
       <>
@@ -146,74 +121,3 @@ export function TelegramAlerts({ telegram, busy, onTelegram, onTelegramConnect, 
   )
 }
 
-export function DailySummary({ daily, busy, onDaily, onDailyChannel, onDailyPreview, onDailySend }) {
-  const [time, setTime] = useState(daily?.time || '23:55')
-  const [preview, setPreview] = useState(null)
-  useEffect(() => { if (daily?.time) setTime(daily.time) }, [daily?.time])
-  if (!daily) return null
-  const ch = daily.channels || {}
-  const any = Object.values(ch).some((c) => c.configured)
-  const row = (key, name) => {
-    const c = ch[key] || {}
-    return (
-      <label className="check" key={key}>
-        <input type="checkbox" disabled={busy || !c.configured || !c.on} checked={!!c.daily && c.configured && c.on} onChange={(e) => onDailyChannel(key, e.target.checked)} />
-        <span>{name}{!c.configured ? <span style={{ color: 'var(--ink-2)' }}> (set it up above first)</span> : !c.on ? <span style={{ color: 'var(--ink-2)' }}> (switched off above)</span> : ''}</span>
-      </label>
-    )
-  }
-  return (
-    <>
-      <h3 className="group__title">Daily summary</h3>
-      <p className="group__hint">
-        One message at the end of each day: the account value and the day's change, today's trades with the best and worst, and the open positions.
-        {any ? '' : ' Set up email or Telegram first (their plugins on this tab) to receive it.'}
-      </p>
-      {ch.email && row('email', 'By email')}
-      {ch.telegram && row('telegram', 'In Telegram')}
-      <div className="daily__time">
-        <label htmlFor="daily-time">Send at</label>
-        <input
-          id="daily-time" type="time" value={time} disabled={busy}
-          onChange={(e) => setTime(e.target.value)}
-          onBlur={() => time && time !== daily.time && onDaily({ time })}
-        />
-        <span className="group__hint" style={{ margin: 0 }}>{daily.tz} time{daily.lastDay ? `. Last sent for ${daily.lastDay}` : ''}</span>
-      </div>
-      {daily.lastError && <p className="loss" role="alert" style={{ fontSize: 13, margin: '0 0 8px' }}>The last summary failed: {daily.lastError.message}</p>}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button className="btn btn--small" disabled={busy} onClick={async () => setPreview(preview ? null : await onDailyPreview())}>{preview ? 'Hide preview' : 'Preview today'}</button>
-        <button className="btn btn--small" disabled={busy || !any} onClick={onDailySend}>Send now</button>
-      </div>
-      {preview && <pre className="snippet" style={{ marginTop: 10 }}>{preview}</pre>}
-    </>
-  )
-}
-
-export function EmailAlerts({ email, busy, onEmail, onTestEmail }) {
-  if (!email) return null
-  if (!email.configured) {
-    return (
-      <>
-        <h3 className="group__title">Email alerts</h3>
-        <p className="group__hint">
-          Get an email when the bot buys or sells, or needs your approval. Not set up yet: add these lines to your .env file and restart.
-          For Gmail, the password is an app password (Google account, Security, 2-Step Verification, App passwords), not your normal one.
-        </p>
-        <pre className="snippet">{'SMTP_USER=you@gmail.com\nSMTP_PASS=abcd efgh ijkl mnop\nEMAIL_TO=you@gmail.com'}</pre>
-      </>
-    )
-  }
-  return (
-    <>
-      <h3 className="group__title">Email alerts</h3>
-      <label className="check">
-        <input type="checkbox" checked={email.on} disabled={busy} onChange={(e) => onEmail({ on: e.target.checked })} />
-        <span>Email me at <strong>{email.to}</strong></span>
-      </label>
-      <AlertEvents name="Email" prefs={email} busy={busy} onChange={onEmail} />
-      <AlertFooter prefs={email} what="emails" grouping="Alerts a few seconds apart arrive in one email," />
-      <button className="btn btn--small" disabled={busy} onClick={onTestEmail}>Send a test email</button>
-    </>
-  )
-}
