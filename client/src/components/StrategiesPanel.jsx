@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api.js'
 import StrategyOptions from './strategies/StrategyOptions.jsx'
+import SelectedStrategy from './strategies/SelectedStrategy.jsx'
 
 /**
  * The Strategies tab: every strategy with its description, its default options and the assets using it.
  * The shown asset's own strategy and options are under the chart (strategies/AssetStrategy.jsx). The strategies are plugins (Plugins tab,
  * Strategies section); the data comes from GET /api/strategies.
+ * `selectedIds` = assets selected in the asset list (Select): one strategy, options and signals for all of them on top
+ * (strategies/SelectedStrategy.jsx); `onStopSelecting` ends the selection.
  */
-export default function StrategiesPanel({ busy, onToast, onPlugins }) {
+export default function StrategiesPanel({ busy, onToast, onPlugins, selectedIds = [], onStopSelecting }) {
   const [data, setData] = useState(null)
   const [saving, setSaving] = useState(false)
   const load = useCallback(() => api.get('/api/strategies').then(setData).catch((e) => onToast?.({ text: e.message, error: true })), [onToast])
-  useEffect(() => { load() }, [load])
+  const picked = selectedIds.join(' ')
+  useEffect(() => { load() }, [load, picked]) // again when the selection changes: its strategy may have changed in the asset list
   if (!data) return <p className="group__hint">Loading the strategies…</p>
 
+  // `fn` gives the toast itself ({ text, error }) when `text` is null
   const run = async (text, fn) => {
     setSaving(true)
     try {
-      await fn()
-      onToast?.({ text })
+      const toast = await fn()
+      onToast?.(text === null ? toast : { text })
       await load()
     } catch (e) {
       onToast?.({ text: e.message, error: true })
@@ -46,6 +51,10 @@ export default function StrategiesPanel({ busy, onToast, onPlugins }) {
         A strategy decides when to buy and sell. Here are the default options for every asset using it; pick an asset's strategy and its own options under the chart.
         Each strategy is a plugin you can switch off on the <button type="button" className="linkbtn" onClick={onPlugins}>Plugins tab</button>.
       </p>
+
+      {selectedIds.length > 0 && (
+        <SelectedStrategy data={data} ids={selectedIds} busy={off} run={(fn) => run(null, fn)} onDone={onStopSelecting} />
+      )}
 
       {data.strategies.map((s) => (
         <section key={s.name} className="group strats__card">

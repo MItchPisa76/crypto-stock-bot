@@ -15,8 +15,9 @@ export function optionText(o, v) {
  * only the options that differ from `base`; "Back to default" sends none.
  * The strategy's own options come first; options with a `section` (the position signals) fold into a panel
  * under them, one box per `group` (optionGroups.js), so the form stays short. `grouped={false}` = one plain grid.
+ * `onReset` / `canReset` replace what the reset button does and when it works (default: `onSave({})` while `own` has values).
  */
-export default function StrategyOptions({ options, base, own, busy, saveLabel, onSave, resetLabel = 'Back to default', grouped = true }) {
+export default function StrategyOptions({ options, base, own, busy, saveLabel, onSave, resetLabel = 'Back to default', grouped = true, onReset = null, canReset = null }) {
   const [draft, setDraft] = useState({ ...base, ...own })
   useEffect(() => { setDraft({ ...base, ...own }) }, [JSON.stringify(base), JSON.stringify(own)]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -67,7 +68,7 @@ export default function StrategyOptions({ options, base, own, busy, saveLabel, o
       })}
       <div className="stratopts__actions">
         <button type="submit" className="btn btn--solid btn--small" disabled={busy || !dirty}>{saveLabel}</button>
-        <button type="button" className="btn btn--small" disabled={busy || !Object.keys(own).length} onClick={() => onSave({})}>{resetLabel}</button>
+        <button type="button" className="btn btn--small" disabled={busy || !(canReset ?? Object.keys(own).length > 0)} onClick={() => (onReset ? onReset() : onSave({}))}>{resetLabel}</button>
       </div>
     </form>
   )
