@@ -9,6 +9,7 @@ process.env.ASSET_STORE = path.join(os.tmpdir(), `assets-paper-reset-${process.p
 
 const { default: Trader } = await import('../../../trader.js');
 const { parseAssets } = await import('../../../assets.js');
+const { default: PaperExecutor } = await import('../../../executor/paper.js');
 const { handleCommand } = await import('../../notify-telegram/telegramCommands.js'); // test only: how the Telegram plugin runs these commands
 const { traderHandle } = await import('../../../core/traderHandle.js');
 const { startPlugins } = await import('../../../core/plugins/boot.js');
@@ -16,7 +17,7 @@ const { registry: plugins } = await startPlugins();
 
 const BTC = 'binance:BTC/USDT';
 const route = (p) => plugins.routes.find(r => r.path === p);
-const call = async (p) => { let out; let code = 200; await route(p).handler({}, { json: (v) => { out = v; }, status: (c) => { code = c; return { json: (v) => { out = v; } }; } }); return { code, out }; };
+const call = async (p, body) => { let out; let code = 200; await route(p).handler(body === undefined ? {} : { body }, { json: (v) => { out = v; }, status: (c) => { code = c; return { json: (v) => { out = v; } }; } }); return { code, out }; };
 
 function traderWithTrades(opts = {}) {
   const t = new Trader({ assets: parseAssets([BTC]), demo: true, plugins, ...opts });
@@ -88,4 +89,57 @@ test('Telegram: /reset_stats and /fresh_account ask for /confirm first, other co
   await handleCommand('/fresh_account', traderHandle(t), ctx);
   assert.match(await handleCommand('/confirm', traderHandle(t), ctx), /Fresh paper account started \(1 paper position closed\)/);
   assert.equal(t.executor.openCount(), 0);
+});
+
+// owed from PR 152: the chosen starting amount
+test('startFresh(amount): the new starting cash, remembered against the configured one; back to it = nothing kept', () => {
+  const ex = new PaperExecutor(10000);
+  ex.open(BTC, 100, { qty: 10 });
+  ex.startFresh(5000);
+  assert.equal(ex.startingEquity, 5000);
+  assert.equal(ex.cash, 5000);
+  assert.equal(ex.openCount(), 0);
+  assert.equal(ex.trades.length, 0);
+  assert.equal(ex.configuredStart, 10000, 'the STARTING_EQUITY it replaced');
+  ex.startFresh(2000);
+  assert.equal(ex.configuredStart, 10000, 'still compared with the configured amount');
+  ex.startFresh(10000);
+  assert.equal(ex.startingEquity, 10000);
+  assert.equal(ex.configuredStart, null, 'back to the configured amount');
+  ex.startFresh();
+  assert.equal(ex.cash, 10000, 'no amount = the same starting cash');
+  ex.startFresh(-5);
+  assert.equal(ex.startingEquity, 10000, 'a bad amount changes nothing');
+});
+
+test('a chosen amount survives a restart; only a new STARTING_EQUITY starts a new account', () => {
+  const stateFile = path.join(os.tmpdir(), `state-paper-amount-${process.pid}.json`);
+  const make = (start) => new Trader({ assets: parseAssets([BTC]), demo: true, persist: true, stateFile, plugins, executor: new PaperExecutor(start) });
+  const a = make(10000);
+  a.freshPaperAccount({ amount: 5000 });
+  const b = make(10000);
+  assert.equal(b.executor.startingEquity, 5000, 'the restart keeps the chosen amount');
+  assert.equal(b.executor.cash, 5000);
+  assert.equal(b.restored?.newAccount, undefined, 'not taken as a new account');
+  const c = make(20000);
+  assert.equal(c.executor.startingEquity, 20000, 'a new STARTING_EQUITY starts afresh');
+  assert.deepEqual(c.restored.newAccount && { from: c.restored.newAccount.from, to: c.restored.newAccount.to }, { from: 10000, to: 20000 });
+  for (const f of fs.readdirSync(os.tmpdir()).filter(f => f.startsWith(`state-paper-amount-${process.pid}`))) fs.rmSync(path.join(os.tmpdir(), f), { force: true });
+});
+
+test('POST /api/paper/fresh-account: an amount is used, a bad one is refused with 400 and nothing changes', async () => {
+  const t = traderWithTrades();
+  const ok = await call('/paper/fresh-account', { amount: '7500' });
+  assert.equal(ok.code, 200);
+  assert.equal(t.executor.startingEquity, 7500);
+  assert.equal(t.executor.cash, 7500);
+  t.executor.open(BTC, 100, { qty: 1 });
+  for (const amount of [0, -1, 'abc', 2_000_000_000]) {
+    const bad = await call('/paper/fresh-account', { amount });
+    assert.equal(bad.code, 400, String(amount));
+    assert.equal(bad.out.success, false);
+    assert.match(bad.out.message, /from 1 to 1,000,000,000/);
+  }
+  assert.equal(t.executor.openCount(), 1, 'a refused amount closes nothing');
+  assert.equal(t.executor.startingEquity, 7500);
 });
