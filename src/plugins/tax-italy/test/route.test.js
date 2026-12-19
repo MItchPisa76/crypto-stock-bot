@@ -167,3 +167,65 @@ test('year-end duties: a crypto still held waits for its 31 December price, then
   assert.match(trades.text, /^\ufeffasset;category;/);
   assert.equal((await call(a.routes['get /taxes/export'], { part: 'holdings', money: 'paper' })).code, 400);
 });
+
+test('GET /api/taxes: profit after tax, each sale\'s share, and the open position as if sold now', async () => {
+  const a = fakeApi();
+  const now = new Date();
+  const y = now.getUTCFullYear();
+  const day = (m, d) => Date.UTC(y, m, d, 10);
+  a.give({
+    assets: () => [{ id: 'kraken:BTC/EUR', venue: 'kraken', symbol: 'BTC/EUR', type: 'crypto' }],
+    assetState: () => ({ lastPrice: 150 }),
+    realTrades: () => [
+      { side: 'buy', symbol: 'kraken:BTC/EUR', price: 100, qty: 1, fee: 0, time: day(0, 2) },
+      { side: 'sell', symbol: 'kraken:BTC/EUR', price: 200, qty: 1, fee: 0, time: day(0, 3) },
+      { side: 'buy', symbol: 'kraken:BTC/EUR', price: 100, qty: 1, fee: 1, time: day(0, 4) },
+    ],
+    paperAccount: () => ({ trades: [] }),
+  });
+  const { body } = await call(a.routes['get /taxes'], {});
+  const rate = body.report.baskets[0].rate;
+  assert.equal(body.afterTax.year.profit, 100);
+  assert.equal(body.afterTax.year.incomeTax, rate);
+  assert.equal(body.afterTax.year.afterTax, 100 - rate - body.afterTax.year.duties);
+  assert.equal(body.afterTax.sales[0].taxShare, rate);
+  const open = body.afterTax.open;
+  assert.equal(open.positions.length, 1);
+  assert.equal(open.gain, 47.5); // 150 - 1.5 sell fee - (100 + 1)
+  assert.equal(open.extraTax, Math.round(47.5 * rate) / 100);
+  assert.equal(a.status.taxItaly().afterTax, body.afterTax.year.afterTax);
+  const csv = await call(a.routes['get /taxes/export'], {});
+  assert.match(csv.text.split('\r\n')[0], /;tax share in euro;after tax in euro$/);
+  const past = await call(a.routes['get /taxes'], { year: String(y - 1) });
+  assert.equal(past.body.afterTax.open, null, 'only the running year has an estimate');
+});
+
+test('an open dollar position: its estimate asks for the rates it needs (buy day and today)', async () => {
+  const asked = [];
+  const csv = fs.readFileSync(new URL('./fixtures/ecb-usd-gbp.csv', import.meta.url), 'utf8');
+  const fetch = async (url) => { asked.push(url); return { status: 200, ok: true, text: async () => csv }; };
+  const a = fakeApi({ book: new RateBook({ file: null, fetch }) });
+  a.give({
+    assets: () => [{ id: 'alpaca:AAPL', venue: 'alpaca', symbol: 'AAPL', type: 'stock' }],
+    assetState: () => ({ lastPrice: 120 }),
+    realTrades: () => [{ side: 'buy', symbol: 'alpaca:AAPL', price: 100, qty: 1, fee: 0, time: Date.now() - 3 * 86_400_000 }],
+    paperAccount: () => ({ trades: [] }),
+  });
+  await call(a.routes['post /taxes/rates'], {});
+  assert.ok(asked.some((u) => /USD/.test(u)), 'the dollar rates were asked for');
+});
+
+test('an open paper position in a dollar account: its estimate asks for the rate of today', async () => {
+  const asked = [];
+  const csv = fs.readFileSync(new URL('./fixtures/ecb-usd-gbp.csv', import.meta.url), 'utf8');
+  const fetch = async (url) => { asked.push(url); return { status: 200, ok: true, text: async () => csv }; };
+  const a = fakeApi({ book: new RateBook({ file: null, fetch }) });
+  a.set({ includePaper: true });
+  a.give({
+    assets: () => [{ id: 'kraken:BTC/USD', venue: 'kraken', symbol: 'BTC/USD', type: 'crypto' }],
+    realTrades: () => [],
+    paperAccount: () => ({ trades: [], positions: [{ symbol: 'kraken:BTC/USD', qty: 1, entry: 100, entryFee: 0, feePct: 0 }], lastPrices: { 'kraken:BTC/USD': 120 } }),
+  });
+  await call(a.routes['post /taxes/rates'], {});
+  assert.ok(asked.some((u) => /USD/.test(u)), 'the dollar rates were asked for');
+});

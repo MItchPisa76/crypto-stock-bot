@@ -121,7 +121,7 @@ function Settings({ busy, onToast }) {
 const recap = ({ status }) => {
   const t = status?.taxItaly
   if (!t) return null
-  return `${t.year}: ${t.trades} real ${t.trades === 1 ? 'trade' : 'trades'} counted, estimated tax ${money(t.tax)} €${t.excluded ? `, ${t.excluded} not counted` : ''}${t.duties ? `, year-end duties ${money(t.duties)} €` : ''}`
+  return `${t.year}: ${t.trades} real ${t.trades === 1 ? 'trade' : 'trades'} counted, estimated tax ${money(t.tax)} €${t.excluded ? `, ${t.excluded} not counted` : ''}${t.duties ? `, year-end duties ${money(t.duties)} €` : ''}${Number.isFinite(t.afterTax) ? `, profit after tax ${money(t.afterTax)} €` : ''}`
 }
 
 export default { settings: Settings, recap, tabs: { taxes: TaxesTab } }

@@ -21,3 +21,9 @@
 .taxes__holdings { display: grid; gap: 4px; font-size: 13.5px; }
 .taxes__holding { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
 .taxes__holdingform { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; }
+
+/* After tax (AfterTaxPanel.jsx) */
+.taxes__aftertax { margin: 16px 0; }
+.taxes__aftertax .taxes__table { width: auto; min-width: 460px; }
+.taxes__aftertax h3, .taxes__aftertax h4 { margin: 8px 0; }
+.taxes__aftertax-open { margin-top: 12px; }

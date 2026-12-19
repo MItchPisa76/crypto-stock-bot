@@ -26,6 +26,7 @@ import { PriceBook, PRICES_FILE } from './prices.js';
 import { tradesCsv, holdingsCsv } from './export.js';
 import { romeDay } from './currency.js';
 import { fetchClosedCandles } from '../../exchange/data.js';
+import { taxShares, yearAfterTax, openEstimate, realSalesNow, paperSalesNow } from './afterTax.js';
 
 const CHECK_EVERY_MS = 6 * 60 * 60_000;
 
@@ -37,12 +38,28 @@ export default function register(api, {
   const rates = (ccy, day) => book.lookup(ccy, day);
   let trader = null;
 
-  const lotsFor = (money) => {
+  /** The lots of one money; extra = sales as if made now (afterTax.js), valued at the latest rate. */
+  const lotsFor = (money, extra = []) => {
     if (!trader) return [];
     const s = current();
     const assets = Object.fromEntries(trader.assets().map((a) => [a.id, a]));
-    if (money === 'paper') return paperLots(trader.paperAccount().trades, { assets, categories: s.categories, accountCcy: config.account.currency, rates });
-    return realLots(trader.realTrades(), { assets, categories: s.categories, rates });
+    const r = extra.length ? ratesNow : rates;
+    if (money === 'paper') return paperLots([...trader.paperAccount().trades, ...extra], { assets, categories: s.categories, accountCcy: config.account.currency, rates: r });
+    return realLots([...trader.realTrades(), ...extra], { assets, categories: s.categories, rates: r });
+  };
+  /** For a sale as if made now: today's ECB rate, else the latest one before it (today's comes out about 16:00). */
+  const ratesNow = (ccy, day) => {
+    const r = book.lookup(ccy, day);
+    if (r.rate || day !== romeDay(Date.now())) return r;
+    return book.lookup(ccy, romeDay(Date.now() - 86_400_000));
+  };
+  /** The open positions as sales now: { trades, missing } (afterTax.js). */
+  const salesNow = (money) => {
+    if (!trader) return { trades: [], missing: [] };
+    if (money === 'paper') return paperSalesNow(trader.paperAccount(), Date.now());
+    const buys = {};
+    for (const t of trader.realTrades()) if (t.side === 'buy') buys[t.symbol] = t;
+    return realSalesNow(holdingsNow(), buys, (id) => trader.assetState(id)?.lastPrice ?? null, Date.now());
   };
 
   const holdingsNow = () => {
@@ -74,10 +91,20 @@ export default function register(api, {
   };
 
   /** The rates the trades and the year-end values wait for (real money, and paper while it is shown). */
-  const needs = () => [
-    ...[...lotsFor('real'), ...(current().includePaper ? lotsFor('paper') : [])].flatMap((l) => l.rateNeeds || []),
-    ...dutyNeeds().rates,
-  ];
+  const needs = () => {
+    const moneys = current().includePaper ? ['real', 'paper'] : ['real'];
+    return [
+      ...moneys.flatMap((m) => lotsFor(m)).flatMap((l) => l.rateNeeds || []),
+      // the open positions as if sold now (afterTax.js): their buy day and today
+      ...moneys.flatMap((m) => estimateLots(m)).flatMap((l) => l.rateNeeds || []),
+      ...dutyNeeds().rates,
+    ];
+  };
+  /** The lots of the open positions as if sold now (only those: estimate: true). */
+  const estimateLots = (money) => {
+    const { trades } = salesNow(money);
+    return trades.length ? lotsFor(money, trades).filter((l) => l.estimate) : [];
+  };
   /** Why nothing is downloaded: the switch is off, or demo mode (no network). null = downloads allowed. */
   const noDownload = () => (api.config?.demo ? 'Demo mode: the ECB rates are not downloaded' : !current().downloadRates ? 'Downloading the ECB rates is off in the plugin\'s Settings' : null);
   /** Download the missing rates (in the background unless awaited). */
@@ -95,8 +122,8 @@ export default function register(api, {
    * One year with the losses carried in from the years before it: every year from the first with a trade (or
    * an earlier loss, real money only) up to that one, netted in order (carry.js).
    */
-  const report = (money, year) => {
-    const lots = lotsFor(money);
+  const report = (money, year, extra = []) => {
+    const lots = lotsFor(money, extra);
     const years = yearsOf(lots);
     const y = Number.isInteger(year) ? year : romeYear(Date.now());
     const earlier = money === 'real' ? current().earlierLosses : [];
@@ -106,6 +133,20 @@ export default function register(api, {
     return { money, years: years.includes(y) ? years : [y, ...years].sort((a, b) => b - a), report: applyCarry(reports, earlier) };
   };
 
+  /**
+   * Profit after tax for one year: the year (income tax and duties), each sale's part of the tax, and in the
+   * running year the open positions as if sold now (an estimate).
+   */
+  const afterTaxOf = (money, rep, yearDuties) => {
+    const out = { year: yearAfterTax(rep, { duties: yearDuties?.pay.total || 0 }), sales: taxShares(rep).map(saleView), open: null };
+    if (rep.year !== romeYear(Date.now())) return out;
+    const now = salesNow(money);
+    const est = openEstimate(rep, now.trades.length ? report(money, rep.year, now.trades).report : rep);
+    out.open = { ...est, notCounted: [...now.missing, ...est.notCounted] };
+    return out;
+  };
+  const saleView = (l) => ({ id: l.id, closedAt: l.closedAt, gainEur: Math.round(l.gainEur * 100) / 100, taxShare: l.taxShare, taxSaved: l.taxSaved, afterTax: l.afterTax });
+
   api.route('get', '/taxes', (req, res) => {
     const money = req.query.money === 'paper' ? 'paper' : 'real';
     if (money === 'paper' && !current().includePaper) return res.status(400).json({ error: 'Paper trades are off: switch on "Also show paper trades" in the plugin\'s Settings' });
@@ -114,10 +155,12 @@ export default function register(api, {
     // A trade or a holding waiting for a price or a rate: fetched in the background, shown at the next read.
     updatePrices().then(() => updateRates()).catch(() => {});
     const r = report(money, year);
+    const yearDuties = money === 'real' ? duties(r.report.year) : null;
     res.json({
       exchangeRates: ratesView(),
       ...r,
-      duties: money === 'real' ? { ...duties(r.report.year), pricesError: priceBook.error, pricesOff: api.config?.demo ? 'Demo mode: the year-end prices are not downloaded' : null } : null, includePaper: current().includePaper, assets, categoriesSet: current().categories,
+      afterTax: afterTaxOf(money, r.report, yearDuties),
+      duties: money === 'real' ? { ...yearDuties, pricesError: priceBook.error, pricesOff: api.config?.demo ? 'Demo mode: the year-end prices are not downloaded' : null } : null, includePaper: current().includePaper, assets, categoriesSet: current().categories,
       rules: { checked: RULES_CHECKED, categories: CATEGORIES, baskets: BASKETS, sources: SOURCES, openPoints: OPEN_POINTS, foreignTax: FOREIGN_TAX, rwCodes: RW_CODES, platformCountries: PLATFORM_COUNTRIES, dutyRates: DEFAULT_DUTY_RATES, paymentCodes: PAYMENT_CODES },
     });
   });
@@ -128,7 +171,8 @@ export default function register(api, {
     const part = req.query.part === 'holdings' ? 'holdings' : 'trades';
     if (money === 'paper' && (part === 'holdings' || !current().includePaper)) return res.status(400).json({ error: part === 'holdings' ? 'The holdings are real money only' : 'Paper trades are off: switch on "Also show paper trades" in the plugin\'s Settings' });
     const year = /^\d{4}$/.test(String(req.query.year || '')) ? Number(req.query.year) : romeYear(Date.now());
-    const body = part === 'holdings' ? holdingsCsv(duties(year)) : tradesCsv(report(money, year).report);
+    const rep = part === 'holdings' ? null : report(money, year).report;
+    const body = part === 'holdings' ? holdingsCsv(duties(year)) : tradesCsv({ ...rep, lots: taxShares(rep) });
     res.set('Content-Type', 'text/csv; charset=utf-8');
     res.set('Content-Disposition', `attachment; filename="taxes-${year}-${part}${money === 'paper' ? '-paper' : ''}.csv"`);
     res.send(`\ufeff${body}`); // the mark lets a spreadsheet read the accents as UTF-8
@@ -145,7 +189,8 @@ export default function register(api, {
   // This year's real-money estimate, for the Plugins tab's "Now:" line.
   api.status('taxItaly', () => {
     const r = report('real').report;
-    return { year: r.year, tax: r.tax, trades: r.lots.length, excluded: r.excluded.length, duties: duties(r.year).total };
+    const d = duties(r.year);
+    return { year: r.year, tax: r.tax, trades: r.lots.length, excluded: r.excluded.length, duties: d.total, afterTax: yearAfterTax(r, { duties: d.pay.total }).afterTax };
   });
 
   if (api.tab) api.tab({ id: 'taxes', label: 'Taxes', order: 60 });

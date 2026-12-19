@@ -19,8 +19,11 @@ test('the sales: counted ones, then the ones not counted with the reason', () =>
   const lot = { id: 'alpaca:AAPL', category: 'stock', ccy: 'USD', openedAt: t, closedAt: t, qty: 1, buyPrice: 10, sellPrice: 12, buyFee: 0, sellFee: 0, buyRate: { rate: 0.9 }, sellRate: { rate: 0.9 }, costEur: 9, proceedsEur: 10.8, gainEur: 1.8, notes: [] };
   const lines = tradesCsv({ lots: [lot], excluded: [{ ...lot, why: 'no rate' }] }).trim().split('\r\n');
   assert.equal(lines.length, 3);
-  assert.match(lines[1], /^alpaca:AAPL;Stocks;diversi;2025-05-01;2025-05-01;1;USD;10;12;0;0;0,9;0,9;9;10,8;1,8;yes;$/);
-  assert.match(lines[2], /;no;no rate$/);
+  assert.match(lines[1], /^alpaca:AAPL;Stocks;diversi;2025-05-01;2025-05-01;1;USD;10;12;0;0;0,9;0,9;9;10,8;1,8;yes;;;$/, 'no tax share given: the new columns stay empty');
+  assert.match(lines[2], /;no;no rate;;$/);
+  assert.match(lines[0], /;counted;notes;tax share in euro;after tax in euro$/, 'the new columns come last');
+  const shared = tradesCsv({ lots: [{ ...lot, taxShare: 0.47, afterTax: 1.33 }], excluded: [] }).trim().split('\r\n');
+  assert.match(shared[1], /;1,8;yes;;0,47;1,33$/);
 });
 
 test('the holdings: one quadro RW line each, then the ones not counted', () => {
