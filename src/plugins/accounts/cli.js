@@ -20,6 +20,7 @@ import { sessionSecret } from './session.js';
 import { loadAccounts, saveAccounts, planAccounts, botEnv } from './accountList.js';
 import { AccountBook } from './book.js';
 import { BotRunner } from './bots.js';
+import { setAside } from './setAside.js';
 import { makeGateway, cloudflareAuth } from './gateway.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -65,6 +66,11 @@ function startGateway() {
     accounts, rule, firstPort: settings.firstPort, max: settings.max,
     save: (list) => saveAccounts(listFile, list),
     start: (account) => { console.log(`Accounts: new account for ${account.email}`); runner.start(account); },
+    end: async (account) => {
+      await runner.stop(account); // its bot saves its state first
+      const kept = setAside(dir, account);
+      console.log(`Accounts: ${account.email} cancelled its account; files kept in ${kept || '(no folder)'}`);
+    },
   });
   const server = http.createServer(makeGateway({ auth: signInFor(dir, book), book, publicUrl: settings.publicUrl, max: settings.max }));
   server.on('error', (err) => {

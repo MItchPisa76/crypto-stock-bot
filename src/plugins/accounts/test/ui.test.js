@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { accountOf, signOutOf, SIGN_OUT_URL } from '../ui/account.js';
-import register from '../index.js';
+import register, { accountInfo } from '../index.js';
+import { infoRows, confirmed, CANCEL_PATH } from '../ui/accountText.js';
 
 test('accountOf: the email from the status, else null', () => {
   assert.equal(accountOf({ account: { email: 'a@x.com' } }), 'a@x.com');
@@ -30,7 +31,7 @@ test('register: inside an account bot the status carries the email; without the 
     process.env.ACCOUNT_EMAIL = 'a@x.com';
     const inside = fakeApi();
     register(inside);
-    assert.deepEqual(inside.got.panels, ['top-bar']);
+    assert.deepEqual(inside.got.panels, ['top-bar', 'settings-section']);
     assert.deepEqual(inside.got.status.account(), { email: 'a@x.com' });
     delete process.env.ACCOUNT_EMAIL;
     const plain = fakeApi();
@@ -62,4 +63,25 @@ test('register: the status carries the sign-out address when the gateway gives o
   } finally {
     for (const k of ['ACCOUNT_EMAIL', 'ACCOUNT_SIGN_OUT']) if (before[k] === undefined) delete process.env[k]; else process.env[k] = before[k];
   }
+});
+
+test('accountInfo: email, sign-in, real money and the account folder inside an account bot; only email null outside', () => {
+  assert.deepEqual(accountInfo({}), { email: null });
+  const info = accountInfo({ ACCOUNT_EMAIL: 'a@x.com', ACCOUNT_SIGN_OUT: '/auth/sign-out', LIVE_TRADING: 'false' });
+  assert.equal(info.email, 'a@x.com');
+  assert.equal(info.signIn, 'google');
+  assert.equal(info.realMoney, false);
+  assert.equal(typeof info.folder, 'string');
+  assert.equal(accountInfo({ ACCOUNT_EMAIL: 'a@x.com', LIVE_TRADING: 'true' }).signIn, 'cloudflare');
+  assert.equal(accountInfo({ ACCOUNT_EMAIL: 'a@x.com', LIVE_TRADING: 'true' }).realMoney, true);
+});
+
+test('infoRows and confirmed: the Settings tab panel\'s words and its typed check', () => {
+  assert.deepEqual(infoRows({ email: null }), []);
+  const rows = infoRows({ email: 'a@x.com', signIn: 'google', realMoney: false, folder: '/srv/accounts/a-x-com' });
+  assert.deepEqual(rows.map((r) => r[0]), ['Email', 'Sign-in', 'Real money', 'Files on the server']);
+  assert.equal(CANCEL_PATH, '/auth/cancel');
+  assert.equal(confirmed(' A@X.com ', 'a@x.com'), true);
+  assert.equal(confirmed('a@x.co', 'a@x.com'), false);
+  assert.equal(confirmed('', null), false);
 });

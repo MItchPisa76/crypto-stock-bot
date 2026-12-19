@@ -60,6 +60,23 @@ test('stopAll: every bot gets SIGTERM and none is started again', () => {
   assert.equal(timers.length, 0);
 });
 
+test('stop: one bot gets SIGTERM, is not started again, and SIGKILL only if it does not exit in time', async () => {
+  const { spawned, timers, runner } = setup();
+  runner.start(account);
+  runner.start({ ...account, id: 'b', email: 'b@x.com', port: 3102 });
+  const stopping = runner.stop(account);
+  assert.equal(spawned[0].child.killed, 'SIGTERM');
+  assert.equal(spawned[1].child.killed, null); // the other bot runs on
+  spawned[0].child.emit('exit', 0);
+  await stopping;
+  assert.equal(timers.filter((t) => t.ms !== 15_000).length, 0); // no restart
+  const stuck = runner.stop({ id: 'b' });
+  timers.filter((t) => t.ms === 15_000).at(-1).fn(); // never exited: killed
+  await stuck;
+  assert.equal(spawned[1].child.killed, 'SIGKILL');
+  await runner.stop({ id: 'nobody' }); // nothing to stop
+});
+
 test('start: an account without a .env gets a starter one; an existing .env is never changed', () => {
   const { dir, runner } = setup();
   runner.start(account);

@@ -119,3 +119,20 @@ test('a bot that is not running yet: 502 with a page that reloads itself', async
   assert.match(text, /starting/);
   assert.match(text, /http-equiv="refresh"/);
 });
+
+test('Cancel account: only from this site with the email typed again; then the account is gone (Register again starts a new one)', async () => {
+  const form = (body, origin) => call('/auth/cancel', { token: 'new@x.com', method: 'POST', body, headers: { ...(origin ? { origin } : {}), 'content-type': 'application/x-www-form-urlencoded' } });
+  assert.equal((await form('confirm=new%40x.com')).status, 403); // no Origin
+  assert.equal((await form('confirm=new%40x.com', 'https://evil.example')).status, 403);
+  const wrong = await form('confirm=other%40x.com', PUBLIC);
+  assert.equal(wrong.status, 400);
+  assert.match(await wrong.text(), /nothing was cancelled/);
+  assert.ok(book.look('new@x.com').account); // still there
+  const ok = await form('confirm=+NEW%40x.com+', PUBLIC); // spaces and capitals do not matter
+  assert.equal(ok.status, 200);
+  const page = await ok.text();
+  assert.match(page, /Account cancelled/);
+  assert.match(page, /href="\/cdn-cgi\/access\/logout">Sign out/);
+  assert.equal(book.look('new@x.com').missing, true);
+  assert.equal((await form('confirm=new%40x.com', PUBLIC)).status, 404); // nothing left to cancel
+});

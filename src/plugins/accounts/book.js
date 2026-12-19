@@ -12,9 +12,11 @@ export class AccountBook {
    * @param rule      { allowed, deny } email lists (settings.js)
    * @param save      (accounts) => write accounts.json
    * @param start     (account) => start its bot
+   * @param end       (account) => stop its bot and set its files aside (Cancel account); may return a promise
    */
-  constructor({ accounts, rule, firstPort, max, save, start }) {
-    Object.assign(this, { accounts, rule, firstPort, max, save, start });
+  constructor({ accounts, rule, firstPort, max, save, start, end = () => {} }) {
+    Object.assign(this, { accounts, rule, firstPort, max, save, start, end });
+    this.leaving = new Set(); // emails being cancelled: no new account for them until their files are set aside
   }
 
   /** Like find, but never makes an account: { missing: true } for an email that may register. */
@@ -26,9 +28,10 @@ export class AccountBook {
     return { missing: true };
   }
 
-  /** Register (or find): { account } (its bot runs), { account, created: true } (its bot just started), or { refused: 'blocked' | 'full' } */
+  /** Register (or find): { account } (its bot runs), { account, created: true } (its bot just started), or { refused: 'blocked' | 'full' | 'leaving' } */
   find(email) {
     if (!isAllowed(email, this.rule)) return { refused: 'blocked' };
+    if (this.leaving.has(email)) return { refused: 'leaving' };
     const known = this.accounts.find((a) => a.email === email);
     if (known) return { account: known };
     if (this.accounts.filter((a) => a.allowed).length >= this.max) return { refused: 'full' };
@@ -37,5 +40,19 @@ export class AccountBook {
     this.save(this.accounts);
     this.start(account);
     return { account, created: true };
+  }
+
+  /** Cancel account: taken off the list (saved), its bot stopped and its files set aside. false = no such account. */
+  cancel(email) {
+    const at = this.accounts.findIndex((a) => a.email === email);
+    if (at < 0) return false;
+    const [account] = this.accounts.splice(at, 1);
+    this.save(this.accounts);
+    this.leaving.add(email);
+    Promise.resolve()
+      .then(() => this.end(account))
+      .catch((err) => console.error(`Accounts: cancelling ${email}: ${err.message}`))
+      .finally(() => this.leaving.delete(email));
+    return true;
   }
 }
