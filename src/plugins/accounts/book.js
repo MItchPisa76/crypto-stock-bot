@@ -1,7 +1,7 @@
 import { isAllowed, addAccount } from './accountList.js';
 
 /**
- * The accounts while the gateway runs. Anyone signed in through Cloudflare Access gets an account at their
+ * The accounts while the gateway runs. Anyone signed in (Cloudflare Access, or the gateway's own Google sign-in) gets an account at their
  * first visit (folder, port, bot started), unless the email is blocked or the bot already has `max` accounts
  * (each account is a bot process, so the number is capped: ACCOUNTS_MAX).
  */

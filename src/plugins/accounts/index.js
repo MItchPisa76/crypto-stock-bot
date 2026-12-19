@@ -7,6 +7,7 @@
 export default function register(api) {
   const email = process.env.ACCOUNT_EMAIL || null;
   api.panel({ id: 'top-bar', label: 'Account' });
-  if (email) api.status('account', () => ({ email }));
+  const signOut = process.env.ACCOUNT_SIGN_OUT || null; // set by the gateway when it signs people in itself
+  if (email) api.status('account', () => (signOut ? { email, signOut } : { email }));
   api.route('get', '/account', (req, res) => res.json({ email }));
 }

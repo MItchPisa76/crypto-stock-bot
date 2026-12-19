@@ -12,21 +12,36 @@ export function waitPage(res, text) {
 }
 
 /**
- * The gateway's request handler: a request reaches an account's bot only with a good Cloudflare Access
- * token, for an email that is not blocked, and (when it has an Origin) only from ACCOUNTS_PUBLIC_URL.
+ * Cloudflare Access as the sign-in (access.js): the signed token in Cf-Access-Jwt-Assertion names the person.
+ * @param verify  async token -> { email } (AccessChecker.verify), throws when not signed in
+ */
+export function cloudflareAuth(verify, publicUrl) {
+  return {
+    who: (req) => verify(req.headers['cf-access-jwt-assertion']),
+    notSignedIn: (req, res, err) => plain(res, 403, `Not signed in (${err.message}). Open ${publicUrl} to sign in with Google through Cloudflare Access.`),
+  };
+}
+
+/**
+ * The gateway's request handler: a request reaches an account's bot only when signed in, for an email that
+ * is not blocked, and (when it has an Origin) only from ACCOUNTS_PUBLIC_URL.
  * The first visit of a new email creates its account (book.js) and shows a page that reloads itself.
  *
- * @param verify      async token -> { email } (access.js AccessChecker), throws when not signed in
+ * @param auth        who(req) -> { email } (throws when not signed in), notSignedIn(req, res, err), and
+ *                    optional routes(req, res) -> true when it answered (google.js sign-in addresses);
+ *                    cloudflareAuth(verify) when only `verify` is given
  * @param book        AccountBook: find(email) -> { account, created } | { refused }
  * @param publicUrl   the address people open, e.g. https://bot.example.com
  */
-export function makeGateway({ verify, book, publicUrl, max, forward = forwardToBot }) {
+export function makeGateway({ auth, verify, book, publicUrl, max, forward = forwardToBot }) {
+  const signIn = auth || cloudflareAuth(verify, publicUrl);
   return async (req, res) => {
+    if (signIn.routes && await signIn.routes(req, res)) return;
     let email;
     try {
-      ({ email } = await verify(req.headers['cf-access-jwt-assertion']));
+      ({ email } = await signIn.who(req));
     } catch (err) {
-      return plain(res, 403, `Not signed in (${err.message}). Open ${publicUrl} to sign in with Google through Cloudflare Access.`);
+      return signIn.notSignedIn(req, res, err);
     }
     const origin = req.headers.origin;
     if (origin && origin !== publicUrl) return plain(res, 403, 'Blocked: this request came from another website');
