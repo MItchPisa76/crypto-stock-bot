@@ -70,6 +70,28 @@ export class RateBook {
     return { rate: null, why: Object.keys(table).length ? `no ECB rate on or in the ${LOOKBACK_DAYS} days before it` : `the ECB publishes no ${ccy} rate` };
   }
 
+  /**
+   * The monthly average rate of the month of `day`, for quadro RW (the instructions: the monthly average rates
+   * of the Agenzia's provvedimento, which lists the Banca d'Italia averages of the ECB daily rates): the mean of
+   * the ECB quotes (units per euro) of the month, as euro per unit. { rate, day: 'YYYY-MM', partial } or
+   * { rate: null, why }. A month not over, or not fully downloaded, has none, unless `partial` (an estimate for
+   * the year still running: the days published so far).
+   */
+  monthAverage(ccy, day, { partial = false } = {}) {
+    const month = day.slice(0, 7);
+    if (ccy === 'EUR') return { rate: 1, day: month };
+    const first = `${month}-01`;
+    const last = shiftDay(`${shiftDay(first, 32).slice(0, 7)}-01`, -1);
+    const c = this.covered[ccy];
+    const ended = last < romeDay(this.now());
+    if (!ended && !partial) return { rate: null, why: `${month} is not over yet` };
+    if (!c || c.from > first || c.to < (ended ? last : first)) return { rate: null, why: 'not downloaded yet' };
+    const quotes = Object.entries(this.rates[ccy] || {}).filter(([d]) => d >= first && d <= last).map(([, v]) => 1 / v);
+    if (!quotes.length) return { rate: null, why: `no ECB rate in ${month}` };
+    const mean = quotes.reduce((a, b) => a + b, 0) / quotes.length;
+    return { rate: 1 / mean, day: month, partial: !ended };
+  }
+
   /** The download that would cover these { ccy, day } needs: { ccys, from, to } or null. Past today = later. */
   plan(needs) {
     const today = romeDay(this.now());

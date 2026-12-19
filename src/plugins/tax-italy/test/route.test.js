@@ -5,11 +5,12 @@ import assert from 'node:assert/strict';
 import register from '../index.js';
 import { defaults, validate } from '../settings.js';
 import { RateBook } from '../rateBook.js';
+import { PriceBook } from '../prices.js';
 import fs from 'node:fs';
 
 const noFetch = () => { throw new Error('no download expected'); };
 
-function fakeApi({ tabs = true, demo = false, book = new RateBook({ file: null, fetch: noFetch }) } = {}) {
+function fakeApi({ tabs = true, demo = false, book = new RateBook({ file: null, fetch: noFetch }), priceBook = new PriceBook({ file: null, fetchCandles: noFetch }) } = {}) {
   const routes = {}; const status = {}; const tabList = []; let onTrader = null; let s = defaults();
   register({
     config: { demo },
@@ -18,11 +19,17 @@ function fakeApi({ tabs = true, demo = false, book = new RateBook({ file: null, 
     route: (m, p, h) => { routes[`${m} ${p}`] = h; },
     status: (k, fn) => { status[k] = fn; },
     ...(tabs ? { tab: (t) => tabList.push(t) } : {}),
-  }, { book });
+  }, { book, priceBook });
   return { routes, status, tabList, give: (t) => onTrader(t), set: (patch) => { s = validate(patch, s); } };
 }
 const call = (handler, query) => new Promise((resolve) => {
-  const res = { code: 200, status(c) { this.code = c; return this; }, json(body) { resolve({ code: this.code, body }); } };
+  const res = {
+    code: 200, headers: {},
+    status(c) { this.code = c; return this; },
+    set(k, v) { this.headers[k] = v; return this; },
+    json(body) { resolve({ code: this.code, body }); },
+    send(text) { resolve({ code: this.code, text, headers: this.headers }); },
+  };
   Promise.resolve(handler({ query }, res));
 });
 
@@ -115,4 +122,48 @@ test('GET /api/taxes: losses of earlier years and earlier returns reduce this ye
   assert.equal(crypto.taxable, 60);
   assert.equal(body.report.tax, 19.8);
   assert.equal(a.status.taxItaly().tax !== undefined, true);
+});
+
+test('year-end duties: a crypto still held waits for its 31 December price, then pays IVCA; CSV export', async () => {
+  const candles = [];
+  const priceBook = new PriceBook({ file: null, now: () => Date.parse('2026-12-19T12:00:00Z'), fetchCandles: async () => candles });
+  const a = fakeApi({ priceBook });
+  a.set({ holdings: [{ kind: 'account', year: 2025, label: 'Bank "A"', startValue: 1, endValue: 1, days: 365, averageBalance: 6000 }] });
+  a.give({
+    assets: () => [{ id: 'kraken:BTC/EUR', venue: 'kraken', symbol: 'BTC/EUR', type: 'crypto' }],
+    assetState: () => ({ lastPrice: 300 }),
+    realTrades: () => [{ side: 'buy', symbol: 'kraken:BTC/EUR', price: 100, qty: 1, fee: 0, time: t('2025-07-02T10:00:00Z') }],
+    paperAccount: () => ({ trades: [] }),
+  });
+  await new Promise((done) => setTimeout(done, 20)); // the start's download finds no candle yet
+  let r = await call(a.routes['get /taxes'], { year: '2025' });
+  assert.match(r.body.duties.excluded[0].why, /no price for 2025-12-31/);
+  assert.equal(r.body.duties.total, 34.2, 'the account entered by hand');
+  candles.push({ timestamp: Date.parse('2025-12-31T00:00:00Z'), close: 200 });
+  const fresh = fakeApi({ priceBook: new PriceBook({ file: null, now: () => Date.parse('2026-12-19T12:00:00Z'), fetchCandles: async () => candles }) });
+  fresh.give({
+    assets: () => [{ id: 'kraken:BTC/EUR', venue: 'kraken', symbol: 'BTC/EUR', type: 'crypto' }],
+    assetState: () => ({ lastPrice: 300 }),
+    realTrades: () => [{ side: 'buy', symbol: 'kraken:BTC/EUR', price: 100, qty: 1, fee: 0, time: t('2025-07-02T10:00:00Z') }],
+    paperAccount: () => ({ trades: [] }),
+  });
+  await call(fresh.routes['post /taxes/rates'], {});
+  r = await call(fresh.routes['get /taxes'], { year: '2025' });
+  const [line] = r.body.duties.lines;
+  assert.equal(line.endValue, 200);
+  assert.equal(line.days, 183);
+  assert.equal(line.amount, 0.2); // 200 x 0.2% x 183 / 365
+  assert.equal(r.body.duties.ivca, 0.2);
+  assert.ok(r.body.rules.foreignTax.length);
+  const now = await call(fresh.routes['get /taxes'], { year: '2026' });
+  assert.equal(now.body.duties.lines[0].estimate, true);
+  assert.equal(now.body.duties.lines[0].endValue, 300);
+
+  const csv = await call(a.routes['get /taxes/export'], { year: '2025', part: 'holdings' });
+  assert.match(csv.headers['Content-Disposition'], /taxes-2025-holdings\.csv/);
+  assert.ok(csv.text.startsWith('\ufeffsource;holding;'));
+  assert.match(csv.text, /entered by hand;"Bank ""A""";1;1;/);
+  const trades = await call(a.routes['get /taxes/export'], { year: '2025' });
+  assert.match(trades.text, /^\ufeffasset;category;/);
+  assert.equal((await call(a.routes['get /taxes/export'], { part: 'holdings', money: 'paper' })).code, 400);
 });
