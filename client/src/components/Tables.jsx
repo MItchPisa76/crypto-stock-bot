@@ -3,6 +3,7 @@ import SignalWhy from './SignalWhy.jsx'
 import { usd, priceIn } from '../format.js'
 import { activeStop, STOP_KIND_SHORT } from '../stops.js'
 import { trailingOf, trailingText } from '../trailing.js'
+import { carryFeeOf, carryFeeText } from '../ledger.js'
 
 /** The stop cell: the stop the bot really uses now, with its kind when it moved (stop-display plugin). */
 export function StopCell({ p, current, trailing = false }) {
@@ -15,13 +16,17 @@ export function StopCell({ p, current, trailing = false }) {
   return <span title={p.stop ? `First stop-loss ${priceIn(p.stop, p.symbol)}` : undefined}>{priceIn(s.price, p.symbol)} <span className="chip chip--loss">{STOP_KIND_SHORT[s.kind]}</span>{mark}</span>
 }
 
-/** Fees of one position: paid on the buy, and about what selling now would cost (paper only). In the account currency. */
+/**
+ * Fees of one position: paid on the buy, about what selling now would cost (paper only), and the overnight fees charged
+ * so far (real eToro CFDs and shorts). In the account currency.
+ */
 export function FeeCell({ p }) {
   if (p.entryFee === undefined) return '–'
   return (
     <>
       {usd(p.entryFee)} paid
       {p.sellFee > 0 && <div className="cell__sub">+ about {usd(p.sellFee)} to sell</div>}
+      {carryFeeOf(p) !== null && <div className="cell__sub">{carryFeeText(carryFeeOf(p), usd)}</div>}
     </>
   )
 }
