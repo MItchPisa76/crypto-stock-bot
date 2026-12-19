@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api } from '../api.js'
+import { api } from '../../../../client/src/api.js'
 
 const MINUTE_CHOICES = [5, 10, 15, 30, 60]
 

@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { api } from '../api.js'
-import { Dialog } from './Controls.jsx'
-import { localTime, usd } from '../format.js'
+import { api } from '../../../../client/src/api.js'
+import { Dialog } from '../../../../client/src/components/Controls.jsx'
+import { localTime, usd } from '../../../../client/src/format.js'
 
 /**
  * Buttons of the paper-reset plugin: reset the statistics, or start a fresh paper account.

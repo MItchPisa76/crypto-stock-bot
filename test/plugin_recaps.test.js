@@ -6,12 +6,6 @@ import { pluginRecap, hasSettings } from '../client/src/components/plugins/recap
 
 const read = (p) => fs.readFileSync(new URL(`../client/src/${p}`, import.meta.url), 'utf8');
 
-test('recap: market close, from the settings', () => {
-  assert.equal(pluginRecap('market-close', { settings: { marketClose: { on: true, minutes: 15 } } }), 'Sells 15 minutes before the market closes');
-  assert.equal(pluginRecap('market-close', { settings: { marketClose: { on: false, minutes: 15 } } }), 'Off: positions are kept over the close');
-  assert.equal(pluginRecap('market-close', { settings: null }), null, 'settings not loaded yet');
-});
-
 test('recap: email alerts, not set up / off / on with the chosen alerts', () => {
   assert.equal(pluginRecap('notify-email', { status: {} }), null, 'plugin off: no email status');
   assert.equal(pluginRecap('notify-email', { status: { email: { configured: false } } }), 'Not set up yet (SMTP settings in .env)');
@@ -40,19 +34,23 @@ test('recap: daily summary, by which channels', () => {
   assert.equal(pluginRecap('daily-summary', { status: { daily: { time: '22:00', tz: 'UTC', channels: offChannel } } }), 'At 22:00, but no channel sends it', 'email alerts off: not sent by email');
 });
 
-test('recap: paper reset and stop display', () => {
-  assert.equal(pluginRecap('paper-reset', { status: { paperReset: {} } }), 'Statistics counted from the start');
-  assert.match(pluginRecap('paper-reset', { status: { paperReset: { statsSince: Date.UTC(2026, 0, 2) } } }), /^Statistics counted since /);
-  assert.equal(pluginRecap('stop-display', { status: { stopDisplay: { chart: true, table: false, telegram: true } } }), 'Current stop shown on: chart, Telegram /info');
-  assert.equal(pluginRecap('stop-display', { status: { stopDisplay: { chart: false, table: false, telegram: false } } }), 'Shown nowhere (all three switched off)');
+test('recap: a plugin nobody knows has none', () => {
   assert.equal(pluginRecap('unknown-plugin', { status: {} }), null);
 });
 
+// market-close, paper-reset, stop-display and trade-cfd: their recaps are tested in their own test/recap.test.js
 test('every plugin with a recap has a settings form in its dialog, and the Settings tab no longer has them', () => {
   const forms = read('components/plugins/PluginSettings.jsx');
-  for (const name of ['market-close', 'notify-email', 'notify-telegram', 'daily-summary', 'paper-reset', 'stop-display', 'trade-cfd']) {
+  for (const name of ['notify-email', 'notify-telegram', 'daily-summary']) {
     assert.equal(hasSettings(name), true, name);
     assert.ok(forms.includes(`case '${name}':`), `${name} has a form`);
+  }
+  // the others bring form and recap in their own ui/index.jsx; the core no longer knows them by name
+  for (const name of ['market-close', 'paper-reset', 'stop-display', 'trade-cfd']) {
+    const ui = fs.readFileSync(new URL(`../src/plugins/${name}/ui/index.jsx`, import.meta.url), 'utf8');
+    assert.match(ui, /export default \{ settings: \w+, recap \}/, `${name} brings its own form and recap`);
+    assert.ok(!forms.includes(`case '${name}':`), `${name} left the core forms`);
+    assert.equal(hasSettings(name, { [name]: { settings: () => null, recap: () => null } }), true, name);
   }
   assert.equal(hasSettings('other'), false);
   const panel = read('components/PluginsPanel.jsx');
@@ -63,12 +61,6 @@ test('every plugin with a recap has a settings form in its dialog, and the Setti
   assert.match(settings, /Plugins tab/, 'the Settings tab points to the Plugins tab');
 });
 
-test('trade-cfd recap: the default direction, how many assets have their own, real money stays long', () => {
-  assert.equal(pluginRecap('trade-cfd', { settings: {} }), null, 'plugin off');
-  assert.equal(pluginRecap('trade-cfd', { settings: { cfd: { direction: 'long', assets: {} } } }), 'Paper: long only; real money stays long');
-  assert.equal(pluginRecap('trade-cfd', { settings: { cfd: { direction: 'both', assets: { 'binance:BTC/USDT': 'short' } } } }), 'Paper: long and short, 1 asset with their own choice; real money stays long');
-});
-
 test('a plugin can bring its own Settings form and recap line from its ui code (chart plugins)', () => {
   const Form = () => null;
   const ui = { 'chart-x': { settings: Form, recap: ({ status }) => `Draws ${status.n}` }, 'chart-y': { charts: {} } };
@@ -76,5 +68,5 @@ test('a plugin can bring its own Settings form and recap line from its ui code (
   assert.equal(hasSettings('chart-y', ui), false, 'no settings export: no Settings button');
   assert.equal(pluginRecap('chart-x', { status: { n: 3 } }, ui), 'Draws 3');
   assert.equal(pluginRecap('chart-y', { status: {} }, ui), null);
-  assert.equal(hasSettings('market-close', ui), true, 'the core forms still count');
+  assert.equal(hasSettings('notify-email', ui), true, 'the core forms still count');
 });

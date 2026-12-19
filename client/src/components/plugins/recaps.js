@@ -1,20 +1,12 @@
 /**
- * One-line recap of each plugin's settings, shown in its row on the Plugins tab.
- * `status` is the live status (email, telegram, daily, paperReset), `settings` the answer of GET /api/settings
- * (marketClose). Returns null when there is nothing to say (the plugin is off or has no settings).
+ * One-line recap of each plugin's settings, shown in its row on the Plugins tab: here the alert plugins' lines,
+ * the others come from their own ui/index.jsx `recap`. `status` is the live status (email, telegram, daily),
+ * `settings` the answer of GET /api/settings. Returns null when there is nothing to say (the plugin is off).
  */
-import { localTime } from '../../format.js'
-
 const EVENT_NAMES = { trade: 'buys and sells', approval: 'orders waiting for you', signal: 'signals' }
 const MOVE_NAMES = { gainLoss: 'losing or winning', recover: 'losing, then back', account: 'whole account today' }
 const pctText = (v) => `${Number((v * 100).toFixed(3))}%`
 const events = (list) => (list?.length ? list.map((e) => EVENT_NAMES[e] || e).join(', ') : 'nothing chosen')
-
-function marketClose({ settings }) {
-  const s = settings?.marketClose
-  if (!s) return null
-  return s.on ? `Sells ${s.minutes} minutes before the market closes` : 'Off: positions are kept over the close'
-}
 
 function email({ status }) {
   const e = status?.email
@@ -43,36 +35,10 @@ function daily({ status }) {
   return `At ${d.time} (${d.tz}) ${where.join(' and ')}`
 }
 
-function paperReset({ status }) {
-  const r = status?.paperReset
-  if (!r) return null
-  return r.statsSince ? `Statistics counted since ${localTime(r.statsSince)}` : 'Statistics counted from the start'
-}
-
-function stopDisplay({ status }) {
-  const s = status?.stopDisplay
-  if (!s) return null
-  const where = [s.chart && 'chart', s.table && 'positions table', s.telegram && 'Telegram /info'].filter(Boolean)
-  return where.length ? `Current stop shown on: ${where.join(', ')}` : 'Shown nowhere (all three switched off)'
-}
-
-const DIRECTION_NAMES = { long: 'long only', short: 'short only', both: 'long and short' }
-
-function cfd({ settings }) {
-  const s = settings?.cfd
-  if (!s) return null
-  const own = Object.keys(s.assets || {}).length
-  return `Paper: ${DIRECTION_NAMES[s.direction] || s.direction}${own ? `, ${own} asset${own === 1 ? '' : 's'} with their own choice` : ''}; real money stays long`
-}
-
 const RECAPS = {
-  'market-close': marketClose,
   'notify-email': email,
   'notify-telegram': telegram,
   'daily-summary': daily,
-  'paper-reset': paperReset,
-  'stop-display': stopDisplay,
-  'trade-cfd': cfd,
 }
 
 /**

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { api } from '../../api.js'
-import { splitId, venueName } from '../../format.js'
+import { api } from '../../../../client/src/api.js'
+import { splitId, venueName } from '../../../../client/src/format.js'
 
 const CHOICES = [
   { value: 'long', label: 'Long only' },
