@@ -47,6 +47,7 @@ test('register adds a direction hook that reads the current settings', () => {
   s = { direction: 'short', assets: {} };
   assert.equal(directionFor(hooks, { id: BTC }), 'short');
   assert.equal(directionFor(hooks, { id: BTC }, { live: true }), 'long', 'real money stays long');
+  assert.equal(directionFor(hooks, { id: BTC }, { live: true, liveShorts: true }), 'short', 'real money follows the plugin only with every CFD lock open');
   assert.equal(directionFor([{ plugin: 'x', fn: () => { throw new Error('boom'); } }], { id: BTC }), 'long', 'a failing hook = long');
   assert.equal(directionFor([], { id: BTC }), 'long', 'no plugin = long');
 });

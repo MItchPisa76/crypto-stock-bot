@@ -1,4 +1,4 @@
-// eToro CFD markets since 2.4.0: which ids are accepted, that they stay paper only, which calendar they use,
+// eToro CFD markets since 2.4.0: which ids are accepted, that real money needs every CFD lock (LIVE_CFD), which calendar they use,
 // and that the add dialog's saved list keeps their rows.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -34,9 +34,23 @@ test('eToro CFD search words exist only for listed markets', () => {
   assert.match(CFD_WORDS.EUROOIL, /Brent/);
 });
 
-test('CFDs stay paper only: the live desk refuses them even with real money on', () => {
-  const desk = new LiveDesk({ opts: { enabled: true, sandbox: false, maxOrder: 50, maxDailyLoss: 25, maxPositions: 2 } });
-  assert.equal(desk.blockedReason({ venue: 'etoro', type: 'cfd', market: 'index' }), 'Real money is not available for CFDs yet: paper only.');
+test('CFDs need every lock for real money: LIVE_TRADING, LIVE_CFD, a platform that offers them, its own veto', () => {
+  const opts = { enabled: true, sandbox: false, maxOrder: 50, maxDailyLoss: 25, maxPositions: 2 };
+  const cfd = { id: 'etoro:cfd:SPX500', venue: 'etoro', type: 'cfd', market: 'index' };
+  const ready = () => ({ liveCfd: true, liveKeys: () => ({ missing: [] }) });
+  const off = new LiveDesk({ opts: { ...opts, enabled: false }, venueFor: ready });
+  assert.match(off.blockedReason(cfd), /LIVE_TRADING=true/);
+  const noCfd = new LiveDesk({ opts, venueFor: ready });
+  assert.equal(noCfd.cfdBlockedReason('etoro'), 'Real CFDs and short positions are off. Add LIVE_CFD=true to your .env file and restart.');
+  const plain = new LiveDesk({ opts: { ...opts, cfd: true }, venueFor: () => ({}) });
+  assert.match(plain.cfdBlockedReason('kraken'), /Kraken does not offer real CFDs or short positions/);
+  const asked = [];
+  const vetoed = new LiveDesk({ opts: { ...opts, cfd: true }, venueFor: () => ({ liveCfd: true, liveVeto: (sandbox, what) => (asked.push(what), what?.cfd ? 'Do one demo CFD trade first' : null) }) });
+  assert.equal(vetoed.cfdBlockedReason('etoro'), 'Do one demo CFD trade first');
+  assert.deepEqual(asked, [{ cfd: true }]);
+  const open = new LiveDesk({ opts: { ...opts, cfd: true }, venueFor: () => ({ liveCfd: true }) });
+  assert.equal(open.cfdBlockedReason('etoro'), null);
+  assert.equal(open.allowsShort({ id: cfd.id, venue: 'etoro' }), false, 'not switched to real money');
 });
 
 test('calendar: CFD pairs follow forex hours, CFD indices and commodities have no holiday rules', () => {

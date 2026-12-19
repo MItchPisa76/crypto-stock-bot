@@ -98,6 +98,8 @@ const config = {
     maxOrder: num(process.env.LIVE_MAX_ORDER, 50), // most one real buy may spend, in the pair's quote currency (USD, USDT, EUR...)
     maxDailyLoss: num(process.env.LIVE_MAX_DAILY_LOSS, 25), // realized real-money loss that blocks new real buys until tomorrow (UTC)
     maxPositions: num(process.env.LIVE_MAX_POSITIONS, 2), // open real positions at once
+    // real CFDs and real shorts: a lock on top of LIVE_TRADING, only on a platform that offers them (eToro), at 1x
+    cfd: bool(process.env.LIVE_CFD, false),
   },
 
   // Entry/exit rules (can be overridden per asset, see `overrides`).

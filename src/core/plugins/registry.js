@@ -20,7 +20,7 @@ export class PluginRegistry {
     this.saved = [];          // { plugin, key, get, set }  a field of data/state.json
     this.chatCommands = [];   // { plugin, name, description, confirm, run }  a Telegram command
     this.chatInfo = [];       // { plugin, fn }  fn(position) -> extra line for Telegram /info, or null
-    this.directions = [];     // { plugin, fn }  fn(asset) -> 'long' | 'short' | 'both' (paper and backtest only)
+    this.directions = [];     // { plugin, fn }  fn(asset) -> 'long' | 'short' | 'both' (paper and backtest; real money only with every CFD lock, liveDesk.allowsShort)
     this.leverage = [];       // { plugin, fn }  fn(asset) -> true: leverage allowed on a stock (paper manual opens only)
     this.liveOrders = [];     // { plugin, fn }  fn(event): told about each real-money order the bot places (read only)
   }

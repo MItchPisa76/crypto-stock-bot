@@ -82,6 +82,7 @@ function reactionsOf(strategyParams = {}) {
 
 export function liveBreakEven(pos, feePct) {
   if (!(pos?.qty > 0) || !(pos.entry > 0) || !(feePct >= 0) || feePct >= 1) return null;
+  if (pos.short) return (pos.entry * pos.qty - (pos.entryFee || 0)) / (pos.qty * (1 + feePct)); // a short: the price to buy back at, below the entry
   return (pos.entry * pos.qty + (pos.entryFee || 0)) / (pos.qty * (1 - feePct));
 }
 
@@ -394,7 +395,7 @@ export class Trader {
 
     const stopped = this.executor.markToMarket(id, { timestamp: now, open: price, high: price, low: price, close: price });
     if (stopped) st.cooldownUntil = st.candleCount + getAssetParams(st.asset).strategy.cooldownCandles;
-    this.#livePrice(id, price, price);
+    this.#livePrice(id, price, price, price);
     this.risk.configure(this.portfolioLimits());
     this.risk.update(this.executor.getEquity(), now);
     this.history.record(this.executor.getEquity(), now);
@@ -565,7 +566,7 @@ export class Trader {
     // stop-loss / take-profit / trailing / liquidation first
     const stopped = this.executor.markToMarket(id, candle);
     if (stopped) st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles;
-    this.#livePrice(id, candle.close, candle.high);
+    this.#livePrice(id, candle.close, candle.high, candle.low ?? candle.close);
 
     this.risk.configure(this.portfolioLimits());
     this.risk.update(this.executor.getEquity(), candle.timestamp);
@@ -637,12 +638,13 @@ export class Trader {
     return { time: st.lastCandleTime + st.tfMs, asset: st.asset, openedAt: pos?.openedAt ?? null };
   }
 
-  /** 'long' | 'short' | 'both' for an asset, from the plugins (api.direction); real money is always 'long'. */
+  /** 'long' | 'short' | 'both' for an asset, from the plugins (api.direction); real money is 'long' unless real shorts are allowed. */
   directionOf(id) {
     const st = this.state[id];
     if (!st) return 'long';
     return directionFor(this.plugins?.directions, st.asset, {
       live: this.live.isLive(id),
+      liveShorts: this.live.allowsShort(st.asset),
       onError: (plugin, err) => logger.error(`[PLUGINS] ${plugin} direction failed: ${err.message}`),
     });
   }
@@ -664,7 +666,7 @@ export class Trader {
       return;
     }
     if (!entry && !pos) return;
-    if (side === 'short' && this.live.isLive(id)) return; // real money never shorts
+    if (side === 'short' && this.live.isLive(id) && !this.live.allowsShort(st.asset)) return; // real money shorts only with every lock open
 
     if (entry) {
       const check = this.#canBuy(id, params);
@@ -861,10 +863,10 @@ export class Trader {
     return this.live.canBuy(id);
   }
 
-  #livePrice(id, price, high) {
+  #livePrice(id, price, high, low) {
     if (!this.live.getPosition(id)) return;
     const st = this.state[id];
-    const pending = this.live.onPrice(id, price, high);
+    const pending = this.live.onPrice(id, price, high, low); // a real short follows the lows
     pending?.then((t) => { if (t?.side === 'sell') st.cooldownUntil = st.candleCount + getAssetParams(st.asset).strategy.cooldownCandles; });
   }
 
@@ -911,9 +913,10 @@ export class Trader {
       trailingStopPct: params.risk.trailingStopPct,
       takeProfitRunPct: params.risk.takeProfitRunPct,
     };
-    const job = side === 'sell'
+    const open = side === 'short' ? (...a) => this.live.short(...a) : (...a) => this.live.buy(...a); // a short only gets here with every lock open
+    const job = !isEntry(side) // 'sell' closes a long, 'cover' buys back a short: the live desk knows which it holds
       ? this.live.sell(id, price, 'signal').then((t) => { st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles; return t; })
-      : this.live.buy(st.asset, price, { wantCost: this.#liveCost(id, price, params), ...plan, openedBy: openedBy(how, this.#strategyName(st.asset)) });
+      : open(st.asset, price, { wantCost: this.#liveCost(id, price, params), ...plan, openedBy: openedBy(how, this.#strategyName(st.asset)) });
     // what paper would have assumed for the same order (for the paper-vs-real comparison plugins); no effect on the order
     const told = { id, side, signalPrice: price, plan: { ...plan, feePct: params.risk.feePct, slippagePct: this.executor.slippagePct }, at: Date.now() };
     this.#tellLiveOrder({ ...told, phase: 'placed' });
@@ -927,7 +930,7 @@ export class Trader {
   #execute(side, id, price, how = 'signal') {
     const st = this.state[id];
     const params = getAssetParams(st.asset);
-    if (this.live.isLive(id)) return side === 'short' ? null : this.#executeLive(side, id, price, params, how); // real money never shorts
+    if (this.live.isLive(id)) return side === 'short' && !this.live.allowsShort(st.asset) ? null : this.#executeLive(side, id, price, params, how); // real shorts only with every lock open
 
     if (!isEntry(side)) {
       const trade = this.executor.close(id, price, 'signal', { time: st.lastCandleTime ?? Date.now(), why: st.sellWhy });

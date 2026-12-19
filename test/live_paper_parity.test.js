@@ -47,7 +47,7 @@ async function both(prices, plan, { stepMs = 60_000, tighten = null, short = fal
   const asset = parseAsset('binance:BTC/USDT');
   const ex = new Exchange();
   let t = 1_000_000;
-  const desk = new LiveDesk({ opts: { enabled: true, sandbox: false, maxOrder: 1e9, maxDailyLoss: 1e9, maxPositions: 5 }, brokerFor: () => ex, now: () => t });
+  const desk = new LiveDesk({ opts: { enabled: true, sandbox: false, maxOrder: 1e9, maxDailyLoss: 1e9, maxPositions: 5, cfd: short }, brokerFor: () => ex, now: () => t, venueFor: () => ({ liveCfd: true }) });
   desk.setVenueLive('binance', true);
   desk.setLive(asset, true);
   const paper = new PaperExecutor(1e6, { feePct: FEE, slippagePct: 0, logger: quiet });

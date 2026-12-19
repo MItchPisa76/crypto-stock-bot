@@ -492,10 +492,11 @@ class FakeShortBroker extends FakeBroker {
   }
   fillStop(id, price) { const o = this.orders[id]; o.status = 'filled'; o.fill = price; this.shorted -= o.qty; }
 }
-function shortDesk(over = {}) {
-  const broker = new FakeShortBroker();
+// every lock for real shorts open: LIVE_CFD and a platform that offers them
+const CFD_VENUE = () => ({ liveCfd: true });
+function shortDesk(over = {}, broker = new FakeShortBroker()) {
   let t = 1_000_000;
-  const d = new LiveDesk({ opts: { ...OPTS, ...over }, brokerFor: () => broker, now: () => t });
+  const d = new LiveDesk({ opts: { ...OPTS, cfd: true, ...over }, brokerFor: () => broker, now: () => t, venueFor: CFD_VENUE });
   d.setVenueLive('binance', true);
   d.setLive(BTC, true);
   return { d, broker, tick: (ms) => { t += ms; } };
@@ -503,7 +504,7 @@ function shortDesk(over = {}) {
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
 test('short: refused with a broker that cannot short, nothing is ordered', async () => {
-  const { d, broker } = desk();
+  const { d, broker } = shortDesk({}, new FakeBroker());
   await assert.rejects(() => d.short(BTC, 100, BUY), /cannot open short positions with real money/);
   assert.deepEqual(broker.calls, []);
   assert.equal(d.getPosition(BTC.id), null);
@@ -623,4 +624,89 @@ test('long positions do not send the short option to the broker', async () => {
   await d.buy(BTC, 100, BUY);
   assert.deepEqual(broker.calls.map(c => c[0]), ['buy', 'stop']);
   assert.equal(broker.calls[1].at(-1), 'long');
+});
+
+// ---------- LIVE_CFD: the lock for real shorts and CFDs ----------
+
+test('short: refused with LIVE_CFD off or on a platform without CFDs, even with a broker that can short', async () => {
+  const off = shortDesk({ cfd: false });
+  await assert.rejects(() => off.d.short(BTC, 100, BUY), /real short blocked: Real CFDs and short positions are off\. Add LIVE_CFD=true/);
+  assert.deepEqual(off.broker.calls, []);
+  const broker = new FakeShortBroker();
+  const plain = new LiveDesk({ opts: { ...OPTS, cfd: true }, brokerFor: () => broker, venueFor: () => ({}) });
+  plain.setVenueLive('binance', true);
+  plain.setLive(BTC, true);
+  await assert.rejects(() => plain.short(BTC, 100, BUY), /Binance does not offer real CFDs or short positions/);
+  assert.equal(plain.allowsShort(BTC), false);
+  assert.deepEqual(broker.calls, []);
+  const { d } = shortDesk();
+  assert.equal(d.allowsShort(BTC), true);
+});
+
+test('a CFD switched to real money earlier is refused at the order once LIVE_CFD is off', async () => {
+  const cfd = { id: 'etoro:cfd:SPX500', venue: 'etoro', type: 'cfd', market: 'index', symbol: 'SPX500' };
+  const broker = new FakeShortBroker();
+  const d = new LiveDesk({ opts: { ...OPTS, cfd: false }, brokerFor: () => broker, venueFor: CFD_VENUE });
+  d.restore({ assets: [cfd.id], venues: ['etoro'] }); // saved while LIVE_CFD was on
+  await assert.rejects(() => d.buy(cfd, 100, BUY), /real buy blocked: Real CFDs and short positions are off/);
+  assert.deepEqual(broker.calls, []);
+});
+
+test('liveBreakEven of a real short: buying back there covers both fees', async () => {
+  const { liveBreakEven } = await import('../src/trader.js');
+  const be = liveBreakEven({ qty: 1, entry: 100, entryFee: 0.1, short: true }, 0.001);
+  assert.ok(Math.abs(be - 99.9 / 1.001) < 1e-9);
+  assert.ok(Math.abs((100 - be) * 1 - 0.1 - be * 0.001) < 1e-9, 'the gain pays the fee paid and the buy-back fee');
+});
+
+test('trader: a sell signal opens a real short only with every lock open, and the buy signal buys it back', async () => {
+  const { updateSettings, setStrategyOverride } = await import('../src/settings.js');
+  const { PluginRegistry } = await import('../src/core/plugins/registry.js');
+  const { restoreStrategyOptions } = await import('../src/strategy/userOptions.js');
+  const run = async (cfd) => {
+    const broker = new FakeShortBroker();
+    const plugins = new PluginRegistry();
+    plugins.directions.push({ plugin: 'test', fn: () => 'short' });
+    const t = new Trader({ assets: parseAssets([BTC.id]), demo: true, plugins });
+    t.live = new LiveDesk({ opts: { ...OPTS, cfd }, brokerFor: () => broker, venueFor: CFD_VENUE });
+    t.live.setVenueLive('binance', true);
+    t.live.setLive(BTC, true);
+    setStrategyOverride(BTC.id, 'breakout');
+    restoreStrategyOptions({ assets: { [BTC.id]: { breakout: { breakoutEntry: 20, breakoutExit: 10, breakoutTrend: 0 } } } });
+    const ts0 = Date.now() - 200 * 300_000;
+    let k = 0;
+    const candle = (close) => ({ timestamp: ts0 + (k++) * 300_000, open: close, high: close, low: close, close });
+    try {
+      for (let i = 0; i < 30; i++) t.handleCandle(BTC.id, candle(100), { quiet: true });
+      updateSettings({ behavior: 'auto' });
+      assert.equal(t.directionOf(BTC.id), cfd ? 'short' : 'long');
+      broker.price = 99;
+      t.handleCandle(BTC.id, candle(99)); // a new 10-candle low: the strategy sells
+      await new Promise((r) => setTimeout(r, 20));
+      const opened = t.live.getPosition(BTC.id);
+      if (!cfd) {
+        assert.equal(opened, null, 'no real short without LIVE_CFD');
+        assert.equal(t.executor.getPosition(BTC.id), null, 'and no paper one in its place');
+        assert.ok(!broker.calls.some(([c]) => c === 'short'));
+        return;
+      }
+      assert.ok(opened?.short, 'a real short is open');
+      assert.ok(opened.stop > 99, 'its stop is above the price');
+      broker.price = 101;
+      for (let i = 0; i < 3; i++) t.handleCandle(BTC.id, candle(101)); // a new 20-candle high: the strategy buys = cover
+      await new Promise((r) => setTimeout(r, 20));
+      assert.equal(t.live.getPosition(BTC.id), null, 'bought back');
+      assert.equal(broker.calls.filter(([c]) => c === 'cover').length, 1);
+      const last = t.live.trades.at(-1);
+      assert.equal(last.short, true);
+      assert.equal(last.reason, 'signal');
+    } finally {
+      updateSettings({ behavior: 'approve' });
+      setStrategyOverride(BTC.id, null);
+      restoreStrategyOptions({});
+      t.stop();
+    }
+  };
+  await run(false);
+  await run(true);
 });

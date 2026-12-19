@@ -140,7 +140,7 @@ api.beforeEntry(({ asset }) => (asset.endsWith('DOGE/USDT') ? { allow: false, re
 ```
 
 ### direction(fn)
-While at least one plugin registers it, the **Open a position** form offers **Sell short** too (paper; `canShort` in `GET /api/open`, `short: true` in `POST /api/open`). Which way an asset may trade: `fn(asset)` returns `'long'`, `'short'` or `'both'` (anything else, or an error, = long). The first hook with a valid answer wins. Paper trading and backtests only: the core always answers long for an asset that trades real money. A short opens where the strategy would sell a long and covers where it would buy (`src/strategy/direction.js`); the stop, take-profit, trailing stop and liquidation are mirrored in the core executor.
+While at least one plugin registers it, the **Open a position** form offers **Sell short** too (paper; `canShort` in `GET /api/open`, `short: true` in `POST /api/open`). Which way an asset may trade: `fn(asset)` returns `'long'`, `'short'` or `'both'` (anything else, or an error, = long). The first hook with a valid answer wins. For an asset that trades real money the core answers long unless every lock for real shorts is open (`LIVE_CFD=true`, a platform with `liveCfd`, its veto `liveVeto(sandbox, { cfd: true })`: `src/live/liveDesk.js` `cfdBlockedReason` / `allowsShort`); a plugin cannot open that lock. A short opens where the strategy would sell a long and covers where it would buy (`src/strategy/direction.js`); the stop, take-profit, trailing stop and liquidation are mirrored in the core executor.
 ```js
 api.direction((asset) => (asset.id === 'binance:BTC/USDT' ? 'both' : 'long'));
 ```

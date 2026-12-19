@@ -32,9 +32,10 @@ const sideOpt = (pos) => (pos.short ? [{ short: true }] : []);
  * limits. Its trades keep side 'buy' = entry and 'sell' = exit with short: true, as paper does.
  */
 export class LiveDesk {
-  constructor({ opts = config.live, brokerFor = getBroker, now = () => Date.now() } = {}) {
+  constructor({ opts = config.live, brokerFor = getBroker, now = () => Date.now(), venueFor = getVenue } = {}) {
     this.opts = opts;
     this.brokerFor = brokerFor;
+    this.venueFor = venueFor; // the platform objects (src/brokers/registry.js); tests pass their own
     this.now = now;
     this.assets = new Set(); // ids switched to real money
     this.venues = new Set(); // platforms switched to real money (Configuration, on the Settings tab); a second lock on top of the asset switch
@@ -55,7 +56,7 @@ export class LiveDesk {
     if (!this.opts.enabled) return 'Real money is off. Add LIVE_TRADING=true to your .env file and restart.';
     if (venue === 'oanda') return 'Real money is not available for forex.';
     if (!hasLiveKeys(venue, this.opts.sandbox)) {
-      const broker = getVenue(venue);
+      const broker = this.venueFor(venue);
       if (broker) return `Add ${broker.liveKeys(this.opts.sandbox).missing.join(', ')} in the Configuration section of the Settings tab or in .env.`;
       const n = liveKeyNames(venue);
       return venue === 'alpaca' && this.opts.sandbox
@@ -63,17 +64,37 @@ export class LiveDesk {
         : `Add ${n.key} and ${n.secret} in the Configuration section of the Settings tab or in .env.`;
     }
     // a venue may add its own veto (eToro: real money waits for the demo checks); it can never lift one of the above
-    const veto = getVenue(venue)?.liveVeto?.(this.opts.sandbox);
+    const veto = this.venueFor(venue)?.liveVeto?.(this.opts.sandbox);
     if (veto) return veto;
     return null;
+  }
+
+  /**
+   * Why real CFDs and real shorts are not possible on a platform right now, or null. A lock on top of all the
+   * others: LIVE_CFD=true, a platform that offers them (venue.liveCfd, eToro) and its own veto for them (eToro:
+   * the demo CFD and short trades). Real money stays long and without CFDs while this gives a reason.
+   */
+  cfdBlockedReason(venue) {
+    if (!this.opts.cfd) return 'Real CFDs and short positions are off. Add LIVE_CFD=true to your .env file and restart.';
+    const v = this.venueFor(venue);
+    if (v?.liveCfd !== true) return `${platformName(venue)} does not offer real CFDs or short positions through the bot.`;
+    return v.liveVeto?.(this.opts.sandbox, { cfd: true }) || null;
+  }
+
+  /** May this real-money asset open a short (every lock, see cfdBlockedReason)? */
+  allowsShort(asset) {
+    return this.isLive(asset.id) && this.cfdBlockedReason(asset.venue) === null;
   }
 
   /** Why an asset cannot be switched to real money right now, or null. */
   blockedReason(asset) {
     if (asset.type === 'forex') return this.opts.enabled ? 'Real money is not available for forex.' : this.venueBlockedReason(asset.venue);
-    if (asset.type === 'cfd') return 'Real money is not available for CFDs yet: paper only.';
     const reason = this.venueBlockedReason(asset.venue);
     if (reason) return reason;
+    if (asset.type === 'cfd') { // CFD markets: only with every CFD lock open
+      const cfd = this.cfdBlockedReason(asset.venue);
+      if (cfd) return cfd;
+    }
     if (!this.venues.has(asset.venue)) return `${platformName(asset.venue)} is set to paper. Switch it to real money in the Configuration section of the Settings tab first.`;
     return null;
   }
@@ -169,6 +190,10 @@ export class LiveDesk {
     const check = this.canBuy(asset.id);
     if (!check.ok) throw new Error(`real ${word} blocked: ${check.reason}`);
     if (!(stopLossPct > 0)) throw new Error(`real ${word}s need a stop-loss`);
+    if (short || asset.type === 'cfd') { // checked again at each order: LIVE_CFD or the platform's veto may have changed
+      const cfd = this.cfdBlockedReason(asset.venue);
+      if (cfd) throw new Error(`real ${word} blocked: ${cfd}`);
+    }
     return this.#locked(asset.id, async () => {
       const broker = this.brokerFor(asset.venue);
       if (short && !canShortWith(broker)) throw new Error(`${platformName(asset.venue)} cannot open short positions with real money`);
