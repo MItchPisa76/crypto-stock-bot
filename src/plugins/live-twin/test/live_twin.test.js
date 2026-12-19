@@ -100,6 +100,36 @@ test('exit: a signal sell closes the twin at the signal; a gap under the stop is
   assert.match(comparePair(stopPair, TOL)[0].text, /fills under its price/);
 });
 
+test('short: a real short gets a paper short twin; a cover from a signal closes it; texts mirrored', () => {
+  const book = new TwinBook();
+  book.order({ phase: 'placed', id: ID, side: 'short', signalPrice: 100, plan: PLAN, at: 1000 });
+  const pos = { qty: 0.5, entry: 99.95, entryFee: 0.05, stop: 104.95, openedAt: 1500 };
+  const [pair] = book.order({ phase: 'filled', id: ID, side: 'short', signalPrice: 100, plan: PLAN, result: pos, at: 1500 });
+  assert.equal(pair.short, true);
+  assert.ok(Math.abs(pair.paper.entry - 100 * (1 - 0.0005)) < 1e-9); // a short sells under the signal price
+  assert.ok(pair.paper.stop > 100); // its stop sits above
+  assert.deepEqual(pair.findings, []);
+  book.realTrades([]);
+  book.order({ phase: 'placed', id: ID, side: 'cover', signalPrice: 90, plan: PLAN, at: 5000 });
+  assert.equal(pair.paper.exitReason, 'signal');
+  assert.ok(pair.paper.pnl > 0); // the price fell: a short gains
+  const [done] = book.realTrades([{ side: 'sell', short: true, symbol: ID, price: 92, fee: 0.046, reason: 'signal', time: 5100, pnl: 3.88 }]);
+  const exit = done.findings.find((x) => x.kind === 'exit');
+  assert.match(exit.text, /bought back at 92/);
+  assert.match(exit.text, /higher than paper/);
+  assert.match(exit.text, /spread or the slippage/); // higher is worse for a short
+
+  // a short sold lower than paper is the worse fill; a stop filled over its price is explained
+  const base = { short: true, signalPrice: 100, plan: PLAN, delayMs: 0 };
+  const entry = comparePair({ ...base, real: { entry: 99.5, qty: 1, fee: 0.0995 }, paper: { entry: 99.95, qty: 1, fee: 0.09995 } }, TOL)[0];
+  assert.match(entry.text, /^Entry: sold short at 99\.5.*SLIPPAGE_PCT/);
+  const stop = comparePair({ ...base, real: { entry: 100, qty: 1, fee: 0.1, stop: 105, exit: 107, exitFee: 0.107, exitReason: 'stop-loss', pnl: -7.2 },
+    paper: { entry: 100, qty: 1, fee: 0.1, stop: 105, exit: 105.05, exitFee: 0.105, exitReason: 'stop-loss', pnl: -5.25 } }, TOL);
+  assert.match(stop[0].text, /fills over its price/);
+  const failed = comparePair({ ...base, failed: 'no money' }, TOL)[0];
+  assert.match(failed.text, /would have sold short at 100/);
+});
+
 test('a failed real order is a finding; limits apply again when changed; restart drops pairs whose position is gone', () => {
   const book = new TwinBook();
   book.order({ phase: 'placed', id: ID, side: 'buy', signalPrice: 100, plan: PLAN, at: 1 });

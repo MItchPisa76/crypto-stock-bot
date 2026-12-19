@@ -11,6 +11,7 @@ import { comparePair } from './compare.js';
 
 const QUIET = { info() {}, warn() {}, error() {} };
 const KEEP = 100; // closed pairs kept (newest)
+const shortOf = (e) => (e.side === 'short' ? { short: true } : {}); // longs keep the same saved fields as before
 
 export class TwinBook {
   constructor({ now = Date.now } = {}) {
@@ -25,28 +26,28 @@ export class TwinBook {
 
   /** A real order from api.liveOrder. Returns the pairs that changed (to compare and maybe alert). */
   order(e) {
-    if (e.side === 'buy') {
+    if (e.side === 'buy' || e.side === 'short') { // a real short gets a paper short as its twin
       if (e.phase === 'placed') { this.pending[e.id] = e; return []; }
       const placed = this.pending[e.id] || e;
       delete this.pending[e.id];
       if (e.phase === 'failed') {
-        const pair = { id: e.id, status: 'closed', openedAt: e.at, signalPrice: e.signalPrice, plan: e.plan, failed: e.error, real: null, paper: null };
+        const pair = { id: e.id, status: 'closed', openedAt: e.at, signalPrice: e.signalPrice, plan: e.plan, ...shortOf(e), failed: e.error, real: null, paper: null };
         return [this.#add(pair)];
       }
       const pos = e.result;
       if (!pos || !(pos.qty > 0)) return [];
       this.paper.slippagePct = e.plan.slippagePct ?? 0;
-      const twin = this.paper.open(e.id, e.signalPrice, { qty: pos.qty, stopLossPct: e.plan.stopLossPct, takeProfitPct: e.plan.takeProfitPct || 0, trailingStopPct: e.plan.trailingStopPct || 0, takeProfitRunPct: e.plan.takeProfitRunPct || 0, feePct: e.plan.feePct, time: e.at });
+      const twin = this.paper.open(e.id, e.signalPrice, { qty: pos.qty, stopLossPct: e.plan.stopLossPct, takeProfitPct: e.plan.takeProfitPct || 0, trailingStopPct: e.plan.trailingStopPct || 0, takeProfitRunPct: e.plan.takeProfitRunPct || 0, feePct: e.plan.feePct, short: e.side === 'short', time: e.at });
       if (!twin) return [];
       const pair = {
-        id: e.id, status: 'open', openedAt: pos.openedAt ?? e.at, signalPrice: e.signalPrice, plan: e.plan, delayMs: Math.max(0, e.at - placed.at),
+        id: e.id, status: 'open', openedAt: pos.openedAt ?? e.at, signalPrice: e.signalPrice, plan: e.plan, ...shortOf(e), delayMs: Math.max(0, e.at - placed.at),
         real: { entry: pos.entry, qty: pos.qty, fee: pos.entryFee ?? 0, stop: pos.stop },
         paper: { entry: twin.entry, qty: twin.qty, fee: twin.entryFee, stop: twin.stop },
       };
       return [this.#add(pair)];
     }
-    // a sell from a signal: paper sells at the signal too; the real result comes with realTrades()
-    if (e.side === 'sell' && e.phase === 'placed') {
+    // a sell (or a cover of a short) from a signal: paper closes at the signal too; the real result comes with realTrades()
+    if ((e.side === 'sell' || e.side === 'cover') && e.phase === 'placed') {
       const pair = this.openPair(e.id);
       if (!pair || pair.paper.exitReason) return [];
       this.paper.slippagePct = pair.plan.slippagePct ?? 0;

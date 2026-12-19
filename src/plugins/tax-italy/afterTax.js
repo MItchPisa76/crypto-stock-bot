@@ -90,7 +90,7 @@ export function realSalesNow(holdings, buys, priceOf, now) {
     if (!(price > 0)) { missing.push({ id: h.id, why: 'no price now' }); continue; }
     const buy = buys[h.id];
     const feeRate = buy && buy.price > 0 && buy.qty > 0 ? (buy.fee || 0) / (buy.qty * buy.price) : 0;
-    trades.push({ side: 'sell', symbol: h.id, qty: h.qty, price, fee: h.qty * price * feeRate, time: now, estimate: true });
+    trades.push({ side: 'sell', symbol: h.id, qty: h.qty, price, fee: h.qty * price * feeRate, ...(h.short ? { short: true } : {}), time: now, estimate: true }); // a short: bought back now
   }
   return { trades, missing };
 }
