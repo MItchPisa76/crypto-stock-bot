@@ -60,3 +60,24 @@ export function checkOwnSignals(values) {
 
 /** A position's own reactions as saved: `signals`, plus the older `signalExit` field (positions saved before). */
 export const ownSignalsOf = (pos) => ({ ...(pos?.signalExit ? { signalExit: pos.signalExit } : {}), ...(pos?.signals || {}) });
+
+const OFF_VALUES = new Set(['off', 'ignore']);
+const valueText = (o, v) => (o.type === 'bool' ? (v ? 'on' : 'off') : o.type === 'choice' ? o.choices?.find((c) => c.value === v)?.label ?? String(v) : String(v));
+
+/**
+ * The position signals a run used with these strategy values, in words (display only: the comparison shows them
+ * so it is clear each strategy ran with its own signal settings): [{ signal, text }], one per signal that is
+ * switched on, e.g. { signal: 'Sharp drop', text: 'On a sharp drop: Sell, Drop of 0.5, Drop: within 60' }.
+ * The first option of a signal's group is its switch; 'off' / 'ignore' = left out. [] without a signal set.
+ */
+export function signalSettings(values = {}) {
+  const groups = new Map();
+  for (const o of signalOptions()) if (o.group) (groups.get(o.group) || groups.set(o.group, []).get(o.group)).push(o);
+  const all = { ...signalDefaults(), ...values };
+  const out = [];
+  for (const [signal, opts] of groups) {
+    if (OFF_VALUES.has(all[opts[0].key])) continue;
+    out.push({ signal, text: opts.map((o) => (o.type === 'choice' || o.type === 'bool' ? `${o.label}: ${valueText(o, all[o.key])}` : `${o.label} ${valueText(o, all[o.key])}`)).join(', ') });
+  }
+  return out;
+}

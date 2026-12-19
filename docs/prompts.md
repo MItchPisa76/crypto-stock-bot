@@ -441,7 +441,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [CORE-BACKTEST] (src/backtest).
-What it does: Backtester reusing strategy, risk and executor; compare (each row's sales as closed) and walk-forward; history.js = candle history for the comparison, the filter test and the bias study (saved copy, downloaded when stale; demo prices in demo mode).
+What it does: Backtester reusing strategy, risk and executor; compare (each strategy with its own saved values, position signals included; each row's sales as closed, its signals in words as signalsUsed) and walk-forward; history.js = candle history for the comparison, the filter test and the bias study (saved copy, downloaded when stale; demo prices in demo mode).
 
 Task: <write the change here>
 
