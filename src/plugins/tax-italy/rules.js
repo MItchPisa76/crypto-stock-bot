@@ -14,6 +14,8 @@ export const SOURCES = {
   emt: { label: 'L. 199/2025 c. 28 (euro e-money tokens 26%)', url: 'https://www.agendadigitale.eu/documenti/cripto-attivita-cosa-cambia-nel-2026-per-tasse-e-monitoraggio-fiscale/' },
   circ30: { label: 'Agenzia delle Entrate, circolare 30/E of 27 October 2023 (crypto-assets, CFDs)', url: 'https://www.dirittobancario.it/wp-content/uploads/2023/10/Circolare-Agenzia-delle-Entrate-27-ottobre-2023-n.-30-E.pdf' },
   etf: { label: 'ETF gains are redditi di capitale, ETF losses redditi diversi: they do not offset each other', url: 'https://www.justetf.com/it/news/etf/la-fiscalita-degli-etf-in-italia.html' },
+  tuir9: { label: 'TUIR art. 9 c. 2: an amount in a foreign currency at the exchange rate of its day, or else of the nearest earlier day', url: 'https://www.normattiva.it/uri-res/N2Ls?urn:nir:presidente.repubblica:decreto:1986-12-22;917~art9' },
+  ecb: { label: 'ECB euro reference rates (published on TARGET working days around 16:00 CET; Banca d\'Italia uses the same rates for these currencies)', url: 'https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html' },
   fx: { label: 'Foreign-currency trades: cost at the exchange rate of the buy day, proceeds at the rate of the sell day', url: 'https://fiscoinvestimenti.it/plusvalenza-titoli-esteri-2026-quadro-rt/' },
   stablecoin: { label: 'Crypto sold for a dollar stablecoin: treated as taxable by the careful reading; not settled', url: 'https://blog.moneyviz.it/usdt-fiscalmente-rilevante/' },
 };

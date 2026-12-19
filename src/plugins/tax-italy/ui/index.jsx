@@ -15,6 +15,7 @@ const RATES = [
 ]
 const SWITCHES = [
   { id: 'includePaper', label: 'Also show paper trades on the Taxes tab, as a what-if' },
+  { id: 'downloadRates', label: 'Download the ECB euro exchange rates for trades in other currencies (from the ECB website)' },
   { id: 'stablecoinSwapTaxable', label: 'A crypto sold for USDT or USDC counts as a taxable sale (the careful reading; not settled)' },
   { id: 'cryptoLossesOffsetOthers', label: 'Crypto losses and the other financial gains offset each other (not settled: off counts on nothing)' },
 ]

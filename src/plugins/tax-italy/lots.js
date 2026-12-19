@@ -9,6 +9,17 @@ import { tradeCurrency, pricedInStablecoin, romeDay, eurRate } from './currency.
 
 const timeOf = (t) => t.at ?? t.time;
 
+/**
+ * A lot without a rate: `missing` names the days, and the reason when the rate book gave one; `rateNeeds` =
+ * the { ccy, day } it waits for (the plugin downloads those).
+ */
+function noRate(lot, ccy, days, answers) {
+  const gone = days.filter((_, i) => !answers[i].rate);
+  const why = [...new Set(answers.map((a) => a.why).filter(Boolean))];
+  lot.missing = `no ${ccy} to euro rate for ${gone.join(' and ')}${why.length ? ` (${why.join('; ')})` : ''}`;
+  lot.rateNeeds = gone.map((day) => ({ ccy, day }));
+}
+
 /** Real-money lots from handle.realTrades() (oldest first). assets: id -> asset. rates(ccy, day) -> EUR per unit. */
 export function realLots(trades, { assets = {}, categories = {}, rates = null } = {}) {
   const open = {};
@@ -27,11 +38,12 @@ export function realLots(trades, { assets = {}, categories = {}, rates = null } 
       stablecoin: pricedInStablecoin(asset),
     };
     if (!buy) { lot.missing = 'no buy found for this sale (from before the trade list was kept)'; lots.push(lot); continue; }
-    const rBuy = eurRate(ccy, romeDay(lot.openedAt), rates);
-    const rSell = eurRate(ccy, romeDay(lot.closedAt), rates);
-    if (rBuy === null || rSell === null) { lot.missing = `no ${ccy} to euro rate for ${[rBuy === null && romeDay(lot.openedAt), rSell === null && romeDay(lot.closedAt)].filter(Boolean).join(' and ')}`; lots.push(lot); continue; }
-    lot.costEur = (lot.qty * lot.buyPrice + lot.buyFee) * rBuy;
-    lot.proceedsEur = (lot.qty * lot.sellPrice - lot.sellFee) * rSell;
+    const asked = [romeDay(lot.openedAt), romeDay(lot.closedAt)];
+    const [rBuy, rSell] = asked.map((d) => eurRate(ccy, d, rates));
+    if (!rBuy.rate || !rSell.rate) { noRate(lot, ccy, asked, [rBuy, rSell]); lots.push(lot); continue; }
+    if (ccy !== 'EUR') { lot.buyRate = { ...rBuy, asked: asked[0] }; lot.sellRate = { ...rSell, asked: asked[1] }; } // euro per unit, its day, the trade's day
+    lot.costEur = (lot.qty * lot.buyPrice + lot.buyFee) * rBuy.rate;
+    lot.proceedsEur = (lot.qty * lot.sellPrice - lot.sellFee) * rSell.rate;
     lot.gainEur = lot.proceedsEur - lot.costEur;
     lots.push(lot);
   }
@@ -50,9 +62,11 @@ export function paperLots(trades, { assets = {}, categories = {}, accountCcy = '
     if (t.side !== 'sell' || !Number.isFinite(t.pnl)) continue;
     const asset = assets[t.symbol] || { id: t.symbol, type: 'unknown' };
     const lot = { id: t.symbol, money: 'paper', category: categoryOf(asset, categories), ccy: accountCcy, notes: [], openedAt: opened[t.symbol] ?? null, closedAt: timeOf(t), qty: t.qty, short: !!t.short, stablecoin: pricedInStablecoin(asset) };
-    const r = eurRate(accountCcy, romeDay(lot.closedAt), rates);
-    if (r === null) { lot.missing = `no ${accountCcy} to euro rate for ${romeDay(lot.closedAt)}`; lots.push(lot); continue; }
-    lot.gainEur = t.pnl * r;
+    const asked = [romeDay(lot.closedAt)];
+    const r = eurRate(accountCcy, asked[0], rates);
+    if (!r.rate) { noRate(lot, accountCcy, asked, [r]); lots.push(lot); continue; }
+    if (accountCcy !== 'EUR') lot.sellRate = { ...r, asked: asked[0] };
+    lot.gainEur = t.pnl * r.rate;
     lots.push(lot);
   }
   return lots;
