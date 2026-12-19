@@ -87,6 +87,20 @@ test('compare: buy and hold is a full row (same return as before, worst drop, re
   assert.ok(!c.rows.some(r => r.name === 'buyhold')); // never offered as a strategy to use
 });
 
+test('compare: each row lists its sales (time, profit) and buy and hold one sale at the end', () => {
+  const candles = generateSynthetic({ n: 1500, timeframe: '1h', seed: 11 });
+  const c = compareStrategies(candles, { timeframe: '1h', symbol: 'X/USD', assetType: 'crypto', startingEquity: 10_000, strategy: {}, risk: { feePct: 0.001 } });
+  for (const r of c.rows) {
+    assert.equal(r.closed.length, r.metrics.trades);
+    const sum = r.closed.reduce((s, t) => s + t.pnl, 0);
+    assert.ok(Math.abs(sum - r.metrics.totalReturnPct * 100) < 0.05 * r.closed.length + 1e-6, `${r.name}: the sales add up to the result`);
+    assert.ok(r.closed.every((t, i) => Number.isFinite(t.time) && (i === 0 || t.time >= r.closed[i - 1].time)));
+  }
+  assert.equal(c.benchmark.closed.length, 1);
+  assert.equal(c.benchmark.closed[0].time, candles[1499].timestamp);
+  assert.ok(Math.abs(c.benchmark.closed[0].pnl - c.benchmark.metrics.totalReturnPct * 100) < 0.01);
+});
+
 test('compare in a worker gives the same result', async () => {
   const candles = generateSynthetic({ n: 1500, timeframe: '1h', seed: 2 });
   const opts = { timeframe: '1h', symbol: 'X/USD', assetType: 'crypto', startingEquity: 10_000, strategy: {}, risk: {} };

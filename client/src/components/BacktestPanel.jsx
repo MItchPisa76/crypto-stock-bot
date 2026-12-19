@@ -225,8 +225,11 @@ function Compare({ r, current, busy, onUse }) {
   )
 }
 
-/** history: plugin panels for the place 'backtest-history' (the backtest-history plugin); each gets `latest` = the comparison shown. */
-export default function BacktestPanel({ asset, pair, timeframe, current, busy, onUse, history = [] }) {
+/**
+ * history: plugin panels for the place 'backtest-history' (the backtest-history plugin); results: panels for the
+ * place 'backtest-result', right under the comparison (the tax-italy plugin). Each gets `latest` = the comparison shown.
+ */
+export default function BacktestPanel({ asset, pair, timeframe, current, busy, onUse, history = [], results = [] }) {
   const [days, setDays] = useState(365)
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState(null)
@@ -297,6 +300,7 @@ export default function BacktestPanel({ asset, pair, timeframe, current, busy, o
       {result?.mode === 'walkforward' && <WalkForward r={result} />}
       {result?.mode === 'optimize' && <Ranking r={result} />}
       {result?.mode === 'compare' && <Compare r={result} current={result.asset === asset ? current : null} busy={busy} onUse={result.asset === asset ? onUse : null} />}
+      {result?.mode === 'compare' && results.map((p) => <p.Component key={p.label} latest={result} />)}
       {history.map((p) => <p.Component key={p.id} latest={result?.mode === 'compare' ? result : null} />)}
     </div>
   )
