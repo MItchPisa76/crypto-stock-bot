@@ -8,7 +8,7 @@ import { restoreStrategyOptions } from './strategy/userOptions.js';
 import { timeframeToMs } from './utils/time.js';
 import { runBacktest } from './backtest/engine.js';
 import { DEFAULT_GRIDS, applyParams, optimize, parseGrid, walkForward } from './backtest/optimize.js';
-import { compareStrategies } from './backtest/compare.js';
+import { compareStrategies, strategyOf } from './backtest/compare.js';
 import { resolveStrategy } from './strategy/index.js';
 import {
   DAY, cachePath, countGaps, downloadHistory, generateSynthetic, loadCandles, loadCsv, saveCandles,
@@ -329,7 +329,7 @@ async function calendarModes(args) {
     if (!args['filter-walkforward']) printFilterStudy(study);
     const { trainBars, testBars } = walkWindows(candles.length);
     for (const name of strategies) {
-      printFilterWalkForward(filterWalkForward({ candles, asset, baseOpts: { ...baseOpts, strategy: { ...params.strategy, name } }, filters, events, tz, trainBars, testBars, runs: study.runs[name] }));
+      printFilterWalkForward(filterWalkForward({ candles, asset, baseOpts: { ...baseOpts, strategy: strategyOf(baseOpts, name) }, filters, events, tz, trainBars, testBars, runs: study.runs[name] }));
     }
     studies.push(study);
   }
