@@ -125,3 +125,13 @@ test('Sign in with an email that has no account: the Register page; Register a n
   assert.equal(blocked.status, 403);
   assert.deepEqual(made, ['fresh@x.com']);
 });
+
+test('Cancel account with Google sign-in: the account is gone and the session cookie is cleared', async () => {
+  const done = await signIn((nonce) => ({ ...good(nonce), email: 'fresh@x.com' }));
+  const cookie = done.headers.getSetCookie()[0].split(';')[0];
+  const res = await fetch(`${GW}/auth/cancel`, { method: 'POST', body: 'confirm=fresh%40x.com', headers: { cookie, origin: PUBLIC, 'content-type': 'application/x-www-form-urlencoded' } });
+  assert.equal(res.status, 200);
+  assert.match(res.headers.getSetCookie()[0], /^bot_session=; .*Max-Age=0/);
+  assert.match(await res.text(), /Account cancelled.*href="\/auth\/sign-out"/s);
+  assert.equal(book.look('fresh@x.com').missing, true);
+});

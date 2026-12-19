@@ -27,7 +27,7 @@ import { useChartChoice } from './chartChoice.js'
 import { usePluginParts } from './pluginUi.js'
 import { boardOf } from './pluginParts.js'
 import PluginsPanel from './components/PluginsPanel.jsx'
-import { applyStrategy, applyText } from './assetSelection.js'
+import { applyStrategy, applyText, keepKnown } from './assetSelection.js'
 
 // Injected by Vite from the root package.json at build time.
 const UI_VERSION = __APP_VERSION__
@@ -54,6 +54,10 @@ const TABS = [
 
 export default function App() {
   const [selected, setSelected] = useLocalState('bot-asset', '')
+  // assets selected in the asset list (Select), shared with the Strategies tab; memory only
+  const [picking, setPicking] = useState(false)
+  const [picked, setPicked] = useState([])
+  const stopPicking = () => { setPicking(false); setPicked([]) }
   const [savedTab, setSavedTab] = useLocalState('bot-tab', 'settings')
   // what the board shows: 'asset' (the chosen asset's chart) or 'portfolio' (account value + positions history)
   const [view, setView] = useLocalState('bot-view', 'asset')
@@ -214,7 +218,8 @@ export default function App() {
 
       <div className="body">
         <Watchlist symbols={status.symbols} positions={status.positions} selected={portfolio ? null : symbol} onSelect={selectAsset} onAdd={() => setAddOpen(true)}
-          busy={busy} onApplyStrategy={applyToSelected}
+          busy={busy} onApplyStrategy={applyToSelected} onStrategies={() => openTab('strategies')}
+          picking={picking} onPicking={(on) => (on ? setPicking(true) : stopPicking())} picked={picked} onPicked={setPicked}
           portfolio={portfolio} onPortfolio={() => setView('portfolio')} openPositions={status.openPositions}
           boards={boards.map((b) => ({ label: b.label, current: board === b, onShow: () => setView(`board:${b.label}`) }))}
           rowParts={(panels || []).filter((p) => p.id === 'asset-rating')}
@@ -384,6 +389,13 @@ export default function App() {
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
                 />
               )}
+              {tab === 'settings' && (panels || []).filter((p) => p.id === 'settings-section').map((p) => (
+                // a plugin's own section of the Settings tab (place 'settings-section'), before Configuration
+                <section className="settings__section" key={p.label} aria-label={p.label}>
+                  <h3 className="settings__section-title">{p.label}</h3>
+                  <p.Component status={status} onToast={setToast} />
+                </section>
+              ))}
               {tab === 'settings' && (
                 <section className="settings__section" id="section-configuration" aria-labelledby="section-configuration-title">
                   <h3 className="settings__section-title" id="section-configuration-title">Configuration</h3>
@@ -411,7 +423,8 @@ export default function App() {
                 />
               )}
               {tab === 'calendar' && <CalendarPanel status={status} symbol={symbol} pair={pair} busy={busy} onToast={setToast} />}
-              {tab === 'strategies' && <StrategiesPanel busy={busy} onToast={setToast} onPlugins={() => setTab('plugins')} />}
+              {tab === 'strategies' && <StrategiesPanel busy={busy} onToast={setToast} onPlugins={() => setTab('plugins')}
+                selectedIds={picking ? keepKnown(picked, status.symbols.map((s) => s.symbol)) : []} onStopSelecting={stopPicking} />}
               {tab === 'plugins' && <PluginsPanel status={status} busy={busy} onToast={setToast} />}
               {tab === 'backtest' && <BacktestPanel asset={symbol} pair={pair} timeframe={status.timeframe} current={status.strategy?.name} busy={busy} onUse={setStrategy} history={(panels || []).filter((p) => p.id === 'backtest-history')} results={(panels || []).filter((p) => p.id === 'backtest-result')} />}
             </div>

@@ -134,11 +134,17 @@ export class GoogleSignIn {
     if (started.register && this.register) {
       const made = this.register(email);
       if (made.refused === 'blocked') return page(res, 403, `${esc(email)} cannot use this bot. Ask the owner if this is a mistake.`, clearState);
+      if (made.refused === 'leaving') return page(res, 409, 'This account is still being cancelled. Try again in a minute.', clearState);
       if (made.refused === 'full') return page(res, 503, 'This bot has no room for another account. Ask the owner.', clearState);
     }
     const exp = this.now() + SESSION_DAYS * 86_400_000;
     const session = cookieHeader(SESSION_COOKIE, sign({ email, exp }, this.secret), { maxAgeS: SESSION_DAYS * 86_400, secure: this.secure });
     redirect(res, safeBack(started.back), [session, clearState]);
+  }
+
+  /** The Set-Cookie header that ends the session here (Cancel account). */
+  endSession() {
+    return cookieHeader(SESSION_COOKIE, '', { maxAgeS: 0, secure: this.secure });
   }
 
   #signOut(res) {

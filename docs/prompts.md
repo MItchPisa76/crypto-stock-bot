@@ -855,7 +855,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-ACCOUNTS] (src/plugins/accounts).
-What it does: User accounts with Google sign-in: npm run accounts gateway (Cloudflare Access, else its own Google sign-in google.js + signed session cookie session.js, else the normal bot) checks who is signed in and passes each email that is not blocked (ACCOUNTS_DENY) to its own bot, made by **Register a new account** (pages.js, book.js, at most ACCOUNTS_MAX) (own port, DATA_DIR, ENV_FILE), started again when it stops; inside a bot GET /api/account, status field account and the signed-in email + Sign out in the top bar (place top-bar).
+What it does: User accounts with Google sign-in: npm run accounts gateway (Cloudflare Access, else its own Google sign-in google.js + signed session cookie session.js, else the normal bot) checks who is signed in and passes each email that is not blocked (ACCOUNTS_DENY) to its own bot, made by **Register a new account** (pages.js, book.js, at most ACCOUNTS_MAX) (own port, DATA_DIR, ENV_FILE), started again when it stops; inside a bot GET /api/account, status field account and the signed-in email + Sign out in the top bar (place top-bar); the Settings tab's **Account** section (place settings-section) with **Cancel account** (gateway POST /auth/cancel: bot stopped, folder moved to accounts/cancelled/, setAside.js).
 
 Task: <write the change here>
 
@@ -863,7 +863,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/accounts; do not explore the rest of the repository.
 - It uses: PM-API (src/core/pluginApi.js); CORE-SERVER (src/server.js, src/pidFile.js); CORE-DATADIR (src/dataDir.js); CORE-CONFIG (src/config.js, src/loadEnv.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/accounts/test/access.test.js src/plugins/accounts/test/accountList.test.js src/plugins/accounts/test/book.test.js src/plugins/accounts/test/bots.test.js src/plugins/accounts/test/gateway.test.js src/plugins/accounts/test/google.test.js src/plugins/accounts/test/pages.test.js src/plugins/accounts/test/proxy.test.js src/plugins/accounts/test/session.test.js src/plugins/accounts/test/starterEnv.test.js src/plugins/accounts/test/ui.test.js
+- Tests to run before each commit: node --test src/plugins/accounts/test/access.test.js src/plugins/accounts/test/accountList.test.js src/plugins/accounts/test/book.test.js src/plugins/accounts/test/bots.test.js src/plugins/accounts/test/gateway.test.js src/plugins/accounts/test/google.test.js src/plugins/accounts/test/pages.test.js src/plugins/accounts/test/proxy.test.js src/plugins/accounts/test/session.test.js src/plugins/accounts/test/setAside.test.js src/plugins/accounts/test/starterEnv.test.js src/plugins/accounts/test/ui.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.

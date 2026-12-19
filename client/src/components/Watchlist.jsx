@@ -8,7 +8,9 @@ import { WATCH_SORTS, WATCH_SORT_KEY, WATCH_SHOW_KEY, WATCH_ERRORS_KEY, errorIds
 
 /**
  * The asset list. "Select" turns on check boxes: a click then picks assets instead of showing one, and the bar
- * under the list gives all the picked assets the same strategy (onApplyStrategy).
+ * under the list gives all the picked assets the same strategy (onApplyStrategy), or opens the Strategies tab
+ * (onStrategies), which then sets the strategy, its options and its signals for all of them. The selection lives in
+ * App.jsx (`picking` / `onPicking`, `picked` / `onPicked`), so the Strategies tab sees it too.
  * The Portfolio button on top (onPortfolio) shows the account value and the positions history on the board instead
  * of one asset; `portfolio` = that view is shown.
  * `rowParts` = plugin panels of the place 'asset-rating' (asset-ratings plugin): drawn under each asset's row,
@@ -22,10 +24,10 @@ import { WATCH_SORTS, WATCH_SORT_KEY, WATCH_SHOW_KEY, WATCH_ERRORS_KEY, errorIds
  * a fold-down under its row (StrategyFold), each part drawn only while it is open and given `assetId`, `strategy`,
  * `status`, `trades` (closed trades, format.js pairTrades) and `onToast`. Without one the strategy is plain text.
  */
-export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, busy, portfolio = false, onPortfolio, openPositions = 0, rowParts = [], foldParts = [], trades = [], status = null, onToast, boards = [] }) {
+export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, onStrategies, picking = false, onPicking, picked = [], onPicked, busy, portfolio = false, onPortfolio, openPositions = 0, rowParts = [], foldParts = [], trades = [], status = null, onToast, boards = [] }) {
   const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
-  const [picking, setPicking] = useState(false)
-  const [picked, setPicked] = useState([])
+  const setPicking = onPicking
+  const setPicked = onPicked
   const [sort, setSort] = useSharedLocal(WATCH_SORT_KEY, 'recent')
   const [show, setShow] = useSharedLocal(WATCH_SHOW_KEY, 'all')
   const [text, setText] = useState('')
@@ -56,7 +58,7 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
       ))}
       <div className="watch__head">
         <h2 className="watch__title">Assets</h2>
-        {onApplyStrategy && symbols.length > 1 && (
+        {onApplyStrategy && onPicking && symbols.length > 1 && (
           <button type="button" className="linklike" aria-pressed={picking} onClick={() => (picking ? stop() : setPicking(true))}>
             {picking ? 'Done' : 'Select'}
           </button>
@@ -143,7 +145,7 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
         })}
       </ul>
       {picking
-        ? <StrategyForSelected ids={chosen} busy={busy} onApply={async (name, label) => { await onApplyStrategy(chosen, name, label) }} />
+        ? <StrategyForSelected ids={chosen} busy={busy} onApply={async (name, label) => { await onApplyStrategy(chosen, name, label) }} onStrategies={onStrategies} />
         : <div className="watch__add"><button className="btn btn--small" onClick={onAdd}>Add asset</button></div>}
     </nav>
   )
