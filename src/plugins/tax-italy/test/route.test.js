@@ -104,3 +104,15 @@ test('demo mode: no download', async () => {
   assert.equal(r.code, 400);
   assert.match(r.body.error, /Demo mode/);
 });
+
+test('GET /api/taxes: losses of earlier years and earlier returns reduce this year (real money only)', async () => {
+  const a = fakeApi();
+  a.set({ includePaper: true, earlierLosses: [{ basket: 'crypto', year: 2025, amount: 40 }] });
+  a.give(handle); // a crypto gain of 100 € in 2026
+  const { body } = await call(a.routes['get /taxes'], { year: '2026' });
+  const crypto = body.report.baskets.find((b) => b.id === 'crypto');
+  assert.deepEqual(crypto.used, [{ from: 2025, amount: 40 }]);
+  assert.equal(crypto.taxable, 60);
+  assert.equal(body.report.tax, 19.8);
+  assert.equal(a.status.taxItaly().tax !== undefined, true);
+});

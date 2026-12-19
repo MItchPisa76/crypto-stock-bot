@@ -14,7 +14,7 @@ function Baskets({ report, rules }) {
   if (!report.baskets.length) return <p className="taxes__empty">No closed trades counted in {report.year}.</p>
   return (
     <table className="taxes__table">
-      <thead><tr><th>Basket</th><th>Trades</th><th>Gains</th><th>Losses</th><th>Net</th><th>Rate</th><th>Tax</th><th>Where it goes</th></tr></thead>
+      <thead><tr><th>Basket</th><th>Trades</th><th>Gains</th><th>Losses</th><th>Net</th><th>Earlier losses used</th><th>Taxable</th><th>Rate</th><th>Tax</th><th>Where it goes</th></tr></thead>
       <tbody>
         {report.baskets.map((b) => (
           <tr key={b.id}>
@@ -23,13 +23,15 @@ function Baskets({ report, rules }) {
             <td>{eur(b.gains)}</td>
             <td>{eur(b.losses)}</td>
             <td>{eur(b.net)}{b.lossToCarry > 0 && <div className="taxes__hint">loss to declare: usable in the next 4 years</div>}</td>
+            <td>{b.used?.length ? <>{eur(-b.used.reduce((s, u) => s + u.amount, 0))}<div className="taxes__hint">{b.used.map((u) => `${eur(u.amount)} from ${u.from}`).join(', ')}</div></> : '–'}</td>
+            <td>{eur(b.taxable)}</td>
             <td>{b.rate === null ? '–' : `${b.rate}%`}</td>
             <td><b>{eur(b.tax)}</b></td>
             <td>{b.forms.join('; ')}</td>
           </tr>
         ))}
       </tbody>
-      <tfoot><tr><th colSpan={6}>Estimated tax for {report.year}</th><td><b>{eur(report.tax)}</b></td><td>paid with the balance (saldo) due in June of the next year</td></tr></tfoot>
+      <tfoot><tr><th colSpan={8}>Estimated tax for {report.year}</th><td><b>{eur(report.tax)}</b></td><td>paid with the balance (saldo) due in June of the next year</td></tr></tfoot>
     </table>
   )
 }
@@ -58,6 +60,32 @@ function RatesLine({ rates, onUpdate, busy }) {
         : <button className="btn btn--small" disabled={busy || rates.updating} onClick={onUpdate}>{rates.updating || busy ? 'Downloading…' : 'Update the rates now'}</button>}
       {rates.error && <span className="taxes__error">{rates.error}</span>}
     </div>
+  )
+}
+
+/** The losses still usable after this year, the last year for each, and those that ran out at its start. */
+function LossesLeft({ report, rules }) {
+  const left = report.lossesLeft || []
+  const gone = report.expired || []
+  if (!left.length && !gone.length) return null
+  const name = (id) => rules.baskets[id]?.label || id
+  return (
+    <details className="taxes__fold" open>
+      <summary>Losses carried forward ({left.length})</summary>
+      <table className="taxes__table">
+        <thead><tr><th>Basket</th><th>Loss of</th><th>Left</th><th>Usable until</th></tr></thead>
+        <tbody>
+          {left.map((l) => (
+            <tr key={`${l.basket}-${l.from}`}>
+              <th>{name(l.basket)}</th><td>{l.from}</td><td>{eur(l.left)}</td>
+              <td>{l.until}{l.until === report.year && <div className="taxes__hint">last year: lost if not used now</div>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {gone.map((g) => <p key={`${g.basket}-${g.from}`} className="taxes__hint">{eur(g.left)} of {name(g.basket)} losses from {g.from} ran out at the start of {report.year} (4 years).</p>)}
+      <p className="taxes__hint">A loss counts only if it was declared in the return of the year it was made (quadro RT). Losses declared before the bot started go in the plugin's Settings.</p>
+    </details>
   )
 }
 
@@ -135,6 +163,7 @@ export default function TaxesTab() {
       <RatesLine rates={data.exchangeRates} onUpdate={updateRates} busy={updating} />
       <Baskets report={report} rules={rules} />
       {report.notes.map((n) => <p key={n} className="taxes__hint">{n}</p>)}
+      <LossesLeft report={report} rules={rules} />
       <Lots lots={report.lots} rules={rules} title="Trades counted" />
       <Lots lots={report.excluded} rules={rules} title="Trades not counted" why />
       <details className="taxes__fold">
@@ -142,7 +171,7 @@ export default function TaxesTab() {
         <ul className="taxes__list">
           <li>Each sale is one trade: proceeds after the sell fee, less the cost with the buy fee, in euro.</li>
           <li>Foreign-currency trades: the cost at the euro rate of the buy day, the proceeds at the rate of the sell day (Italian calendar days), from the ECB reference rates. A day without a rate (weekend, TARGET holiday) takes the nearest earlier day, as TUIR art. 9 says. A trade without a rate (not downloaded yet, or today before the ECB has published) is listed under "Trades not counted", never guessed.</li>
-          <li>Gains and losses are netted within a basket in the same year. A net loss gives no tax and can reduce gains of the same basket in the next 4 years.</li>
+          <li>Gains and losses are netted within a basket in the same year. A net loss gives no tax and reduces gains of the same basket in the next 4 years, the oldest loss first (TUIR art. 68 c. 5; crypto c. 9-bis). Real money only: losses from earlier returns are set in the plugin's Settings.</li>
           <li>ETF gains are taxed on their own (redditi di capitale): ETF losses go with the other financial losses and cannot reduce them.</li>
           <li>The tax year is the year of the sale, in Italian time.</li>
         </ul>

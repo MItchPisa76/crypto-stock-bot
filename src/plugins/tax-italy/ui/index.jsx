@@ -13,6 +13,43 @@ const RATES = [
   { id: 'etfGains', label: 'ETF gains' },
   { id: 'emt', label: 'Euro stablecoins' },
 ]
+const LOSS_BASKETS = [
+  { id: 'diversi', label: 'Financial (stocks, ETCs, ETFs, CFDs, forex)' },
+  { id: 'crypto', label: 'Crypto-assets' },
+  { id: 'emt', label: 'Euro stablecoins' },
+]
+
+/** Losses declared in earlier returns (before the bot, or other brokers): a list saved as a whole. */
+function EarlierLosses({ list, busy, onSave }) {
+  const [draft, setDraft] = useState({ basket: 'diversi', year: new Date().getFullYear() - 1, amount: '' })
+  const add = () => {
+    const amount = Number(draft.amount)
+    if (!(amount > 0)) return
+    onSave([...list, { basket: draft.basket, year: Number(draft.year), amount }], `Earlier loss added: ${money(amount)} € from ${draft.year}`)
+    setDraft({ ...draft, amount: '' })
+  }
+  return (
+    <>
+      <h4 className="group__title">Losses from earlier returns</h4>
+      <p className="group__hint">Losses you declared in the return of their year (quadro RT) and have not used yet, for example from another broker. They reduce the bot's gains of the same kind for 4 years after their year, the oldest first. Enter each loss as declared, less any part you already used against gains made outside the bot.</p>
+      <div className="taxes__losses">
+        {list.map((l, i) => [
+          <span key={`b${i}`}>{LOSS_BASKETS.find((b) => b.id === l.basket)?.label}</span>,
+          <span key={`y${i}`}>{l.year}</span>,
+          <span key={`a${i}`}>{money(l.amount)} €</span>,
+          <button key={`r${i}`} className="btn btn--small btn--quiet" disabled={busy} onClick={() => onSave(list.filter((_, j) => j !== i), 'Earlier loss removed')}>Remove</button>,
+        ])}
+        <select aria-label="Kind of loss" value={draft.basket} disabled={busy} onChange={(e) => setDraft({ ...draft, basket: e.target.value })}>
+          {LOSS_BASKETS.map((b) => <option key={b.id} value={b.id}>{b.label}</option>)}
+        </select>
+        <input aria-label="Year of the loss" type="number" min="2000" max="2100" step="1" value={draft.year} disabled={busy} style={{ width: 80 }} onChange={(e) => setDraft({ ...draft, year: e.target.value })} />
+        <input aria-label="Amount in euro" type="number" min="0" step="0.01" placeholder="€" value={draft.amount} disabled={busy} style={{ width: 100 }} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} />
+        <button className="btn btn--small" disabled={busy || !(Number(draft.amount) > 0)} onClick={add}>Add</button>
+      </div>
+    </>
+  )
+}
+
 const SWITCHES = [
   { id: 'includePaper', label: 'Also show paper trades on the Taxes tab, as a what-if' },
   { id: 'downloadRates', label: 'Download the ECB euro exchange rates for trades in other currencies (from the ECB website)' },
@@ -59,6 +96,7 @@ function Settings({ busy, onToast }) {
         {RATES.map((r) => [<span key={r.id}>{r.label}</span>, <span key={`${r.id}-v`}>{rateInput(s.rates[r.id], (v) => save({ rates: { [r.id]: v } }, `${r.label}: ${v}%`))}</span>])}
         {Object.entries(s.rates.crypto).map(([y, v]) => [<span key={y}>Crypto from {y}</span>, <span key={`${y}-v`}>{rateInput(v, (n) => save({ rates: { crypto: { [y]: n } } }, `Crypto from ${y}: ${n}%`))}</span>])}
       </div>
+      <EarlierLosses list={s.earlierLosses || []} busy={busy} onSave={(list, text) => save({ earlierLosses: list }, text)} />
       <h4 className="group__title">Category of each asset</h4>
       <p className="group__hint">Guessed from the asset's type. ETFs and ETCs look like stocks to the bot: set them here.</p>
       <div className="taxes__cats">
