@@ -16,7 +16,7 @@ export function realHoldings(trades, { assets = {}, categories = {} } = {}) {
   for (const t of trades || []) {
     if (t.side === 'buy') {
       const asset = assets[t.symbol] || { id: t.symbol, symbol: t.symbol.split(':').slice(1).join(':'), type: 'unknown' };
-      const h = { id: t.symbol, venue: asset.venue || venueOf(t.symbol), category: categoryOf(asset, categories), ccy: tradeCurrency(asset).ccy, qty: t.qty, buyAt: timeOf(t), buyPrice: t.price, sellAt: null, sellPrice: null };
+      const h = { id: t.symbol, venue: asset.venue || venueOf(t.symbol), category: categoryOf(asset, categories), ccy: tradeCurrency(asset).ccy, qty: t.qty, buyAt: timeOf(t), buyPrice: t.price, sellAt: null, sellPrice: null, ...(t.short ? { short: true } : {}) }; // a short: from its opening sale to its buy-back
       open[t.symbol] = h;
       out.push(h);
     } else if (t.side === 'sell' && open[t.symbol]) {

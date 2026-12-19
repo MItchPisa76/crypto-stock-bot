@@ -85,6 +85,14 @@ test('real sales now: last price, the sell fee at the buy fee\'s rate; no price 
   assert.deepEqual(missing, [{ id: 'b', why: 'no price now' }]);
 });
 
+test('real sales now: an open real short is bought back now (short: true), and its holding says short', async () => {
+  const { realHoldings } = await import('../holdings.js');
+  const held = realHoldings([{ side: 'buy', short: true, symbol: 'etoro:cfd:SPX500', price: 5000, qty: 1, fee: 5, time: 10 }]);
+  assert.equal(held[0].short, true);
+  const { trades } = realSalesNow(held, { 'etoro:cfd:SPX500': { price: 5000, qty: 1, fee: 5 } }, () => 4900, 1000);
+  assert.deepEqual(trades, [{ side: 'sell', symbol: 'etoro:cfd:SPX500', qty: 1, price: 4900, fee: 4.9, short: true, time: 1000, estimate: true }]);
+});
+
 test('paper sales now: profit after both fees, shorts mirrored', () => {
   const account = {
     positions: [

@@ -2,6 +2,9 @@
  * Closed trades as tax lots: one per sale, with the buy it closes. For real money the buy and sell records of
  * the live desk are paired by asset (the bot holds one position per asset, so a sale closes the last buy).
  * The gain in euro = proceeds at the sell day's rate - cost at the buy day's rate (both fees included as costs).
+ * A real short (entry record side 'buy' + short: true, exit side 'sell' + short: true) is one lot too: sold at the
+ * open, bought back at the close, taxed in the year it is closed; its proceeds take the open day's rate and its
+ * cost the close day's rate (each amount at the day it was received or paid, TUIR art. 9).
  * A paper trade's profit is already in the paper account's money (fees and slippage included).
  */
 import { categoryOf } from './rules.js';
@@ -31,15 +34,23 @@ export function realLots(trades, { assets = {}, categories = {}, rates = null } 
     const buy = open[t.symbol];
     delete open[t.symbol];
     const { ccy, note } = tradeCurrency(asset);
+    const short = !!(t.short || buy?.short);
+    const entryFee = buy ? (buy.fee || 0) * (buy.qty > 0 ? Math.min(1, t.qty / buy.qty) : 1) : null;
+    // a long buys at the open and sells at the close; a short sells at the open and buys back at the close
+    const sides = short
+      ? { sellPrice: buy?.price ?? null, sellFee: entryFee, buyPrice: t.price, buyFee: t.fee || 0 }
+      : { sellPrice: t.price, sellFee: t.fee || 0, buyPrice: buy?.price ?? null, buyFee: entryFee };
     const lot = {
       id: t.symbol, money: 'real', category: categoryOf(asset, categories), ccy, notes: note ? [note] : [],
-      openedAt: buy ? timeOf(buy) : null, closedAt: timeOf(t), qty: t.qty, sellPrice: t.price, sellFee: t.fee || 0,
-      buyPrice: buy?.price ?? null, buyFee: buy ? (buy.fee || 0) * (buy.qty > 0 ? Math.min(1, t.qty / buy.qty) : 1) : null,
+      openedAt: buy ? timeOf(buy) : null, closedAt: timeOf(t), qty: t.qty, ...sides,
       stablecoin: pricedInStablecoin(asset),
+      ...(short ? { short: true } : {}),
       ...(t.estimate ? { estimate: true } : {}), // a sale as if made now (afterTax.js), never a real one
     };
-    if (!buy) { lot.missing = 'no buy found for this sale (from before the trade list was kept)'; lots.push(lot); continue; }
-    const asked = [romeDay(lot.openedAt), romeDay(lot.closedAt)];
+    if (short) lot.notes.push('short: sold when opened, bought back when closed, taxed in the year it was closed');
+    if (!buy) { lot.missing = `no ${short ? 'opening sale' : 'buy'} found for this ${short ? 'buy-back' : 'sale'} (from before the trade list was kept)`; lots.push(lot); continue; }
+    const days = [romeDay(lot.openedAt), romeDay(lot.closedAt)];
+    const asked = short ? [days[1], days[0]] : days; // [buy day, sell day]
     const [rBuy, rSell] = asked.map((d) => eurRate(ccy, d, rates));
     if (!rBuy.rate || !rSell.rate) { noRate(lot, ccy, asked, [rBuy, rSell]); lots.push(lot); continue; }
     if (ccy !== 'EUR') { lot.buyRate = { ...rBuy, asked: asked[0] }; lot.sellRate = { ...rSell, asked: asked[1] }; } // euro per unit, its day, the trade's day

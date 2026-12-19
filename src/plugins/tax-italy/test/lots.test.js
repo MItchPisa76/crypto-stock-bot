@@ -73,3 +73,22 @@ test('paper lots: the sale profit (after fees), at the rate of the sale day', ()
   const [conv] = paperLots(trades, { assets, accountCcy: 'USD', rates: () => 0.9 });
   assert.ok(Math.abs(conv.gainEur - 8.55) < 1e-9);
 });
+
+test('a real short is one lot: sold at the open (that day\'s rate), bought back at the close (that day\'s rate)', () => {
+  const cfd = { 'etoro:cfd:SPX500': { id: 'etoro:cfd:SPX500', symbol: 'cfd:SPX500', type: 'cfd', market: 'index' } };
+  const rates = (ccy, d) => (ccy === 'USD' ? { '2026-02-02': 0.9, '2026-02-10': 0.8 }[d] : null);
+  const trades = [
+    { side: 'buy', short: true, symbol: 'etoro:cfd:SPX500', price: 5000, qty: 1, fee: 5, time: day('2026-02-02T15:00:00Z') },
+    { side: 'sell', short: true, symbol: 'etoro:cfd:SPX500', price: 4900, qty: 1, fee: 7, time: day('2026-02-10T15:00:00Z') },
+  ];
+  const [lot] = realLots(trades, { assets: cfd, rates });
+  assert.equal(lot.short, true);
+  assert.equal(lot.category, 'cfd');
+  assert.deepEqual([lot.sellPrice, lot.sellFee, lot.buyPrice, lot.buyFee], [5000, 5, 4900, 7]);
+  assert.equal(lot.sellRate.asked, '2026-02-02');
+  assert.equal(lot.buyRate.asked, '2026-02-10');
+  // proceeds (5000 - 5) * 0.9 = 4495.5; cost (4900 + 7) * 0.8 = 3925.6
+  assert.ok(Math.abs(lot.gainEur - 569.9) < 1e-9);
+  assert.match(lot.notes.join(' '), /taxed in the year it was closed/);
+  assert.match(realLots(trades.slice(1), { assets: cfd, rates })[0].missing, /no opening sale found for this buy-back/);
+});

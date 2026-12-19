@@ -126,7 +126,7 @@ function Lots({ lots, rules, title, why, shares }) {
     <details className="taxes__fold">
       <summary>{title} ({lots.length})</summary>
       <table className="taxes__table">
-        <thead><tr><th>Asset</th><th>Category</th><th>Bought</th><th>Sold</th><th>Currency</th><th>{why ? 'Why not counted' : 'Gain in euro'}</th>{shares && <><th>Tax share</th><th>After tax</th></>}</tr></thead>
+        <thead><tr><th>Asset</th><th>Category</th><th>Opened</th><th>Closed</th><th>Currency</th><th>{why ? 'Why not counted' : 'Gain in euro'}</th>{shares && <><th>Tax share</th><th>After tax</th></>}</tr></thead>
         <tbody>
           {lots.map((l, i) => (
             <tr key={`${l.id}-${l.closedAt}-${i}`}>
