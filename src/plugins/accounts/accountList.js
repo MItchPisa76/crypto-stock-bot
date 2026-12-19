@@ -77,8 +77,9 @@ const PASS_THROUGH = ['PATH', 'HOME', 'LANG', 'TZ', 'SYSTEMROOT', 'NODE_EXTRA_CA
 /**
  * The environment of one account's bot: its own data folder and .env file, this computer only,
  * real money off unless the account is in ACCOUNTS_LIVE (then its own .env decides, as for any bot).
+ * `signOut` = the sign-out address for the top bar when it is not Cloudflare's.
  */
-export function botEnv(account, { dir, live = [], demo = false, env = process.env }) {
+export function botEnv(account, { dir, live = [], demo = false, signOut = null, env = process.env }) {
   const out = {};
   for (const name of PASS_THROUGH) if (env[name] !== undefined) out[name] = env[name];
   const home = path.resolve(dir, account.id);
@@ -91,5 +92,6 @@ export function botEnv(account, { dir, live = [], demo = false, env = process.en
   });
   if (!live.includes(account.email)) out.LIVE_TRADING = 'false';
   if (demo) out.DEMO = 'true';
+  if (signOut) out.ACCOUNT_SIGN_OUT = signOut; // the gateway's own Google sign-in signs out there (top bar)
   return out;
 }

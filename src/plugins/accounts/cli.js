@@ -1,10 +1,11 @@
 /**
  * `npm run accounts [-- --demo]`: the sign-in gateway. Put it behind a Cloudflare Tunnel and a Cloudflare
- * Access application with Google as the login method (README, "Accounts"). Everyone who signs in gets an
+ * Access application with Google as the login method, or, without Cloudflare Access, let it sign people in
+ * with Google itself (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET, google.js) (README, "Accounts"). Everyone who signs in gets an
  * account at the first visit (ACCOUNTS_DENY blocks emails; ACCOUNTS_ALLOWED, when set, lets in only those),
  * each a bot on its own port on this computer with its own folder <ACCOUNTS_DIR>/<id>/ (data/,
- * .env, bot.log), and passes each signed-in person to their own bot. Without the Cloudflare settings it starts
- * the normal bot instead (scripts/run.js, as npm start).
+ * .env, bot.log), and passes each signed-in person to their own bot. With neither Cloudflare nor Google set
+ * up it starts the normal bot instead (scripts/run.js, as npm start).
  */
 import fs from 'node:fs';
 import http from 'node:http';
@@ -14,22 +15,24 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { gatewaySettings } from './settings.js';
 import { AccessChecker } from './access.js';
+import { GoogleSignIn, SIGN_OUT_PATH } from './google.js';
+import { sessionSecret } from './session.js';
 import { loadAccounts, saveAccounts, planAccounts, botEnv } from './accountList.js';
 import { AccountBook } from './book.js';
 import { BotRunner } from './bots.js';
-import { makeGateway } from './gateway.js';
+import { makeGateway, cloudflareAuth } from './gateway.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
 // The gateway's own .env is read here but never put into process.env, so no bot inherits its keys.
 const envFile = path.resolve(ROOT, process.env.ENV_FILE || '.env');
 const fileEnv = fs.existsSync(envFile) ? dotenv.parse(fs.readFileSync(envFile)) : {};
-const { settings, missing, cloudflare } = gatewaySettings({ ...fileEnv, ...process.env });
+const { settings, missing, mode } = gatewaySettings({ ...fileEnv, ...process.env });
 const demo = process.argv.includes('--demo');
 
-// Cloudflare not set up: no sign-in, no accounts. Run the normal bot instead, as npm start does.
-if (!cloudflare) {
-  console.log('Accounts: Cloudflare Access is not set up (CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD), so the normal bot starts: one account, no sign-in. See README, "Accounts".');
+// No sign-in set up: no accounts. Run the normal bot instead, as npm start does.
+if (mode === 'none') {
+  console.log('Accounts: no sign-in is set up (Cloudflare Access: CF_ACCESS_TEAM_DOMAIN, CF_ACCESS_AUD; or Google: GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET), so the normal bot starts: one account, no sign-in. See README, "Accounts".');
   const bot = spawn(process.execPath, ['scripts/run.js', ...(demo ? ['--demo'] : [])], { cwd: ROOT, stdio: 'inherit' });
   for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => bot.kill(sig));
   bot.on('exit', (code) => process.exit(code ?? 0));
@@ -37,7 +40,7 @@ if (!cloudflare) {
   startGateway();
 }
 
-/** Cloudflare set up: check the settings, start every account's bot and the gateway in front of them. */
+/** Sign-in set up (Cloudflare or Google): check the settings, start every account's bot and the gateway in front of them. */
 function startGateway() {
   if (missing.length) {
     console.error(`Accounts: set ${missing.join(', ')} in .env first (README, "Accounts").`);
@@ -55,7 +58,7 @@ function startGateway() {
   saveAccounts(listFile, accounts);
   for (const email of added) console.log(`Accounts: new account for ${email}`);
 
-  const runner = new BotRunner({ root: ROOT, dir, envFor: (a) => botEnv(a, { dir, live: settings.live, demo }) });
+  const runner = new BotRunner({ root: ROOT, dir, envFor: (a) => botEnv(a, { dir, live: settings.live, demo, signOut: mode === 'google' ? SIGN_OUT_PATH : null }) });
   for (const account of accounts.filter((a) => a.allowed)) runner.start(account);
 
   const book = new AccountBook({
@@ -63,8 +66,7 @@ function startGateway() {
     save: (list) => saveAccounts(listFile, list),
     start: (account) => { console.log(`Accounts: new account for ${account.email}`); runner.start(account); },
   });
-  const checker = new AccessChecker({ teamDomain: settings.teamDomain, aud: settings.aud });
-  const server = http.createServer(makeGateway({ verify: (t) => checker.verify(t), book, publicUrl: settings.publicUrl, max: settings.max }));
+  const server = http.createServer(makeGateway({ auth: signInFor(dir), book, publicUrl: settings.publicUrl, max: settings.max }));
   server.on('error', (err) => {
     // usually the normal bot (npm start) or an earlier gateway still holds the port
     console.error(err.code === 'EADDRINUSE'
@@ -74,7 +76,7 @@ function startGateway() {
     setTimeout(() => process.exit(1), 3000);
   });
   server.listen(settings.port, settings.host, () => {
-    console.log(`Accounts: gateway on http://${settings.host}:${settings.port} for ${settings.publicUrl}, ${accounts.filter((a) => a.allowed).length} account(s), up to ${settings.max}`);
+    console.log(`Accounts: gateway on http://${settings.host}:${settings.port} for ${settings.publicUrl} (sign-in: ${mode === 'google' ? 'Google, by the gateway' : 'Cloudflare Access'}), ${accounts.filter((a) => a.allowed).length} account(s), up to ${settings.max}`);
   });
 
   const stop = () => {
@@ -84,4 +86,16 @@ function startGateway() {
   };
   process.on('SIGINT', stop);
   process.on('SIGTERM', stop);
+}
+
+/** How people sign in: Cloudflare Access when it is set up, else the gateway's own Google sign-in. */
+function signInFor(dir) {
+  if (mode === 'cloudflare') {
+    const checker = new AccessChecker({ teamDomain: settings.teamDomain, aud: settings.aud });
+    return cloudflareAuth((t) => checker.verify(t), settings.publicUrl);
+  }
+  return new GoogleSignIn({
+    clientId: settings.googleId, clientSecret: settings.googleSecret, publicUrl: settings.publicUrl,
+    secret: sessionSecret(path.join(dir, 'session.key')),
+  });
 }

@@ -338,9 +338,9 @@ Every key, token and password (Alpaca, OANDA, crypto exchanges, Interactive Brok
 
 ### Accounts with Google sign-in (plugin `accounts`)
 
-Several people can use one bot server, each with their own strategies, settings, paper account, favorites, alerts and keys. People sign in with their Google account through **Cloudflare Access**; the bot stores no passwords and no Google secret.
+Several people can use one bot server, each with their own strategies, settings, paper account, favorites, alerts and keys. People sign in with their Google account, through **Cloudflare Access** or, without it, through the gateway's own Google sign-in. The bot stores no passwords.
 
-`npm run accounts` starts a gateway instead of the usual bot. It runs one bot per signed-in email (an account is made at its first visit), each on its own port on this computer (127.0.0.1, from `ACCOUNTS_FIRST_PORT`, default 3101) with its own folder `accounts/<email>/`: `data/` (state, assets, keys), `.env` (that account's own settings and keys) and `bot.log`. A bot that stops is started again. Each request reaches a bot only with a signed Cloudflare Access token (header `Cf-Access-Jwt-Assertion`, checked against Cloudflare's public keys: team, application tag, expiry) for an email that is not blocked, and only from `ACCOUNTS_PUBLIC_URL`. Without the Cloudflare settings (`CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`) `npm run accounts` simply starts the normal bot: one account, no sign-in.
+`npm run accounts` starts a gateway instead of the usual bot. It runs one bot per signed-in email (an account is made at its first visit), each on its own port on this computer (127.0.0.1, from `ACCOUNTS_FIRST_PORT`, default 3101) with its own folder `accounts/<email>/`: `data/` (state, assets, keys), `.env` (that account's own settings and keys) and `bot.log`. A bot that stops is started again. Each request reaches a bot only with a signed Cloudflare Access token (header `Cf-Access-Jwt-Assertion`, checked against Cloudflare's public keys: team, application tag, expiry) for an email that is not blocked, and only from `ACCOUNTS_PUBLIC_URL`. Without the Cloudflare settings (`CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`) the gateway signs people in with Google itself when `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set (below). With neither, `npm run accounts` simply starts the normal bot: one account, no sign-in.
 
 Set up once (Cloudflare's free Zero Trust plan):
 1. Build the dashboard: `npm run build`.
@@ -355,8 +355,15 @@ Set up once (Cloudflare's free Zero Trust plan):
 - A blocked email (in `ACCOUNTS_DENY`, or missing from `ACCOUNTS_ALLOWED` when that is set) gets a plain "cannot use this bot" page; an existing account keeps its folder, but its bot is not started. A new email gets a page that reloads itself while its bot starts; past `ACCOUNTS_MAX` it gets a "no room" page (`accounts/accounts.json` keeps each email's folder and port).
 - Telegram `/reset` is off inside account bots: update the code and restart `npm run accounts` on the server.
 - The account bots listen on this computer only; anyone with a login on this computer can reach them, so run it on a machine only you use.
-- The top bar shows the signed-in email and **Sign out** (Cloudflare's sign-out address). Nothing is shown without the gateway.
+- The top bar shows the signed-in email and **Sign out** (Cloudflare's sign-out address, or `/auth/sign-out` with the gateway's own Google sign-in). Nothing is shown without the gateway.
 - Without `npm run accounts`, `npm start` works exactly as before (one bot, `data/`).
+
+Google sign-in without Cloudflare Access:
+1. In Google Cloud (APIs and services, Credentials), create an OAuth client ID of type **Web application**. Add the authorized redirect address `<ACCOUNTS_PUBLIC_URL>/auth/google/callback`, for example `https://bot.example.com/auth/google/callback` (Google accepts `http://` only for `localhost`).
+2. In `.env`: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `ACCOUNTS_PUBLIC_URL`. Then `npm run accounts` or `MMM.sh accounts`.
+3. People reach the gateway at `ACCOUNTS_PUBLIC_URL`: put it behind HTTPS (a Cloudflare Tunnel without Access, or a reverse proxy such as Caddy); the gateway listens on `HOST` (default 127.0.0.1).
+- A page visit without a session goes to Google; after the sign-in the gateway keeps a signed session cookie for 7 days (HttpOnly, Secure on https). The key that signs it is `accounts/session.key`; deleting it signs everyone out. The cookie never reaches the account bots, and the client secret never leaves the gateway.
+- Anyone with a Google account can then sign in and get an account (no Cloudflare policy in front): use `ACCOUNTS_DENY`, `ACCOUNTS_ALLOWED` and `ACCOUNTS_MAX` to limit it.
 
 ### Interactive Brokers, Saxo and Webull
 

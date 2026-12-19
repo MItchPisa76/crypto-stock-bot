@@ -1,5 +1,10 @@
 import http from 'node:http';
 
+/** The Cookie header without the gateway's session cookie (bot_session), '' when nothing is left. */
+export function withoutSession(header) {
+  return String(header || '').split(';').map((c) => c.trim()).filter((c) => c && !c.startsWith('bot_session=')).join('; ');
+}
+
 /**
  * Passes one request to an account's bot on this computer and streams the answer back
  * (the live updates are a long Server-Sent Events answer, so nothing is buffered).
@@ -7,6 +12,8 @@ import http from 'node:http';
 export function forward(req, res, account) {
   const headers = { ...req.headers, host: `127.0.0.1:${account.port}` };
   delete headers['cf-access-jwt-assertion']; // the bot does not need the sign-in token
+  const cookie = withoutSession(headers.cookie); // nor the gateway's own session cookie (google.js)
+  if (cookie) headers.cookie = cookie; else delete headers.cookie;
   // The gateway already checked the Origin against ACCOUNTS_PUBLIC_URL; the bot only allows its own address.
   if (headers.origin) headers.origin = `http://localhost:${account.port}`;
   const upstream = http.request({ host: '127.0.0.1', port: account.port, method: req.method, path: req.url, headers }, (answer) => {

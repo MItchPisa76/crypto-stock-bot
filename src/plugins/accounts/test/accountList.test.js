@@ -91,3 +91,21 @@ test('gatewaySettings: Cloudflare half set up names what is missing; defaults', 
   assert.deepEqual([settings.allowed, settings.deny, settings.live, settings.max, settings.dir, settings.firstPort, settings.port, settings.host], [[], ['b@x.com'], ['a@x.com'], 20, 'accounts', 3101, 3000, '127.0.0.1']);
   assert.equal(gatewaySettings({ ACCOUNTS_MAX: '5' }).settings.max, 5);
 });
+
+test('gatewaySettings: without Cloudflare, Google client values = the gateway signs in with Google; Cloudflare wins', () => {
+  assert.equal(gatewaySettings({}).mode, 'none');
+  const half = gatewaySettings({ GOOGLE_CLIENT_ID: 'id' });
+  assert.equal(half.mode, 'google');
+  assert.deepEqual(half.missing, ['GOOGLE_CLIENT_SECRET', 'ACCOUNTS_PUBLIC_URL']);
+  const full = gatewaySettings({ GOOGLE_CLIENT_ID: ' id ', GOOGLE_CLIENT_SECRET: 's', ACCOUNTS_PUBLIC_URL: 'https://b.example' });
+  assert.deepEqual([full.mode, full.missing, full.settings.googleId, full.cloudflare], ['google', [], 'id', false]);
+  const both = gatewaySettings({ CF_ACCESS_AUD: 'a', GOOGLE_CLIENT_ID: 'id' });
+  assert.equal(both.mode, 'cloudflare');
+  assert.deepEqual(both.missing, ['CF_ACCESS_TEAM_DOMAIN', 'ACCOUNTS_PUBLIC_URL']);
+});
+
+test('botEnv: the sign-out address only with the gateway\'s own Google sign-in', () => {
+  const a = { email: 'a@x.com', id: 'a', port: 3101 };
+  assert.equal(botEnv(a, { dir: '/acc', env: {} }).ACCOUNT_SIGN_OUT, undefined);
+  assert.equal(botEnv(a, { dir: '/acc', env: {}, signOut: '/auth/sign-out' }).ACCOUNT_SIGN_OUT, '/auth/sign-out');
+});
