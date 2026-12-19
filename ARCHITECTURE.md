@@ -275,7 +275,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
 | [`[CORE-TRADER]`](docs/prompts.md#core-trader) | [src/trader.js](src/trader.js) | Runs every asset: feed → strategy → behavior (auto/approve/signals) → risk → executor; add/remove assets. | CORE-FEEDS, CORE-STRAT, CORE-RISK, CORE-EXEC, CORE-LIVE, CORE-NEWS, CORE-CAL, CORE-EVENTS, CORE-CONN, CORE-STATE, CORE-HIST, CORE-ASSETS, PM-HOOKS, PM-HANDLE |
-| [`[CORE-CONFIG]`](docs/prompts.md#core-config) | [src/config.js](src/config.js) | Defaults, `.env` and `bot.config.json` into one config object. | CORE-ASSETS (asset store) |
+| [`[CORE-CONFIG]`](docs/prompts.md#core-config) | [src/config.js](src/config.js), [src/loadEnv.js](src/loadEnv.js) | Defaults, `.env` and `bot.config.json` into one config object. `loadEnv.js` reads the `.env` file (or `ENV_FILE`) before anything else. | CORE-ASSETS (asset store) |
 | [`[CORE-SETTINGS]`](docs/prompts.md#core-settings) | [src/settings.js](src/settings.js) | Settings changed at runtime (behavior, leverage, risk overrides, refresh rate, plugin sections). | CORE-CONFIG, CORE-STRAT, CORE-CAL |
 | [`[CORE-STATE]`](docs/prompts.md#core-state) | [src/stateStore.js](src/stateStore.js) | Saves and restores the paper account, risk state, settings (`data/state.json`). | CORE-DATADIR |
 | [`[CORE-HIST]`](docs/prompts.md#core-hist) | [src/equityHistory.js](src/equityHistory.js) | Long account-value history (`data/state.history.json`). | — |

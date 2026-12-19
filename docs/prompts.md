@@ -116,13 +116,13 @@ Keep the job small and cheap:
 ## CORE-CONFIG
 
 ```text
-Work only on [CORE-CONFIG] (src/config.js).
-What it does: Defaults, .env and bot.config.json into one config object.
+Work only on [CORE-CONFIG] (src/config.js, src/loadEnv.js).
+What it does: Defaults, .env and bot.config.json into one config object. loadEnv.js reads the .env file (or ENV_FILE) before anything else.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
-- Follow the rules at the top of CLAUDE.md. Read only the files under src/config.js; do not explore the rest of the repository.
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/config.js, src/loadEnv.js; do not explore the rest of the repository.
 - It uses: CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-SETTINGS, PLUGIN-TAXITALY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/forex_optional.test.js test/news.test.js test/saxo.test.js test/secrets.test.js
@@ -141,7 +141,7 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/settings.js; do not explore the rest of the repository.
-- It uses: CORE-CONFIG (src/config.js); CORE-STRAT (src/strategy); CORE-CAL (src/calendar). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: CORE-CONFIG (src/config.js, src/loadEnv.js); CORE-STRAT (src/strategy); CORE-CAL (src/calendar). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-BOT, CORE-ASSETS, CORE-NOTIFY, PM-BOOT, PLUGIN-TELEGRAM, PLUGIN-DAILY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/market-close/test/market_close.test.js src/plugins/notify-email/test/email.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/assets.test.js test/calendar.test.js test/demo.test.js test/exit_signal.test.js test/live.test.js test/manual_open.test.js test/news.test.js test/paper.test.js test/position_signals.test.js test/refactor_e2e.test.js test/refresh_assets_fees.test.js test/restore.test.js test/risk.test.js test/strategies.test.js test/timeframe.test.js test/trader_handle.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
@@ -987,7 +987,7 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/tax-italy; do not explore the rest of the repository.
-- It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); CORE-CONFIG (src/config.js); CORE-EXCH (src/exchange). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); CORE-CONFIG (src/config.js, src/loadEnv.js); CORE-EXCH (src/exchange). Look up only what you need there (grep for the name), do not read them whole.
 - No other box imports it.
 - Tests to run before each commit: node --test src/plugins/tax-italy/test/after_tax.test.js src/plugins/tax-italy/test/after_tax_text.test.js src/plugins/tax-italy/test/backtest_compare.test.js src/plugins/tax-italy/test/backtest_tax.test.js src/plugins/tax-italy/test/backtest_text.test.js src/plugins/tax-italy/test/carry.test.js src/plugins/tax-italy/test/duties.test.js src/plugins/tax-italy/test/duty_text.test.js src/plugins/tax-italy/test/ecb.test.js src/plugins/tax-italy/test/export.test.js src/plugins/tax-italy/test/holdings.test.js src/plugins/tax-italy/test/lots.test.js src/plugins/tax-italy/test/prices.test.js src/plugins/tax-italy/test/rate_book.test.js src/plugins/tax-italy/test/route.test.js src/plugins/tax-italy/test/rules.test.js src/plugins/tax-italy/test/settings.test.js src/plugins/tax-italy/test/year.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.

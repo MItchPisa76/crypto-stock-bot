@@ -2,7 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import config from './config.js';
+import config, { ENV_FILE } from './config.js';
 import logger from './logger.js';
 import { getSettings, updateSettings } from './settings.js';
 import Trader from './trader.js';
@@ -512,6 +512,7 @@ const secretsApi = secretsRouter({
   testers: makeTesters(),
   host: HOST,
   allowedOrigins: ORIGINS,
+  envFile: ENV_FILE, // Export writes to the .env file this bot reads
   onApplied: () => {
     stocksExchange.reset(); // new Alpaca keys on the next call
     if (trader.notifier) trader.notifier.transport = null; // new mail login on the next email
