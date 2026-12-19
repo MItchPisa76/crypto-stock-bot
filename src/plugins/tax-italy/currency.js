@@ -31,9 +31,15 @@ export function tradeCurrency(asset) {
 /** True when an asset is priced in a dollar stablecoin (a sale into it is the open point "stablecoin"). */
 export const pricedInStablecoin = (asset) => DOLLAR_COINS.has(String(asset?.symbol || '').split('/')[1]?.toUpperCase());
 
-/** Same currency: 1; otherwise the rate source's answer (EUR for one unit), or null. */
+/**
+ * The euro value of one unit on a day: { rate, day } (day = the day whose rate is used, an earlier one when
+ * none was published that day) or { rate: null, why } (why may be null). EUR is 1. `rates(ccy, day)` may answer
+ * a number or { rate, day } / { rate: null, why } (the ECB rate book, rateBook.js).
+ */
 export function eurRate(ccy, day, rates) {
-  if (ccy === 'EUR') return 1;
+  if (ccy === 'EUR') return { rate: 1, day };
   const r = rates?.(ccy, day);
-  return r > 0 ? r : null;
+  if (typeof r === 'number') return r > 0 ? { rate: r, day } : { rate: null, why: null };
+  if (r?.rate > 0) return { rate: r.rate, day: r.day ?? day };
+  return { rate: null, why: r?.why ?? null };
 }

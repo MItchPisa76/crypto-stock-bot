@@ -5,7 +5,7 @@
  */
 import { useEffect, useState } from 'react'
 import { api } from '../../../../client/src/api.js'
-import { dateTime, money, splitId } from '../../../../client/src/format.js'
+import { dateTime, localNumber, money, splitId } from '../../../../client/src/format.js'
 import './taxes.css'
 
 const eur = (v) => (v === null || v === undefined ? '–' : `${v < 0 ? '−' : ''}${money(Math.abs(v))} €`)
@@ -34,6 +34,33 @@ function Baskets({ report, rules }) {
   )
 }
 
+const FOUR = { minimumFractionDigits: 4, maximumFractionDigits: 4 }
+
+/** "buy: 1 USD = 0.9200 € (rate of 2026-04-02)": the ECB rate a lot used, with its day when it is not the trade's. */
+function RateText({ label, r, ccy }) {
+  if (!r) return null
+  return <div className="taxes__hint">{label}: 1 {ccy} = {localNumber(r.rate, FOUR)} €{r.day !== r.asked ? ` (rate of ${r.day})` : ''}</div>
+}
+
+/** Where the exchange rates come from, how far they go, and "Update the rates now". */
+function RatesLine({ rates, onUpdate, busy }) {
+  if (!rates) return null
+  const ranges = Object.entries(rates.covered || {}).map(([c, r]) => `${c} ${r.from} to ${r.to}`)
+  return (
+    <div className="taxes__ratesline">
+      <span>
+        Exchange rates: {rates.source}
+        {rates.fetchedAt ? `, downloaded ${dateTime(rates.fetchedAt)}` : ', none downloaded yet'}
+        {ranges.length ? ` (${ranges.join('; ')})` : ''}.
+      </span>
+      {rates.off
+        ? <span className="taxes__hint">{rates.off}.</span>
+        : <button className="btn btn--small" disabled={busy || rates.updating} onClick={onUpdate}>{rates.updating || busy ? 'Downloading…' : 'Update the rates now'}</button>}
+      {rates.error && <span className="taxes__error">{rates.error}</span>}
+    </div>
+  )
+}
+
 function Lots({ lots, rules, title, why }) {
   if (!lots.length) return null
   return (
@@ -48,7 +75,11 @@ function Lots({ lots, rules, title, why }) {
               <td>{rules.categories[l.category]?.label}</td>
               <td>{l.openedAt ? dateTime(l.openedAt) : '–'}</td>
               <td>{dateTime(l.closedAt)}</td>
-              <td>{l.ccy}{l.notes?.length ? <div className="taxes__hint">{l.notes.join('; ')}</div> : null}</td>
+              <td>
+                {l.ccy}{l.notes?.length ? <div className="taxes__hint">{l.notes.join('; ')}</div> : null}
+                <RateText label="buy" r={l.buyRate} ccy={l.ccy} />
+                <RateText label="sell" r={l.sellRate} ccy={l.ccy} />
+              </td>
               <td>{why ? l.why : eur(Math.round(l.gainEur * 100) / 100)}</td>
             </tr>
           ))}
@@ -63,12 +94,26 @@ export default function TaxesTab() {
   const [year, setYear] = useState(null)
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
+  const [reload, setReload] = useState(0)
+  const [updating, setUpdating] = useState(false)
   useEffect(() => {
     let alive = true
     const q = new URLSearchParams({ money: money_, ...(year ? { year } : {}) })
     api.get(`/api/taxes?${q}`).then((r) => { if (alive) { setData(r); setError(null) } }).catch((e) => { if (alive) setError(e.message) })
     return () => { alive = false }
-  }, [money_, year])
+  }, [money_, year, reload])
+  // a download started in the background: read the figures again once it is done
+  useEffect(() => {
+    if (!data?.exchangeRates?.updating) return undefined
+    const id = setTimeout(() => setReload((n) => n + 1), 3000)
+    return () => clearTimeout(id)
+  }, [data])
+  const updateRates = async () => {
+    setUpdating(true)
+    try { await api.post('/api/taxes/rates', {}) } catch { /* the error is in the rates line after the reload */ }
+    setUpdating(false)
+    setReload((n) => n + 1)
+  }
   if (error) return <p className="taxes__empty">{error}</p>
   if (!data) return <p className="taxes__empty">Loading the tax figures…</p>
   const { report, rules } = data
@@ -87,6 +132,7 @@ export default function TaxesTab() {
           {data.includePaper && <button className={`btn btn--small${money_ === 'paper' ? ' btn--solid' : ''}`} aria-pressed={money_ === 'paper'} onClick={() => setMoney('paper')}>Paper (what-if)</button>}
         </div>
       </div>
+      <RatesLine rates={data.exchangeRates} onUpdate={updateRates} busy={updating} />
       <Baskets report={report} rules={rules} />
       {report.notes.map((n) => <p key={n} className="taxes__hint">{n}</p>)}
       <Lots lots={report.lots} rules={rules} title="Trades counted" />
@@ -95,7 +141,7 @@ export default function TaxesTab() {
         <summary>How it is worked out</summary>
         <ul className="taxes__list">
           <li>Each sale is one trade: proceeds after the sell fee, less the cost with the buy fee, in euro.</li>
-          <li>Foreign-currency trades: the cost at the euro rate of the buy day, the proceeds at the rate of the sell day (Italian calendar days). A trade without a rate is listed under "Trades not counted", never guessed.</li>
+          <li>Foreign-currency trades: the cost at the euro rate of the buy day, the proceeds at the rate of the sell day (Italian calendar days), from the ECB reference rates. A day without a rate (weekend, TARGET holiday) takes the nearest earlier day, as TUIR art. 9 says. A trade without a rate (not downloaded yet, or today before the ECB has published) is listed under "Trades not counted", never guessed.</li>
           <li>Gains and losses are netted within a basket in the same year. A net loss gives no tax and can reduce gains of the same basket in the next 4 years.</li>
           <li>ETF gains are taxed on their own (redditi di capitale): ETF losses go with the other financial losses and cannot reduce them.</li>
           <li>The tax year is the year of the sale, in Italian time.</li>

@@ -8,6 +8,9 @@ test('defaults: paper off, careful readings, the rates of the law', () => {
   assert.equal(d.cryptoLossesOffsetOthers, false);
   assert.equal(d.stablecoinSwapTaxable, true);
   assert.equal(d.rates.crypto[2026], 33);
+  assert.equal(d.downloadRates, true, 'the ECB rates are downloaded unless switched off');
+  assert.equal(restore({ downloadRates: false }).downloadRates, false);
+  assert.equal(restore({ downloadRates: 'no' }).downloadRates, true);
 });
 
 test('validate merges a patch and refuses what is not a setting', () => {

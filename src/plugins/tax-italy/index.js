@@ -5,6 +5,8 @@
  *
  * Shows in: the Taxes tab (GET /api/taxes), the status field "taxItaly" (this year's estimate) and its
  * Settings dialog on the Plugins tab (settings section "taxItaly").
+ * Foreign-currency trades are valued at the ECB rates (rateBook.js): downloaded when a trade needs one (at the
+ * start, every 6 hours, when the Taxes tab is read, or POST /api/taxes/rates), only while "downloadRates" is on.
  */
 import config from '../../config.js';
 import { defaults, validate, restore } from './settings.js';
@@ -12,22 +14,36 @@ import { realLots, paperLots } from './lots.js';
 import { yearReport, yearsOf } from './year.js';
 import { romeYear } from './currency.js';
 import { CATEGORIES, BASKETS, SOURCES, OPEN_POINTS, RULES_CHECKED } from './rules.js';
+import { RateBook, RATES_FILE } from './rateBook.js';
 
-/** Exchange rates to euro: none yet (step 2 adds the ECB rates), so only euro trades get a figure. */
-const noRates = () => null;
+const CHECK_EVERY_MS = 6 * 60 * 60_000;
 
-export default function register(api) {
+export default function register(api, { book = new RateBook({ file: api.config?.demo ? null : RATES_FILE }) } = {}) {
   const current = api.setting('taxItaly', { defaults: defaults(), validate, restore });
+  const rates = (ccy, day) => book.lookup(ccy, day);
   let trader = null;
-  api.onTrader((t) => { trader = t; });
 
   const lotsFor = (money) => {
     if (!trader) return [];
     const s = current();
     const assets = Object.fromEntries(trader.assets().map((a) => [a.id, a]));
-    if (money === 'paper') return paperLots(trader.paperAccount().trades, { assets, categories: s.categories, accountCcy: config.account.currency, rates: noRates });
-    return realLots(trader.realTrades(), { assets, categories: s.categories, rates: noRates });
+    if (money === 'paper') return paperLots(trader.paperAccount().trades, { assets, categories: s.categories, accountCcy: config.account.currency, rates });
+    return realLots(trader.realTrades(), { assets, categories: s.categories, rates });
   };
+
+  /** The rates the trades wait for (real money, and paper while it is shown). */
+  const needs = () => [...lotsFor('real'), ...(current().includePaper ? lotsFor('paper') : [])].flatMap((l) => l.rateNeeds || []);
+  /** Why nothing is downloaded: the switch is off, or demo mode (no network). null = downloads allowed. */
+  const noDownload = () => (api.config?.demo ? 'Demo mode: the ECB rates are not downloaded' : !current().downloadRates ? 'Downloading the ECB rates is off in the plugin\'s Settings' : null);
+  /** Download the missing rates (in the background unless awaited). */
+  const updateRates = (force = false) => (noDownload() ? Promise.resolve({ updated: false, error: null }) : book.update(needs(), { force }));
+  const ratesView = () => ({ ...book.view(), off: noDownload() });
+
+  api.onTrader((t) => {
+    trader = t;
+    updateRates().catch(() => {});
+    setInterval(() => updateRates().catch(() => {}), CHECK_EVERY_MS).unref?.();
+  });
 
   const report = (money, year) => {
     const lots = lotsFor(money);
@@ -41,10 +57,19 @@ export default function register(api) {
     if (money === 'paper' && !current().includePaper) return res.status(400).json({ error: 'Paper trades are off: switch on "Also show paper trades" in the plugin\'s Settings' });
     const year = /^\d{4}$/.test(String(req.query.year || '')) ? Number(req.query.year) : undefined;
     const assets = trader ? trader.assets().map((a) => ({ id: a.id, type: a.type })) : [];
+    updateRates().catch(() => {}); // a trade waiting for a rate: fetched in the background, shown at the next read
     res.json({
+      exchangeRates: ratesView(),
       ...report(money, year), includePaper: current().includePaper, assets, categoriesSet: current().categories,
       rules: { checked: RULES_CHECKED, categories: CATEGORIES, baskets: BASKETS, sources: SOURCES, openPoints: OPEN_POINTS },
     });
+  });
+
+  // "Update the rates now" on the Taxes tab: waits for the download.
+  api.route('post', '/taxes/rates', async (req, res) => {
+    if (noDownload()) return res.status(400).json({ error: noDownload(), exchangeRates: ratesView() });
+    const { updated, error } = await updateRates(true);
+    res.status(error ? 502 : 200).json({ updated, error, exchangeRates: ratesView() });
   });
 
   // This year's real-money estimate, for the Plugins tab's "Now:" line.

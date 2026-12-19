@@ -1,13 +1,16 @@
-/** Settings section "taxItaly": the rates (they change with the law), the categories per asset and the open points. */
+/**
+ * Settings section "taxItaly": the rates (they change with the law), the categories per asset, the open points
+ * and downloadRates (fetch the ECB exchange rates for foreign-currency trades).
+ */
 import { CATEGORIES, DEFAULT_RATES, FIRST_CRYPTO_YEAR } from './rules.js';
 
-const BOOLS = ['includePaper', 'cryptoLossesOffsetOthers', 'stablecoinSwapTaxable'];
+const BOOLS = ['includePaper', 'cryptoLossesOffsetOthers', 'stablecoinSwapTaxable', 'downloadRates'];
 const RATE_KEYS = ['diversi', 'etfGains', 'emt'];
 const okRate = (v) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 60;
 const okYear = (y) => /^\d{4}$/.test(String(y)) && Number(y) >= FIRST_CRYPTO_YEAR && Number(y) <= 2100;
 
 export function defaults() {
-  return { includePaper: false, categories: {}, rates: structuredClone(DEFAULT_RATES), cryptoLossesOffsetOthers: false, stablecoinSwapTaxable: true };
+  return { includePaper: false, categories: {}, rates: structuredClone(DEFAULT_RATES), cryptoLossesOffsetOthers: false, stablecoinSwapTaxable: true, downloadRates: true };
 }
 
 function checkRates(patch, current) {
