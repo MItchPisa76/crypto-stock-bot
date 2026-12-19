@@ -25,6 +25,7 @@ class PaperExecutor {
   constructor(startingEquity = config.risk.startingEquity, opts = {}) {
     this.startingEquity = startingEquity;
     this.cash = startingEquity;
+    this.configuredStart = null; // STARTING_EQUITY, while a chosen amount replaces it (startFresh)
     this.feePct = opts.feePct ?? config.risk.feePct;
     this.slippagePct = opts.slippagePct ?? config.risk.slippagePct;
     this.log = opts.logger ?? logger; // a twin account (live-twin plugin) passes a quiet logger: its trades are not the paper account's
@@ -332,8 +333,17 @@ class PaperExecutor {
     this.statsSince = time;
   }
 
-  /** Start the paper account again: the starting cash, no positions, no trades. Last prices are kept. */
-  startFresh() {
+  /**
+   * Start the paper account again: the starting cash, no positions, no trades. Last prices are kept.
+   * `amount` (optional) = a new starting cash chosen by the user. `configuredStart` remembers the
+   * STARTING_EQUITY it replaced, so a restart keeps the chosen amount until STARTING_EQUITY itself changes.
+   */
+  startFresh(amount) {
+    if (Number.isFinite(amount) && amount > 0 && amount !== this.startingEquity) {
+      const configured = this.configuredStart ?? this.startingEquity;
+      this.configuredStart = amount === configured ? null : configured; // back to the configured amount = nothing to remember
+      this.startingEquity = amount;
+    }
     this.cash = this.startingEquity;
     this.positions = {};
     this.trades = [];
@@ -350,11 +360,13 @@ class PaperExecutor {
       lastPrices: this.lastPrices,
       trades: this.trades,
       ...(this.statsSince ? { statsFrom: this.statsFrom, statsSince: this.statsSince } : {}), // only after a statistics reset
+      ...(this.configuredStart != null ? { configuredStart: this.configuredStart } : {}), // only after an amount was chosen
     };
   }
 
   restore(s = {}) {
     if (Number.isFinite(s.startingEquity)) this.startingEquity = s.startingEquity;
+    this.configuredStart = Number.isFinite(s.configuredStart) ? s.configuredStart : null;
     if (Number.isFinite(s.cash)) this.cash = s.cash;
     if (s.positions && typeof s.positions === 'object') this.positions = s.positions;
     if (s.lastPrices && typeof s.lastPrices === 'object') this.lastPrices = s.lastPrices;

@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn as nodeSpawn } from 'node:child_process';
+import { writeStarterEnv } from './starterEnv.js';
 
 const FIRST_WAIT_MS = 5000; // a bot that stopped is started again after 5 s,
 const LONGEST_WAIT_MS = 5 * 60 * 1000; // then twice as long each time it stops again, up to 5 min
@@ -8,7 +9,8 @@ const STEADY_MS = 10 * 60 * 1000; // after 10 min of running, the wait starts ag
 
 /**
  * Runs one bot (`node src/server.js`) per account and starts it again when it stops, so accounts keep
- * trading while their owners are signed out. Each bot writes its output to <dir>/<id>/bot.log.
+ * trading while their owners are signed out. Each bot writes its output to <dir>/<id>/bot.log; an account with
+ * no <dir>/<id>/.env gets a starter one (starterEnv.js).
  */
 export class BotRunner {
   constructor({ root, dir, envFor, spawn = nodeSpawn, setTimer = setTimeout, now = () => Date.now(), log = console.log }) {
@@ -20,6 +22,7 @@ export class BotRunner {
   start(account) {
     const home = path.resolve(this.dir, account.id);
     fs.mkdirSync(path.join(home, 'data'), { recursive: true });
+    if (writeStarterEnv(path.join(home, '.env'), path.join(this.root, '.env.example'), account.email)) this.log(`${account.email}: starter settings file ${path.join(home, '.env')}`);
     const out = fs.openSync(path.join(home, 'bot.log'), 'a');
     const child = this.spawn(process.execPath, ['src/server.js'], { cwd: this.root, env: this.envFor(account), stdio: ['ignore', out, out] });
     fs.closeSync(out); // the child keeps its own copy
