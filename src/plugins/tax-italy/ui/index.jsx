@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../../../client/src/api.js'
 import { money } from '../../../../client/src/format.js'
+import BacktestTax from './BacktestTax.jsx'
 import TaxesTab from './TaxesTab.jsx'
 import DutySettings from './DutySettings.jsx'
 import './taxes.css'
@@ -124,4 +125,4 @@ const recap = ({ status }) => {
   return `${t.year}: ${t.trades} real ${t.trades === 1 ? 'trade' : 'trades'} counted, estimated tax ${money(t.tax)} €${t.excluded ? `, ${t.excluded} not counted` : ''}${t.duties ? `, year-end duties ${money(t.duties)} €` : ''}${Number.isFinite(t.afterTax) ? `, profit after tax ${money(t.afterTax)} €` : ''}`
 }
 
-export default { settings: Settings, recap, tabs: { taxes: TaxesTab } }
+export default { settings: Settings, recap, tabs: { taxes: TaxesTab }, panels: { 'backtest-result': BacktestTax } }

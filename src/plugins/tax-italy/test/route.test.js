@@ -229,3 +229,10 @@ test('an open paper position in a dollar account: its estimate asks for the rate
   await call(a.routes['post /taxes/rates'], {});
   assert.ok(asked.some((u) => /USD/.test(u)), 'the dollar rates were asked for');
 });
+
+test('the panel under the strategy comparison, only where the api has panels', () => {
+  const panels = [];
+  register({ config: {}, setting: () => () => defaults(), onTrader: () => {}, route: () => {}, status: () => {}, panel: (p) => panels.push(p) }, { book: new RateBook({ file: null, fetch: noFetch }), priceBook: new PriceBook({ file: null, fetchCandles: noFetch }) });
+  assert.deepEqual(panels, [{ id: 'backtest-result', label: 'After Italian tax' }]);
+  assert.doesNotThrow(() => fakeApi(), 'no panel in the api: nothing registered');
+});
