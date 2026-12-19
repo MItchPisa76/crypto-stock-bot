@@ -51,9 +51,9 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/server.js, src/pidFile.js; do not explore the rest of the repository.
-- It uses: PM-BOOT (src/core/plugins/boot.js); CORE-TRADER (src/trader.js); CORE-SECRETS (src/secrets); CORE-MARKETS (src/markets); CORE-BACKTEST (src/backtest); CORE-CAL (src/calendar). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PM-BOOT (src/core/plugins/boot.js); CORE-TRADER (src/trader.js); CORE-SECRETS (src/secrets); CORE-MARKETS (src/markets); CORE-BACKTEST (src/backtest); CORE-CAL (src/calendar); CORE-DATADIR (src/dataDir.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI, PLUGIN-BTHISTORY. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test test/pidfile.test.js
+- Tests to run before each commit: node --test test/data_dir.test.js test/pidfile.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -159,7 +159,7 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/stateStore.js; do not explore the rest of the repository.
-- It uses no other box.
+- It uses: CORE-DATADIR (src/dataDir.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-TRADER. Check them only if you change what this box exports or answers.
 - No test covers it yet: say so, and run the tests of anything else you change.
   plus any other test that imports a file you change (grep). Not the whole suite.
@@ -185,6 +185,24 @@ Keep the job small and cheap:
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
 ```
 
+## CORE-DATADIR
+
+```text
+Work only on [CORE-DATADIR] (src/dataDir.js).
+What it does: The folder for every saved file (data, or DATA_DIR), dataPath(...) for the paths in it; used by the core stores and the plugins that save files (tax-italy, asset-ratings, venue-etoro, backtest-history).
+
+Task: <write the change here>
+
+Keep the job small and cheap:
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/dataDir.js; do not explore the rest of the repository.
+- It uses no other box.
+- Used by: CORE-SERVER, CORE-STATE, CORE-ASSETS, CORE-SECRETS, CORE-BACKTEST. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test test/data_dir.test.js
+  plus any other test that imports a file you change (grep). Not the whole suite.
+- If the task needs another box, name it and say why before changing it.
+- Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
+```
+
 ## CORE-ASSETS
 
 ```text
@@ -195,7 +213,7 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/assets.js, src/assetStore.js, src/fees.js; do not explore the rest of the repository.
-- It uses: CORE-BROKERS (src/brokers); CORE-SETTINGS (src/settings.js); CORE-STRAT (src/strategy). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: CORE-BROKERS (src/brokers); CORE-SETTINGS (src/settings.js); CORE-STRAT (src/strategy); CORE-DATADIR (src/dataDir.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-TRADER, CORE-CONFIG, CORE-EXCH, CORE-EXEC, CORE-LIVE, PLUGIN-TELEGRAM. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/live-twin/test/live_twin.test.js src/plugins/market-close/test/market_close.test.js src/plugins/notify-email/test/email.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/trade-cfd/test/trade_cfd.test.js src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/shorts.test.js test/assets.test.js test/backtest_history.test.js test/brokers_plumbing.test.js test/calendar.test.js test/connections.test.js test/demo.test.js test/equity_history.test.js test/exit_signal.test.js test/forex.test.js test/forex_optional.test.js test/ibkr.test.js test/live.test.js test/live_paper_parity.test.js test/manual_open.test.js test/news.test.js test/position_signals.test.js test/refactor_e2e.test.js test/refresh_assets_fees.test.js test/restore.test.js test/risk.test.js test/saxo.test.js test/stock_fees.test.js test/strategies.test.js test/symbol_strategy.test.js test/timeframe.test.js test/trade_signals.test.js test/trader_handle.test.js test/venue_plugins.test.js test/webull.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
@@ -339,7 +357,7 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/secrets; do not explore the rest of the repository.
-- It uses: CORE-BROKERS (src/brokers); CORE-CONN (src/connections.js). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: CORE-BROKERS (src/brokers); CORE-CONN (src/connections.js); CORE-DATADIR (src/dataDir.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-SERVER, CORE-BROKERS, PM-BOOT, PLUGIN-ETORO, PLUGIN-TELEGRAM. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/ibkr.test.js test/key_ring.test.js test/saxo.test.js test/secrets.test.js test/venue_plugins.test.js test/webull.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
@@ -447,7 +465,7 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/backtest; do not explore the rest of the repository.
-- It uses: CORE-STRAT (src/strategy); CORE-EXEC (src/executor); CORE-RISK (src/risk); CORE-EXCH (src/exchange); CORE-NEWS (src/news). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: CORE-STRAT (src/strategy); CORE-EXEC (src/executor); CORE-RISK (src/risk); CORE-EXCH (src/exchange); CORE-NEWS (src/news); CORE-DATADIR (src/dataDir.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-SERVER, CORE-BTCLI, CORE-CAL, PLUGIN-BIASSTUDY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/strategy-bias/test/bias.test.js src/plugins/strategy-hold/test/hold.test.js src/plugins/tax-italy/test/backtest_compare.test.js test/backtest.test.js test/backtest_direction.test.js test/backtest_history.test.js test/calendar.test.js test/exit_signal.test.js test/forex.test.js test/news.test.js test/position_signals.test.js test/risk.test.js test/signal_why.test.js test/strategies.test.js test/strategy_when.test.js test/trade_signals.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.

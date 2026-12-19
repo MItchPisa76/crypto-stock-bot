@@ -6,8 +6,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { dataPath } from '../../dataDir.js';
 
-export const PRICES_FILE = path.resolve('data', 'tax-italy-prices.json');
+export const PRICES_FILE = path.resolve(dataPath('tax-italy-prices.json'));
 const LOOKBACK_DAYS = 10;
 const RETRY_MS = 10 * 60_000;
 const DAY_MS = 86_400_000;

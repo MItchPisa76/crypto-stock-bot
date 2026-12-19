@@ -71,7 +71,8 @@ src/plugins/hello/
 
 Rules for plugin code: a plugin imports only the core (`src/...` outside `src/plugins/`) and its own folder,
 never another plugin; plugins talk through `api.on` / `api.emit`. The core never imports a plugin (a test
-checks this).
+checks this). A plugin that saves a file puts it in the data folder with `dataPath('name.json')` from
+`src/dataDir.js` (`data/`, or `DATA_DIR`), never a fixed `data/...` path.
 
 Run one plugin's tests: `node --test src/plugins/hello/test/*.test.js`.
 

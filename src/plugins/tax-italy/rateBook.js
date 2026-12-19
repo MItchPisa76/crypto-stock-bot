@@ -10,8 +10,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fetchEcbRates } from './ecb.js';
 import { romeDay } from './currency.js';
+import { dataPath } from '../../dataDir.js';
 
-export const RATES_FILE = path.resolve('data', 'tax-italy-rates.json');
+export const RATES_FILE = path.resolve(dataPath('tax-italy-rates.json'));
 export const LOOKBACK_DAYS = 10; // longest TARGET closure is 4 days (Easter, Christmas): 10 is plenty
 const RETRY_MS = 10 * 60_000; // automatic downloads: at most one try every 10 minutes
 

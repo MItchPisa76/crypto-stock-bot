@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { dataPath } from '../../dataDir.js';
 
 /**
  * The ratings of the assets: { [assetId]: { favorite, stars, note, at } }. Saved in data/asset-ratings.json;
  * `file: null` keeps them in memory only (demo mode, tests). A rating with nothing in it is removed.
  */
-export const RATINGS_FILE = 'data/asset-ratings.json';
+export const RATINGS_FILE = dataPath('asset-ratings.json');
 export const MAX_STARS = 5;
 export const MAX_NOTE = 200;
 

@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { dataDir } from './dataDir.js';
 
 /**
  * data/bot.pid: which process runs the bot (not in demo). Lets `npm run stop` stop a bot that runs in the
  * background (for example after a Telegram /reset) and explains a busy port at start.
  */
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const pidPath = (root = ROOT) => path.join(root, 'data', 'bot.pid');
+export const pidPath = (root = ROOT) => path.resolve(root, dataDir(), 'bot.pid');
 
 export function writePid({ root = ROOT, pid = process.pid, port, now = Date.now() } = {}) {
   fs.mkdirSync(path.dirname(pidPath(root)), { recursive: true });

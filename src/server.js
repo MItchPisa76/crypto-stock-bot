@@ -26,6 +26,7 @@ import { demoLoaders } from './markets/demo.js';
 import { CRYPTO_HOURS, alpacaHours, forexHours, stockHours } from './markets/hours.js';
 import { startPlugins, pluginsView, mountPluginRoutes } from './core/plugins/boot.js';
 import { pluginList, saveChoice } from './core/plugins/choices.js';
+import { dataPath } from './dataDir.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -148,7 +149,7 @@ const catalog = new MarketCatalog({
       : { ...Object.fromEntries(CRYPTO_LISTS.map(v => [v, cryptoLoader(v)])), alpaca: alpacaLoader(), oanda: forexLoader() }),
     ...Object.fromEntries(listLoaders),
   },
-  dir: config.demo ? null : path.join(path.dirname(process.env.STATE_FILE || 'data/state.json'), 'markets'),
+  dir: config.demo ? null : path.join(path.dirname(process.env.STATE_FILE || dataPath('state.json')), 'markets'),
   staleBefore: Date.now(), // lists saved by an earlier run are downloaded again when first asked for
 });
 // broker lists (eToro) are refreshed in the background at startup, so the add dialog opens on a fresh list
