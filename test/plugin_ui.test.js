@@ -83,3 +83,12 @@ test('boardOf: a board-view panel is shown for view board:<label>; anything else
   assert.equal(boardOf(undefined, boards), null);
   assert.equal(boardOf('board:Stars'), null);
 });
+
+test('pluginParts: a backtest-result panel is found like any other place, so BacktestPanel can show it under the comparison', () => {
+  const R = () => null;
+  const results = { plugins: [{ name: 'p-tax', tabs: [{ id: 'taxes', label: 'Taxes', kind: 'tab' }, { id: 'backtest-result', label: 'After tax', kind: 'panel' }] }] };
+  const code = { 'p-tax': { tabs: { taxes: A }, panels: { 'backtest-result': R } } };
+  const found = pluginPanels(results, code).filter((p) => p.id === 'backtest-result');
+  assert.deepEqual(found, [{ id: 'backtest-result', label: 'After tax', order: 100, Component: R }]);
+  assert.deepEqual(pluginPanels(results, { 'p-tax': { tabs: { taxes: A } } }), [], 'a plugin without the panel code: nothing under the comparison');
+});
