@@ -4,7 +4,7 @@
  * not settled are in OPEN_POINTS and shown on the Taxes tab. Checked on RULES_CHECKED: the law changes, so
  * the rates are settings too (settings.js) and can be corrected without touching the code.
  */
-export const RULES_CHECKED = '2026-12-18';
+export const RULES_CHECKED = '2026-12-19';
 
 /** Where each rule comes from (shown on the Taxes tab). */
 export const SOURCES = {
@@ -21,6 +21,7 @@ export const SOURCES = {
   ivafeHaven: { label: 'L. 213/2023 (budget law 2024): IVAFE 4 per mille for financial assets in states and territories with a privileged tax regime, from 2024', url: 'https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2023-12-30;213' },
   ivca: { label: 'L. 197/2022 art. 1 (budget law 2023): tax on crypto-assets (IVCA) 2 per mille of their value, from 2023; crypto-assets in quadro RW', url: 'https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2022-12-29;197' },
   rw: { label: 'DL 167/1990 art. 4 (quadro RW: foreign investments and crypto-assets declared each year; accounts and deposits whose highest value in the year stays under 15,000 euro are left out of the monitoring, not of IVAFE)', url: 'https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:decreto.legge:1990-06-28;167~art4' },
+  rwInstructions: { label: 'Agenzia delle Entrate, Redditi PF 2026, Fascicolo 2, quadro RW (pages 48-54 and the code table on page 66): codes, columns, IVAFE and crypto tax, monthly average exchange rates, the 12 euro minimum, payment codes', url: 'https://www.agenziaentrate.gov.it/portale/documents/d/guest/pf2_istruzioni_2026' },
   usTax: { label: 'US-Italy tax treaty art. 13: gains from selling shares are taxed only where the seller lives, so the US takes nothing from an Italian resident\'s trading gains (dividends are another matter)', url: 'https://www.irs.gov/businesses/international-businesses/italy-tax-treaty-documents' },
   stablecoin: { label: 'Crypto sold for a dollar stablecoin: treated as taxable by the careful reading; not settled', url: 'https://blog.moneyviz.it/usdt-fiscalmente-rilevante/' },
 };
@@ -88,27 +89,36 @@ export const FIRST_IVCA_YEAR = 2023;
 
 /**
  * Which duty each tax category pays when held at a foreign platform. 'contract' = CFDs and forex positions:
- * whether IVAFE applies is not settled (open point), so they count only with the setting ivafeOnContracts.
+ * they go in quadro RW for the monitoring (derivatives made abroad, code 9), but whether IVAFE applies is not
+ * settled (open point), so their IVAFE counts only with the setting ivafeOnContracts.
  */
 export const DUTY_OF = { stock: 'ivafe', etc: 'ivafe', etf: 'ivafe', cfd: 'contract', forex: 'contract', crypto: 'ivca', emt: 'ivca' };
 
 /**
- * The quadro RW codes (codice individuazione bene, column 3; titolo di possesso 1 = ownership). Settings can
- * correct them. checked: false until read in the Agenzia delle Entrate's instructions of the year: the Taxes
- * tab says "to check" next to them.
+ * The quadro RW codes (Redditi PF 2026, Fascicolo 2, "Tabella codici investimenti all'estero e attività estere
+ * di natura finanziaria"): column 3 = the kind of holding, column 1 = 1 for ownership. Settings can correct them
+ * for a later year. kinds: account 1 (current accounts and deposits), stock 2 (shares of non-resident
+ * companies), fund 4 (certificates and fund units issued abroad: ETFs, ETCs), contract 9 (derivatives and
+ * other financial contracts made abroad: CFDs, forex), product 20 (a securities account abroad, for holdings
+ * entered by hand), crypto 21 (crypto-assets).
  */
 export const RW_CODES = {
-  checked: false,
+  checked: true,
   possession: 1,
-  kinds: { account: 1, product: 20, crypto: 21 },
+  kinds: { account: 1, stock: 2, fund: 4, contract: 9, product: 20, crypto: 21 },
 };
-const LINE_KIND = { ivafe: 'product', contract: 'product', ivca: 'crypto' };
-export const rwKindOf = (duty) => LINE_KIND[duty] || 'product';
+const KIND_OF_CATEGORY = { stock: 'stock', etf: 'fund', etc: 'fund', cfd: 'contract', forex: 'contract', crypto: 'crypto', emt: 'crypto' };
+export const rwKindOf = (category) => KIND_OF_CATEGORY[category] || 'stock';
+
+/** A year's IVAFE or crypto tax of 12 euro or less is not paid (instructions, rows RW6 and RW8). */
+export const MIN_PAYMENT = 12;
+/** F24 codes: IVAFE 4043; crypto tax 1727 (balance), 1728 and 1729 (first and second advance). */
+export const PAYMENT_CODES = { ivafe: '4043', ivca: '1727', ivcaAdvances: ['1728', '1729'] };
 
 /**
  * The platforms the bot trades on, with the country of the company that holds the account for a resident of
  * Italy (column 4 of RW wants the Agenzia's country code: the tab names the country, the code is looked up in
- * the instructions' list). '' = not known: set it in Settings. All are foreign intermediaries, so the person
+ * the instructions' list; not needed for crypto-assets). '' = not known: set it in Settings. All are foreign intermediaries, so the person
  * pays IVAFE / IVCA; a platform marked italian in Settings (it pays the stamp duty for you) is left out.
  */
 export const PLATFORM_COUNTRIES = {
@@ -128,9 +138,10 @@ export const OPEN_POINTS = [
   { id: 'cryptoCfd', text: 'Whether a CFD on a crypto-asset is taxed as a CFD (26%) or as a crypto-asset (33% from 2026). The plugin uses the CFD rate; set the asset to crypto to use the other.', source: 'circ30' },
   { id: 'stablecoin', text: 'Whether selling a crypto for USDT or USDC is a taxable sale. On by default (the careful reading).', source: 'stablecoin' },
   { id: 'emtCarry', text: 'How losses on euro stablecoins (e-money tokens) are carried forward under the 2026 rules. The plugin keeps them in their own basket for 4 years, like crypto losses.', source: 'emt' },
-  { id: 'contractsIvafe', text: 'Whether CFDs and forex positions pay IVAFE. Left out by default; the setting "Count CFDs and forex for IVAFE" counts them at the value of the position.', source: 'ivafe' },
+  { id: 'contractsIvafe', text: 'Whether CFDs and forex positions pay IVAFE. They are listed in quadro RW for the monitoring (derivatives made abroad, code 9) with no IVAFE by default; the setting "Count CFDs and forex for IVAFE" counts it at the value of the position.', source: 'rwInstructions' },
   { id: 'brokerCash', text: 'Whether the cash left on a broker account pays 2 per mille like the products, or the flat 34.20 euro of a current account. The bot does not know the cash: add it under "Holdings outside the bot".', source: 'ivafe' },
-  { id: 'rwCodes', text: 'The quadro RW codes and the smallest amount that is paid are not yet checked in the Agenzia delle Entrate\'s instructions of the year: check them, or correct them in Settings.', source: 'rw' },
-  { id: 'holdingDays', text: 'Days held count the day of the buy and the day of the sale, at most the days of the year.', source: 'ivafe' },
+  { id: 'monthlyRate', text: 'Quadro RW wants foreign-currency values at the monthly average rates of the Agenzia\'s provvedimento. The plugin works them out as the mean of the ECB daily rates of the month, the way those averages are made: compare with the provvedimento for the year.', source: 'rwInstructions' },
+  { id: 'cashAccount', text: 'Accounts with the same name in "Holdings outside the bot" are taken as accounts at one bank: their average balances, each times your share, are added up for the 5,000 euro test.', source: 'rwInstructions' },
+  { id: 'holdingDays', text: 'Days held count the day of the buy and the day of the sale, at most the days of the year. Several holdings of one kind and country may be put on one quadro RW line, with the days as an average weighted by value: the plugin lists one line per holding.', source: 'rwInstructions' },
   { id: 'costMethod', text: 'Which cost method applies when a position is added to (weighted average or LIFO). The bot holds one position per asset and never adds to it, so its trades are not affected.', source: 'tuir68' },
 ];

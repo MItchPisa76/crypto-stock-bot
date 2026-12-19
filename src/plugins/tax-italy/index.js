@@ -16,7 +16,7 @@ import { defaults, validate, restore } from './settings.js';
 import { realLots, paperLots } from './lots.js';
 import { yearReport, yearsOf } from './year.js';
 import { romeYear } from './currency.js';
-import { RW_CODES, FOREIGN_TAX, PLATFORM_COUNTRIES, DEFAULT_DUTY_RATES } from './rules.js';
+import { RW_CODES, FOREIGN_TAX, PLATFORM_COUNTRIES, DEFAULT_DUTY_RATES, PAYMENT_CODES } from './rules.js';
 import { CATEGORIES, BASKETS, SOURCES, OPEN_POINTS, RULES_CHECKED } from './rules.js';
 import { RateBook, RATES_FILE } from './rateBook.js';
 import { applyCarry } from './carry.js';
@@ -54,7 +54,7 @@ export default function register(api, {
   const duties = (year) => dutiesReport(holdingsNow(), year, {
     today: romeDay(Date.now()),
     prices: (id, day) => priceBook.lookup(id, day),
-    rates,
+    monthRates: (ccy, day, opts) => book.monthAverage(ccy, day, opts),
     livePrice: (id) => trader?.assetState(id)?.lastPrice ?? null,
     settings: current(),
   });
@@ -118,7 +118,7 @@ export default function register(api, {
       exchangeRates: ratesView(),
       ...r,
       duties: money === 'real' ? { ...duties(r.report.year), pricesError: priceBook.error, pricesOff: api.config?.demo ? 'Demo mode: the year-end prices are not downloaded' : null } : null, includePaper: current().includePaper, assets, categoriesSet: current().categories,
-      rules: { checked: RULES_CHECKED, categories: CATEGORIES, baskets: BASKETS, sources: SOURCES, openPoints: OPEN_POINTS, foreignTax: FOREIGN_TAX, rwCodes: RW_CODES, platformCountries: PLATFORM_COUNTRIES, dutyRates: DEFAULT_DUTY_RATES },
+      rules: { checked: RULES_CHECKED, categories: CATEGORIES, baskets: BASKETS, sources: SOURCES, openPoints: OPEN_POINTS, foreignTax: FOREIGN_TAX, rwCodes: RW_CODES, platformCountries: PLATFORM_COUNTRIES, dutyRates: DEFAULT_DUTY_RATES, paymentCodes: PAYMENT_CODES },
     });
   });
 

@@ -14,8 +14,8 @@
     "ivafeOnContracts": "count CFDs and forex positions for IVAFE (default off: not settled)",
     "dutyRates": "year-end duties: ivafe (default 0.2%), ivafeHaven (0.4%, tax havens from 2024), ivca (0.2%), accountFlat (34.20 euro a year for a current account over 5,000 euro)",
     "platforms": "per platform: { country, italian (an Italian intermediary pays the stamp duty: left out), haven (tax haven) }",
-    "holdings": "holdings outside the bot, per year: [{ kind: account | product | crypto, year, label, country, startValue, endValue, days, sharePct, haven, averageBalance, maxValue }]",
-    "rwCodes": "the quadro RW codes when corrected: { account, product, crypto } (default the built-in ones, to check)",
+    "holdings": "holdings outside the bot, per year: [{ kind: account | product | crypto, year, label, country, startValue, endValue, days, sharePct, haven, averageBalance, maxValue }]; accounts with the same label count as one bank",
+    "rwCodes": "the quadro RW codes when a later year changes them: { account, stock, fund, contract, product, crypto } (default the codes of Redditi PF 2026: 1, 2, 4, 9, 20, 21)",
     "earlierLosses": "losses declared in earlier returns: [{ basket: diversi | crypto | emt, year, amount }]"
   },
   "enabledByDefault": false

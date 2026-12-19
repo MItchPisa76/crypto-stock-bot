@@ -13,6 +13,14 @@ const KINDS = [
   { id: 'crypto', label: 'Crypto-assets' },
 ]
 const kindLabel = (id) => KINDS.find((k) => k.id === id)?.label || id
+const CODE_KINDS = [
+  { id: 'account', label: 'Current accounts and deposits' },
+  { id: 'stock', label: 'Shares' },
+  { id: 'fund', label: 'ETFs and ETCs (fund units, certificates)' },
+  { id: 'contract', label: 'CFDs and forex (derivatives)' },
+  { id: 'product', label: 'Securities account (entered by hand)' },
+  { id: 'crypto', label: 'Crypto-assets' },
+]
 
 /** A number box saved when it loses focus, only when changed. */
 function NumberBox({ value, busy, onSave, max, step = '0.01', width = 80, label }) {
@@ -62,7 +70,7 @@ function Holdings({ list, busy, onSave }) {
       <h4 className="group__title">Holdings outside the bot</h4>
       <p className="group__hint">
         The bot only knows its own trades. Add here, for each year, what else you held abroad: the cash on a broker or bank account, other shares or funds, crypto in other wallets.
-        Values in euro (at the ECB rate of 31 December), days held that year, and your share if it is held jointly. For a current account also the average balance (the flat IVAFE applies over 5,000 €, all accounts at that bank together) and the highest value in the year (under 15,000 € it is not monitored).
+        Values in euro (a foreign currency at the monthly average rate of the month: December for 31 December), days held that year, and your share if it is held jointly. For a current account also the average balance and the highest value in the year: accounts with the same name count as one bank, and the flat IVAFE applies when their average balances, each times your share, add up to more than 5,000 €; accounts that never went over 15,000 € together and owe no IVAFE stay out of quadro RW.
       </p>
       <div className="taxes__holdings">
         {list.map((x, i) => (
@@ -113,9 +121,9 @@ function RatesAndCodes({ s, info, busy, save }) {
       {codes && (
         <>
           <h4 className="group__title">Quadro RW codes</h4>
-          <p className="group__hint">The codes of the kind of holding in quadro RW (column 3). The built-in ones are still to check in the instructions of the year: write the right ones here once checked.</p>
+          <p className="group__hint">The codes of the kind of holding in quadro RW (column 3), from the instructions of Redditi PF 2026. Change them only if a later year's instructions change them.</p>
           <div className="taxes__rates">
-            {KINDS.map((k) => [
+            {CODE_KINDS.map((k) => [
               <span key={k.id}>{k.label}</span>,
               <span key={`${k.id}-v`}><NumberBox label={`Code for ${k.label}`} value={s.rwCodes?.[k.id] ?? codes.kinds[k.id]} step="1" max={99} width={60} busy={busy}
                 onSave={(v) => Number.isInteger(v) && save({ rwCodes: { ...codes.kinds, ...(s.rwCodes || {}), [k.id]: v } }, `Quadro RW code for ${k.label}: ${v}`)} /></span>,

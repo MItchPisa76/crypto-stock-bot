@@ -12,6 +12,7 @@ test('the duty\'s name', () => {
   assert.equal(dutyName({ duty: 'ivca' }), 'Crypto tax (IVCA)');
   assert.equal(dutyName({ duty: 'ivafe', kind: 'account' }), 'IVAFE (current account)');
   assert.equal(dutyName({ duty: 'ivafe', kind: 'product' }), 'IVAFE');
+  assert.equal(dutyName({ duty: null, kind: 'contract' }), 'None: monitoring only');
 });
 
 test('how long it was held', () => {

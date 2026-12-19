@@ -22,11 +22,13 @@ test('the sales: counted ones, then the ones not counted with the reason', () =>
 
 test('the holdings: one quadro RW line each, then the ones not counted', () => {
   const duties = {
-    possession: 1,
+    possession: 1, ivafe: 0, ivca: 60, pay: { ivafe: 0, ivca: 60 }, minPayment: 12,
     lines: [{ source: 'bot', label: 'kraken:BTC/EUR', code: 21, country: 'Ireland', sharePct: 100, startValue: 20000, endValue: 30000, startDay: '2025-01-01', endDay: '2025-12-31', days: 365, duty: 'ivca', ratePct: 0.2, amount: 60, monitored: true }],
     excluded: [{ label: 'alpaca:AAPL', country: 'United States', startDay: '2025-01-01', endDay: '2025-12-31', days: 365, why: 'no price for 2025-12-31' }],
   };
   const lines = holdingsCsv(duties).trim().split('\r\n');
-  assert.equal(lines[1], 'bot;kraken:BTC/EUR;21;1;Ireland;100;20000;30000;2025-01-01;2025-12-31;365;IVCA;0,2;;60;yes;');
+  assert.equal(lines[1], 'bot;kraken:BTC/EUR;1;21;Ireland;100;20000;30000;2025-01-01;2025-12-31;365;IVCA;0,2;;60;;yes;');
   assert.match(lines[2], /not counted;no price for 2025-12-31$/);
+  assert.equal(lines[4], 'total IVAFE;0;to pay;0');
+  assert.equal(lines[5], 'total crypto tax;60;to pay;60');
 });

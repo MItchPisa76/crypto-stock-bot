@@ -107,3 +107,18 @@ test('lots use the book: the day of the rate used, and what a lot waits for', as
   assert.deepEqual(lot.buyRate, { rate: 0.8, day: '2026-03-27', asked: '2026-03-27' });
   assert.ok(Math.abs(lot.gainEur - 20) < 1e-9); // 100 $ at 1 € less 100 $ at 0.8 €
 });
+
+test('the monthly average for quadro RW: the mean of the ECB quotes of the month, only once the month is over', () => {
+  const book = new RateBook({ file: null, fetch: async () => { throw new Error('no download'); }, now: () => Date.parse('2026-04-08T12:00:00Z') });
+  book.rates = { USD: { '2026-03-27': 0.8, '2026-03-30': 1, '2026-04-02': 1, '2026-04-07': 0.625 } }; // quotes 1.25, 1, 1, 1.6
+  book.covered = { USD: { from: '2026-03-01', to: '2026-04-07' } };
+  const m = book.monthAverage('USD', '2026-03-31');
+  assert.equal(m.day, '2026-03');
+  assert.ok(Math.abs(m.rate - 1 / 1.125) < 1e-12, 'the mean of 1.25 and 1, as euro per dollar');
+  assert.match(book.monthAverage('USD', '2026-04-15').why, /2026-04 is not over yet/);
+  const partial = book.monthAverage('USD', '2026-04-15', { partial: true });
+  assert.ok(Math.abs(partial.rate - 1 / 1.3) < 1e-12);
+  assert.equal(partial.partial, true);
+  assert.match(book.monthAverage('USD', '2026-02-10').why, /not downloaded yet/);
+  assert.deepEqual(book.monthAverage('EUR', '2026-02-10'), { rate: 1, day: '2026-02' });
+});

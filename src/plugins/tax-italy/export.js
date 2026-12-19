@@ -1,6 +1,7 @@
 /**
  * CSV files of a tax year, for an adviser: the sales (quadro RT / RM) and the holdings abroad (quadro RW, IVAFE,
- * IVCA). Written for a spreadsheet set to Italian: fields split by ";", decimals with ",", days as YYYY-MM-DD.
+ * IVCA: one row per line of the quadro, its columns named). Written for a spreadsheet set to Italian: fields
+ * split by ";", decimals with ",", days as YYYY-MM-DD.
  */
 import { romeDay } from './currency.js';
 import { CATEGORIES } from './rules.js';
@@ -35,12 +36,14 @@ export function tradesCsv(report) {
 
 /** The year's holdings abroad: the quadro RW lines and the duty of each; lines not counted at the end. */
 export function holdingsCsv(duties) {
-  const head = ['source', 'holding', 'RW code (to check)', 'ownership code', 'country', 'share %', 'start value in euro', 'end value in euro', 'from', 'to', 'days', 'duty', 'rate %', 'flat euro', 'amount in euro', 'in quadro RW', 'notes'];
+  // the quadro RW columns: 1 ownership, 3 code, 4 country, 5 share, 7 start value, 8 end value, 10 days, 16 monitoring only
+  const head = ['source', 'holding', 'col. 1 ownership', 'col. 3 code', 'col. 4 country', 'col. 5 share %', 'col. 7 start value in euro', 'col. 8 end value in euro', 'from', 'to', 'col. 10 days', 'duty', 'rate %', 'flat euro', 'amount in euro', 'col. 16 monitoring only', 'in quadro RW', 'notes'];
   const rows = duties.lines.map((l) => [
-    l.source === 'bot' ? 'bot' : 'entered by hand', l.label, l.code, duties.possession, l.country, l.sharePct, l.startValue, l.endValue,
-    l.startDay || '', l.endDay || '', l.days, l.duty === 'ivca' ? 'IVCA' : 'IVAFE', l.ratePct, l.flat ?? null, l.amount,
-    l.monitored ? 'yes' : 'no', [l.estimate ? 'estimate: held to 31 December at today\'s price' : '', ...(l.notes || [])].filter(Boolean).join('; '),
+    l.source === 'bot' ? 'bot' : 'entered by hand', l.label, duties.possession, l.code, l.country, l.sharePct, l.startValue, l.endValue,
+    l.startDay || '', l.endDay || '', l.duty ? l.days : '', l.duty === 'ivca' ? 'IVCA' : l.duty ? 'IVAFE' : 'none', l.ratePct, l.flat ?? null, l.amount,
+    l.monitored && !l.amount ? 'yes' : '', l.monitored ? 'yes' : 'no', [l.estimate ? 'estimate: held to 31 December at today\'s price' : '', ...(l.notes || [])].filter(Boolean).join('; '),
   ]);
-  const left = duties.excluded.map((l) => ['bot', l.label, '', '', l.country, '', '', '', l.startDay, l.endDay, l.days, '', '', '', '', 'not counted', l.why]);
-  return csv([head, ...rows, ...left]);
+  const left = duties.excluded.map((l) => ['bot', l.label, '', l.code, l.country, '', '', '', l.startDay, l.endDay, l.days, '', '', '', '', '', 'not counted', l.why]);
+  const totals = [[], ['total IVAFE', duties.ivafe, 'to pay', duties.pay.ivafe], ['total crypto tax', duties.ivca, 'to pay', duties.pay.ivca], [`not paid when ${duties.minPayment} euro or less`]];
+  return csv([head, ...rows, ...left, ...totals]);
 }

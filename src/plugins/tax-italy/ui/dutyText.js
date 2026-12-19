@@ -6,6 +6,7 @@ export const eur = (v) => (v === null || v === undefined ? 'â€“' : `${v < 0 ? 'â
 
 /** "IVAFE", "IVAFE (current account)", "Crypto tax (IVCA)". */
 export function dutyName(line) {
+  if (!line.duty) return 'None: monitoring only'
   if (line.duty === 'ivca') return 'Crypto tax (IVCA)'
   return line.kind === 'account' ? 'IVAFE (current account)' : 'IVAFE'
 }

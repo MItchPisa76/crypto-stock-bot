@@ -7,7 +7,7 @@ import { realHoldings } from '../holdings.js';
 import { defaults, validate } from '../settings.js';
 
 const t = (s) => Date.parse(s);
-const usd = (ccy) => (ccy === 'USD' ? 0.9 : null); // a flat rate: euro per dollar
+const usd = (ccy) => (ccy === 'USD' ? 0.9 : null); // a flat monthly average: euro per dollar
 const assets = {
   'alpaca:AAPL': { id: 'alpaca:AAPL', venue: 'alpaca', symbol: 'AAPL', type: 'stock' },
   'kraken:BTC/EUR': { id: 'kraken:BTC/EUR', venue: 'kraken', symbol: 'BTC/EUR', type: 'crypto' },
@@ -15,7 +15,7 @@ const assets = {
 };
 const yearEnd = { '2024-12-31': 40000, '2025-12-31': 60000 };
 const ctx = (settings = defaults(), extra = {}) => ({
-  today: '2026-12-19', rates: usd, settings,
+  today: '2026-12-19', monthRates: usd, settings,
   prices: (id, day) => (yearEnd[day] ? { price: yearEnd[day], day } : { price: null, why: 'not downloaded yet' }),
   livePrice: () => 70000, ...extra,
 });
@@ -38,7 +38,8 @@ test('a stock bought and sold in the year: IVAFE on the sale value, for the days
   assert.equal(l.ratePct, 0.2);
   assert.equal(l.amount, 1.09); // 1080 x 0.2% x 185 / 365
   assert.equal(l.country, 'United States');
-  assert.equal(l.kind, 'product');
+  assert.equal(l.kind, 'stock');
+  assert.equal(l.code, 2);
 });
 
 test('crypto held over the year: IVCA on the 31 December value, the start at the last 31 December', () => {
@@ -66,16 +67,22 @@ test('a missing 31 December price: not counted, with what to download', () => {
 });
 
 test('a missing exchange rate: not counted, the rate asked for', () => {
-  const r = botLines(aapl, 2025, ctx(defaults(), { rates: () => ({ rate: null, why: 'not downloaded yet' }) }));
-  assert.deepEqual(r.excluded[0].needs.rates, [{ ccy: 'USD', day: '2025-03-01' }, { ccy: 'USD', day: '2025-09-01' }]);
+  const r = botLines(aapl, 2025, ctx(defaults(), { monthRates: () => ({ rate: null, why: 'not downloaded yet' }) }));
+  assert.match(r.excluded[0].why, /no USD to euro average rate for 2025-03 \(not downloaded yet\)/);
+  assert.deepEqual(r.excluded[0].needs.rates, [{ ccy: 'USD', day: '2025-03-01' }, { ccy: 'USD', day: '2025-09-01' }], 'a month is asked by its first day');
 });
 
-test('CFDs count for IVAFE only with the setting', () => {
+test('CFDs are in quadro RW for the monitoring (code 9); their IVAFE counts only with the setting', () => {
   const cfd = hold([
     { side: 'buy', symbol: 'etoro:cfd:SPX500', price: 5000, qty: 1, time: t('2025-05-01T15:00:00Z') },
     { side: 'sell', symbol: 'etoro:cfd:SPX500', price: 5100, qty: 1, time: t('2025-05-02T15:00:00Z') },
   ]);
-  assert.match(botLines(cfd, 2025, ctx()).excluded[0].why, /CFD or forex position/);
+  const [m] = botLines(cfd, 2025, ctx()).lines;
+  assert.equal(m.duty, null);
+  assert.equal(m.amount, 0);
+  assert.equal(m.monitored, true);
+  assert.equal(m.code, 9);
+  assert.match(m.notes[0], /for the monitoring, no IVAFE counted/);
   const [l] = botLines(cfd, 2025, ctx(validate({ ivafeOnContracts: true }))).lines;
   assert.equal(l.duty, 'ivafe');
   assert.equal(l.country, 'Cyprus');
@@ -97,25 +104,50 @@ test('a platform marked Italian is left out; a tax haven pays 4 per mille from 2
 
 test('no crypto tax before 2023', () => {
   const old = hold([{ side: 'buy', symbol: 'kraken:BTC/EUR', price: 1, qty: 1, time: t('2022-06-01T10:00:00Z') }]);
-  assert.match(botLines(old, 2022, ctx()).excluded[0].why, /no crypto tax before 2023/);
+  const [l] = botLines(old, 2022, ctx({ ...defaults() }, { prices: () => ({ price: 1, day: 'x' }) })).lines;
+  assert.equal(l.duty, null);
+  assert.match(l.notes[0], /no crypto tax before 2023/);
 });
 
-test('holdings entered by hand: accounts pay the flat amount over 5,000 euro, with the monitoring limit', () => {
-  const s = validate({ holdings: [
-    { kind: 'account', year: 2025, label: 'Bank A', startValue: 3000, endValue: 7000, days: 365, averageBalance: 6000, maxValue: 9000 },
-    { kind: 'account', year: 2025, label: 'Bank B', startValue: 3000, endValue: 4000, days: 365, averageBalance: 4000, maxValue: 9000 },
-    { kind: 'account', year: 2025, label: 'Bank C', startValue: 3000, endValue: 4000, days: 365, averageBalance: 4000, maxValue: 20000, sharePct: 50 },
-    { kind: 'product', year: 2025, label: 'Shares elsewhere', startValue: 1000, endValue: 2000, days: 73, sharePct: 50 },
-    { kind: 'crypto', year: 2024, label: 'Cold wallet', startValue: 1, endValue: 1, days: 1 },
-  ] });
-  const [a, b, c, p] = manualLines(s.holdings, 2025, s);
-  assert.equal(a.amount, 34.2);
-  assert.equal(a.monitored, true, 'IVAFE due: declared in quadro RW even under 15,000 euro');
+test('accounts at one bank are added up, each times its share (the two examples of the instructions)', () => {
+  const acc = (label, averageBalance, sharePct, maxValue = 9000) => ({ kind: 'account', year: 2025, label, startValue: 0, endValue: 0, days: 365, averageBalance, sharePct, maxValue });
+  // 1,000 x 100% + 7,000 x 50% = 4,500: under 5,000, no IVAFE
+  let s = validate({ holdings: [acc('Bank X', 1000, 100), acc('Bank X', 7000, 50)] });
+  let [a, b] = manualLines(s.holdings, 2025, s);
+  assert.equal(a.amount, 0);
   assert.equal(b.amount, 0);
-  assert.equal(b.monitored, false);
-  assert.match(b.notes.join(' '), /not over 5,000 euro/);
-  assert.equal(c.monitored, true);
-  assert.equal(p.amount, 0.4); // 2000 x 0.2% x 73 / 365 x 50%
+  assert.equal(a.endValue, 4500);
+  assert.match(a.notes[0], /4,500 euro, not over 5,000 euro: no IVAFE/);
+  assert.equal(a.monitored, true, 'together over 15,000 euro: still in quadro RW for the monitoring');
+  // 5,000 x 50% + 3,000 x 100% = 5,500: due; 34.20 x 50% on the first, 34.20 on the second; column 8 = 5,500 on both
+  s = validate({ holdings: [acc('Bank Y', 5000, 50), acc('Bank Y', 3000, 100)] });
+  [a, b] = manualLines(s.holdings, 2025, s);
+  assert.equal(a.amount, 17.1);
+  assert.equal(b.amount, 34.2);
+  assert.equal(a.endValue, 5500);
+  assert.equal(b.endValue, 5500);
+});
+
+test('accounts never over 15,000 euro together and owing no IVAFE stay out of quadro RW', () => {
+  const s = validate({ holdings: [{ kind: 'account', year: 2025, label: 'Small', startValue: 0, endValue: 0, days: 365, averageBalance: 2000, maxValue: 6000 }] });
+  const [a] = manualLines(s.holdings, 2025, s);
+  assert.equal(a.monitored, false);
+  assert.match(a.notes.join(' '), /never went over 15,000 euro together/);
+  const noMax = validate({ holdings: [{ kind: 'account', year: 2025, label: 'Small', startValue: 0, endValue: 0, days: 365, averageBalance: 2000 }] });
+  assert.equal(manualLines(noMax.holdings, 2025, noMax)[0].monitored, true, 'no highest value given: listed, to be safe');
+});
+
+test('products and crypto entered by hand: rate x end value x share x days', () => {
+  const s = validate({ holdings: [
+    { kind: 'product', year: 2025, label: 'Shares elsewhere', startValue: 1000, endValue: 2000, days: 73, sharePct: 50 },
+    { kind: 'crypto', year: 2025, label: 'Cold wallet', startValue: 1, endValue: 3000, days: 200 },
+    { kind: 'crypto', year: 2024, label: 'Old', startValue: 1, endValue: 1, days: 1 },
+  ] });
+  const [p, c] = manualLines(s.holdings, 2025, s);
+  assert.equal(p.amount, 0.4); // 2000 x 0.2% x 50% x 73 / 365
+  assert.equal(p.code, 20);
+  assert.equal(c.amount, 3.29); // 3000 x 0.2% x 200 / 365
+  assert.equal(c.code, 21);
   assert.equal(manualLines(s.holdings, 2024, s).length, 1, 'only the lines of that year');
 });
 
@@ -126,8 +158,9 @@ test('the year\'s report: totals, the quadro RW lines, the codes not yet checked
   assert.equal(r.ivca, 60);
   assert.equal(r.total, 61.09);
   assert.equal(r.rw.length, 2, 'the account under both limits is left out');
-  assert.equal(r.codesChecked, false);
-  assert.equal(dutiesReport([], 2025, ctx(validate({ rwCodes: { product: 20 } }))).codesChecked, true);
+  assert.equal(r.codesChecked, true, 'read in the instructions of 2026');
+  assert.deepEqual(r.pay, { ivafe: 0, ivca: 60, total: 60 }, 'a duty of 12 euro or less is not paid');
+  assert.equal(r.minPayment, 12);
 });
 
 test('a blank country falls back to the known one', () => {

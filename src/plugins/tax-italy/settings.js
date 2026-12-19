@@ -69,7 +69,8 @@ const DUTY_LIMITS = { ivafe: 5, ivafeHaven: 5, ivca: 5, accountFlat: 1000 }; // 
 const okNumber = (v, max) => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max;
 const okText = (v) => typeof v === 'string' && v.length <= 60;
 const MAX_HOLDINGS = 50;
-const KINDS = Object.keys(RW_CODES.kinds);
+const HOLDING_KINDS = ['account', 'product', 'crypto']; // what can be entered by hand
+const CODE_KINDS = Object.keys(RW_CODES.kinds); // what the quadro RW codes are kept for
 
 function checkDutyRates(patch, current) {
   if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('taxItaly.dutyRates must be an object');
@@ -98,7 +99,7 @@ function checkPlatform(v, where) {
 function checkHolding(h, i) {
   const where = `taxItaly.holdings[${i}]`;
   if (!h || typeof h !== 'object' || Array.isArray(h)) throw new Error(`${where} must be an object`);
-  if (!KINDS.includes(h.kind)) throw new Error(`${where}.kind must be one of ${KINDS.join(', ')}`);
+  if (!HOLDING_KINDS.includes(h.kind)) throw new Error(`${where}.kind must be one of ${HOLDING_KINDS.join(', ')}`);
   if (!Number.isInteger(h.year) || h.year < 2000 || h.year > 2100) throw new Error(`${where}.year must be a year`);
   if (!okText(h.label) || !h.label.trim()) throw new Error(`${where}.label must be a name of at most 60 letters`);
   if (h.country !== undefined && !okText(h.country)) throw new Error(`${where}.country must be a name of at most 60 letters`);
@@ -124,13 +125,13 @@ const checkHoldings = (v) => {
   return v.map(checkHolding).sort((a, b) => a.year - b.year);
 };
 
-/** The quadro RW codes, corrected by the person: { account, product, crypto } whole numbers; null = the built-in ones. */
+/** The quadro RW codes, corrected by the person: { account, stock, fund, contract, product, crypto } whole numbers; null = the built-in ones. */
 function checkCodes(v) {
   if (v === null) return null;
-  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('taxItaly.rwCodes must be { account, product, crypto } or null');
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error(`taxItaly.rwCodes must be { ${CODE_KINDS.join(', ')} } or null`);
   const out = {};
   for (const [k, c] of Object.entries(v)) {
-    if (!KINDS.includes(k)) throw new Error(`taxItaly.rwCodes.${k} is not a kind (use ${KINDS.join(', ')})`);
+    if (!CODE_KINDS.includes(k)) throw new Error(`taxItaly.rwCodes.${k} is not a kind (use ${CODE_KINDS.join(', ')})`);
     if (!Number.isInteger(c) || c < 1 || c > 99) throw new Error(`taxItaly.rwCodes.${k} must be a code from 1 to 99`);
     out[k] = c;
   }
