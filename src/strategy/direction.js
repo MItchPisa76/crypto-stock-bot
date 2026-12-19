@@ -28,11 +28,11 @@ export function positionSignal(closes, params, pos, when = {}) {
 
 /**
  * The direction an asset trades in, from the plugins' direction hooks (api.direction). No hook, a hook that
- * throws or an unknown answer = 'long', the bot's behaviour without plugins. Real money is always long:
- * short orders at a broker are not supported by the live desk.
+ * throws or an unknown answer = 'long', the bot's behaviour without plugins. Real money is long unless every lock
+ * for real shorts is open (`liveShorts` = the live desk's allowsShort: LIVE_CFD, a platform that offers them).
  */
-export function directionFor(hooks, asset, { live = false, onError = () => {} } = {}) {
-  if (live) return 'long';
+export function directionFor(hooks, asset, { live = false, liveShorts = false, onError = () => {} } = {}) {
+  if (live && !liveShorts) return 'long';
   for (const h of hooks || []) {
     try {
       const d = h.fn(asset);
