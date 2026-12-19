@@ -292,3 +292,47 @@ the demo keys has recognised every answer and one demo trade has gone through bu
 
 Not done: stocks on other exchanges (currency and calendar unknown), forex and CFDs (leverage, short), the WebSocket
 stream (message formats differ between guides), OAuth (keys only).
+
+### 10.1 Real CFDs and shorts (route specs read December 2026, catalogue API v1.473.0)
+
+Read from the route specs of eToro's MCP catalogue (`get-route-spec`, no keys needed): `createTradingExecutionDemoOrders`
+/ `createTradingExecutionOrders`, `createTradingExecutionDemoMarketCloseOrdersPositionsByPositionId`, `updateDemoPosition`,
+`getTradingInfoDemoPortfolio`, `getTradingInfoTradeDemoHistory`, `getInstrumentEligibilityDemo` / `getInstrumentEligibility`.
+
+Verified in the specs:
+- Open order (`POST /api/v2/trading/execution/[demo/]orders`): `transaction` is `buy` (long) or `sellShort` (short); `sell` and
+  `buyToCover` are listed but refused for now, so positions are closed with the close route. `stopLossRate` is required for
+  `sellShort`, for leverage above 1 and for a trailing stop. `leverage` defaults to 1. Exactly one of `symbol` / `instrumentId`
+  and one of `amount` / `units` / `contracts`. `settlementType` (`cfd`, `real`, `realFutures`, `marginTrade`) is optional on v2.
+  A 200 only means accepted; the result is read with `GET /api/v2/trading/info/[demo/]orders:lookup` (`status.id` 3 filled,
+  4 rejected with `errorCode` / `errorMessage`, 1 / 2 / 11 / 12 still in flight; `positionExecutions` lists the positions).
+  Writes share 20 a minute.
+- Close (`POST /api/v1/trading/execution/[demo/]market-close-orders/positions/{positionId}`): the same route for long and short
+  positions; no `UnitsToDeduct` = the whole position; a 200 only means submitted (`orderForClose.orderID`, then
+  `GET /api/v1/trading/info/[demo/]close-orders/{orderId}`).
+- Stop of a position (`PATCH /api/v2/trading/[demo/]positions/{positionId}`): `stopLossRate`, `stopLossType`, `clearStopLoss`
+  (usually not allowed on leveraged positions). The portfolio describes a stop as "worse than the current price": below it for a
+  long, above it for a short. Moving a stop deeper than the instrument's maximum moves money from the balance into the margin
+  (the bot only ever moves a stop closer, never deeper).
+- Portfolio positions carry `isBuy` (false = short), `leverage`, `settlementTypeID`, `stopLossRate`, `isTslEnabled`, `totalFees`
+  (overnight fees and dividends in dollars, negative = refund) and `totalExternalFees` (other fees, overnight not included).
+- Trade history: `isBuy`, `positionId`, `netProfit` and `fees` (fees not included in `netProfit`).
+- Eligibility (`POST /api/v2/trading/info/[demo/]eligibility`, body `{ instrumentIds }` or `{ symbols }`, 20 a minute, "call it
+  once and reuse"): per instrument `allowOpenPosition`, `allowClosePosition`, `minPositionExposure`, and `leverageConfigs[]` per
+  `settlementType` and `direction` (`long` / `short`) with `leverageValues`, `minPositionAmount`, `allowEditStopLoss`,
+  `minStopLossPercentage` / `maxStopLossPercentage` (a share of the position's margin: at 1x the margin is the whole amount, so
+  it is the distance from the price). The example answer (an AAPL CFD) allows stops from 5% to 50%, wider than the bot's default
+  2% stop-loss.
+
+What this means for real CFD and short orders (plan, steps 2 to 5):
+- A short opens with `sellShort` and always carries its stop; it closes like a long.
+- Before a real CFD or short order the bot reads the instrument's eligibility (kept for the session). No direction at 1x,
+  `allowOpenPosition` false, an amount under `minPositionAmount`, or a stop outside `minStopLossPercentage` …
+  `maxStopLossPercentage` = the order is refused with a plain reason and nothing is sent. The bot never widens a stop to fit.
+- A trailing stop that would come closer than the minimum keeps the exchange stop at the closest allowed level; the bot still
+  sells at market itself at its own trailing level, as it does for every real position (`liveDesk.onPrice`).
+- Overnight fees (`totalFees`) are read back when a position closes, so real results include them; paper has none.
+
+Still unverified for these: the exact values eToro gives for each CFD market and for shorts (only the example above), whether
+`orders:lookup` is on `/api/v2` for the demo account as named, and the short's close rate in the trade history. The demo checks
+(`demoChecks.js`) will require a demo short and a demo CFD round trip before real money, for the same reason as the long one.
