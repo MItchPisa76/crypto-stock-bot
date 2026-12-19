@@ -7,7 +7,8 @@
  *   buy(symbol, cost, refPrice, { stop }) -> { orderId, qty, price, fee }   market buy of at most `cost` (instrument currency);
  *                                    `stop` = the planned stop, for brokers that can attach it to the order (others ignore it)
  *   sell(symbol, qty, refPrice)      -> { orderId, qty, price, fee }
- *   placeStop(symbol, qty, stop)     -> { orderId, expires }           protective stop kept at the broker
+ *   placeStop(symbol, qty, stop)     -> { orderId, expires, stop? }    protective stop kept at the broker; `stop` = the rate
+ *                                    really set when the broker could not set it as close as asked (eToro's limits)
  *   cancel(symbol, orderId)
  *   order(symbol, orderId)           -> { status: 'open'|'filled'|'canceled', price, qty, fee }
  *   held(symbol)                     -> shares held

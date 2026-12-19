@@ -4,10 +4,12 @@ import { fakeEtoro } from './fakeEtoro.js';
  * A fake eToro demo account with state, for the broker tests: instruments by symbol, a portfolio, cash.
  * Orders open positions at the current rate; close removes them; PATCH sets the stop-loss rate.
  * `lagPolls` makes a new position (or a close) show only after that many portfolio reads, like eToro's
- * background execution. Everything is in memory; no network.
+ * background execution. Shorts (transaction sellShort) open with isBuy false and need a stop above the price;
+ * `limits` = the eligibility answer per instrument (POST .../eligibility); `fees` is put on new positions as totalFees.
+ * Everything is in memory; no network.
  */
-export function fakeAccount({ instruments = { AAPL: 1001, BTC: 100000 }, rates = { 1001: 200, 100000: 50_000 }, cash = 1000, lagPolls = 1 } = {}) {
-  const state = { positions: [], cash, nextId: 500, pendingOpen: [], pendingClose: [], closed: [], rates, ignoreStops: false };
+export function fakeAccount({ instruments = { AAPL: 1001, BTC: 100000, SPX500: 27 }, rates = { 1001: 200, 100000: 50_000, 27: 5000 }, cash = 1000, lagPolls = 1, limits = {} } = {}) {
+  const state = { positions: [], cash, nextId: 500, pendingOpen: [], pendingClose: [], closed: [], rates, ignoreStops: false, limits, fees: 0, eligibilityReads: 0 };
   const portfolioRead = () => {
     // background execution: pending opens and closes land after `lagPolls` reads
     for (const p of state.pendingOpen) if (--p.lag < 0) state.positions.push(p.pos);
@@ -28,11 +30,18 @@ export function fakeAccount({ instruments = { AAPL: 1001, BTC: 100000 }, rates =
     'GET /api/v1/trading/info/demo/portfolio': portfolioRead,
     'GET /api/v1/trading/info/demo/pnl': () => ({ availableBalance: state.cash, totalBalance: state.cash }),
     'GET /api/v1/trading/info/trade/history': () => ({ trades: state.closed }),
+    'POST /api/v2/trading/info/demo/eligibility': (c) => {
+      state.eligibilityReads++;
+      const id = c.body.instrumentIds[0];
+      return { currency: 'USD', eligibilities: state.limits[id] ? [{ instrumentId: id, ...state.limits[id] }] : [], notFoundInstrumentIds: state.limits[id] ? [] : [id] };
+    },
     'POST /api/v2/trading/execution/demo/orders': (c) => {
       const b = c.body;
-      if (b.action !== 'open' || b.transaction !== 'buy' || b.leverage !== 1 || b.orderType !== 'mkt') return { status: 400, body: { title: 'unexpected order' } };
+      const short = b.transaction === 'sellShort';
+      if (b.action !== 'open' || !['buy', 'sellShort'].includes(b.transaction) || b.leverage !== 1 || b.orderType !== 'mkt') return { status: 400, body: { title: 'unexpected order' } };
       const rate = state.rates[b.instrumentId];
-      const pos = { positionID: state.nextId++, instrumentID: b.instrumentId, isBuy: true, units: b.amount / rate, openRate: rate, amount: b.amount, stopLossRate: !state.ignoreStops && b.stopLossRate > 0 ? b.stopLossRate : 0, openDateTime: '2026-12-08T15:00:00Z' };
+      if (short && !(b.stopLossRate > rate)) return { status: 400, body: { title: 'a short needs a stop-loss above the rate' } };
+      const pos = { positionID: state.nextId++, instrumentID: b.instrumentId, isBuy: !short, units: b.amount / rate, openRate: rate, amount: b.amount, stopLossRate: !state.ignoreStops && b.stopLossRate > 0 ? b.stopLossRate : 0, openDateTime: '2026-12-08T15:00:00Z', totalFees: state.fees };
       state.cash -= b.amount;
       state.pendingOpen.push({ pos, lag: lagPolls });
       return { orderId: `o${pos.positionID}`, referenceId: 'ref' };
