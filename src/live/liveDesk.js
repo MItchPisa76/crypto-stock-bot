@@ -230,6 +230,7 @@ export class LiveDesk {
         const s = await broker.placeStop(market, pos.qty, stop, ...sideOpt(pos));
         pos.stopOrderId = s.orderId;
         pos.stopExpires = !!s.expires;
+        if (s.stop > 0 && s.stop !== stop) Object.assign(pos, { stop: s.stop, fixedStop: s.stop }); // the rate the broker really set
       } catch (err) {
         // never keep a real position without protection
         logger.error(`[LIVE ${asset.id}] could not place the stop-loss (${err.message}): ${short ? 'buying back' : 'selling again'}`);
@@ -388,7 +389,8 @@ export class LiveDesk {
       }
       try {
         const s = await broker.placeStop(pos.market, pos.qty, stop, ...sideOpt(pos));
-        Object.assign(pos, { stop, stopOrderId: s.orderId, stopExpires: !!s.expires });
+        // a broker may set a stop less close than asked (eToro's limits): the desk then sells at its own level itself
+        Object.assign(pos, { stop: s.stop > 0 ? s.stop : stop, stopOrderId: s.orderId, stopExpires: !!s.expires });
       } catch (err) {
         try { // put the old stop back; if even that fails, do not stay unprotected
           const s = await broker.placeStop(pos.market, pos.qty, pos.stop, ...sideOpt(pos));
@@ -424,7 +426,7 @@ export class LiveDesk {
         if (held < pos.qty * 0.5) return this.#closed(id, last ?? pos.entry, 0, 'outside');
         if (broker.marketOpen && !(await broker.marketOpen(pos.market))) return null; // stocks: re-place when the market opens
         const s = await broker.placeStop(pos.market, Math.min(pos.qty, held), pos.stop, ...sideOpt(pos));
-        Object.assign(pos, { stopOrderId: s.orderId, stopExpires: !!s.expires });
+        Object.assign(pos, { stop: s.stop > 0 ? s.stop : pos.stop, stopOrderId: s.orderId, stopExpires: !!s.expires });
         logger.warn(`[LIVE ${id}] stop-loss placed again at ${pos.stop}`);
         return null;
       }).catch(() => null);

@@ -128,6 +128,8 @@ export function readPortfolio(body) {
       openRate: toNum(pick(p, ['openRate', 'OpenRate'])),
       stopLossRate: toNum(pick(p, ['stopLossRate', 'StopLossRate'])),
       openedAt: timeOf(pick(p, ['openDateTime', 'OpenDateTime', 'openDate'])),
+      // overnight fees and dividends (negative = refund) plus other fees, in dollars; missing = none known
+      fees: (toNum(pick(p, ['totalFees', 'TotalFees'])) ?? 0) + (toNum(pick(p, ['totalExternalFees', 'TotalExternalFees'])) ?? 0),
     };
     if (!row.positionId || !row.instrumentId || typeof row.isBuy !== 'boolean' || !(row.units > 0) || !(row.openRate > 0)) throw new ShapeError('portfolio');
     return row;

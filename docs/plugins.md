@@ -91,7 +91,9 @@ the reconcile loop: a venue only supplies the broker adapter (`liveBroker`).
 A venue may add `marketList()` -> `{ assets, volume, note? }` (rows in the format of `src/markets/index.js`): the add dialog
 then shows the full list for it, like Alpaca's (`GET /api/markets/<venue>`, kept about an hour), instead of the search;
 in demo mode `venue.demo.list` is used. A venue may say `refreshFloorMs`, the fastest it may be polled per asset (default 3000; eToro 1000, its reads paced one a second for all its assets). A venue may add `liveVeto(sandbox)` -> a reason text or null: the live desk shows it on the platform switch and
-refuses real money while it is set (a veto only: it never lifts the core's own checks).
+refuses real money while it is set (a veto only: it never lifts the core's own checks). A venue that offers real CFDs and
+shorts says `liveCfd: true`; the core then also asks `liveVeto(sandbox, { cfd: true })`, and allows them only with
+`LIVE_CFD=true` (`liveDesk.cfdBlockedReason`). Its broker then has `canShort`, `openShort` and `cover` (`src/brokers/interface.js`).
 `parse` may return `type: 'crypto'` for a coin (no market hours, crypto risk group) or `type: 'cfd'` with `market`
 ('index' | 'commodity' | 'forex') for a CFD market (its own risk group, leverage, holiday calendar only for 'forex' = 'FX';
 the core refuses real money for it); anything else is a stock. The venue's `clock` decides when a CFD market is open.

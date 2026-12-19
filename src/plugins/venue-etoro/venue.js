@@ -27,9 +27,10 @@ export class EtoroVenue {
     this.name = 'eToro';
     this.type = 'stock';
     this.syntax = 'etoro:AAPL, etoro:BTC/USD or etoro:cfd:SPX500';
-    this.note = 'US stocks and ETFs, crypto written as BTC/USD, and CFD markets in dollars written as cfd:SPX500, cfd:GOLD or cfd:EURUSD (paper only). Prices come from the eToro public API with your demo keys.';
+    this.note = 'US stocks and ETFs, crypto written as BTC/USD, and CFD markets in dollars written as cfd:SPX500, cfd:GOLD or cfd:EURUSD (real money only with LIVE_CFD=true). Prices come from the eToro public API with your demo keys.';
     this.warning = 'eToro: the bot was built from eToro\'s public API documentation, and some answers could not be checked. Real money stays locked until a Test connection on the demo keys and one full demo trade have worked.';
     this.confirmText = 'ETORO REAL MONEY';
+    this.liveCfd = true; // real CFDs and shorts through broker.js, behind the core's LIVE_CFD lock and the demo checks
     this.refreshFloorMs = 1_000; // one read a second, shared by the eToro assets (client.js paces them)
     this.presets = ['AAPL', 'SPY', 'BTC/USD', 'ETH/USD'];
     this.demo = {
@@ -166,8 +167,14 @@ export class EtoroVenue {
     return { ok: !missing.length, missing, names: { key: k.api, secret: k.user } };
   }
 
-  /** The core asks this before a platform switch to real money: the demo account needs no extra check. */
-  liveVeto(sandbox) { return sandbox ? null : this.checks.missing(); }
+  /**
+   * The core asks this before a platform switch to real money, and with { cfd: true } before real CFDs and shorts
+   * (LIVE_CFD): the demo account needs no extra check; real money needs the demo checks (demoChecks.js).
+   */
+  liveVeto(sandbox, what = {}) {
+    if (sandbox) return null;
+    return what?.cfd ? this.checks.missingCfd() : this.checks.missing();
+  }
 
   liveBroker({ sandbox }) {
     if (!this.makeBroker) throw new Error('eToro orders are not available');

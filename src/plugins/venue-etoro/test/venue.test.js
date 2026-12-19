@@ -151,7 +151,7 @@ test('replies: other spellings accepted, anything missing refused (never guessed
 
   const p = readPortfolio({ clientPortfolio: { credit: 950, positions: [{ positionID: 11, instrumentID: 1001, isBuy: true, units: 0.5, openRate: 200, stopLossRate: 180, openDateTime: '2026-12-01T10:00:00Z' }] } });
   assert.equal(p.credit, 950);
-  assert.deepEqual(p.positions[0], { positionId: 11, instrumentId: 1001, isBuy: true, units: 0.5, openRate: 200, stopLossRate: 180, openedAt: Date.UTC(2026, 11, 1, 10) });
+  assert.deepEqual(p.positions[0], { positionId: 11, instrumentId: 1001, isBuy: true, units: 0.5, openRate: 200, stopLossRate: 180, openedAt: Date.UTC(2026, 11, 1, 10), fees: 0 });
   assert.throws(() => readPortfolio({ positions: [{ positionId: 1, instrumentId: 1, units: 1, openRate: 1 }] }), ShapeError, 'no direction');
   assert.throws(() => readPortfolio({ positions: [{ positionId: 1, instrumentId: 1, isBuy: 'yes', units: 1, openRate: 1 }] }), ShapeError);
   assert.throws(() => readPortfolio('nope'), ShapeError);
