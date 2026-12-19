@@ -1,11 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { dataPath } from '../../dataDir.js';
 
 /**
  * The saved comparisons, newest first, at most `max` (the oldest go). Saved in data/backtest-history.json;
  * `file: null` keeps them in memory only (demo mode, tests).
  */
-export const HISTORY_FILE = 'data/backtest-history.json';
+export const HISTORY_FILE = dataPath('backtest-history.json');
 
 export class HistoryStore {
   constructor({ file = HISTORY_FILE, max = 200 } = {}) {

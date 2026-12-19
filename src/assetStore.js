@@ -1,9 +1,10 @@
 import fs from 'fs';
 import path from 'path';
+import { dataPath } from './dataDir.js';
 
 // Assets added or removed from the dashboard are saved here and win over ASSETS / bot.config.json.
 // Delete the file to go back to the configured list.
-const FILE = process.env.ASSET_STORE || 'data/assets.json';
+const FILE = process.env.ASSET_STORE || dataPath('assets.json');
 
 export function loadStoredAssets() {
   try {

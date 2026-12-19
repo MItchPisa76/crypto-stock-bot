@@ -10,7 +10,7 @@ const BEHAVIORS = [
 const THEME_NAME = { light: 'Light', warm: 'Warm', dark: 'Dark' }
 const NEXT = { light: 'warm', warm: 'dark', dark: 'light' }
 
-export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onRefresh, onToken, onConnections, onConfiguration, busy }) {
+export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onRefresh, onToken, onConnections, onConfiguration, busy, parts = [] }) {
   const ceiling = status?.leverageCeiling || 1
   const levels = [1, 2, 3, 5, 10].filter((l) => l <= ceiling)
   if (!levels.includes(ceiling) && ceiling > 1 && ceiling < 10) levels.push(ceiling)
@@ -55,6 +55,9 @@ export default function TopBar({ version, serverVersion, status, online, config,
           ) : 'Connections'}
         </button>
       )}
+
+      {/* plugin parts in the top bar (place 'top-bar': the signed-in account of the accounts plugin) */}
+      {parts.map((p) => <p.Component key={p.label} status={status} />)}
 
       <span className="topbar__spacer" />
 
