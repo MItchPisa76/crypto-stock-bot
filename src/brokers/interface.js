@@ -19,6 +19,13 @@
  *   positions()                      -> [{ symbol, qty, avgPrice, currency }]
  *   cash()                           -> { currency, available, total }
  *
+ *
+ * Shorts (optional; LiveDesk asks only a broker with canShort === true and both methods, `canShortWith` in src/live/liveDesk.js)
+ *   canShort                         true
+ *   openShort(symbol, cost, refPrice, { stop }) -> { orderId, qty, price, fee }   sell first, `stop` above the price
+ *   cover(symbol, qty, refPrice)     -> { orderId, qty, price, fee }   buy back
+ *   placeStop / held get a last argument { short: true } for a short position (stop above the price, units sold short)
+ *
  * Market data: see the venue object in registry.js (candles, clock, search, instrument).
  * Everything a broker returns is untrusted: parse numbers with toNum and reject what does not fit.
  */

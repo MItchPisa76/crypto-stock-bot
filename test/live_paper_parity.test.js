@@ -20,26 +20,30 @@ const quiet = { info() {}, warn() {}, error() {} };
 
 /** A fake exchange: market orders fill at the last price, a stop order fills when a price reaches it. */
 class Exchange {
-  constructor() { this.price = 100; this.base = 0; this.orders = {}; this.seq = 0; }
+  constructor() { this.price = 100; this.base = 0; this.shorted = 0; this.orders = {}; this.seq = 0; this.canShort = true; }
   async check() {}
   async freeCash() { return 1e9; }
   async minCost() { return 1; }
-  async held() { return this.base; }
+  async held(m, opt) { return opt?.short ? this.shorted : this.base; }
+  async openShort(m, cost) { const qty = cost / this.price; this.shorted += qty; return { orderId: `x${++this.seq}`, qty, price: this.price, fee: cost * FEE }; }
+  async cover(m, qty) { this.shorted -= qty; return { orderId: `c${++this.seq}`, qty, price: this.price, fee: qty * this.price * FEE }; }
   async buy(m, cost) { const qty = cost / this.price; this.base += qty; return { orderId: `b${++this.seq}`, qty, price: this.price, fee: cost * FEE }; }
   async sell(m, qty) { this.base -= qty; return { orderId: `s${++this.seq}`, qty, price: this.price, fee: qty * this.price * FEE }; }
-  async placeStop(m, qty, stop) { const id = `t${++this.seq}`; this.orders[id] = { status: 'open', stop, qty }; return { orderId: id }; }
+  async placeStop(m, qty, stop, opt) { const id = `t${++this.seq}`; this.orders[id] = { status: 'open', stop, qty, short: !!opt?.short }; return { orderId: id }; }
   async cancel(m, id) { if (this.orders[id]?.status === 'open') this.orders[id].status = 'canceled'; }
   async order(m, id) { const o = this.orders[id]; return { status: o.status, price: o.fill ?? null, qty: o.qty, fee: o.fee ?? 0 }; }
   tick(p) {
     this.price = p;
     for (const o of Object.values(this.orders)) {
-      if (o.status === 'open' && p <= o.stop) Object.assign(o, { status: 'filled', fill: p, fee: o.qty * p * FEE }), (this.base -= o.qty);
+      if (o.status !== 'open' || (o.short ? p < o.stop : p > o.stop)) continue; // a short's stop is a buy-stop above the price
+      Object.assign(o, { status: 'filled', fill: p, fee: o.qty * p * FEE });
+      if (o.short) this.shorted -= o.qty; else this.base -= o.qty;
     }
   }
 }
 
 /** Run one price path through both; returns { paper, real } closing trades (null = still open). */
-async function both(prices, plan, { stepMs = 60_000, tighten = null } = {}) {
+async function both(prices, plan, { stepMs = 60_000, tighten = null, short = false } = {}) {
   const asset = parseAsset('binance:BTC/USDT');
   const ex = new Exchange();
   let t = 1_000_000;
@@ -48,8 +52,9 @@ async function both(prices, plan, { stepMs = 60_000, tighten = null } = {}) {
   desk.setLive(asset, true);
   const paper = new PaperExecutor(1e6, { feePct: FEE, slippagePct: 0, logger: quiet });
   ex.tick(prices[0]);
-  paper.open(asset.id, prices[0], { qty: 10, feePct: FEE, ...plan, time: t });
-  await desk.buy(asset, prices[0], { wantCost: 10 * prices[0], ...plan });
+  paper.open(asset.id, prices[0], { qty: 10, feePct: FEE, ...plan, time: t, short });
+  if (short) await desk.short(asset, prices[0], { wantCost: 10 * prices[0], ...plan });
+  else await desk.buy(asset, prices[0], { wantCost: 10 * prices[0], ...plan });
   let p = null;
   let r = null;
   for (let i = 1; i < prices.length; i++) {
@@ -59,7 +64,7 @@ async function both(prices, plan, { stepMs = 60_000, tighten = null } = {}) {
     if (!p) p = paper.markToMarket(asset.id, { timestamp: t, open: price, high: price, low: price, close: price });
     if (!r) {
       ex.tick(price);
-      await desk.onPrice(asset.id, price, price);
+      await desk.onPrice(asset.id, price, price, price);
       if (desk.positions[asset.id]) await desk.reconcile(); // finds a filled exchange stop
       if (!desk.positions[asset.id]) r = desk.trades.at(-1);
     }
@@ -103,3 +108,20 @@ test('after a fast spike the real position is sold at the trailing level, not le
   assert.equal(real.reason, 'trailing-stop');
   assert.ok(real.price > 106, `sold at ${real.price}`);
 });
+
+// the same cases for a short: the price path mirrored around the entry (100 + x becomes 100 - x)
+const mirror = (prices) => prices.map((p) => 200 - p);
+const mirrorTighten = (o) => (o.tighten ? { ...o, tighten: { ...o.tighten, stop: 200 - o.tighten.stop } } : o);
+for (const [name, prices, plan, opts, reason] of CASES) {
+  test(`paper and real money close a short the same way: ${name}`, async () => {
+    const { paper, real } = await both(mirror(prices), plan, { ...mirrorTighten(opts), short: true });
+    assert.ok(paper, 'paper closed');
+    assert.ok(real, 'real money closed');
+    assert.equal(paper.short, true);
+    assert.equal(real.short, true);
+    assert.equal(paper.reason, reason);
+    assert.equal(real.reason, paper.reason);
+    assert.ok(Math.abs(real.price - paper.price) < 1e-9, `price paper ${paper.price} real ${real.price}`);
+    assert.ok(Math.abs(real.pnl - paper.pnl) < 1e-6, `profit paper ${paper.pnl} real ${real.pnl}`);
+  });
+}
