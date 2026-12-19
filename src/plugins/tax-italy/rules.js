@@ -9,7 +9,7 @@ export const RULES_CHECKED = '2026-12-18';
 /** Where each rule comes from (shown on the Taxes tab). */
 export const SOURCES = {
   tuir67: { label: 'TUIR art. 67 (redditi diversi: shares, derivatives and CFDs, forex, crypto-assets)', url: 'https://agenziaentrate.gov.it/portale/documents/20143/298850/Circolare+n19E+del+27+giugno+2014_Cir19e+del+27+06+14.pdf/429c76f6-6236-4071-79ae-65af4aadd134' },
-  tuir68: { label: 'TUIR art. 68 c. 5 (losses offset gains of the same kind, carried forward 4 years)', url: 'https://fiscomania.com/minusvalenze-finanziarie-recupero-compensazione/' },
+  tuir68: { label: 'TUIR art. 68 c. 5 and c. 9-bis (losses offset gains of the same kind, carried forward 4 years if declared in the return of their year)', url: 'https://fiscomania.com/minusvalenze-finanziarie-recupero-compensazione/' },
   crypto2026: { label: 'L. 207/2024 art. 1 c. 24 (crypto 33% from 1 January 2026, no €2,000 tax-free amount), confirmed by L. 199/2025', url: 'https://www.fiscooggi.it/portale/-/legge-di-bilancio-2025-3-gli-interventi-sulle-cripto-attivit%C3%A0' },
   emt: { label: 'L. 199/2025 c. 28 (euro e-money tokens 26%)', url: 'https://www.agendadigitale.eu/documenti/cripto-attivita-cosa-cambia-nel-2026-per-tasse-e-monitoraggio-fiscale/' },
   circ30: { label: 'Agenzia delle Entrate, circolare 30/E of 27 October 2023 (crypto-assets, CFDs)', url: 'https://www.dirittobancario.it/wp-content/uploads/2023/10/Circolare-Agenzia-delle-Entrate-27-ottobre-2023-n.-30-E.pdf' },
@@ -76,5 +76,6 @@ export const OPEN_POINTS = [
   { id: 'cryptoOffset', text: 'Whether crypto losses and the other financial gains (stocks, CFDs) offset each other. Off by default, so the estimate does not count on it.', source: 'circ30' },
   { id: 'cryptoCfd', text: 'Whether a CFD on a crypto-asset is taxed as a CFD (26%) or as a crypto-asset (33% from 2026). The plugin uses the CFD rate; set the asset to crypto to use the other.', source: 'circ30' },
   { id: 'stablecoin', text: 'Whether selling a crypto for USDT or USDC is a taxable sale. On by default (the careful reading).', source: 'stablecoin' },
+  { id: 'emtCarry', text: 'How losses on euro stablecoins (e-money tokens) are carried forward under the 2026 rules. The plugin keeps them in their own basket for 4 years, like crypto losses.', source: 'emt' },
   { id: 'costMethod', text: 'Which cost method applies when a position is added to (weighted average or LIFO). The bot holds one position per asset and never adds to it, so its trades are not affected.', source: 'tuir68' },
 ];

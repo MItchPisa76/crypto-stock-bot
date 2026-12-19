@@ -15,6 +15,7 @@ import { yearReport, yearsOf } from './year.js';
 import { romeYear } from './currency.js';
 import { CATEGORIES, BASKETS, SOURCES, OPEN_POINTS, RULES_CHECKED } from './rules.js';
 import { RateBook, RATES_FILE } from './rateBook.js';
+import { applyCarry } from './carry.js';
 
 const CHECK_EVERY_MS = 6 * 60 * 60_000;
 
@@ -45,11 +46,19 @@ export default function register(api, { book = new RateBook({ file: api.config?.
     setInterval(() => updateRates().catch(() => {}), CHECK_EVERY_MS).unref?.();
   });
 
+  /**
+   * One year with the losses carried in from the years before it: every year from the first with a trade (or
+   * an earlier loss, real money only) up to that one, netted in order (carry.js).
+   */
   const report = (money, year) => {
     const lots = lotsFor(money);
     const years = yearsOf(lots);
     const y = Number.isInteger(year) ? year : romeYear(Date.now());
-    return { money, years: years.includes(y) ? years : [y, ...years].sort((a, b) => b - a), report: yearReport(lots, y, current()) };
+    const earlier = money === 'real' ? current().earlierLosses : [];
+    const first = Math.min(y, ...years, ...earlier.map((l) => l.year + 1));
+    const reports = [];
+    for (let yr = first; yr <= y; yr++) reports.push(yearReport(lots, yr, current()));
+    return { money, years: years.includes(y) ? years : [y, ...years].sort((a, b) => b - a), report: applyCarry(reports, earlier) };
   };
 
   api.route('get', '/taxes', (req, res) => {
