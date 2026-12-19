@@ -52,3 +52,34 @@ test('earlierLosses: losses declared before, checked, rounded to the cent, sorte
   assert.deepEqual(restore({ earlierLosses: [{ basket: 'crypto', year: next, amount: 5 }] }).earlierLosses, [{ basket: 'crypto', year: next, amount: 5 }], 'a saved list is kept as it is');
   assert.deepEqual(restore({ earlierLosses: [{ basket: 'x' }, { basket: 'emt', year: 2024, amount: 3 }] }).earlierLosses, [{ basket: 'emt', year: 2024, amount: 3 }]);
 });
+
+test('year-end duties: rates, platforms, holdings by hand and corrected codes, checked', () => {
+  const d = defaults();
+  assert.deepEqual(d.dutyRates, { ivafe: 0.2, ivafeHaven: 0.4, ivca: 0.2, accountFlat: 34.2 });
+  assert.equal(d.ivafeOnContracts, false);
+  assert.deepEqual(d.platforms, {});
+  assert.deepEqual(d.holdings, []);
+  assert.equal(d.rwCodes, null);
+  const v = validate({ dutyRates: { ivca: 0.3 }, platforms: { binance: { country: ' Malta ', haven: false } }, rwCodes: { crypto: 22 } });
+  assert.equal(v.dutyRates.ivca, 0.3);
+  assert.equal(v.dutyRates.ivafe, 0.2);
+  assert.deepEqual(v.platforms.binance, { country: 'Malta', haven: false });
+  assert.deepEqual(validate({ platforms: { binance: null } }, v).platforms, {});
+  assert.deepEqual(validate({ rwCodes: null }, v).rwCodes, null);
+  assert.throws(() => validate({ dutyRates: { ivafe: 9 } }), /from 0 to 5/);
+  assert.throws(() => validate({ dutyRates: { stamp: 1 } }), /not a rate/);
+  assert.throws(() => validate({ platforms: { 'Bad Name': {} } }), /not a platform name/);
+  assert.throws(() => validate({ platforms: { binance: { italian: 'yes' } } }), /true or false/);
+  assert.throws(() => validate({ rwCodes: { crypto: 0 } }), /from 1 to 99/);
+  const h = { kind: 'product', year: 2025, label: 'Shares', startValue: 1, endValue: 2, days: 10 };
+  assert.deepEqual(validate({ holdings: [h] }).holdings, [{ ...h, country: '', sharePct: 100 }]);
+  assert.throws(() => validate({ holdings: [{ ...h, kind: 'house' }] }), /kind must be one of account, product, crypto/);
+  assert.throws(() => validate({ holdings: [{ ...h, days: 400 }] }), /days must be from 1 to 366/);
+  assert.throws(() => validate({ holdings: [{ ...h, sharePct: 0 }] }), /sharePct/);
+  assert.throws(() => validate({ holdings: [{ ...h, kind: 'account' }] }), /averageBalance is needed/);
+  const saved = restore({ dutyRates: { ivafe: 'x', ivca: 0.3 }, platforms: { kraken: { country: 'Ireland' }, bad: 5 }, holdings: [h, { kind: 'x' }], rwCodes: { crypto: 'x' } });
+  assert.deepEqual(saved.dutyRates, { ivafe: 0.2, ivafeHaven: 0.4, ivca: 0.3, accountFlat: 34.2 });
+  assert.deepEqual(saved.platforms, { kraken: { country: 'Ireland' } });
+  assert.equal(saved.holdings.length, 1);
+  assert.equal(saved.rwCodes, null);
+});

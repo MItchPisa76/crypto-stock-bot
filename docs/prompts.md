@@ -232,7 +232,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/exchange; do not explore the rest of the repository.
 - It uses: CORE-BROKERS (src/brokers); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-FEEDS, CORE-BACKTEST, PLUGIN-ETORO, PLUGIN-TRADEHISTORY. Check them only if you change what this box exports or answers.
+- Used by: CORE-FEEDS, CORE-BACKTEST, PLUGIN-ETORO, PLUGIN-TAXITALY, PLUGIN-TRADEHISTORY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/alpaca_client.test.js test/brokers_plumbing.test.js test/crypto_exchange.test.js test/forex.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -963,15 +963,15 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-TAXITALY] (src/plugins/tax-italy).
-What it does: Italian taxes for a resident who declares on their own (regime dichiarativo): each closed trade in its tax category, its gain in euro (ECB rates of the buy and sell days, downloaded and saved by the plugin, the nearest earlier day when none), netted per basket and year, losses carried forward 4 years (oldest first, also from earlier returns), tax at that year's rate (crypto 33% from 2026); Taxes tab with the rule and source of each figure, trades not counted and points not settled. Display only.
+What it does: Italian taxes for a resident who declares on their own (regime dichiarativo): each closed trade in its tax category, its gain in euro (ECB rates of the buy and sell days, downloaded and saved by the plugin, the nearest earlier day when none), netted per basket and year, losses carried forward 4 years (oldest first, also from earlier returns), tax at that year's rate (crypto 33% from 2026); year-end duties on what is held abroad (IVAFE, IVCA) and the quadro RW lines, from the bot's real holdings (31 December prices from the platforms' daily candles via exchange/data.js, read only) and holdings entered by hand; CSV export; Taxes tab with the rule and source of each figure, trades not counted and points not settled. Display only.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/tax-italy; do not explore the rest of the repository.
-- It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); CORE-CONFIG (src/config.js). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); CORE-CONFIG (src/config.js); CORE-EXCH (src/exchange). Look up only what you need there (grep for the name), do not read them whole.
 - No other box imports it.
-- Tests to run before each commit: node --test src/plugins/tax-italy/test/carry.test.js src/plugins/tax-italy/test/ecb.test.js src/plugins/tax-italy/test/lots.test.js src/plugins/tax-italy/test/rate_book.test.js src/plugins/tax-italy/test/route.test.js src/plugins/tax-italy/test/rules.test.js src/plugins/tax-italy/test/settings.test.js src/plugins/tax-italy/test/year.test.js
+- Tests to run before each commit: node --test src/plugins/tax-italy/test/carry.test.js src/plugins/tax-italy/test/duties.test.js src/plugins/tax-italy/test/ecb.test.js src/plugins/tax-italy/test/export.test.js src/plugins/tax-italy/test/holdings.test.js src/plugins/tax-italy/test/lots.test.js src/plugins/tax-italy/test/prices.test.js src/plugins/tax-italy/test/rate_book.test.js src/plugins/tax-italy/test/route.test.js src/plugins/tax-italy/test/rules.test.js src/plugins/tax-italy/test/settings.test.js src/plugins/tax-italy/test/year.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
