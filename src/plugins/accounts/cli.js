@@ -42,6 +42,14 @@ for (const account of accounts.filter((a) => a.allowed)) runner.start(account);
 
 const checker = new AccessChecker({ teamDomain: settings.teamDomain, aud: settings.aud });
 const server = http.createServer(makeGateway({ verify: (t) => checker.verify(t), accounts: () => accounts, publicUrl: settings.publicUrl }));
+server.on('error', (err) => {
+  // usually the normal bot (npm start) or an earlier gateway still holds the port
+  console.error(err.code === 'EADDRINUSE'
+    ? `Accounts: port ${settings.port} is busy. Stop the normal bot (npm run stop) or the other gateway (Ctrl+C in its terminal), then start again.`
+    : `Accounts: the gateway could not start: ${err.message}`);
+  runner.stopAll();
+  setTimeout(() => process.exit(1), 3000);
+});
 server.listen(settings.port, settings.host, () => {
   console.log(`Accounts: gateway on http://${settings.host}:${settings.port} for ${settings.publicUrl}, ${accounts.filter((a) => a.allowed).length} account(s)`);
 });

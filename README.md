@@ -347,7 +347,7 @@ Set up once (Cloudflare's free Zero Trust plan):
 2. In Google Cloud, create an OAuth client for Cloudflare and add Google as a login method in Cloudflare Zero Trust (Settings, Authentication). The Google client ID and secret go into Cloudflare, not into the bot.
 3. Create a Cloudflare Tunnel (`cloudflared`) from this computer to `http://localhost:3000` with a public hostname, for example `bot.example.com`. No router ports are opened.
 4. Create a Cloudflare Access application (self-hosted) for that hostname, with a policy that allows your chosen emails. Copy its **Application Audience (AUD) tag**.
-5. In `.env`: `CF_ACCESS_TEAM_DOMAIN` (e.g. `myteam.cloudflareaccess.com`), `CF_ACCESS_AUD`, `ACCOUNTS_PUBLIC_URL` (`https://bot.example.com`) and `ACCOUNTS_ALLOWED` (emails, comma-separated). Then `npm run accounts` (`-- --demo` for synthetic prices).
+5. In `.env`: `CF_ACCESS_TEAM_DOMAIN` (e.g. `myteam.cloudflareaccess.com`), `CF_ACCESS_AUD`, `ACCOUNTS_PUBLIC_URL` (`https://bot.example.com`) and `ACCOUNTS_ALLOWED` (emails, comma-separated). Then `npm run accounts` (`-- --demo` for synthetic prices), or `MMM.sh accounts`: it stops the normal bot, pulls main (or `MMM.sh accounts 96` = pull request 96), installs, builds the dashboard and starts the gateway. A busy port 3000 (the normal bot still running) gets a plain message.
 
 - The gateway's `.env` is never passed to the account bots, so nobody uses the owner's keys. Each account adds its own keys in its dashboard (or in `accounts/<email>/.env`), and has its own master password for real-money keys.
 - Real money is off in every account (`LIVE_TRADING=false`) unless its email is in `ACCOUNTS_LIVE`; then its own `.env` decides, with the usual platform and asset switches.
