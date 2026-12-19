@@ -113,6 +113,24 @@ test('a CFD market: a long or a short at 1x; overnight fees come back with the c
   } finally { restore(); }
 });
 
+test('an open CFD or short: its stop check carries the overnight fees so far; a long stock as before', async () => {
+  const restore = withKeys(DEMO_KEYS);
+  try {
+    const { acct, broker } = setup();
+    acct.state.fees = 0.75;
+    await broker.openShort('cfd:SPX500', 100, 5000, { stop: 5150 });
+    const short = await broker.placeStop('cfd:SPX500', 0.02, 5150, { short: true });
+    assert.equal((await broker.order('cfd:SPX500', short.orderId)).carryFee, 0.75);
+    await broker.buy('AAPL', 50, 200, { stop: 180 });
+    const long = await broker.placeStop('AAPL', 0.25, 180);
+    const st = await broker.order('AAPL', long.orderId);
+    assert.equal(st.status, 'open');
+    assert.equal('carryFee' in st, false, 'a long stock: no overnight fees, as before');
+    await broker.cancel('cfd:SPX500', short.orderId);
+    assert.equal('carryFee' in (await broker.order('cfd:SPX500', short.orderId)), false, 'a released stop: none');
+  } finally { restore(); }
+});
+
 test('demo checks: a demo short and a demo CFD trade through the bot unlock real CFDs (with the long checks)', async () => {
   const restore = withKeys(DEMO_KEYS);
   try {

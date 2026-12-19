@@ -416,6 +416,7 @@ export class LiveDesk {
           const st = await broker.order(pos.market, pos.stopOrderId);
           if (st.status === 'filled') return this.#closed(id, st.price, st.fee, this.#stopReason(pos));
           if (st.status === 'open') {
+            this.#noteCarryFee(pos, st.carryFee);
             const gapped = pos.short ? last > pos.stop * (1 + GAP_SELL) : last < pos.stop * (1 - GAP_SELL);
             if (last && gapped) return this.#sellNow(id, last, this.#stopReason(pos)); // stop-limit skipped by a gap
             return null;
@@ -431,6 +432,16 @@ export class LiveDesk {
         return null;
       }).catch(() => null);
     }
+  }
+
+  /**
+   * Fees the broker has charged so far on an open position (eToro's overnight fees on CFDs and shorts), when its
+   * order() answer for the stop carries them. Display only: the sale still counts the fee the broker reports then.
+   */
+  #noteCarryFee(pos, fee) {
+    if (!Number.isFinite(fee) || fee === pos.carryFee) return;
+    pos.carryFee = fee;
+    this.onChange();
   }
 
   /** Panic button: sell every real position. */

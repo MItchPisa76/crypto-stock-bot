@@ -94,6 +94,8 @@ in demo mode `venue.demo.list` is used. A venue may say `refreshFloorMs`, the fa
 refuses real money while it is set (a veto only: it never lifts the core's own checks). A venue that offers real CFDs and
 shorts says `liveCfd: true`; the core then also asks `liveVeto(sandbox, { cfd: true })`, and allows them only with
 `LIVE_CFD=true` (`liveDesk.cfdBlockedReason`). Its broker then has `canShort`, `openShort` and `cover` (`src/brokers/interface.js`).
+A broker may add `carryFee` to its `order()` answer for an open stop: the fees charged so far on that position (eToro's
+overnight fees); the desk keeps it on the position for the dashboard only.
 `parse` may return `type: 'crypto'` for a coin (no market hours, crypto risk group) or `type: 'cfd'` with `market`
 ('index' | 'commodity' | 'forex') for a CFD market (its own risk group, leverage, holiday calendar only for 'forex' = 'FX';
 the core refuses real money for it); anything else is a stock. The venue's `clock` decides when a CFD market is open.

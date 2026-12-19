@@ -27,7 +27,8 @@ import { allowedStop, limitsFor, orderProblem, readEligibility } from './eligibi
  * CFDs and shorts (docs/brokers-plan.md §10.1): before such an order the bot reads the market's limits (eligibility.js,
  * kept for the session) and refuses an order that does not fit them, with the reason; it never widens a stop to fit.
  * A stop moved closer than eToro allows is set at the closest allowed rate and returned as `stop`, so the live desk
- * knows the rate in force and sells at its own level itself. Overnight fees are read back when such a position closes.
+ * knows the rate in force and sells at its own level itself. Overnight fees are read back when such a position closes,
+ * and while it is open with each check of its stop (order), so the dashboard shows them so far.
  */
 const env = (k) => (process.env[k] || '').trim();
 const same = (a, b) => Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b));
@@ -234,7 +235,12 @@ export class EtoroBroker {
     const p = list.find(x => x.positionId === id);
     if (m && p) this.mine.add(id); // see cancel
     if (!m) return p ? { status: 'filled', price: p.openRate, qty: p.units, fee: 0 } : { status: 'canceled', price: null, qty: 0, fee: 0 };
-    if (p) return { status: !this.released.has(id) && p.stopLossRate > 0 ? 'open' : 'canceled', price: null, qty: p.units, fee: 0 };
+    if (p) {
+      const status = !this.released.has(id) && p.stopLossRate > 0 ? 'open' : 'canceled';
+      // CFDs and shorts: the overnight fees charged so far, shown on the open position (long stocks and coins: as before)
+      const carry = status === 'open' && needsLimits(market, !p.isBuy) ? { carryFee: p.fees } : {};
+      return { status, price: null, qty: p.units, fee: 0, ...carry };
+    }
     // the position is gone: closed by its stop (or by hand on eToro); without a listed rate, the stop the bot set
     const price = (await this.#closeRate(id)) ?? this.stops.get(id) ?? null;
     if (!(price > 0)) throw new Error(`eToro closed position ${id} but its close rate is not known yet`);

@@ -10,7 +10,9 @@
  *   placeStop(symbol, qty, stop)     -> { orderId, expires, stop? }    protective stop kept at the broker; `stop` = the rate
  *                                    really set when the broker could not set it as close as asked (eToro's limits)
  *   cancel(symbol, orderId)
- *   order(symbol, orderId)           -> { status: 'open'|'filled'|'canceled', price, qty, fee }
+ *   order(symbol, orderId)           -> { status: 'open'|'filled'|'canceled', price, qty, fee, carryFee? }
+ *                                    `carryFee` (optional, an open stop only) = fees charged so far on the position, such
+ *                                    as eToro's overnight fees; the live desk shows it on the open position (display only)
  *   held(symbol)                     -> shares held
  *   freeCash(symbol)                 -> cash usable for this instrument, in its currency
  *   minCost(symbol, price)           -> smallest order value (one share for whole-share brokers)
