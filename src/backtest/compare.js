@@ -2,6 +2,7 @@ import { runBacktest } from './engine.js';
 import { STRATEGIES, STRATEGY_NAMES, describeStrategy, warmupFor } from '../strategy/index.js';
 import { computeMetrics } from './metrics.js';
 import config from '../config.js';
+import { signalSettings } from '../strategy/signals.js';
 
 /** Keep at most `max` points of an equity curve (for the dashboard). */
 function thin(curve, max = 300) {
@@ -31,7 +32,7 @@ export function buyAndHold(candles, { startingEquity = 10_000, feePct = 0, timef
  * Run every strategy on the same candles with the same costs and risk settings.
  * Each one is measured on the whole period and, separately, on the most recent third
  * (with the earlier candles as warm-up): a strategy that only worked long ago shows up there.
- * Note: settings are each strategy's own defaults/config, not tuned - use --walkforward for that.
+ * Note: each strategy runs with its own settings (strategyOf: with its position signals), not tuned - use --walkforward for that.
  */
 /**
  * The settings of strategy `name` in a comparison: that strategy's own values from `strategyParams` when given
@@ -76,6 +77,7 @@ export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAM
       signals: signalCounts(full.trades),
       closed: closedOf(full.trades), // each sale's time and profit (the tax-italy plugin taxes them per year)
       options: strategy, // the values it ran with (the backtest-history plugin keeps a summary of them)
+      signalsUsed: signalSettings(strategy), // its position signals in words (shown under its result)
       equityCurve: thin(full.equityCurve),
     };
   });
@@ -107,7 +109,7 @@ export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAM
     if (r.metrics.totalReturnPct > 0 && r.recent.totalReturnPct < 0) notes.push(`${r.label} made money over the whole period but lost in the most recent third.`);
   }
   if (rows.every(r => r.metrics.totalReturnPct < r.metrics.buyHoldReturnPct)) notes.push('Simply buying and holding beat every strategy over this period.');
-  notes.push('Each strategy uses its default settings. A walk-forward test (npm run walkforward) tunes them on past data and checks them on unseen data.');
+  notes.push('Each strategy runs with its own settings, position signals included (in the dashboard: the ones saved for this asset; npm run compare: add --saved). A walk-forward test (npm run walkforward) tunes them on past data and checks them on unseen data.');
   return {
     mode: 'compare',
     from: candles[0]?.timestamp, to: candles[n - 1]?.timestamp, candles: n,

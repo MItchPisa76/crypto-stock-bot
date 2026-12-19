@@ -68,7 +68,7 @@ test('compare: every strategy on the same candles, with recent-third results and
     const b = c.rows.find(r => r.name === c.best);
     assert.ok(b.metrics.totalReturnPct > 0 && b.metrics.trades >= 5);
   }
-  assert.ok(c.notes.some(n => /default settings/.test(n)));
+  assert.ok(c.notes.some(n => /own settings, position signals included/.test(n)));
 });
 
 test('compare: buy and hold is a full row (same return as before, worst drop, recent third, curve)', () => {

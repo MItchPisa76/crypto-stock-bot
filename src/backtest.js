@@ -8,7 +8,8 @@ import { restoreStrategyOptions } from './strategy/userOptions.js';
 import { timeframeToMs } from './utils/time.js';
 import { runBacktest } from './backtest/engine.js';
 import { DEFAULT_GRIDS, applyParams, optimize, parseGrid, walkForward } from './backtest/optimize.js';
-import { compareStrategies } from './backtest/compare.js';
+import { compareStrategies, strategyOf } from './backtest/compare.js';
+import { signalSettings } from './strategy/signals.js';
 import { resolveStrategy } from './strategy/index.js';
 import {
   DAY, cachePath, countGaps, downloadHistory, generateSynthetic, loadCandles, loadCsv, saveCandles,
@@ -274,6 +275,8 @@ async function main() {
   } else {
     const res = runBacktest(candles, baseOpts);
     console.log(`Parameters: ${JSON.stringify(res.params.strategy)}\n            stop ${res.params.risk.stopAtrMult > 0 ? `${res.params.risk.stopAtrMult} x ATR(${res.params.risk.atrPeriod})` : res.params.risk.stopLossPct} tp ${res.params.risk.takeProfitPct} trail ${res.params.risk.trailingStopPct} risk/trade ${res.params.risk.riskPerTradePct}`);
+    const used = signalSettings(res.params.strategy);
+    console.log(`Position signals: ${used.length ? used.map((u) => u.text).join(' | ') : 'none switched on'}`);
     printMetrics(res.metrics, 'BACKTEST');
     if (res.halted) console.log(`! trading was halted by the risk manager (${res.halted})`);
     saved = { mode: 'single', ...res };
@@ -330,7 +333,7 @@ async function calendarModes(args) {
     if (!args['filter-walkforward']) printFilterStudy(study);
     const { trainBars, testBars } = walkWindows(candles.length);
     for (const name of strategies) {
-      printFilterWalkForward(filterWalkForward({ candles, asset, baseOpts: { ...baseOpts, strategy: { ...params.strategy, name } }, filters, events, tz, trainBars, testBars, runs: study.runs[name] }));
+      printFilterWalkForward(filterWalkForward({ candles, asset, baseOpts: { ...baseOpts, strategy: strategyOf(baseOpts, name) }, filters, events, tz, trainBars, testBars, runs: study.runs[name] }));
     }
     studies.push(study);
   }

@@ -81,6 +81,18 @@ function SignalCount({ counts }) {
   return <p className="group__hint">Trades ended by each signal (sold by it, or the stop it moved was hit): {parts.join(', ')}.</p>
 }
 
+/** The position signals a strategy ran with (comparison rows: `signalsUsed` = [{ signal, text }]); nothing for older results. */
+function SignalsUsed({ used }) {
+  if (!Array.isArray(used)) return null
+  if (!used.length) return <p className="group__hint">Position signals: none switched on for this strategy.</p>
+  return (
+    <div className="group__hint">
+      Position signals this strategy ran with:
+      <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{used.map((u) => <li key={u.signal} title={u.signal}>{u.text}</li>)}</ul>
+    </div>
+  )
+}
+
 function Single({ r }) {
   return (
     <>
@@ -219,6 +231,7 @@ function Compare({ r, current, busy, onUse }) {
           {isBench && <p className="group__hint" style={{ margin: 0 }}>Buying once at the start and holding to the end, with the same fee. It is not a strategy the bot runs: it is the result each strategy should beat.</p>}
           <EquityCurve points={row.equityCurve} startingEquity={row.metrics.startingEquity} />
           {!isBench && row.signals && <SignalCount counts={row.signals} />}
+          {!isBench && <SignalsUsed used={row.signalsUsed} />}
         </>
       )}
     </>
