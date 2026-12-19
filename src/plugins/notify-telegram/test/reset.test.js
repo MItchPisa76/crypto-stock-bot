@@ -186,3 +186,11 @@ test('afterReset lists the steps npm start wrote into the marker', () => {
   assert.match(msg, /version 1\.0\.0\.\n- git pull\n  Updating 1a2b\.\.3c4d\n- build the dashboard$/);
   assert.doesNotMatch(msg, /old log line/);
 });
+
+test('/reset is off inside an account bot (accounts plugin): nothing is asked or started', async () => {
+  const ctx = { accountEmail: 'a@x.com', startReset: () => { throw new Error('must not start'); } };
+  for (const text of ['/reset', '/update', '/reset main']) {
+    assert.match(await handleCommand(text, { openPositions: () => [] }, ctx), /one account of several, so \/reset is off/);
+  }
+  assert.ok(!ctx.pending); // nothing waits for /confirm
+});
