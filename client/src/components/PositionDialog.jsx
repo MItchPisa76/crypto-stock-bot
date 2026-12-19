@@ -8,7 +8,7 @@ import SignalWhy from './SignalWhy.jsx'
 import OpenClose from './OpenClose.jsx'
 import TradeSignals from './TradeSignals.jsx'
 import { openedText } from '../tradeSignals.js'
-import { sellFeeEstimate } from '../ledger.js'
+import { carryFeeOf, carryFeeText, sellFeeEstimate } from '../ledger.js'
 import { trailingOf, trailingText } from '../trailing.js'
 
 /** The properties of one open position (from a click in the Orbit view), with Close and Show in chart. */
@@ -19,7 +19,8 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
   const change = now ? ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) * dirSign(p) : null
   const price = (v) => (v ? priceIn(v, p.symbol) : 'Off')
   const sellFee = now ? sellFeeEstimate(p, now) : null // a real position: at the buy fee's rate
-  const net = pnl === null ? null : pnl - (p.entryFee || 0) - (sellFee || 0)
+  const carryFee = carryFeeOf(p) // real eToro CFDs and shorts: the overnight fees so far
+  const net = pnl === null ? null : pnl - (p.entryFee || 0) - (carryFee || 0) - (sellFee || 0)
   const rows = [
     ['Money', p.live ? 'Real money' : 'Paper'],
     ...(p.short ? [['Direction', 'Short: sold first, gains when the price falls']] : []), // trade-cfd plugin
@@ -30,6 +31,7 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
     ['Now', price(now)],
     ['Trade profit', <span key="pnl" className={tone(pnl)}>{signedIn(pnl, p.symbol)} ({pct(change, 2, true)})</span>],
     ['Buy fee', p.entryFee === undefined ? '–' : `${usd(p.entryFee)} paid`],
+    ...(carryFee !== null ? [['Overnight fees', carryFeeText(carryFee, usd)]] : []),
     ['Sell fee', sellFee === null ? '–' : `about ${usd(sellFee)} to sell now`],
     ['Net profit if sold now', <strong key="net" className={tone(net)}>{signedIn(net, p.symbol)}</strong>],
     ['Fees covered at', p.breakEven ? priceIn(p.breakEven, p.symbol) : '–'],

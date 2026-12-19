@@ -206,6 +206,30 @@ test('reconcile: filled stop, missing stop, sold elsewhere, and a gap below a st
   assert.equal(broker.calls.at(-1)[0], 'sell');
 });
 
+test('reconcile: fees charged so far (eToro overnight fees) go on the open position, display only', async () => {
+  const { d, broker } = desk();
+  const pos = await d.buy(BTC, 100, BUY);
+  let changes = 0;
+  d.onChange = () => { changes += 1; };
+  await d.reconcile();
+  const plainCheck = changes;
+  assert.equal(pos.carryFee, undefined, 'a broker that sends none: nothing added');
+  const plain = broker.order.bind(broker);
+  broker.order = async (...a) => ({ ...(await plain(...a)), carryFee: 1.25 });
+  let before = changes;
+  await d.reconcile();
+  assert.equal(d.getPosition(BTC.id).carryFee, 1.25);
+  assert.equal(changes - before, plainCheck + 1, 'saved and shown once more');
+  const perCheck = plainCheck; // other saves a check makes anyway
+  before = changes;
+  await d.reconcile();
+  assert.equal(changes - before, perCheck, 'unchanged: no extra save');
+  broker.fillStop(pos.stopOrderId, 95);
+  broker.order = plain;
+  await d.reconcile();
+  assert.equal(d.trades.at(-1).fee, 0, 'the sale counts the fee the broker reports then, as before');
+});
+
 test('daily loss limit and position limit block new real buys', async () => {
   const { d, broker } = desk({ maxDailyLoss: 2 });
   const pos = await d.buy(BTC, 100, BUY);

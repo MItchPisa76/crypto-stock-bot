@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { dateTime, moneyIn, pct, priceIn, signedIn, tone, REASONS } from '../format.js'
-import { FILTER_DEFAULTS, PAGE_SIZE, PAGE_SIZES, assetsIn, filterRows, ledgerRows, nextSort, pageOf, pageWith, reasonsIn, sortRows } from '../ledger.js'
+import { FILTER_DEFAULTS, PAGE_SIZE, PAGE_SIZES, assetsIn, carryFeeText, filterRows, ledgerRows, nextSort, pageOf, pageWith, reasonsIn, sortRows } from '../ledger.js'
 import { useSharedLocal } from '../hooks.js'
 import { StopCell } from './Tables.jsx'
 import LedgerTotals from './LedgerTotals.jsx'
@@ -70,7 +70,10 @@ function Pager({ view, total, size, onPage, onSize }) {
   )
 }
 
-/** The fees of a row, buy and sell apart (an open position's sell fee is what selling now would about cost). */
+/**
+ * The fees of a row, buy and sell apart (an open position's sell fee is what selling now would about cost), and an open
+ * real position's overnight fees so far (eToro CFDs and shorts).
+ */
 function FeesCell({ r }) {
   const m = (v) => moneyIn(v, r.symbol, 2, r.trade?.ccy)
   if (r.buyFee === null && r.sellFee === null) return r.fees === null ? '–' : m(r.fees)
@@ -78,6 +81,7 @@ function FeesCell({ r }) {
     <>
       {r.buyFee === null ? '–' : m(r.buyFee)} buy
       <div className="cell__sub">{r.sellFee === null ? '–' : `${r.kind === 'open' ? 'about ' : ''}${m(r.sellFee)}`} sell</div>
+      {r.carryFee !== null && r.carryFee !== undefined && <div className="cell__sub">{carryFeeText(r.carryFee, m)}</div>}
     </>
   )
 }

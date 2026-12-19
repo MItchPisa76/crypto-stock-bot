@@ -21,9 +21,9 @@ export function ledgerRows(positions = [], trades = [], lastPrice = {}) {
       openedAt: p.openedAt ?? null, closedAt: null, entry: p.entry, exit: now, qty: p.qty, leverage: p.leverage || 1,
       pnl, pnlPct: now === null ? null : ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) * dirSign(p),
       fees: p.entryFee ?? null, reason: null, position: p,
-      // profit before fees, and net = after the buy fee and about what selling now would cost
-      buyFee: p.entryFee ?? null, sellFee: sellFeeEstimate(p, now),
-      gross: pnl, net: pnl === null ? null : pnl - (p.entryFee || 0) - (sellFeeEstimate(p, now) || 0),
+      // profit before fees, and net = after the buy fee, the overnight fees so far and about what selling now would cost
+      buyFee: p.entryFee ?? null, sellFee: sellFeeEstimate(p, now), carryFee: carryFeeOf(p),
+      gross: pnl, net: pnl === null ? null : pnl - (p.entryFee || 0) - (carryFeeOf(p) || 0) - (sellFeeEstimate(p, now) || 0),
     }
   })
   const closed = trades.map((t) => ({
@@ -32,7 +32,7 @@ export function ledgerRows(positions = [], trades = [], lastPrice = {}) {
     pnl: t.pnl, pnlPct: t.pnlPct * (t.leverage || 1), fees: t.fees ?? null, reason: t.reason, trade: t,
     // a closed trade's pnl is already after both fees: before fees = pnl + fees
     gross: t.pnl === null || t.pnl === undefined ? null : t.pnl + (t.fees || 0), net: t.pnl ?? null,
-    buyFee: t.buyFee ?? null, sellFee: t.sellFee ?? null,
+    buyFee: t.buyFee ?? null, sellFee: t.sellFee ?? null, carryFee: null, // closed: the overnight fees are in the sell fee
   }))
   return [...open, ...closed]
 }
@@ -93,12 +93,26 @@ export function sellFeeEstimate(p, now) {
 }
 
 /**
+ * The fees a real position has been charged so far while open (eToro's overnight fees on CFDs and shorts, read by the
+ * live desk; negative = money back, such as a dividend). null when there are none: paper positions never have any.
+ */
+export function carryFeeOf(p) {
+  return Number.isFinite(p?.carryFee) && p.carryFee !== 0 ? p.carryFee : null
+}
+
+/** Words for carryFeeOf, `fmt` = the money format of the row. */
+export function carryFeeText(fee, fmt) {
+  return fee > 0 ? `${fmt(fee)} overnight so far` : `${fmt(-fee)} back so far (overnight, dividends)`
+}
+
+/**
  * Totals of the rows for the strip above the table: paper and real money apart, each currency apart (amounts are in
  * the asset's money, `signOf(row)` gives its sign), closed trades (done) and open positions (if sold now, fees
- * estimated) apart. -> [{ money: 'paper'|'real', sign, closed, open }], each part { count, gross, buyFees, sellFees, net }.
+ * estimated) apart. -> [{ money: 'paper'|'real', sign, closed, open }], each part { count, gross, buyFees, sellFees,
+ * carryFees, net }; carryFees = the overnight fees open real positions have been charged so far.
  */
 export function ledgerTotals(rows = [], signOf = () => '') {
-  const empty = () => ({ count: 0, gross: 0, buyFees: 0, sellFees: 0, net: 0 })
+  const empty = () => ({ count: 0, gross: 0, buyFees: 0, sellFees: 0, carryFees: 0, net: 0 })
   const groups = new Map()
   for (const r of rows) {
     if (r.gross === null || r.gross === undefined) continue // an open position without a price yet
@@ -111,6 +125,7 @@ export function ledgerTotals(rows = [], signOf = () => '') {
     t.gross += r.gross
     t.buyFees += r.buyFee || 0
     t.sellFees += r.sellFee || 0
+    t.carryFees += r.carryFee || 0
     t.net += r.net ?? 0
   }
   return [...groups.values()].sort((a, b) => (a.money === b.money ? 0 : a.money === 'paper' ? -1 : 1))

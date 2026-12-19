@@ -102,6 +102,30 @@ test('ledgerTotals: paper and real money apart, closed and open apart, each curr
   assert.deepEqual(ledgerTotals([]), []);
 });
 
+test('overnight fees so far: on an open real position, in its net and in the totals; paper and closed rows have none', async () => {
+  const { ledgerTotals, carryFeeOf, carryFeeText } = await import('../client/src/ledger.js');
+  const rows = ledgerRows(
+    [{ symbol: 'etoro:cfd:SPX500', entry: 5000, qty: 0.02, entryFee: 0, short: true, live: true, carryFee: 1.5 }, { symbol: 'binance:BTC/EUR', entry: 100, qty: 1, entryFee: 0.1 }],
+    pairTrades(raw),
+    { 'etoro:cfd:SPX500': 4900, 'binance:BTC/EUR': 110 },
+  );
+  const cfd = rows.find((r) => r.symbol === 'etoro:cfd:SPX500');
+  assert.equal(cfd.carryFee, 1.5);
+  assert.ok(Math.abs(cfd.gross - 2) < 1e-9);
+  assert.ok(Math.abs(cfd.net - 0.5) < 1e-9, 'net = trade profit - overnight fees so far');
+  assert.equal(rows.find((r) => r.symbol === 'binance:BTC/EUR').carryFee, null);
+  assert.ok(rows.filter((r) => r.kind === 'closed').every((r) => r.carryFee === null));
+  const real = ledgerTotals(rows).find((g) => g.money === 'real');
+  assert.equal(real.open.carryFees, 1.5);
+  for (const g of ledgerTotals(rows)) for (const part of [g.closed, g.open]) assert.ok(Math.abs(part.net - (part.gross - part.buyFees - part.sellFees - part.carryFees)) < 1e-9);
+  assert.equal(carryFeeOf({ carryFee: 0 }), null);
+  assert.equal(carryFeeOf({}), null);
+  assert.equal(carryFeeOf({ carryFee: -0.4 }), -0.4, 'money back, such as a dividend');
+  const fmt = (v) => `${v.toFixed(2)} $`;
+  assert.equal(carryFeeText(1.5, fmt), '1.50 $ overnight so far');
+  assert.equal(carryFeeText(-0.4, fmt), '0.40 $ back so far (overnight, dividends)');
+});
+
 test('filters: paper / real money and what ended a trade (open positions have no reason)', () => {
   const live = ledgerRows([{ ...positions[0], live: true }], pairTrades(raw), {});
   const pick = (f) => filterRows(live, { ...FILTER_DEFAULTS, ...f }).map((r) => r.asset);
