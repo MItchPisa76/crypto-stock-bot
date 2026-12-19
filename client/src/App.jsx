@@ -397,6 +397,13 @@ export default function App() {
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
                 />
               )}
+              {tab === 'settings' && (panels || []).filter((p) => p.id === 'settings-section').map((p) => (
+                // a plugin's own section of the Settings tab (place 'settings-section'), before Configuration
+                <section className="settings__section" key={p.label} aria-label={p.label}>
+                  <h3 className="settings__section-title">{p.label}</h3>
+                  <p.Component status={status} onToast={setToast} />
+                </section>
+              ))}
               {tab === 'settings' && (
                 <section className="settings__section" id="section-configuration" aria-labelledby="section-configuration-title">
                   <h3 className="settings__section-title" id="section-configuration-title">Configuration</h3>

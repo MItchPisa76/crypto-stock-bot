@@ -30,8 +30,25 @@ export class BotRunner {
     child.on('exit', (code) => this.#stopped(account, bot, code));
   }
 
+  /**
+   * Stops one account's bot for good (Cancel account): not started again. Resolves once it has exited
+   * (it saves its state on SIGTERM), or after `forceMs` when it is killed.
+   */
+  stop(account, forceMs = 15_000) {
+    const bot = this.bots.get(account.id);
+    if (!bot) return Promise.resolve();
+    bot.ended = true;
+    this.bots.delete(account.id);
+    if (bot.child.exitCode != null) return Promise.resolve();
+    return new Promise((resolve) => {
+      bot.child.once('exit', () => resolve());
+      bot.child.kill('SIGTERM');
+      this.setTimer(() => { bot.child.kill('SIGKILL'); resolve(); }, forceMs);
+    });
+  }
+
   #stopped(account, bot, code) {
-    if (this.stopping) return;
+    if (this.stopping || bot.ended) return;
     if (this.now() - bot.startedAt > STEADY_MS) bot.wait = FIRST_WAIT_MS;
     this.log(`${account.email}: bot stopped (code ${code}), starting it again in ${Math.round(bot.wait / 1000)} s (see ${path.join(this.dir, account.id, 'bot.log')})`);
     const wait = bot.wait;

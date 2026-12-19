@@ -51,3 +51,26 @@ test('look never makes an account: missing for a new email, the same refusals as
   book.find('new@x.com');
   assert.deepEqual(book.look('z@x.com'), { refused: 'full' });
 });
+
+test('cancel: off the list (saved), its bot ended; no new account for it until that is done; an unknown email changes nothing', async () => {
+  const ended = [];
+  const saved = [];
+  let finish;
+  const book = new AccountBook({ accounts: [], rule: {}, firstPort: 3101, max: 20, save: (list) => saved.push(list.map((a) => a.email)), start: () => {}, end: (a) => { ended.push(a.email); return new Promise((r) => { finish = r; }); } });
+  book.find('a@x.com');
+  book.find('b@x.com');
+  assert.equal(book.cancel('a@x.com'), true);
+  assert.deepEqual(saved.at(-1), ['b@x.com']);
+  await new Promise((r) => setImmediate(r));
+  assert.deepEqual(ended, ['a@x.com']);
+  assert.deepEqual(book.find('a@x.com'), { refused: 'leaving' }); // its old bot is still stopping
+  finish();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(book.find('a@x.com').created, true); // then it may register again
+  book.cancel('a@x.com');
+  finish();
+  await new Promise((r) => setImmediate(r));
+  assert.equal(book.look('a@x.com').missing, true);
+  assert.equal(book.cancel('a@x.com'), false);
+  assert.deepEqual(ended, ['a@x.com', 'a@x.com']);
+});
