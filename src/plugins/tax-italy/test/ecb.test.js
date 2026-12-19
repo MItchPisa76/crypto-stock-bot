@@ -1,5 +1,5 @@
 // The ECB Data Portal: the address asked and the reader of its CSV answer (fixture in the portal's column
-// layout; rates made up). The table keeps euro per unit = 1 / the ECB's units per euro.
+// layout, checked against a real ECB answer on 2026-12-19; rates made up). The table keeps euro per unit = 1 / the ECB's units per euro.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
