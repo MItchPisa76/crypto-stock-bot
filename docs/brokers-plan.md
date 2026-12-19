@@ -324,7 +324,7 @@ Verified in the specs:
   it is the distance from the price). The example answer (an AAPL CFD) allows stops from 5% to 50%, wider than the bot's default
   2% stop-loss.
 
-What this means for real CFD and short orders (built in steps 2 to 4: `src/live/liveDesk.js`, `eligibility.js`, `broker.js`, `demoChecks.js`):
+What this means for real CFD and short orders (built in 2.10.0: `src/live/liveDesk.js`, `eligibility.js`, `broker.js`, `demoChecks.js`; real shorts in the `live-twin` and `tax-italy` plugins too):
 - A short opens with `sellShort` and always carries its stop; it closes like a long.
 - Before a real CFD or short order the bot reads the instrument's eligibility (kept for the session). No direction at 1x,
   `allowOpenPosition` false, an amount under `minPositionAmount`, or a stop outside `minStopLossPercentage` …
