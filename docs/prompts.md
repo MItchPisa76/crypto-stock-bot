@@ -52,7 +52,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/server.js, src/pidFile.js; do not explore the rest of the repository.
 - It uses: PM-BOOT (src/core/plugins/boot.js); CORE-TRADER (src/trader.js); CORE-SECRETS (src/secrets); CORE-MARKETS (src/markets); CORE-BACKTEST (src/backtest); CORE-CAL (src/calendar); CORE-DATADIR (src/dataDir.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: UI, PLUGIN-BTHISTORY. Check them only if you change what this box exports or answers.
+- Used by: UI, PLUGIN-ACCOUNTS, PLUGIN-BTHISTORY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/data_dir.test.js test/pidfile.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -124,7 +124,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/config.js, src/loadEnv.js; do not explore the rest of the repository.
 - It uses: CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-SETTINGS, PLUGIN-TAXITALY. Check them only if you change what this box exports or answers.
+- Used by: CORE-SETTINGS, PLUGIN-ACCOUNTS, PLUGIN-TAXITALY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/forex_optional.test.js test/news.test.js test/saxo.test.js test/secrets.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -196,7 +196,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/dataDir.js; do not explore the rest of the repository.
 - It uses no other box.
-- Used by: CORE-SERVER, CORE-STATE, CORE-ASSETS, CORE-SECRETS, CORE-BACKTEST. Check them only if you change what this box exports or answers.
+- Used by: CORE-SERVER, CORE-STATE, CORE-ASSETS, CORE-SECRETS, CORE-BACKTEST, PLUGIN-ACCOUNTS. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/data_dir.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -610,7 +610,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/pluginApi.js; do not explore the rest of the repository.
 - It uses: PM-REGISTRY (src/core/plugins/registry.js); PM-HOOKS (src/core/plugins/hooks.js); PM-BUS (src/core/bus.js); PM-HANDLE (src/core/traderHandle.js); CORE-BROKERS (src/brokers). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-HOLD, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
+- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-HOLD, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-ACCOUNTS, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugin_ui.test.js test/plugins_loader.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -846,6 +846,24 @@ Keep the job small and cheap:
 - It uses: PM-API (src/core/pluginApi.js); CORE-BROKERS (src/brokers); CORE-CAL (src/calendar); CORE-EXCH (src/exchange); CORE-SECRETS (src/secrets). Look up only what you need there (grep for the name), do not read them whole.
 - No other box imports it.
 - Tests to run before each commit: node --test src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/eligibility.test.js src/plugins/venue-etoro/test/list.test.js src/plugins/venue-etoro/test/lock.test.js src/plugins/venue-etoro/test/shorts.test.js src/plugins/venue-etoro/test/venue.test.js test/cfd_markets.test.js
+  plus any other test that imports a file you change (grep). Not the whole suite.
+- If the task needs another box, name it and say why before changing it.
+- Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
+```
+
+## PLUGIN-ACCOUNTS
+
+```text
+Work only on [PLUGIN-ACCOUNTS] (src/plugins/accounts).
+What it does: User accounts with Google sign-in: npm run accounts gateway checks the Cloudflare Access token and passes each allowed email to its own bot (own port, DATA_DIR, ENV_FILE), started again when it stops; inside a bot GET /api/account.
+
+Task: <write the change here>
+
+Keep the job small and cheap:
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/accounts; do not explore the rest of the repository.
+- It uses: PM-API (src/core/pluginApi.js); CORE-SERVER (src/server.js, src/pidFile.js); CORE-DATADIR (src/dataDir.js); CORE-CONFIG (src/config.js, src/loadEnv.js). Look up only what you need there (grep for the name), do not read them whole.
+- No other box imports it.
+- Tests to run before each commit: node --test src/plugins/accounts/test/access.test.js src/plugins/accounts/test/accountList.test.js src/plugins/accounts/test/bots.test.js src/plugins/accounts/test/gateway.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.

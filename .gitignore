@@ -13,3 +13,5 @@ coverage/
 .vscode/
 # your plugin choices (see docs/plugins.md)
 plugins.json
+# accounts plugin: one folder per account (data, .env, bot.log)
+accounts/

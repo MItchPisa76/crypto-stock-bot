@@ -336,6 +336,27 @@ Every key, token and password (Alpaca, OANDA, crypto exchanges, Interactive Brok
 - **Safety**: every call needs `DASHBOARD_TOKEN` when one is set, comes only from the dashboard's own page (Origin check) and is rate-limited. Saving is refused when the dashboard is reachable from other computers (`HOST` not localhost) without a token. Saved values never appear in logs, API answers, the status stream or the state files. `LIVE_TRADING` cannot be set here: it stays a deliberate change in `.env` with a restart.
 - In demo mode values are kept in memory only.
 
+### Accounts with Google sign-in (plugin `accounts`)
+
+Several people can use one bot server, each with their own strategies, settings, paper account, favorites, alerts and keys. People sign in with their Google account through **Cloudflare Access**; the bot stores no passwords and no Google secret.
+
+`npm run accounts` starts a gateway instead of the usual bot. It runs one bot per allowed email, each on its own port on this computer (127.0.0.1, from `ACCOUNTS_FIRST_PORT`, default 3101) with its own folder `accounts/<email>/`: `data/` (state, assets, keys), `.env` (that account's own settings and keys) and `bot.log`. A bot that stops is started again. Each request reaches a bot only with a signed Cloudflare Access token (header `Cf-Access-Jwt-Assertion`, checked against Cloudflare's public keys: team, application tag, expiry) for an allowed email, and only from `ACCOUNTS_PUBLIC_URL`.
+
+Set up once (Cloudflare's free Zero Trust plan):
+1. Build the dashboard: `npm run build`.
+2. In Google Cloud, create an OAuth client for Cloudflare and add Google as a login method in Cloudflare Zero Trust (Settings, Authentication). The Google client ID and secret go into Cloudflare, not into the bot.
+3. Create a Cloudflare Tunnel (`cloudflared`) from this computer to `http://localhost:3000` with a public hostname, for example `bot.example.com`. No router ports are opened.
+4. Create a Cloudflare Access application (self-hosted) for that hostname, with a policy that allows your chosen emails. Copy its **Application Audience (AUD) tag**.
+5. In `.env`: `CF_ACCESS_TEAM_DOMAIN` (e.g. `myteam.cloudflareaccess.com`), `CF_ACCESS_AUD`, `ACCOUNTS_PUBLIC_URL` (`https://bot.example.com`) and `ACCOUNTS_ALLOWED` (emails, comma-separated). Then `npm run accounts` (`-- --demo` for synthetic prices).
+
+- The gateway's `.env` is never passed to the account bots, so nobody uses the owner's keys. Each account adds its own keys in its dashboard (or in `accounts/<email>/.env`), and has its own master password for real-money keys.
+- Real money is off in every account (`LIVE_TRADING=false`) unless its email is in `ACCOUNTS_LIVE`; then its own `.env` decides, with the usual platform and asset switches.
+- Switched-on plugins (`plugins.json`) are shared: the owner decides which features exist.
+- An email taken off `ACCOUNTS_ALLOWED` keeps its folder, but its bot is not started; new emails are picked up at the next start (`accounts/accounts.json` keeps each email's folder and port).
+- Telegram `/reset` is off inside account bots: update the code and restart `npm run accounts` on the server.
+- The account bots listen on this computer only; anyone with a login on this computer can reach them, so run it on a machine only you use.
+- Without `npm run accounts`, `npm start` works exactly as before (one bot, `data/`).
+
 ### Interactive Brokers, Saxo and Webull
 
 Stocks through three more brokers, each working first with market data and the paper account. Add them with **Add asset** (pick the broker, then **Search**) or in `ASSETS`. Whole shares only.
@@ -410,6 +431,7 @@ Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / C
 - `npm run bias` → Bias study of one asset (see Bias study; plugin `bias-study`)
 - `npm run calendars:check` → Compare the holiday rules with the reference data and list the coming holidays
 - `npm run build` → Build the React dashboard for production
+- `npm run accounts` → Sign-in gateway: one bot per account behind Cloudflare Access (see Accounts with Google sign-in)
 
 ## Plugins
 **Plugin colors**: the chart plugins (Orbit, line chart, candles chart, trade chart, bias) have a **Colors** part in their **Settings** dialog on the Plugins tab: pick a color for each thing they draw (for example gains, losses, the price line), **Theme** puts one back and **Reset colors** all of them. A color changes only that plugin's chart, and is kept in this browser.
