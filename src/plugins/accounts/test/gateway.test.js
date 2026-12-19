@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { makeGateway } from '../gateway.js';
 import { forward } from '../proxy.js';
+import { AccountBook } from '../book.js';
 
 // A fake account bot that echoes what reached it, plus a live-updates (SSE) path.
 const seen = [];
@@ -22,31 +23,49 @@ const BOT_PORT = bot.address().port;
 
 const ACCOUNTS = [
   { email: 'a@x.com', id: 'a', port: BOT_PORT, allowed: true },
-  { email: 'old@x.com', id: 'old', port: BOT_PORT, allowed: false },
+  { email: 'blocked@x.com', id: 'blocked', port: BOT_PORT, allowed: false },
   { email: 'down@x.com', id: 'down', port: 1, allowed: true }, // nothing listens there
 ];
+const started = [];
+const book = new AccountBook({
+  accounts: ACCOUNTS, rule: { deny: ['blocked@x.com', 'evil@x.com'] }, firstPort: 1, max: 3,
+  save: () => {}, start: (a) => { started.push(a.email); a.port = 1; },
+});
 const PUBLIC = 'https://bot.example.com';
 const verify = async (token) => {
   if (!token) throw new Error('no sign-in token');
   return { email: token }; // the test's "token" is the email; access.test.js checks real tokens
 };
-const gateway = http.createServer(makeGateway({ verify, accounts: () => ACCOUNTS, publicUrl: PUBLIC, forward }));
+const gateway = http.createServer(makeGateway({ verify, book, publicUrl: PUBLIC, max: 3, forward }));
 await new Promise((r) => gateway.listen(0, '127.0.0.1', r));
 const GW = `http://127.0.0.1:${gateway.address().port}`;
 after(() => { bot.close(); gateway.close(); });
 
 const call = (path, { token, ...init } = {}) => fetch(`${GW}${path}`, { ...init, headers: { ...(token ? { 'cf-access-jwt-assertion': token } : {}), ...(init.headers || {}) } });
 
-test('no sign-in, an email without an account, or one taken off the list: refused, nothing reaches a bot', async () => {
+test('no sign-in, or a blocked email (saved or new): refused, nothing reaches a bot', async () => {
   const before = seen.length;
   const none = await call('/api/status');
   assert.equal(none.status, 403);
   assert.match(await none.text(), /Not signed in .*https:\/\/bot\.example\.com/);
-  const stranger = await call('/api/status', { token: 'who@x.com' });
-  assert.equal(stranger.status, 403);
-  assert.match(await stranger.text(), /who@x\.com has no account/);
-  assert.equal((await call('/', { token: 'old@x.com' })).status, 403);
+  for (const token of ['blocked@x.com', 'evil@x.com']) {
+    const res = await call('/', { token });
+    assert.equal(res.status, 403);
+    assert.match(await res.text(), /cannot use this bot/);
+  }
   assert.equal(seen.length, before);
+  assert.deepEqual(started, []);
+});
+
+test('a new email gets its account at the first visit: a page that reloads itself; then no room past the cap', async () => {
+  const res = await call('/', { token: 'new@x.com' });
+  assert.equal(res.status, 503);
+  assert.equal(res.headers.get('retry-after'), '5');
+  assert.match(await res.text(), /Setting up your account \(new@x\.com\).*http-equiv="refresh"|http-equiv="refresh".*Setting up your account \(new@x\.com\)/s);
+  assert.deepEqual(started, ['new@x.com']);
+  const full = await call('/', { token: 'other@x.com' });
+  assert.equal(full.status, 503);
+  assert.match(await full.text(), /no room for another account \(3 at most\)/);
 });
 
 test('a signed-in account reaches its bot: body passed, Origin made the bot\'s own, token not passed on', async () => {
@@ -76,8 +95,10 @@ test('live updates stream through without waiting for the end', async () => {
   await reader.cancel();
 });
 
-test('a bot that is not running: plain 502', async () => {
+test('a bot that is not running yet: 502 with a page that reloads itself', async () => {
   const res = await call('/', { token: 'down@x.com' });
   assert.equal(res.status, 502);
-  assert.match(await res.text(), /starting/);
+  const text = await res.text();
+  assert.match(text, /starting/);
+  assert.match(text, /http-equiv="refresh"/);
 });

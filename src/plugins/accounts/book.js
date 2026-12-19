@@ -1,0 +1,31 @@
+import { isAllowed, addAccount } from './accountList.js';
+
+/**
+ * The accounts while the gateway runs. Anyone signed in through Cloudflare Access gets an account at their
+ * first visit (folder, port, bot started), unless the email is blocked or the bot already has `max` accounts
+ * (each account is a bot process, so the number is capped: ACCOUNTS_MAX).
+ */
+export class AccountBook {
+  /**
+   * @param accounts  from planAccounts (each with `allowed`)
+   * @param rule      { allowed, deny } email lists (settings.js)
+   * @param save      (accounts) => write accounts.json
+   * @param start     (account) => start its bot
+   */
+  constructor({ accounts, rule, firstPort, max, save, start }) {
+    Object.assign(this, { accounts, rule, firstPort, max, save, start });
+  }
+
+  /** { account } (its bot runs), { account, created: true } (its bot just started), or { refused: 'blocked' | 'full' } */
+  find(email) {
+    if (!isAllowed(email, this.rule)) return { refused: 'blocked' };
+    const known = this.accounts.find((a) => a.email === email);
+    if (known) return { account: known };
+    if (this.accounts.filter((a) => a.allowed).length >= this.max) return { refused: 'full' };
+    const account = addAccount(this.accounts, email, this.firstPort);
+    account.allowed = true;
+    this.save(this.accounts);
+    this.start(account);
+    return { account, created: true };
+  }
+}
