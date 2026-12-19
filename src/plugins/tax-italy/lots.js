@@ -36,6 +36,7 @@ export function realLots(trades, { assets = {}, categories = {}, rates = null } 
       openedAt: buy ? timeOf(buy) : null, closedAt: timeOf(t), qty: t.qty, sellPrice: t.price, sellFee: t.fee || 0,
       buyPrice: buy?.price ?? null, buyFee: buy ? (buy.fee || 0) * (buy.qty > 0 ? Math.min(1, t.qty / buy.qty) : 1) : null,
       stablecoin: pricedInStablecoin(asset),
+      ...(t.estimate ? { estimate: true } : {}), // a sale as if made now (afterTax.js), never a real one
     };
     if (!buy) { lot.missing = 'no buy found for this sale (from before the trade list was kept)'; lots.push(lot); continue; }
     const asked = [romeDay(lot.openedAt), romeDay(lot.closedAt)];
@@ -61,7 +62,7 @@ export function paperLots(trades, { assets = {}, categories = {}, accountCcy = '
     if (t.side === 'buy') { opened[t.symbol] = timeOf(t); continue; }
     if (t.side !== 'sell' || !Number.isFinite(t.pnl)) continue;
     const asset = assets[t.symbol] || { id: t.symbol, type: 'unknown' };
-    const lot = { id: t.symbol, money: 'paper', category: categoryOf(asset, categories), ccy: accountCcy, notes: [], openedAt: opened[t.symbol] ?? null, closedAt: timeOf(t), qty: t.qty, short: !!t.short, stablecoin: pricedInStablecoin(asset) };
+    const lot = { id: t.symbol, money: 'paper', category: categoryOf(asset, categories), ccy: accountCcy, notes: [], openedAt: opened[t.symbol] ?? null, closedAt: timeOf(t), qty: t.qty, short: !!t.short, stablecoin: pricedInStablecoin(asset), ...(t.estimate ? { estimate: true } : {}) };
     const asked = [romeDay(lot.closedAt)];
     const r = eurRate(accountCcy, asked[0], rates);
     if (!r.rate) { noRate(lot, accountCcy, asked, [r]); lots.push(lot); continue; }

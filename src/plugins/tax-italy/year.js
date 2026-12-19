@@ -8,6 +8,12 @@ import { romeYear } from './currency.js';
 
 const round2 = (v) => Math.round(v * 100) / 100;
 
+/** The basket a counted lot goes in: an ETF gain in its own basket (capitale), else its category's basket. */
+export function lotBasket(l) {
+  const cat = CATEGORIES[l.category];
+  return l.gainEur >= 0 && cat?.gainBasket ? cat.gainBasket : cat?.basket;
+}
+
 /** The years that have at least one closed lot, newest first. */
 export const yearsOf = (lots) => [...new Set(lots.map((l) => romeYear(l.closedAt)))].sort((a, b) => b - a);
 
@@ -32,8 +38,7 @@ export function yearReport(lots, year, settings) {
       excluded.push({ ...l, why: 'sold for a dollar stablecoin: not counted as a sale (setting)' });
       continue;
     }
-    const cat = CATEGORIES[l.category];
-    add(l.gainEur >= 0 && cat.gainBasket ? cat.gainBasket : cat.basket, l.gainEur, l.category);
+    add(lotBasket(l), l.gainEur, l.category);
     counted.push(l);
   }
 

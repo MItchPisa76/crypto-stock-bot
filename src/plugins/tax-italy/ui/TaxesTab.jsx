@@ -7,6 +7,8 @@ import { useEffect, useState } from 'react'
 import { api, getToken } from '../../../../client/src/api.js'
 import { dateTime, localNumber, splitId } from '../../../../client/src/format.js'
 import DutiesPanel from './DutiesPanel.jsx'
+import AfterTaxPanel from './AfterTaxPanel.jsx'
+import { saleKey, sharesByKey, savedText } from './afterTaxText.js'
 import { eur, fileNameOf } from './dutyText.js'
 import './taxes.css'
 
@@ -106,13 +108,25 @@ function LossesLeft({ report, rules }) {
   )
 }
 
-function Lots({ lots, rules, title, why }) {
+/** The after-tax cells of a counted sale: its part of the tax and what is left (afterTax.js taxShares). */
+function ShareCells({ s }) {
+  if (!s) return <><td>–</td><td>–</td></>
+  const saved = savedText(s.taxSaved, eur)
+  return (
+    <>
+      <td>{s.taxShare === null ? '–' : eur(s.taxShare)}{saved && <div className="taxes__hint">{saved}</div>}</td>
+      <td>{eur(s.afterTax)}</td>
+    </>
+  )
+}
+
+function Lots({ lots, rules, title, why, shares }) {
   if (!lots.length) return null
   return (
     <details className="taxes__fold">
       <summary>{title} ({lots.length})</summary>
       <table className="taxes__table">
-        <thead><tr><th>Asset</th><th>Category</th><th>Bought</th><th>Sold</th><th>Currency</th><th>{why ? 'Why not counted' : 'Gain in euro'}</th></tr></thead>
+        <thead><tr><th>Asset</th><th>Category</th><th>Bought</th><th>Sold</th><th>Currency</th><th>{why ? 'Why not counted' : 'Gain in euro'}</th>{shares && <><th>Tax share</th><th>After tax</th></>}</tr></thead>
         <tbody>
           {lots.map((l, i) => (
             <tr key={`${l.id}-${l.closedAt}-${i}`}>
@@ -126,6 +140,7 @@ function Lots({ lots, rules, title, why }) {
                 <RateText label="sell" r={l.sellRate} ccy={l.ccy} />
               </td>
               <td>{why ? l.why : eur(Math.round(l.gainEur * 100) / 100)}</td>
+              {shares && <ShareCells s={shares[saleKey(l)]} />}
             </tr>
           ))}
         </tbody>
@@ -189,7 +204,8 @@ export default function TaxesTab() {
       <Baskets report={report} rules={rules} />
       {report.notes.map((n) => <p key={n} className="taxes__hint">{n}</p>)}
       <LossesLeft report={report} rules={rules} />
-      <Lots lots={report.lots} rules={rules} title="Trades counted" />
+      <AfterTaxPanel afterTax={data.afterTax} money={money_} />
+      <Lots lots={report.lots} rules={rules} title="Trades counted" shares={sharesByKey(data.afterTax?.sales)} />
       <Lots lots={report.excluded} rules={rules} title="Trades not counted" why />
       {data.duties
         ? <DutiesPanel duties={data.duties} rules={rules} onDownload={download} downloading={downloading} />
@@ -203,6 +219,7 @@ export default function TaxesTab() {
           <li>Gains and losses are netted within a basket in the same year. A net loss gives no tax and reduces gains of the same basket in the next 4 years, the oldest loss first (TUIR art. 68 c. 5; crypto c. 9-bis). Real money only: losses from earlier returns are set in the plugin's Settings.</li>
           <li>ETF gains are taxed on their own (redditi di capitale): ETF losses go with the other financial losses and cannot reduce them.</li>
           <li>The tax year is the year of the sale, in Italian time.</li>
+          <li>After tax: the profit before tax less the income tax and the year-end duties to pay. Each sale's part of the tax is its basket's tax shared among the basket's winning sales by their gains, so the parts add up to the tax; a losing sale pays none and lowers the tax of its basket. In the running year the open positions are also shown as if sold now: the extra tax is the year's tax with those sales less the tax without them.</li>
           <li>Held abroad: IVAFE is 0.2% a year of the value of financial products at a foreign platform (0.4% in a tax haven, from 2024), and the crypto tax (IVCA) 0.2% of the value of crypto-assets (from 2023). The value is the one at 31 December, or at the sale when sold earlier, times your share, in proportion to the days held (both the buy and the sale day count). A foreign current account pays a flat 34.20 € a year when its average balance is over 5,000 €. A platform marked as an Italian intermediary is left out: it charges the stamp duty itself. Values in a foreign currency are at the monthly average rate of their month, as quadro RW asks, and a year's IVAFE or crypto tax of 12 € or less is not paid. CFDs and forex positions are listed in quadro RW for the monitoring only, unless the setting counts their IVAFE.</li>
         </ul>
       </details>
