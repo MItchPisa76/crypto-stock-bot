@@ -135,3 +135,13 @@ test('Cancel account with Google sign-in: the account is gone and the session co
   assert.match(await res.text(), /Account cancelled.*href="\/auth\/sign-out"/s);
   assert.equal(book.look('fresh@x.com').missing, true);
 });
+
+test('the sign-in page shows Public access (paper only) only when the gateway turns it on', async () => {
+  assert.doesNotMatch(await (await get('/auth/sign-in')).text(), /Public access/);
+  const withPublic = new GoogleSignIn({ clientId: CLIENT, clientSecret: 'shh', publicUrl: PUBLIC, secret: 'k', publicAccess: true, fetch: fakeFetch, now: () => NOW });
+  let page = '';
+  const res = { writeHead() {}, end(text) { page = text; } };
+  await withPublic.routes({ method: 'GET', url: '/auth/sign-in', headers: {} }, res);
+  assert.match(page, /action="\/auth\/public"/);
+  assert.match(page, /Public access \(paper only\)/);
+});

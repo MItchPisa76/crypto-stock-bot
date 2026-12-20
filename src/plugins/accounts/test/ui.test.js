@@ -85,3 +85,20 @@ test('infoRows and confirmed: the Settings tab panel\'s words and its typed chec
   assert.equal(confirmed('a@x.co', 'a@x.com'), false);
   assert.equal(confirmed('', null), false);
 });
+
+test('a public bot (ACCOUNT_GUEST): status account = { guest, signOut }, no email; accountInfo says paper only', () => {
+  const before = { ...process.env };
+  try {
+    delete process.env.ACCOUNT_EMAIL;
+    process.env.ACCOUNT_GUEST = 'true';
+    process.env.ACCOUNT_SIGN_OUT = '/auth/public/end';
+    const api = fakeApi();
+    register(api);
+    assert.deepEqual(api.got.status.account(), { guest: true, signOut: '/auth/public/end' });
+    assert.equal(accountOf({ account: api.got.status.account() }), null);
+    assert.equal(signOutOf({ account: api.got.status.account() }), '/auth/public/end');
+    assert.deepEqual(accountInfo({ ACCOUNT_GUEST: 'true', ACCOUNT_EMAIL: 'a@x.com', LIVE_TRADING: 'true' }), { email: null, guest: true, realMoney: false });
+  } finally {
+    for (const k of ['ACCOUNT_EMAIL', 'ACCOUNT_GUEST', 'ACCOUNT_SIGN_OUT']) if (before[k] === undefined) delete process.env[k]; else process.env[k] = before[k];
+  }
+});
