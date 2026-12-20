@@ -89,6 +89,7 @@ flowchart TD
       P_CFD["[PLUGIN-CFD] Long and short"]
       P_TWIN["[PLUGIN-LIVETWIN] Paper vs real money"]
       P_TAX["[PLUGIN-TAXITALY] Italian taxes"]
+      P_PROFILES["[PLUGIN-PROFILES] Strategy profiles"]
     end
     subgraph G_DISP["Display"]
       P_STOP["[PLUGIN-STOPDISPLAY] Stop display"]
@@ -189,6 +190,8 @@ flowchart TD
   P_TAX --> THANDLE
   P_TAX --> CONFIG
   P_TAX --> EXCH
+  P_PROFILES -->|"strategySetup / applyStrategySetup"| THANDLE
+  CLIENT -->|"top-bar panel"| P_PROFILES
 
   %% ───────────── links to the code ─────────────
   click CLIENT "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#ui"
@@ -244,6 +247,7 @@ flowchart TD
   click P_DAILY "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-daily"
   click P_CLOSE "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-marketclose"
   click P_RESET "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-paperreset"
+  click P_PROFILES "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-profiles"
   click P_CFD "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-cfd"
   click P_TWIN "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-livetwin"
   click P_STOP "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-stopdisplay"
@@ -270,7 +274,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
 | [`[UI]`](docs/prompts.md#ui) | [client/src](client/src) | React 18 + Vite dashboard: the asset list (open positions on top, then by last trade; find, show and hide-connection-errors filters, `watchOrder.js`) with the Portfolio button (account value + positions history on the board, `components/Portfolio.jsx`), charts, tabs (Settings, Connections, Plugins, Strategies…), dialogs. | CORE-SERVER (HTTP + SSE), UI-PLUGINS |
-| [`[UI-PLUGINS]`](docs/prompts.md#ui-plugins) | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel` in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list, the fold-down of each asset's strategy, whole board views next to Portfolio, at the top and at the bottom of the asset view, once for the whole page (`app`), in the top bar (`top-bar`)) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`), recap line (`recap`) and the theme colors you can change for its own parts (`colors`; `pluginColors.js`, `usePluginColors.js`, `components/plugins/PluginColors.jsx`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-SIGNALS, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-STOPDISPLAY, PLUGIN-ACCOUNTS, PLUGIN-EMAIL, PLUGIN-TELEGRAM, PLUGIN-DAILY (and any plugin with `ui/`) |
+| [`[UI-PLUGINS]`](docs/prompts.md#ui-plugins) | [client/src/pluginUi.js](client/src/pluginUi.js), [client/src/pluginParts.js](client/src/pluginParts.js) | Finds plugins' dashboard parts (`src/plugins/*/ui/index.jsx`) at build time; shows a plugin's tabs (`api.tab`), panels (`api.panel` in named places: the Portfolio chart switch, the closed-trade chart, the Open a position form, the Backtest tab's history, under each asset of the assets list, the fold-down of each asset's strategy, whole board views next to Portfolio, at the top and at the bottom of the asset view, once for the whole page (`app`), in the top bar (`top-bar`)) and chart tools (`api.chart`, switch row above the chart) only while `GET /api/plugins` lists it; a plugin's `ui` may also bring its Plugins-tab Settings form (`settings`), recap line (`recap`) and the theme colors you can change for its own parts (`colors`; `pluginColors.js`, `usePluginColors.js`, `components/plugins/PluginColors.jsx`). | PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-SIGNALS, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-STOPDISPLAY, PLUGIN-ACCOUNTS, PLUGIN-EMAIL, PLUGIN-TELEGRAM, PLUGIN-DAILY, PLUGIN-PROFILES (and any plugin with `ui/`) |
 | [`[CORE-SERVER]`](docs/prompts.md#core-server) | [src/server.js](src/server.js), [src/pidFile.js](src/pidFile.js) | Express + SSE API, starts secrets, plugins and the trader, serves the dashboard (`npm start`). `pidFile.js`: `data/bot.pid` for `npm run stop` and the busy-port message. | PM-BOOT, CORE-TRADER, CORE-SECRETS, CORE-MARKETS, CORE-BACKTEST, CORE-CAL, CORE-DATADIR |
 | [`[CORE-BOT]`](docs/prompts.md#core-bot) | [src/index.js](src/index.js) | Runs the bot without the web server. | PM-BOOT, CORE-TRADER, CORE-SETTINGS |
 | [`[CORE-BTCLI]`](docs/prompts.md#core-btcli) | [src/backtest.js](src/backtest.js) | `npm run backtest` / `walkforward` / `compare` command line. | CORE-BACKTEST, CORE-STRAT, CORE-NEWS, CORE-CAL, CORE-EVENTS |
@@ -316,7 +320,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PM-REGISTRY]`](docs/prompts.md#pm-registry) | [src/core/plugins/registry.js](src/core/plugins/registry.js) | What the loaded plugins added, for the server and trader. | — |
 | [`[PM-HOOKS]`](docs/prompts.md#pm-hooks) | [src/core/plugins/hooks.js](src/core/plugins/hooks.js) | `beforeEntry` vetoes (block wins, smallest scale). | — |
 | [`[PM-BUS]`](docs/prompts.md#pm-bus) | [src/core/bus.js](src/core/bus.js) | Events from the core to plugins. | — |
-| [`[PM-HANDLE]`](docs/prompts.md#pm-handle) | [src/core/traderHandle.js](src/core/traderHandle.js) | What plugins may do with the trader: read-only views, paper actions, only close / panic / mode for real money. | — |
+| [`[PM-HANDLE]`](docs/prompts.md#pm-handle) | [src/core/traderHandle.js](src/core/traderHandle.js) | What plugins may do with the trader: read-only views, paper actions, the whole strategy setup (`strategySetup` / `applyStrategySetup`, for strategy profiles), only close / panic / mode for real money. | — |
 
 ### Plugins
 
@@ -337,6 +341,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-DAILY]`](docs/prompts.md#plugin-daily) | [src/plugins/daily-summary](src/plugins/daily-summary) | End-of-day summary by email and Telegram. Its Settings form and recap line in `ui/`. | PM-API, CORE-SETTINGS, UI (helpers in `client/src`) |
 | [`[PLUGIN-MARKETCLOSE]`](docs/prompts.md#plugin-marketclose) | [src/plugins/market-close](src/plugins/market-close) | Sells paper positions before the market closes; blocks buys then. Its Settings form and recap line in `ui/`. | PM-API, CORE-CAL, UI (helpers in `client/src`) |
 | [`[PLUGIN-PAPERRESET]`](docs/prompts.md#plugin-paperreset) | [src/plugins/paper-reset](src/plugins/paper-reset) | Reset paper statistics or start a fresh paper account. Its Plugins-tab dialog and recap line in `ui/`. | PM-API, UI (helpers in `client/src`) |
+| [`[PLUGIN-PROFILES]`](docs/prompts.md#plugin-profiles) | [src/plugins/strategy-profiles](src/plugins/strategy-profiles) | Strategy profiles: named sets of every asset's strategy and the strategy options (signals included) for the same account and connections (`profiles.js` `ProfileBook`, saved key `strategyProfiles`); routes `/api/strategy-profiles` (+ `/create`, `/switch`, `/rename`, `/delete`); a switch goes through the trader handle's `applyStrategySetup` and keeps the old setup in the old profile; picker in the top bar (place `top-bar`), list in its Plugins-tab Settings dialog. | PM-API, PM-HANDLE, UI-PLUGINS |
 | [`[PLUGIN-CFD]`](docs/prompts.md#plugin-cfd) | [src/plugins/trade-cfd](src/plugins/trade-cfd) | Long and short in paper and backtests, leverage for stocks. Its Settings form and recap line in `ui/`. | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-LIVETWIN]`](docs/prompts.md#plugin-livetwin) | [src/plugins/live-twin](src/plugins/live-twin) | Paper vs real money: a paper twin of each real trade (its own paper account), compared per unit; flags a trade that differs and says why (slippage, late fill, fees, stop gap, different exit). Display only. Told about real orders by `api.liveOrder`. | PM-API, PM-HANDLE, CORE-EXEC |
 | [`[PLUGIN-TAXITALY]`](docs/prompts.md#plugin-taxitaly) | [src/plugins/tax-italy](src/plugins/tax-italy) | Italian taxes for a resident who declares on their own (regime dichiarativo): each closed trade in its tax category, its gain in euro (ECB rates of the buy and sell days, downloaded and saved by the plugin, the nearest earlier day when none), netted per basket and year, losses carried forward 4 years (oldest first, also from earlier returns), tax at that year's rate (crypto 33% from 2026); year-end duties on what is held abroad (IVAFE, IVCA) and the quadro RW lines, from the bot's real holdings (31 December prices from the platforms' daily candles via `exchange/data.js`, read only) and holdings entered by hand; profit after tax (the year, each sale's share of its basket's tax, the open positions as if sold now); the strategy comparison after tax (panel under the Backtest tab's comparison); CSV export; Taxes tab with the rule and source of each figure, trades not counted and points not settled. Display only. | PM-API, PM-HANDLE, CORE-CONFIG, CORE-EXCH |

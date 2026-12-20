@@ -1,0 +1,9 @@
+{
+  "name": "strategy-profiles",
+  "version": "1.0.0",
+  "description": "Strategy profiles: keep several sets of strategies, signals and options and switch between them. The account, its positions and the connections stay the same.",
+  "group": "trading",
+  "needs": [],
+  "settings": {},
+  "enabledByDefault": true
+}
