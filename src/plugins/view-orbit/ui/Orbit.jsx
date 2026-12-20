@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import './orbit.css'
-import { candleTurn, turnMsFor, refreshTurn, glideTurns, stepIndexAt, candleMs, TAIL_STEPS, REFRESH_STEPS, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels, feeSpokes, feeRingAt, feeRingPath } from './orbit.js'
+import { stepDue, candleTurn, turnMsFor, refreshTurn, glideTurns, stepIndexAt, candleMs, TAIL_STEPS, REFRESH_STEPS, LIGHTNING_DEFAULTS, RINGS, bodyRadius, spacedPhases, toneOf, durationText, etaTo, flashLevel, point, radiusFor, activeStop, raisedStopRadius, trendOf, zoneOf, trailMs, trailPieces, trailsShown, tailPoints, idleRadius, maxMove, AVERAGES, averagePath, etaLabel, averageLabels, feeSpokes, feeRingAt, feeRingPath } from './orbit.js'
 import { useTails } from './useTails.js'
 import { useZoom } from './useZoom.js'
 import { FRAME, FULL, shownBox, isZoomed, viewBoxOf, stretchOf } from './zoom.js'
@@ -43,7 +43,7 @@ function useSpin(t, turnMs) {
 
 /**
  * Matching the refresh: one step when new prices have come, at most one per refresh (`refreshMs`; live prices can
- * change several times a second). -> { n, at, steps }: n = the step number, at = the clock `t` when it came (for
+ * change several times a second), and one anyway when no new prices came for a while (a closed market, stepDue). -> { n, at, steps }: n = the step number, at = the clock `t` when it came (for
  * the glide), steps = { base, times } for stepIndexAt (when the last steps came, enough for a tail).
  * Paused (`on` false) it waits.
  */
@@ -51,7 +51,7 @@ function useValueSteps(symbols, t, on, refreshMs) {
   const key = symbols.map((s) => `${s.symbol}:${s.lastPrice}`).join('|')
   const s = useRef(null)
   if (!s.current) { const now = Date.now(); s.current = { key, n: 0, at: t, steps: { start: now, base: 0, times: [now] } } }
-  else if (on && key !== s.current.key && Date.now() - s.current.steps.times.at(-1) >= (refreshMs || 0) * 0.9) {
+  else if (on && stepDue(key !== s.current.key, Date.now() - s.current.steps.times.at(-1), refreshMs)) {
     const { base, times } = s.current.steps
     const all = [...times, Date.now()]
     const drop = Math.max(0, all.length - (TAIL_STEPS + 2)) // older steps are past every tail
