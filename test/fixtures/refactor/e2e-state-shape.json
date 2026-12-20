@@ -211,5 +211,15 @@
     },
     "timeframes": {}
   },
+  "strategyProfiles": {
+    "active": "string",
+    "profiles": {
+      "Main": {
+        "savedAt": "null",
+        "strategies": {},
+        "strategyOptions": {}
+      }
+    }
+  },
   "version": "number"
 }

@@ -1,7 +1,7 @@
 import path from 'path';
 import config from './config.js';
 import logger from './logger.js';
-import { getCalendarRules, getSettings, getRiskOverrides, getRefreshOverride, snapshotSettings, restoreSettings, getTimeframeOverride, setTimeframeOverride, getStrategyOverride, setStrategyOverride } from './settings.js';
+import { getCalendarRules, getSettings, getRiskOverrides, getRefreshOverride, snapshotSettings, restoreSettings, getTimeframeOverride, setTimeframeOverride, getStrategyOverride, setStrategyOverride, snapshotStrategyChoices, replaceStrategyChoices } from './settings.js';
 import { parseAsset, parseAssets, getAssetParams } from './assets.js';
 import { saveStoredAssets } from './assetStore.js';
 import { loadState, saveState, backupState, STATE_FILE } from './stateStore.js';
@@ -1254,6 +1254,39 @@ export class Trader {
     this.saveSoon();
     this.#emit();
     return checked;
+  }
+
+  /** Every asset's strategy choice and the strategy options set in the dashboard, copies: { strategies, strategyOptions }. */
+  strategySetup() {
+    return { strategies: snapshotStrategyChoices(), strategyOptions: snapshotStrategyOptions() };
+  }
+
+  /**
+   * Put a whole strategy setup in place at once (a strategy profile): every asset's strategy choice and the
+   * strategy options, as given by strategySetup(). Assets whose strategy or values change re-read their history,
+   * like a strategy switch; open positions stay and follow the new rules. If one fails, the old setup comes back.
+   */
+  async applyStrategySetup({ strategies = {}, strategyOptions = {} } = {}) {
+    const paramsOf = (a) => JSON.stringify(getAssetParams(this.state[a].asset).strategy);
+    const before = Object.fromEntries(Object.keys(this.state).map((a) => [a, paramsOf(a)]));
+    const undo = this.strategySetup();
+    const putBack = () => { replaceStrategyChoices(undo.strategies); restoreStrategyOptions(undo.strategyOptions); };
+    replaceStrategyChoices(strategies);
+    restoreStrategyOptions(strategyOptions);
+    const changed = Object.keys(this.state).filter((a) => paramsOf(a) !== before[a]);
+    const done = [];
+    try {
+      for (const a of changed) { await this.#restartStrategy(a, putBack); done.push(a); }
+    } catch (err) {
+      // the old setup is back: the assets already switched read their history again with it
+      for (const a of done) { try { await this.#restartStrategy(a, () => {}); } catch { /* its feed runs again; the next candle retries */ } }
+      this.#emit();
+      throw err;
+    }
+    if (changed.length) logger.info(`[STRATEGY] new strategy setup for ${changed.join(', ')}`);
+    this.saveSoon();
+    this.#emit();
+    return changed;
   }
 
   /** After a strategy or option change: drop what the old rules decided and re-read the history. `undo` runs if that fails. */

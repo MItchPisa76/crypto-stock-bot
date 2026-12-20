@@ -141,6 +141,29 @@ export function setStrategyOverride(id, name) {
   return name;
 }
 
+/** Every asset's strategy chosen in the dashboard, parked ones included (a copy): { assetId: name }. */
+export function snapshotStrategyChoices() {
+  return { ...parkedStrategies, ...settings.strategies };
+}
+
+/**
+ * Replace every asset's strategy choice at once (a strategy profile being switched on). A name whose plugin is
+ * off is parked, like at start; anything else is dropped.
+ */
+export function replaceStrategyChoices(choices = {}) {
+  settings.strategies = {};
+  parkedStrategies = {};
+  addStrategyChoices(choices);
+}
+
+// saved choices: a loaded strategy is used, the name of one whose plugin is off is parked
+function addStrategyChoices(choices) {
+  for (const [id, n] of Object.entries(choices || {})) {
+    if (STRATEGY_NAMES.includes(n)) settings.strategies[id] = n;
+    else if (typeof n === 'string' && STRATEGY_ID.test(n)) parkedStrategies[id] = n; // its plugin may be off now
+  }
+}
+
 export function getRiskOverrides() {
   return { ...settings.riskOverrides };
 }
@@ -247,10 +270,7 @@ export function restoreSettings(s = {}) {
   for (const [k, v] of Object.entries(s.riskOverrides || {})) tryApply({ risk: { [k]: v } });
   for (const [id, tf] of Object.entries(s.timeframes || {})) if (typeof tf === 'string') settings.timeframes[id] = tf;
   parkedStrategies = {};
-  for (const [id, n] of Object.entries(s.strategies || {})) {
-    if (STRATEGY_NAMES.includes(n)) settings.strategies[id] = n;
-    else if (typeof n === 'string' && STRATEGY_ID.test(n)) parkedStrategies[id] = n; // its plugin may be off now
-  }
+  addStrategyChoices(s.strategies);
   restoreStrategyOptions(s.strategyOptions);
   if (s.calendar?.global) tryApply({ calendar: { global: s.calendar.global } });
   for (const [id, r] of Object.entries(s.calendar?.assets || {})) tryApply({ calendar: { assets: { [id]: r } } });

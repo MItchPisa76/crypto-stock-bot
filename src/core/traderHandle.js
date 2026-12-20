@@ -103,6 +103,14 @@ export function traderHandle(trader) {
     /** Change the mode: 'auto' | 'approve' | 'signals' (checked by the settings). */
     setMode: (behavior) => { updateSettings({ behavior }); trader.applySettings(); },
 
+    /** Every asset's strategy choice and the strategy options (signals included), copies: { strategies, strategyOptions }. */
+    strategySetup: () => trader.strategySetup(),
+    /**
+     * Put a whole strategy setup from strategySetup() in place (a strategy profile). Changes only which strategy
+     * each asset follows and its values; the live desk's caps, the exchange stop and the risk limits stay as they are.
+     */
+    applyStrategySetup: (setup) => trader.applyStrategySetup(structuredClone(setup)),
+
     /** Call fn after every dashboard update (prices, trades...). Returns a function that stops it. */
     onUpdate: (fn) => trader.onUpdate(fn),
     /** Ask the core to save the state soon (after a value given to api.saved changed). */

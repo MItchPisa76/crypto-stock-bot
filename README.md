@@ -299,6 +299,9 @@ npm run backtest -- --filter-walkforward --assets alpaca:AAPL --only no-pre-holi
 npm run backtest -- --calendar-report --asset alpaca:SPY --tz Europe/Rome
 ```
 
+### Strategy profiles
+Keep several sets of strategies for the same account: on the Plugins tab, strategy-profiles → **Settings**, type a name and **Save as a new profile** (a copy of the profile in use, or every strategy with its defaults). Each profile keeps which strategy every asset follows, the strategy options and the position signals. Switch with the **Profile** picker in the top bar (shown once there are two profiles) or **Switch** in the list; both ask first. Changes on the Strategies tab go to the profile in use, and the one you leave keeps its setup. The paper account, open positions, real-money settings, keys and connections are the same for every profile; open positions stay open and follow the new profile's rules and their own stops. Rename and Delete are in the same list (the profile in use cannot be deleted). It is the `strategy-profiles` plugin: `PLUGINS_DISABLED=strategy-profiles` removes it (the setup in use stays).
+
 ### Reset the paper account
 On the Plugins tab, paper-reset → **Settings**, two buttons (each asks you to confirm first; also `/reset_stats` and `/fresh_account` in Telegram):
 - **Reset statistics**: trades, win rate, realized profit and fees count from now on, and the account-value chart starts again (the old chart file is backed up). Cash, open positions and the trades list stay.

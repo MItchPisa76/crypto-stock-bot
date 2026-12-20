@@ -316,6 +316,12 @@
     ],
     "name": "string"
   },
+  "strategyProfiles": {
+    "active": "string",
+    "names": [
+      "string"
+    ]
+  },
   "symbol": "string",
   "symbols": [
     {
