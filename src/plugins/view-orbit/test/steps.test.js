@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FULL, OUT_LEVELS, MIN_ZOOM, zoomInStep, zoomOutStep, zoomOf, shownBox, stretchOf, zoomAt, clampView, FRAME } from '../ui/zoom.js';
-import { glideTurns, stepIndexAt, normalizeTrailMark, REFRESH_STEPS, STEP_GLIDE_MS } from '../ui/orbit.js';
+import { glideTurns, stepIndexAt, stepDue, normalizeTrailMark, REFRESH_STEPS, STEP_GLIDE_MS, QUIET_STEPS_AFTER } from '../ui/orbit.js';
 
 const near = (a, b) => Math.abs(a - b) < 1e-9;
 
@@ -56,4 +56,12 @@ test('the Trailing stop ring is on unless switched off', () => {
   assert.equal(normalizeTrailMark('false'), false);
   assert.equal(normalizeTrailMark(false), false);
   assert.equal(normalizeTrailMark('nonsense'), true);
+});
+
+test('stepDue: new prices step once per refresh; a closed market (no new prices) still steps after a while', () => {
+  assert.equal(stepDue(true, 5000, 5000), true, 'new prices after a refresh');
+  assert.equal(stepDue(true, 1000, 5000), false, 'at most one step per refresh');
+  assert.equal(stepDue(false, 5000, 5000), false, 'no new prices: waits a little longer for them');
+  assert.equal(stepDue(false, 5000 * QUIET_STEPS_AFTER, 5000), true, 'still nothing new: steps anyway, so a closed asset keeps turning');
+  assert.equal(stepDue(false, 1e9, null), false, 'no refresh known: only new prices step');
 });

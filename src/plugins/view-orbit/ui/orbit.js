@@ -372,6 +372,19 @@ export function refreshTurn(seconds) {
 // Refresh 5 s one turn takes 5 minutes); each step glides over STEP_GLIDE_MS, then the planets stand still
 export const REFRESH_STEPS = 60
 export const STEP_GLIDE_MS = 400
+// with no new prices (a closed market: a stock at the weekend) a step still comes after this many refreshes,
+// so those assets keep turning; a bit over one, so a price that comes a little late still takes its own step
+export const QUIET_STEPS_AFTER = 1.5
+
+/**
+ * Whether the next step is due, matching the refresh: new prices (`changed`) at least about one refresh
+ * (`refreshMs`) after the last step, or no new prices for QUIET_STEPS_AFTER refreshes. `sinceMs` = time since the last step.
+ */
+export function stepDue(changed, sinceMs, refreshMs) {
+  const every = refreshMs || 0
+  if (changed && sinceMs >= every * 0.9) return true
+  return every > 0 && sinceMs >= every * QUIET_STEPS_AFTER
+}
 
 /** How long one turn lasts for the chosen speed mode: candles / refresh fall back to the custom speed while unknown. */
 export function turnMsFor(mode, { candle, refreshMs, turnSeconds }) {

@@ -18,7 +18,7 @@ function SpeedPanel({ prefs, onChange, mode, onMode, candle, refreshMs }) {
       <div className="orbit__customgrid">
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
           <input type="radio" name="orbit-speed" checked={mode === 'refresh'} onChange={() => onMode('refresh')} />
-          Match the refresh: one step at each price update{refreshMs ? ` (every ${refreshText}, the Refresh choice in the top bar)` : ''}, {REFRESH_STEPS} steps per turn{refreshMs ? ` (one turn in ${turnText(Math.round(refreshMs * REFRESH_STEPS / 1000))})` : ''}
+          Match the refresh: one step at each price update (a closed market: every one and a half refreshes){refreshMs ? ` (every ${refreshText}, the Refresh choice in the top bar)` : ''}, {REFRESH_STEPS} steps per turn{refreshMs ? ` (one turn in ${turnText(Math.round(refreshMs * REFRESH_STEPS / 1000))})` : ''}
         </label>
         <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 13 }}>
           <input type="radio" name="orbit-speed" checked={mode === 'candles'} onChange={() => onMode('candles')} />
