@@ -58,9 +58,10 @@ export class GoogleSignIn {
    * @param secret     signs the cookies (session.js sessionSecret)
    * @param fetch      injectable for tests (no network in tests)
    * @param register  optional (email) -> AccountBook.find answer, for a sign-in started from Register a new account
+   * @param publicAccess  true = the sign-in page also has Public access (paper only) (gateway.js)
    */
-  constructor({ clientId, clientSecret, publicUrl, secret, register = null, fetch = globalThis.fetch, now = () => Date.now() }) {
-    Object.assign(this, { clientId, clientSecret, publicUrl, secret, register, fetch, now });
+  constructor({ clientId, clientSecret, publicUrl, secret, register = null, publicAccess = false, fetch = globalThis.fetch, now = () => Date.now() }) {
+    Object.assign(this, { clientId, clientSecret, publicUrl, secret, register, publicAccess, fetch, now });
     this.signOut = SIGN_OUT_PATH;
     this.secure = publicUrl.startsWith('https://');
     this.redirectUri = `${publicUrl}${CALLBACK_PATH}`;
@@ -93,7 +94,7 @@ export class GoogleSignIn {
 
   #signInPage(res, url) {
     const back = encodeURIComponent(safeBack(url.searchParams.get('back')));
-    sendPage(res, 200, 'Sign in', signInHtml({ signIn: `${LOGIN_PATH}?back=${back}`, register: `${LOGIN_PATH}?back=${back}&register=1` }));
+    sendPage(res, 200, 'Sign in', signInHtml({ signIn: `${LOGIN_PATH}?back=${back}`, register: `${LOGIN_PATH}?back=${back}&register=1`, publicAccess: this.publicAccess }));
   }
 
   #login(res, url) {

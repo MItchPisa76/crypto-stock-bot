@@ -14,3 +14,6 @@ export function accountOf(status) {
   const email = status?.account?.email
   return typeof email === 'string' && email ? email : null
 }
+
+/** The gateway's cookie policy page (pages.js COOKIES_PATH). */
+export const COOKIES_URL = '/auth/cookies'

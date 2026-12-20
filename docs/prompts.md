@@ -34,7 +34,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under client/src/pluginUi.js, client/src/pluginParts.js; do not explore the rest of the repository.
 - It uses: PLUGIN-ORBIT (src/plugins/view-orbit); PLUGIN-CHARTLINE (src/plugins/chart-line); PLUGIN-CANDLES (src/plugins/chart-candles); PLUGIN-TRADEHISTORY (src/plugins/trade-history); PLUGIN-BTHISTORY (src/plugins/backtest-history); PLUGIN-BIASSTUDY (src/plugins/bias-study); PLUGIN-RATINGS (src/plugins/asset-ratings); PLUGIN-ASSETPOS (src/plugins/asset-positions); PLUGIN-SIGNALS (src/plugins/signals); PLUGIN-ASSETNEWS (src/plugins/asset-news); PLUGIN-DISPLAY (src/plugins/display); PLUGIN-MARKETCLOSE (src/plugins/market-close); PLUGIN-PAPERRESET (src/plugins/paper-reset); PLUGIN-CFD (src/plugins/trade-cfd); PLUGIN-STOPDISPLAY (src/plugins/stop-display); PLUGIN-ACCOUNTS (src/plugins/accounts); PLUGIN-EMAIL (src/plugins/notify-email); PLUGIN-TELEGRAM (src/plugins/notify-telegram); PLUGIN-DAILY (src/plugins/daily-summary). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: UI. Check them only if you change what this box exports or answers.
+- Used by: UI, PLUGIN-ACCOUNTS. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugin_ui.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -855,13 +855,13 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-ACCOUNTS] (src/plugins/accounts).
-What it does: User accounts with Google sign-in: npm run accounts gateway (Cloudflare Access, else its own Google sign-in google.js + signed session cookie session.js, else the normal bot) checks who is signed in and passes each email that is not blocked (ACCOUNTS_DENY) to its own bot, made by **Register a new account** (pages.js, book.js, at most ACCOUNTS_MAX) (own port, DATA_DIR, ENV_FILE), started again when it stops; inside a bot GET /api/account, status field account and the signed-in email + Sign out in the top bar (place top-bar); the Settings tab's **Account** section (place settings-section) with **Cancel account** (gateway POST /auth/cancel: bot stopped, folder moved to accounts/cancelled/, setAside.js).
+What it does: User accounts with Google sign-in: npm run accounts gateway (Cloudflare Access, else its own Google sign-in google.js + signed session cookie session.js, else the normal bot) checks who is signed in and passes each email that is not blocked (ACCOUNTS_DENY) to its own bot, made by **Register a new account** (pages.js, book.js, at most ACCOUNTS_MAX) (own port, DATA_DIR, ENV_FILE), started again when it stops; inside a bot GET /api/account, status field account and the signed-in email + Sign out in the top bar (place top-bar); the Settings tab's **Account** section (place settings-section) with **Cancel account** (gateway POST /auth/cancel: bot stopped, folder moved to accounts/cancelled/, setAside.js); **Public access (paper only)** on the Google sign-in page: a fresh bot per visit with its files in memory, deleted when the session ends (guests.js), its setup kept in the browser and loaded into the next one (place app, ui/GuestStart.jsx, ui/guestSetup.js, with the paper-reset form through the core plugin settings form); cookie policy /auth/cookies.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/accounts; do not explore the rest of the repository.
-- It uses: PM-API (src/core/pluginApi.js); CORE-SERVER (src/server.js, src/pidFile.js); CORE-DATADIR (src/dataDir.js); CORE-CONFIG (src/config.js, src/loadEnv.js). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PM-API (src/core/pluginApi.js); CORE-SERVER (src/server.js, src/pidFile.js); CORE-DATADIR (src/dataDir.js); CORE-CONFIG (src/config.js, src/loadEnv.js); UI-PLUGINS (client/src/pluginUi.js, client/src/pluginParts.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/accounts/test/access.test.js src/plugins/accounts/test/accountList.test.js src/plugins/accounts/test/book.test.js src/plugins/accounts/test/bots.test.js src/plugins/accounts/test/gateway.test.js src/plugins/accounts/test/google.test.js src/plugins/accounts/test/pages.test.js src/plugins/accounts/test/proxy.test.js src/plugins/accounts/test/session.test.js src/plugins/accounts/test/setAside.test.js src/plugins/accounts/test/starterEnv.test.js src/plugins/accounts/test/ui.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.

@@ -23,8 +23,11 @@ const logger = winston.createLogger({
   ),
   transports: [
     new winston.transports.Console(),
-    new winston.transports.File({ filename: 'logs/error.log', level: 'error' }),
-    new winston.transports.File({ filename: 'logs/combined.log' }),
+    // LOG_FILES=off: nothing written to logs/ (a public bot of the accounts gateway keeps nothing on the server)
+    ...(process.env.LOG_FILES === 'off' ? [] : [
+      new winston.transports.File({ filename: 'logs/error.log', level: 'error' }),
+      new winston.transports.File({ filename: 'logs/combined.log' }),
+    ]),
   ],
 });
 

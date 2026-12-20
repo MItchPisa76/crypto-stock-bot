@@ -1,7 +1,9 @@
 import { forward as forwardToBot } from './proxy.js';
-import { sendPage, registerHtml, esc, REGISTER_PATH } from './pages.js';
+import { sendPage, registerHtml, cookiesHtml, esc, REGISTER_PATH, PUBLIC_PATH, PUBLIC_END_PATH, COOKIES_PATH, GUEST_COOKIE } from './pages.js';
+import { parseCookies, sign, unsign, cookieHeader } from './session.js';
 
 export const CANCEL_PATH = '/auth/cancel';
+const GUEST_HOURS = 12; // a public session's cookie is signed for at most this long
 
 const plain = (res, status, text) => {
   res.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
@@ -58,11 +60,23 @@ export function cloudflareAuth(verify, publicUrl) {
  *                    and optional routes(req, res) -> true when it answered (google.js sign-in addresses);
  *                    cloudflareAuth(verify) when only `verify` is given
  * @param book        AccountBook: look(email) / find(email) -> { account, created } | { missing } | { refused }
+ * The cookie policy (/auth/cookies) is open to everyone.
+ *
+ * Public access (only when `open` is given, Google sign-in by the gateway): the sign-in page's button (a POST to
+ * /auth/public from this site) starts a fresh paper-only bot (guests.js) and gives the browser a signed
+ * browser-session cookie naming it; requests with that cookie go to that bot. /auth/public/end stops it.
+ *
  * @param publicUrl   the address people open, e.g. https://bot.example.com
+ * @param open        optional { guests: GuestBook, secret (signs the cookie), idleMinutes, now }
  */
-export function makeGateway({ auth, verify, book, publicUrl, max, forward = forwardToBot }) {
+export function makeGateway({ auth, verify, book, publicUrl, max, open = null, forward = forwardToBot }) {
   const signIn = auth || cloudflareAuth(verify, publicUrl);
+  const secure = publicUrl.startsWith('https://');
+  const now = () => (open?.now ? open.now() : Date.now());
   return async (req, res) => {
+    const path = req.url.split('?')[0];
+    if (req.method === 'GET' && path === COOKIES_PATH) return sendPage(res, 200, 'Cookie policy', cookiesHtml({ publicAccess: !!open, idleMinutes: open?.idleMinutes }));
+    if (open && await guestRoutes(req, res, path)) return;
     if (signIn.routes && await signIn.routes(req, res)) return;
     let email;
     try {
@@ -72,9 +86,8 @@ export function makeGateway({ auth, verify, book, publicUrl, max, forward = forw
     }
     const origin = req.headers.origin;
     if (origin && origin !== publicUrl) return plain(res, 403, 'Blocked: this request came from another website');
-    const where = req.url.split('?')[0];
-    if (req.method === 'POST' && where === CANCEL_PATH) return cancel(req, res, email);
-    const register = req.method === 'POST' && where === REGISTER_PATH;
+    if (req.method === 'POST' && path === CANCEL_PATH) return cancel(req, res, email);
+    const register = req.method === 'POST' && path === REGISTER_PATH;
     // registering must come from this site's own form (a browser always sends Origin with a form POST)
     if (register && origin !== publicUrl) return plain(res, 403, 'Blocked: register from the bot\'s own page');
     const found = register ? book.find(email) : book.look(email);
@@ -91,6 +104,41 @@ export function makeGateway({ auth, verify, book, publicUrl, max, forward = forw
     }
     forward(req, res, found.account);
   };
+
+  /** Public access: start, end, or pass a request to the visitor's public bot. true = answered. */
+  async function guestRoutes(req, res, path) {
+    const { guests, secret } = open;
+    const id = unsign(parseCookies(req.headers.cookie)[GUEST_COOKIE], secret, now())?.id;
+    const clear = cookieHeader(GUEST_COOKIE, '', { maxAgeS: 0, secure });
+    if (req.method === 'POST' && path === PUBLIC_PATH) {
+      if (req.headers.origin !== publicUrl) return plain(res, 403, 'Blocked: start public access from the bot\'s own sign-in page'), true;
+      if (id) guests.end(id); // each public access starts afresh
+      const made = guests.start();
+      if (made.refused) return sendPage(res, 503, 'Public access', `<p>Every public place is in use right now (${guests.max} at most). Try again in a few minutes.</p><a class="btn other" href="/">Back</a>`, { cookies: clear }), true;
+      const value = sign({ id: made.guest.id, exp: now() + GUEST_HOURS * 3_600_000 }, secret);
+      res.writeHead(303, { location: '/', 'cache-control': 'no-store', 'set-cookie': cookieHeader(GUEST_COOKIE, value, { secure }) });
+      return res.end(), true;
+    }
+    if (path === PUBLIC_END_PATH) {
+      if (id) guests.end(id);
+      sendPage(res, 200, 'Session ended', `<h1>Public session ended</h1><p>Its paper account and trades are deleted from the server. Your assets and strategies stay in this browser for the next public session.</p><a class="btn main" href="/">Back to sign in</a>`, { cookies: clear });
+      return true;
+    }
+    if (!id) return false;
+    const guest = guests.find(id);
+    if (!guest) {
+      // stopped meanwhile (unused, or the gateway restarted): the cookie goes, the visitor starts again
+      if (isPage(req)) sendPage(res, 200, 'Session ended', `<p>Your public session has ended, so its paper account is gone. Your assets and strategies are still in this browser.</p><a class="btn main" href="/">Start again</a>`, { cookies: clear });
+      else plain(res, 410, 'The public session has ended. Open the bot again to start a new one.');
+      return true;
+    }
+    const origin = req.headers.origin;
+    if (origin && origin !== publicUrl) return plain(res, 403, 'Blocked: this request came from another website'), true;
+    const done = guests.visit(guest); // a public bot with no open request for a while is stopped (guests.js)
+    res.on('close', done);
+    forward(req, res, guest);
+    return true;
+  }
 
   async function cancel(req, res, email) {
     // only this site's own form, and only with the email typed again

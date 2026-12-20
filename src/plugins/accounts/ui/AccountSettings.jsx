@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../../../client/src/api.js'
-import { accountOf } from './account.js'
+import { accountOf, signOutOf, COOKIES_URL } from './account.js'
+import { isGuest } from './guestSetup.js'
 import { CANCEL_PATH, confirmed, infoRows } from './accountText.js'
 
 /**
@@ -9,6 +10,29 @@ import { CANCEL_PATH, confirmed, infoRows } from './accountText.js'
  * stops this account's bot, sets its files aside and signs the person out.
  */
 export default function AccountSettings({ status }) {
+  if (isGuest(status)) return <GuestAccount status={status} />
+  return <SignedInAccount status={status} />
+}
+
+/** A public bot (Public access, paper only): what is kept where, and End session. */
+function GuestAccount({ status }) {
+  return (
+    <div className="group">
+      <p className="group__hint">
+        Public access: paper money only, no sign-in. This bot and its paper account, positions and trades exist only while
+        the session runs, and are deleted from the server when you end it or some minutes after you close the tab.
+        Your assets, their strategies, signal values and main settings are kept in this browser and loaded into your next
+        public session. Clearing this site's data in the browser removes them.
+      </p>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <a className="btn btn--loss" href={signOutOf(status)}>End session</a>
+        <a href={COOKIES_URL}>Cookie policy</a>
+      </div>
+    </div>
+  )
+}
+
+function SignedInAccount({ status }) {
   const email = accountOf(status)
   const [info, setInfo] = useState(null)
   const [typed, setTyped] = useState('')
@@ -39,6 +63,7 @@ export default function AccountSettings({ status }) {
         </label>
         <button className="btn btn--loss" type="submit" disabled={!ready}>Cancel my account</button>
       </form>
+      <p className="group__hint" style={{ marginTop: 12 }}><a href={COOKIES_URL}>Cookie policy</a></p>
     </div>
   )
 }
