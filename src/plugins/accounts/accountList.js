@@ -72,7 +72,7 @@ export function saveAccounts(file, accounts) {
 }
 
 // Only these pass from the gateway's environment to a bot: never the owner's keys or settings.
-const PASS_THROUGH = ['PATH', 'HOME', 'LANG', 'TZ', 'SYSTEMROOT', 'NODE_EXTRA_CA_CERTS', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY'];
+export const PASS_THROUGH = ['PATH', 'HOME', 'LANG', 'TZ', 'SYSTEMROOT', 'NODE_EXTRA_CA_CERTS', 'HTTPS_PROXY', 'HTTP_PROXY', 'NO_PROXY'];
 
 /**
  * The environment of one account's bot: its own data folder and .env file, this computer only,

@@ -31,7 +31,7 @@ test('register: inside an account bot the status carries the email; without the 
     process.env.ACCOUNT_EMAIL = 'a@x.com';
     const inside = fakeApi();
     register(inside);
-    assert.deepEqual(inside.got.panels, ['top-bar', 'settings-section']);
+    assert.deepEqual(inside.got.panels, ['top-bar', 'settings-section', 'app']);
     assert.deepEqual(inside.got.status.account(), { email: 'a@x.com' });
     delete process.env.ACCOUNT_EMAIL;
     const plain = fakeApi();

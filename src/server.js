@@ -494,8 +494,10 @@ app.post('/api/resume', requireToken, (req, res) => {
 
 // What the plugins add: their routes, and the list the dashboard builds its plugin tabs from
 app.get('/api/plugins', (req, res) => res.json({ ...pluginsView(plugins), available: pluginList({ loaded: plugins.loaded }) }));
-// Plugins tab: switch a plugin on or off in plugins.json; it applies at the next start
+// Plugins tab: switch a plugin on or off in plugins.json; it applies at the next start.
+// PLUGINS_LOCKED=true (a public bot of the accounts gateway): refused, since plugins.json is shared by every bot of this folder
 app.post('/api/plugins/:name', requireToken, (req, res) => {
+  if (process.env.PLUGINS_LOCKED === 'true') return res.status(403).json({ success: false, message: 'Plugins cannot be switched on or off in this bot' });
   try {
     const plugin = saveChoice(req.params.name, req.body?.enabled, { loaded: plugins.loaded });
     logger.info(`[PLUGINS] ${plugin.name} switched ${req.body.enabled ? 'on' : 'off'} in plugins.json (applies at the next start)`);

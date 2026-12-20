@@ -22,6 +22,8 @@ import { AccountBook } from './book.js';
 import { BotRunner } from './bots.js';
 import { setAside } from './setAside.js';
 import { makeGateway, cloudflareAuth } from './gateway.js';
+import { GuestBook } from './guests.js';
+import { PUBLIC_END_PATH } from './pages.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -72,21 +74,26 @@ function startGateway() {
       console.log(`Accounts: ${account.email} cancelled its account; files kept in ${kept || '(no folder)'}`);
     },
   });
-  const server = http.createServer(makeGateway({ auth: signInFor(dir, book), book, publicUrl: settings.publicUrl, max: settings.max }));
+  const secret = mode === 'google' ? sessionSecret(path.join(dir, 'session.key')) : null; // signs the gateway's own cookies
+  const open = publicAccessFor(secret);
+  const server = http.createServer(makeGateway({ auth: signInFor(secret, book, !!open), book, publicUrl: settings.publicUrl, max: settings.max, open }));
   server.on('error', (err) => {
     // usually the normal bot (npm start) or an earlier gateway still holds the port
     console.error(err.code === 'EADDRINUSE'
       ? `Accounts: port ${settings.port} is busy. Stop the normal bot (npm run stop) or the other gateway (Ctrl+C in its terminal), then start again.`
       : `Accounts: the gateway could not start: ${err.message}`);
     runner.stopAll();
+    open?.guests.stopAll();
     setTimeout(() => process.exit(1), 3000);
   });
   server.listen(settings.port, settings.host, () => {
     console.log(`Accounts: gateway on http://${settings.host}:${settings.port} for ${settings.publicUrl} (sign-in: ${mode === 'google' ? 'Google, by the gateway' : 'Cloudflare Access'}), ${accounts.filter((a) => a.allowed).length} account(s), up to ${settings.max}`);
+    if (open) console.log(`Accounts: public access (paper only) on, up to ${settings.publicMax} at a time, files in ${open.guests.dir} while they run`);
   });
 
   const stop = () => {
     runner.stopAll();
+    open?.guests.stopAll();
     server.close();
     setTimeout(() => process.exit(0), 3000); // the bots save their state first
   };
@@ -94,15 +101,30 @@ function startGateway() {
   process.on('SIGTERM', stop);
 }
 
+/**
+ * Public access (paper only), or null: only with the gateway's own Google sign-in (behind Cloudflare Access
+ * nobody reaches the gateway without signing in) and unless ACCOUNTS_PUBLIC=false.
+ */
+function publicAccessFor(secret) {
+  if (mode !== 'google' || !settings.publicAccess) return null;
+  const guests = new GuestBook({
+    code: ROOT, max: settings.publicMax, firstPort: settings.publicFirstPort,
+    idleMs: settings.publicIdleMinutes * 60_000, endPath: PUBLIC_END_PATH, demo,
+  });
+  guests.clearLeftovers();
+  setInterval(() => guests.sweep(), 60_000).unref();
+  return { guests, secret, idleMinutes: settings.publicIdleMinutes };
+}
+
 /** How people sign in: Cloudflare Access when it is set up, else the gateway's own Google sign-in. */
-function signInFor(dir, book) {
+function signInFor(secret, book, publicAccess) {
   if (mode === 'cloudflare') {
     const checker = new AccessChecker({ teamDomain: settings.teamDomain, aud: settings.aud });
     return cloudflareAuth((t) => checker.verify(t), settings.publicUrl);
   }
   return new GoogleSignIn({
     clientId: settings.googleId, clientSecret: settings.googleSecret, publicUrl: settings.publicUrl,
-    secret: sessionSecret(path.join(dir, 'session.key')),
+    secret, publicAccess,
     register: (email) => book.find(email), // a sign-in started from Register a new account
   });
 }

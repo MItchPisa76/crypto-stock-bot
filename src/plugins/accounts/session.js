@@ -41,9 +41,12 @@ export function unsign(text, secret, now = Date.now()) {
   }
 }
 
-/** A Set-Cookie header: HttpOnly, SameSite=Lax (the Google callback is a top-level visit), Secure on https. */
+/**
+ * A Set-Cookie header: HttpOnly, SameSite=Lax (the Google callback is a top-level visit), Secure on https.
+ * Without `maxAgeS` it is a browser-session cookie: gone when the browser closes.
+ */
 export function cookieHeader(name, value, { maxAgeS, secure }) {
-  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAgeS}${secure ? '; Secure' : ''}`;
+  return `${name}=${encodeURIComponent(value)}; Path=/; HttpOnly; SameSite=Lax${maxAgeS === undefined ? '' : `; Max-Age=${maxAgeS}`}${secure ? '; Secure' : ''}`;
 }
 
 /**

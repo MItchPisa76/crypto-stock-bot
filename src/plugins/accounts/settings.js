@@ -19,6 +19,12 @@ export function gatewaySettings(env) {
     host: env.HOST || '127.0.0.1',
     googleId: (env.GOOGLE_CLIENT_ID || '').trim(), // the gateway's own Google sign-in, used without Cloudflare
     googleSecret: (env.GOOGLE_CLIENT_SECRET || '').trim(),
+    // Public access (paper only) on the sign-in page: on unless ACCOUNTS_PUBLIC=false; only with the gateway's own
+    // Google sign-in (Cloudflare Access lets nobody reach the gateway without signing in)
+    publicAccess: String(env.ACCOUNTS_PUBLIC ?? '').trim().toLowerCase() !== 'false',
+    publicMax: Number(env.ACCOUNTS_PUBLIC_MAX) || 5, // public bots at the same time, each a process
+    publicFirstPort: Number(env.ACCOUNTS_PUBLIC_FIRST_PORT) || 3201,
+    publicIdleMinutes: Number(env.ACCOUNTS_PUBLIC_IDLE_MINUTES) || 15, // stopped this long after the tab is closed
   };
   // Cloudflare first (set up once either of its two values is given), else Google sign-in by the gateway itself,
   // else 'none' = the normal bot. The chosen way must then have everything it needs.

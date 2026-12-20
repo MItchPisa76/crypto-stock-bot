@@ -1,8 +1,11 @@
 import http from 'node:http';
 
-/** The Cookie header without the gateway's session cookie (bot_session), '' when nothing is left. */
+// the gateway's own cookies (google.js, gateway.js): a bot never needs them
+const GATEWAY_COOKIES = ['bot_session=', 'bot_guest='];
+
+/** The Cookie header without the gateway's own cookies (bot_session, bot_guest), '' when nothing is left. */
 export function withoutSession(header) {
-  return String(header || '').split(';').map((c) => c.trim()).filter((c) => c && !c.startsWith('bot_session=')).join('; ');
+  return String(header || '').split(';').map((c) => c.trim()).filter((c) => c && !GATEWAY_COOKIES.some((n) => c.startsWith(n))).join('; ');
 }
 
 /**
@@ -12,7 +15,7 @@ export function withoutSession(header) {
 export function forward(req, res, account) {
   const headers = { ...req.headers, host: `127.0.0.1:${account.port}` };
   delete headers['cf-access-jwt-assertion']; // the bot does not need the sign-in token
-  const cookie = withoutSession(headers.cookie); // nor the gateway's own session cookie (google.js)
+  const cookie = withoutSession(headers.cookie); // nor the gateway's own cookies (google.js, gateway.js)
   if (cookie) headers.cookie = cookie; else delete headers.cookie;
   // The gateway already checked the Origin against ACCOUNTS_PUBLIC_URL; the bot only allows its own address.
   if (headers.origin) headers.origin = `http://localhost:${account.port}`;

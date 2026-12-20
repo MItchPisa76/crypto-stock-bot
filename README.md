@@ -366,6 +366,13 @@ Google sign-in without Cloudflare Access:
 - A page visit without a session shows the sign-in page: **Sign in with Google** or **Register a new account** (Register makes the account right after the Google sign-in); after the sign-in the gateway keeps a signed session cookie for 7 days (HttpOnly, Secure on https). The key that signs it is `accounts/session.key`; deleting it signs everyone out. The cookie never reaches the account bots, and the client secret never leaves the gateway.
 - Anyone with a Google account can then sign in and get an account (no Cloudflare policy in front): use `ACCOUNTS_DENY`, `ACCOUNTS_ALLOWED` and `ACCOUNTS_MAX` to limit it.
 
+Public access (paper only), with the gateway's own Google sign-in:
+- The sign-in page also has **Public access (paper only)**: no sign-in, a new bot with a fresh paper account at each visit. Real money is off, Telegram and email alerts are off, and plugins cannot be switched there (`PLUGINS_LOCKED`, since `plugins.json` is shared).
+- Nothing of it is kept on the server: its files sit in memory (`/dev/shm/crypto-stock-bot-public/` on Linux, else the system's temporary folder), nothing goes to `logs/` (`LOG_FILES=off`), and they are deleted when the visitor presses **End session** (top bar or Settings tab), when its tab has been closed for `ACCOUNTS_PUBLIC_IDLE_MINUTES` (default 15), or when the gateway stops. A public bot that stops is not started again.
+- The visitor's browser keeps the setup (local storage `bot-guest-setup`): the asset list, each asset's candle size and strategy, the strategies' and signals' values and the main settings (behavior, leverage, risk limits, refresh). The next public session loads it, then opens a welcome dialog with the paper-reset form to pick the starting money. Positions and trades start fresh each time.
+- The browser holds a signed cookie `bot_guest` until it closes (12 hours at most). At most `ACCOUNTS_PUBLIC_MAX` (default 5) public bots run at once, on ports from `ACCOUNTS_PUBLIC_FIRST_PORT` (default 3201). `ACCOUNTS_PUBLIC=false` removes the button. Behind Cloudflare Access there is no public access (nobody reaches the gateway without signing in).
+- **Cookie policy**: `/auth/cookies`, linked from the sign-in pages and the Settings tab's Account section, lists the cookies (`bot_session`, `bot_signin`, `bot_guest`; all needed for the site to work, no tracking or advertising) and what the dashboard keeps in the browser.
+
 ### Interactive Brokers, Saxo and Webull
 
 Stocks through three more brokers, each working first with market data and the paper account. Add them with **Add asset** (pick the broker, then **Search**) or in `ASSETS`. Whole shares only.
