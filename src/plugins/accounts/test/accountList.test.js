@@ -109,3 +109,12 @@ test('botEnv: the sign-out address only with the gateway\'s own Google sign-in',
   assert.equal(botEnv(a, { dir: '/acc', env: {} }).ACCOUNT_SIGN_OUT, undefined);
   assert.equal(botEnv(a, { dir: '/acc', env: {}, signOut: '/auth/sign-out' }).ACCOUNT_SIGN_OUT, '/auth/sign-out');
 });
+
+test('gatewaySettings: public access on unless ACCOUNTS_PUBLIC=false; its limits and their defaults', () => {
+  const d = gatewaySettings({}).settings;
+  assert.deepEqual([d.publicAccess, d.publicMax, d.publicFirstPort, d.publicIdleMinutes], [true, 5, 3201, 15]);
+  assert.equal(gatewaySettings({ ACCOUNTS_PUBLIC: ' False ' }).settings.publicAccess, false);
+  assert.equal(gatewaySettings({ ACCOUNTS_PUBLIC: 'true' }).settings.publicAccess, true);
+  const s = gatewaySettings({ ACCOUNTS_PUBLIC_MAX: '2', ACCOUNTS_PUBLIC_FIRST_PORT: '4000', ACCOUNTS_PUBLIC_IDLE_MINUTES: '30' }).settings;
+  assert.deepEqual([s.publicMax, s.publicFirstPort, s.publicIdleMinutes], [2, 4000, 30]);
+});

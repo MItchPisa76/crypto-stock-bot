@@ -26,6 +26,11 @@ test('cookieHeader: HttpOnly, SameSite=Lax, Secure only on https', () => {
   assert.doesNotMatch(cookieHeader('n', 'v', { maxAgeS: 0, secure: false }), /Secure/);
 });
 
+test('cookieHeader: without maxAgeS a browser-session cookie (no Max-Age); 0 still clears', () => {
+  assert.equal(cookieHeader('n', 'v', { secure: false }), 'n=v; Path=/; HttpOnly; SameSite=Lax');
+  assert.match(cookieHeader('n', '', { maxAgeS: 0, secure: false }), /Max-Age=0$/);
+});
+
 test('sessionSecret: made once, kept in the file, readable by this user only', () => {
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'acc-')), 'sub', 'session.key');
   const first = sessionSecret(file);
