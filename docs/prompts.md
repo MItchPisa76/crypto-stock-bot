@@ -16,7 +16,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under client/src; do not explore the rest of the repository.
 - It uses: CORE-SERVER (src/server.js, src/pidFile.js); UI-PLUGINS (client/src/pluginUi.js, client/src/pluginParts.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ENTRYEURO, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
+- Used by: PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ENTRYEURO, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/asset-positions/test/asset_positions.test.js src/plugins/display/test/prefs.test.js src/plugins/stop-display/test/stop_display.test.js test/asset_selection.test.js test/connection_settings.test.js test/key_ring.test.js test/ledger.test.js test/market_list_client.test.js test/market_state.test.js test/plugin_colors.test.js test/plugin_recaps.test.js test/plugin_ui.test.js test/short_stops.test.js test/signal_why.test.js test/since_text.test.js test/trade_signals_ui.test.js test/trail_step.test.js test/trailing_marker.test.js test/waiting.test.js test/watch_order.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -142,7 +142,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/settings.js; do not explore the rest of the repository.
 - It uses: CORE-CONFIG (src/config.js, src/loadEnv.js); CORE-STRAT (src/strategy); CORE-CAL (src/calendar). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-BOT, CORE-ASSETS, CORE-NOTIFY, PM-BOOT, PLUGIN-TELEGRAM, PLUGIN-DAILY. Check them only if you change what this box exports or answers.
+- Used by: CORE-BOT, CORE-ASSETS, CORE-NOTIFY, PM-BOOT, PLUGIN-TELEGRAM, PLUGIN-DAILY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/market-close/test/market_close.test.js src/plugins/notify-email/test/email.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/strategy-profiles/test/routes.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/assets.test.js test/calendar.test.js test/demo.test.js test/exit_signal.test.js test/live.test.js test/manual_open.test.js test/news.test.js test/paper.test.js test/position_signals.test.js test/refactor_e2e.test.js test/refresh_assets_fees.test.js test/restore.test.js test/risk.test.js test/strategies.test.js test/strategy_setup.test.js test/timeframe.test.js test/trader_handle.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -189,14 +189,14 @@ Keep the job small and cheap:
 
 ```text
 Work only on [CORE-DATADIR] (src/dataDir.js).
-What it does: The folder for every saved file (data, or DATA_DIR), dataPath(...) for the paths in it; used by the core stores and the plugins that save files (tax-italy, asset-ratings, venue-etoro, backtest-history).
+What it does: The folder for every saved file (data, or DATA_DIR), dataPath(...) for the paths in it; used by the core stores and the plugins that save files (tax-italy, asset-ratings, venue-etoro, backtest-history, ai-research).
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/dataDir.js; do not explore the rest of the repository.
 - It uses no other box.
-- Used by: CORE-SERVER, CORE-STATE, CORE-ASSETS, CORE-SECRETS, CORE-BACKTEST, PLUGIN-ACCOUNTS. Check them only if you change what this box exports or answers.
+- Used by: CORE-SERVER, CORE-STATE, CORE-ASSETS, CORE-SECRETS, CORE-BACKTEST, PLUGIN-ACCOUNTS, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/data_dir.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -214,7 +214,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/assets.js, src/assetStore.js, src/fees.js; do not explore the rest of the repository.
 - It uses: CORE-BROKERS (src/brokers); CORE-SETTINGS (src/settings.js); CORE-STRAT (src/strategy); CORE-DATADIR (src/dataDir.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-TRADER, CORE-CONFIG, CORE-EXCH, CORE-EXEC, CORE-LIVE, PLUGIN-TELEGRAM. Check them only if you change what this box exports or answers.
+- Used by: CORE-TRADER, CORE-CONFIG, CORE-EXCH, CORE-EXEC, CORE-LIVE, PLUGIN-TELEGRAM, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/live-twin/test/live_twin.test.js src/plugins/market-close/test/market_close.test.js src/plugins/notify-email/test/email.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/strategy-profiles/test/routes.test.js src/plugins/trade-cfd/test/trade_cfd.test.js src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/shorts.test.js test/assets.test.js test/backtest_history.test.js test/brokers_plumbing.test.js test/calendar.test.js test/connections.test.js test/demo.test.js test/equity_history.test.js test/exit_signal.test.js test/forex.test.js test/forex_optional.test.js test/ibkr.test.js test/live.test.js test/live_paper_parity.test.js test/manual_open.test.js test/news.test.js test/position_signals.test.js test/refactor_e2e.test.js test/refresh_assets_fees.test.js test/restore.test.js test/risk.test.js test/saxo.test.js test/stock_fees.test.js test/strategies.test.js test/strategy_setup.test.js test/symbol_strategy.test.js test/timeframe.test.js test/trade_signals.test.js test/trader_handle.test.js test/venue_plugins.test.js test/webull.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -268,8 +268,8 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/strategy; do not explore the rest of the repository.
 - It uses: PM-DISCOVER (src/core/plugins/discover.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-BTCLI, CORE-TRADER, CORE-SETTINGS, CORE-ASSETS, CORE-EXEC, CORE-LIVE, CORE-CAL, CORE-BACKTEST, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-HOLD, PLUGIN-SIGNALS, PLUGIN-TELEGRAM, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/bias-study/test/study.test.js src/plugins/strategy-bias/test/bias.test.js src/plugins/strategy-bias/test/contract.test.js src/plugins/strategy-breakout/test/contract.test.js src/plugins/strategy-crossover/test/contract.test.js src/plugins/strategy-dip/test/contract.test.js src/plugins/strategy-hold/test/contract.test.js src/plugins/strategy-hold/test/hold.test.js src/plugins/strategy-profiles/test/routes.test.js src/plugins/strategy-squeeze/test/contract.test.js src/plugins/strategy-trend-pullback/test/contract.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/backtest_direction.test.js test/exit_signal.test.js test/live.test.js test/plugins_loader.test.js test/position_signals.test.js test/signal_settings.test.js test/signal_why.test.js test/signals_registry.test.js test/strategies.test.js test/strategy_options.test.js test/strategy_when.test.js test/symbol_strategy.test.js test/trade_signals.test.js
+- Used by: CORE-BTCLI, CORE-TRADER, CORE-SETTINGS, CORE-ASSETS, CORE-EXEC, CORE-LIVE, CORE-CAL, CORE-BACKTEST, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-HOLD, PLUGIN-SIGNALS, PLUGIN-TELEGRAM, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test src/plugins/ai-research/test/backtest.test.js src/plugins/bias-study/test/study.test.js src/plugins/strategy-bias/test/bias.test.js src/plugins/strategy-bias/test/contract.test.js src/plugins/strategy-breakout/test/contract.test.js src/plugins/strategy-crossover/test/contract.test.js src/plugins/strategy-dip/test/contract.test.js src/plugins/strategy-hold/test/contract.test.js src/plugins/strategy-hold/test/hold.test.js src/plugins/strategy-profiles/test/routes.test.js src/plugins/strategy-squeeze/test/contract.test.js src/plugins/strategy-trend-pullback/test/contract.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/backtest_direction.test.js test/exit_signal.test.js test/live.test.js test/plugins_loader.test.js test/position_signals.test.js test/signal_settings.test.js test/signal_why.test.js test/signals_registry.test.js test/strategies.test.js test/strategy_options.test.js test/strategy_when.test.js test/symbol_strategy.test.js test/trade_signals.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -304,7 +304,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/risk; do not explore the rest of the repository.
 - It uses no other box.
-- Used by: CORE-TRADER, CORE-EXEC, CORE-LIVE, CORE-BACKTEST, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
+- Used by: CORE-TRADER, CORE-EXEC, CORE-LIVE, CORE-BACKTEST, PLUGIN-STOPDISPLAY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/stop-display/test/stop_display.test.js test/order_cap.test.js test/paper.test.js test/refactor_e2e.test.js test/restore.test.js test/risk.test.js test/short_stops.test.js test/trail_step.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -459,14 +459,14 @@ Keep the job small and cheap:
 
 ```text
 Work only on [CORE-BACKTEST] (src/backtest).
-What it does: Backtester reusing strategy, risk and executor; compare (each strategy with its own saved values, position signals included; each row's sales as closed, its signals in words as signalsUsed) and walk-forward; history.js = candle history for the comparison, the filter test and the bias study (saved copy, downloaded when stale; demo prices in demo mode).
+What it does: Backtester reusing strategy, risk and executor; compare (each strategy with its own saved values, position signals included; compareInWorker(..., { names }) = only some strategies; each row's sales as closed, its signals in words as signalsUsed) and walk-forward; history.js = candle history for the comparison, the filter test and the bias study (saved copy, downloaded when stale; demo prices in demo mode).
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/backtest; do not explore the rest of the repository.
 - It uses: CORE-STRAT (src/strategy); CORE-EXEC (src/executor); CORE-RISK (src/risk); CORE-EXCH (src/exchange); CORE-NEWS (src/news); CORE-DATADIR (src/dataDir.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-SERVER, CORE-BTCLI, CORE-CAL, PLUGIN-BIASSTUDY. Check them only if you change what this box exports or answers.
+- Used by: CORE-SERVER, CORE-BTCLI, CORE-CAL, PLUGIN-BIASSTUDY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/strategy-bias/test/bias.test.js src/plugins/strategy-hold/test/hold.test.js src/plugins/tax-italy/test/backtest_compare.test.js test/backtest.test.js test/backtest_direction.test.js test/backtest_history.test.js test/calendar.test.js test/exit_signal.test.js test/forex.test.js test/news.test.js test/position_signals.test.js test/risk.test.js test/signal_settings.test.js test/signal_why.test.js test/strategies.test.js test/strategy_when.test.js test/trade_signals.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -610,7 +610,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/pluginApi.js; do not explore the rest of the repository.
 - It uses: PM-REGISTRY (src/core/plugins/registry.js); PM-HOOKS (src/core/plugins/hooks.js); PM-BUS (src/core/bus.js); PM-HANDLE (src/core/traderHandle.js); CORE-BROKERS (src/brokers). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-HOLD, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-ACCOUNTS, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-PROFILES, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ENTRYEURO, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY. Check them only if you change what this box exports or answers.
+- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-HOLD, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-ACCOUNTS, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-PROFILES, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ENTRYEURO, PLUGIN-ASSETNEWS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugin_ui.test.js test/plugins_loader.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -682,7 +682,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/traderHandle.js; do not explore the rest of the repository.
 - It uses no other box.
-- Used by: CORE-TRADER, PM-API, PLUGIN-PROFILES, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-TRADEHISTORY, PLUGIN-BIASSTUDY. Check them only if you change what this box exports or answers.
+- Used by: CORE-TRADER, PM-API, PLUGIN-PROFILES, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-TRADEHISTORY, PLUGIN-BIASSTUDY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/strategy-profiles/test/routes.test.js test/trader_handle.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -855,7 +855,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-ACCOUNTS] (src/plugins/accounts).
-What it does: User accounts with Google sign-in: npm run accounts gateway (Cloudflare Access, else its own Google sign-in google.js + signed session cookie session.js, else the normal bot; one or several public addresses, each answered on its own so the sign-in returns to the address and page it started on, addresses.js; optional HTTPS by the gateway itself, tls.js) checks who is signed in and passes each email that is not blocked (ACCOUNTS_DENY) to its own bot, made by **Register a new account** (pages.js, book.js, at most ACCOUNTS_MAX) (own port, DATA_DIR, ENV_FILE), started again when it stops; inside a bot GET /api/account, status field account and the signed-in email + Sign out in the top bar (place top-bar); the Settings tab's **Account** section (place settings-section) with **Cancel account** (gateway POST /auth/cancel: bot stopped, folder moved to accounts/cancelled/, setAside.js); **Public access (paper only)** on the Google sign-in page: a fresh bot per visit with its files in memory, deleted when the session ends (guests.js), its setup kept in the browser and loaded into the next one (place app, ui/GuestStart.jsx, ui/guestSetup.js, with the paper-reset form through the core plugin settings form); cookie policy /auth/cookies.
+What it does: User accounts with Google sign-in: npm run accounts gateway (Cloudflare Access, else its own Google sign-in google.js + signed session cookie session.js, else the normal bot; one or several public addresses, each answered on its own so the sign-in returns to the address and page it started on, addresses.js; optional HTTPS by the gateway itself, tls.js) checks who is signed in and passes each email that is not blocked (ACCOUNTS_DENY) to its own bot, made by **Register a new account** (pages.js, book.js, at most ACCOUNTS_MAX) (own port, DATA_DIR, ENV_FILE), started again when it stops; inside a bot GET /api/account, status field account and the signed-in email + Sign out in the top bar (place top-bar); the Settings tab's **Account** section (place settings-section) with **Cancel account** (gateway POST /auth/cancel: bot stopped, folder moved to accounts/cancelled/, setAside.js); **Public access (paper only)** on the Google sign-in page: a fresh bot per visit with its files in memory, deleted when the session ends (guests.js), its setup kept in the browser and loaded into the next one (place app, ui/GuestStart.jsx, ui/guestSetup.js, with the paper-reset form through the core plugin settings form); cookie policy /auth/cookies; a request to /api/ai/ with an AI key goes to the bot of the account named at the start of the key, without a sign-in (gateway.js aiAccountId, book.js byId; each bot gets ACCOUNT_ID).
 
 Task: <write the change here>
 
@@ -1242,6 +1242,24 @@ Keep the job small and cheap:
 - It uses: PM-API (src/core/pluginApi.js); CORE-RISK (src/risk); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/stop-display/test/recap.test.js src/plugins/stop-display/test/stop_display.test.js
+  plus any other test that imports a file you change (grep). Not the whole suite.
+- If the task needs another box, name it and say why before changing it.
+- Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
+```
+
+## PLUGIN-AIRESEARCH
+
+```text
+Work only on [PLUGIN-AIRESEARCH] (src/plugins/ai-research).
+What it does: Lets an AI read this account and backtest strategy values, read only (never a setting change or an order): routes /api/ai/ with Authorization: Bearer <AI key> (keys.js: made in its Plugins-tab Settings dialog, shown once, saved as a hash in data/ai-research.json; auth.js: wrong-key and request limits per caller); account.js (mode, settings, each asset's strategy with its option and signal values, stops and costs, positions, paper stats; strategy catalog; closed trades), backtest.js (the core comparison on chosen strategies with values to try, as jobs that answer within 25 s), openapi.js (GET /api/ai/openapi for a custom GPT's Actions); outside the bot npm run ai-research (cli.js, research.js, llm.js: Gemini or OpenAI proposes values round after round, botClient.js tests them) and npm run ai-mcp (mcp.js, an MCP server over stdio for Gemini CLI / Claude Desktop). Inside the accounts gateway a key starts with the account's folder name (ACCOUNT_ID), so the gateway passes it to that account's bot. Guide docs/ai-research.md.
+
+Task: <write the change here>
+
+Keep the job small and cheap:
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/ai-research; do not explore the rest of the repository.
+- It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); CORE-BACKTEST (src/backtest); CORE-STRAT (src/strategy); CORE-SETTINGS (src/settings.js); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-DATADIR (src/dataDir.js); CORE-RISK (src/risk); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
+- No other box imports it.
+- Tests to run before each commit: node --test src/plugins/ai-research/test/account.test.js src/plugins/ai-research/test/backtest.test.js src/plugins/ai-research/test/keys_auth.test.js src/plugins/ai-research/test/llm.test.js src/plugins/ai-research/test/mcp.test.js src/plugins/ai-research/test/openapi.test.js src/plugins/ai-research/test/research.test.js src/plugins/ai-research/test/routes.test.js src/plugins/ai-research/test/ui_text.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
