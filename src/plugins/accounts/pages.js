@@ -37,10 +37,11 @@ export function sendPage(res, status, title, body, { cookies, refresh } = {}) {
 /**
  * Google sign-in by the gateway: Sign in, or Register a new account (both through Google), and, when
  * `publicAccess` is on, Public access (paper only): a form, so it is never started by a link or an image.
+ * `back` = the page the visitor asked for; every way in goes back there.
  */
-export function signInHtml({ signIn, register, publicAccess = false }) {
+export function signInHtml({ signIn, register, publicAccess = false, back = '/' }) {
   const guest = publicAccess
-    ? `<form method="post" action="${PUBLIC_PATH}"><button class="btn other" type="submit">Public access (paper only)</button></form>
+    ? `<form method="post" action="${PUBLIC_PATH}"><input type="hidden" name="back" value="${esc(back)}"><button class="btn other" type="submit">Public access (paper only)</button></form>
 <p class="small">No sign-in: a fresh paper account each time. Nothing is kept on the server; your assets and strategies stay in this browser.</p>`
     : '';
   return `<h1>Sign in</h1><p>Use your Google account. Each account has its own strategies, settings and portfolio.</p>

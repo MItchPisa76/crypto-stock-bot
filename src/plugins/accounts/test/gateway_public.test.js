@@ -68,6 +68,15 @@ test('public access starts only from this site\'s own form', async () => {
   assert.equal(guests.list.size, 0);
 });
 
+test('Public access goes back to the page the visitor asked for, never to another site', async () => {
+  for (const [back, to] of [['%2Fportfolio%3Fx%3D1', '/portfolio?x=1'], ['%2F%2Fevil.com', '/']]) {
+    const res = await fetch(`${GW}/auth/public`, { method: 'POST', redirect: 'manual', body: `back=${back}`, headers: { origin: PUBLIC, 'content-type': 'application/x-www-form-urlencoded' } });
+    assert.equal(res.status, 303);
+    assert.equal(res.headers.get('location'), to);
+    guests.end([...guests.list.keys()].at(-1)); // room for the next one (max 1)
+  }
+});
+
 test('Public access: a bot of its own, a browser-session cookie; requests reach it without the cookie; End session stops it', async () => {
   const res = await startPublic();
   assert.equal(res.status, 303);

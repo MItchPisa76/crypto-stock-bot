@@ -20,7 +20,10 @@ test('Public access is a form on the sign-in page only when on; every page links
   const off = signInHtml({ signIn: '/in', register: '/in?register=1' });
   assert.doesNotMatch(off, /Public access/);
   const on = signInHtml({ signIn: '/in', register: '/in?register=1', publicAccess: true });
-  assert.match(on, new RegExp(`<form method="post" action="${PUBLIC_PATH}"><button[^>]*>Public access \\(paper only\\)`));
+  assert.match(on, new RegExp(`<form method="post" action="${PUBLIC_PATH}"><input type="hidden" name="back" value="/"><button[^>]*>Public access \\(paper only\\)`));
+  // the page the visitor asked for rides along, as text
+  const back = signInHtml({ signIn: '/in', register: '/in?register=1', publicAccess: true, back: '/x?a=1&b="2"' });
+  assert.match(back, /<input type="hidden" name="back" value="\/x\?a=1&#38;b=&#34;2&#34;">/);
   for (const page of [off, on, registerHtml({ email: 'a@x.com', back: '/', signOut: '/out' })]) assert.match(page, new RegExp(`href="${COOKIES_PATH}">Cookie policy`));
 });
 
