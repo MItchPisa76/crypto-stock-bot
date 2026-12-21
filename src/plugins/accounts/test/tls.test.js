@@ -7,7 +7,7 @@ import http from 'node:http';
 import https from 'node:https';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { tlsFiles, makeServer, reloadTls } from '../tls.js';
+import { tlsFiles, makeServer, reloadTls, redirectToHttps } from '../tls.js';
 import { gatewaySettings } from '../settings.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -40,29 +40,45 @@ test('makeServer: plain http without the files, as before', () => {
   assert.ok(!(server instanceof https.Server));
 });
 
-test('makeServer: https with the files; the gateway answers over TLS', async () => {
+test('makeServer: https with the files; the gateway answers over TLS, plain http on the same port goes to https', async () => {
   const server = makeServer({ tlsCert: CERT, tlsKey: KEY }, (req, res) => res.end('gateway'), { log: quiet });
-  assert.ok(server instanceof https.Server);
+  assert.ok(server.tls instanceof https.Server);
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const port = server.address().port;
   try {
     const text = await new Promise((resolve, reject) => {
-      https.get({ host: '127.0.0.1', port: server.address().port, servername: 'localhost', ca: fs.readFileSync(CERT) }, (res) => {
+      https.get({ host: '127.0.0.1', port, servername: 'localhost', ca: fs.readFileSync(CERT) }, (res) => {
         let body = '';
         res.on('data', (c) => { body += c; });
         res.on('end', () => resolve(body));
       }).on('error', reject);
     });
     assert.equal(text, 'gateway');
+    const plain = await new Promise((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port, path: '/portfolio?x=1', headers: { host: 'bot.example.com:1010' } }, (res) => {
+        res.resume();
+        resolve(res);
+      }).on('error', reject);
+    });
+    assert.equal(plain.statusCode, 308);
+    assert.equal(plain.headers.location, 'https://bot.example.com:1010/portfolio?x=1');
   } finally {
     server.close();
   }
 });
 
+test('redirectToHttps: no Host header = a plain 400, no redirect', () => {
+  const sent = {};
+  redirectToHttps({ headers: {}, url: '/' }, { writeHead: (status, headers) => Object.assign(sent, { status, headers }), end: (text) => { sent.text = text; } });
+  assert.equal(sent.status, 400);
+  assert.match(sent.text, /https:\/\//);
+});
+
 test('reloadTls: a renewed certificate is read again; a failed read keeps the current one', () => {
   const server = makeServer({ tlsCert: CERT, tlsKey: KEY }, () => {}, { log: quiet });
-  assert.equal(reloadTls(server, { tlsCert: CERT, tlsKey: KEY }, { log: quiet }), true);
+  assert.equal(reloadTls(server.tls, { tlsCert: CERT, tlsKey: KEY }, { log: quiet }), true);
   const said = [];
-  assert.equal(reloadTls(server, { tlsCert: '/gone.pem', tlsKey: KEY }, { log: { error: (m) => said.push(m) } }), false);
+  assert.equal(reloadTls(server.tls, { tlsCert: '/gone.pem', tlsKey: KEY }, { log: { error: (m) => said.push(m) } }), false);
   assert.match(said[0], /current one stays in use/);
   server.close();
 });
