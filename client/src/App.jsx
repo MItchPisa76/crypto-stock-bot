@@ -270,6 +270,7 @@ export default function App() {
                 status={status} rawTrades={rawTrades} trades={trades} busy={busy}
                 tradeChart={(panels || []).find((p) => p.id === 'portfolio-trade') || null}
                 charts={(panels || []).filter((p) => p.id === 'portfolio-chart')}
+                entryParts={(panels || []).filter((p) => p.id === 'ledger-entry')}
                 chartProps={{ selected: symbol, onSelect: selectAsset, onShowPosition: showPosition, onShowInChart: showInChart, onOpenPosition: openPositionFor }}
                 onOpenPosition={() => setBuyOpen(true)}
                 onInspect={(r) => (r.kind === 'open' ? setShowPos(r.symbol) : setShowTrade(r.trade))}
@@ -353,7 +354,7 @@ export default function App() {
             {/* plugin parts at the bottom of the asset view (place 'asset-positions': its open and closed positions) */}
             {(panels || []).filter((p) => p.id === 'asset-positions').map((p) => (
               <p.Component key={p.label} assetId={symbol} pair={pair} status={status} trades={trades} busy={busy}
-                trailingMark={trailingToolOn(trailingTool)}
+                trailingMark={trailingToolOn(trailingTool)} entryParts={(panels || []).filter((e) => e.id === 'ledger-entry')}
                 onInspect={(r) => (r.kind === 'open' ? setShowPos(r.symbol) : setShowTrade(r.trade))}
                 onClose={(r) => act(`Closed ${r.asset}`, () => api.post('/api/close', { symbol: r.symbol }))} />
             ))}

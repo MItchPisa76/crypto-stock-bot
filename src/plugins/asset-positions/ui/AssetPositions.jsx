@@ -5,7 +5,7 @@
 import LedgerTable from '../../../../client/src/components/LedgerTable.jsx'
 import { countsOf } from './counts.js'
 
-export default function AssetPositions({ assetId, pair, status, trades = [], busy, trailingMark, onInspect, onClose }) {
+export default function AssetPositions({ assetId, pair, status, trades = [], busy, trailingMark, onInspect, onClose, entryParts = [] }) {
   const positions = status?.positions || []
   const { open, closed } = countsOf(assetId, positions, trades)
   return (
@@ -19,7 +19,7 @@ export default function AssetPositions({ assetId, pair, status, trades = [], bus
         : <LedgerTable
             asset={assetId} positions={positions} trades={trades} symbols={status?.symbols || []}
             currentStop={!!status?.stopDisplay?.table} trailingMark={trailingMark} busy={busy}
-            onInspect={onInspect} onClose={onClose} />}
+            onInspect={onInspect} onClose={onClose} entryParts={entryParts} />}
     </section>
   )
 }

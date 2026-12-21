@@ -92,9 +92,10 @@ function FeesCell({ r }) {
  * onHover(key | null) / onPick(row) tell the chart which trade a row is; onInspect / onClose / onShow are the actions.
  * `twins` = real trades compared with their paper twin by key (live-twin plugin): a flagged one gets a Paper ≠ real mark.
  * `asset` = one asset id: only its rows, no Asset filter (the asset-positions plugin under the asset's chart).
+ * `entryParts` = plugin panels of the place 'ledger-entry' (entry-euro plugin): drawn under each row's entry price, prop `row`.
  * The Chart button is there only with `onShow`.
  */
-export default function LedgerTable({ positions = [], trades = [], symbols = [], twins = {}, currentStop = false, trailingMark = false, busy, highlight, picked, onHover, onPick, onInspect, onClose, onShow, asset = null }) {
+export default function LedgerTable({ positions = [], trades = [], symbols = [], twins = {}, currentStop = false, trailingMark = false, busy, highlight, picked, onHover, onPick, onInspect, onClose, onShow, asset = null, entryParts = [] }) {
   const [filters, setFilters] = useState(FILTER_DEFAULTS)
   const [sort, setSort] = useState(null)
   const last = useMemo(() => Object.fromEntries(symbols.map((s) => [s.symbol, s.lastPrice])), [symbols])
@@ -180,7 +181,7 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
                   <td>{r.openedAt ? dateTime(r.openedAt) : '–'}</td>
                   <td>{r.kind === 'open' ? <span className="chip chip--gain">Open</span> : dateTime(r.closedAt)}</td>
                   <td className="num">{r.qty?.toFixed(r.qty < 1 ? 5 : 3) ?? '–'}</td>
-                  <td className="num">{priceIn(r.entry, r.symbol)}</td>
+                  <td className="num">{priceIn(r.entry, r.symbol)}{entryParts.map((P) => <P.Component key={P.id + P.label} row={r} />)}</td>
                   <td className="num">{priceIn(r.exit, r.symbol)}</td>
                   <td className={`num ${tone(r.gross)}`}>{signedIn(r.gross, r.symbol, r.trade?.ccy)}</td>
                   <td className={`num ${tone(r.gross)}`}>{pct(r.pnlPct, 1, true)}</td>

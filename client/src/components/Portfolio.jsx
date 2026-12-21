@@ -14,8 +14,9 @@ import { twinsByKey } from './TwinNotes.jsx'
  * `charts` = plugin charts for this view (place 'portfolio-chart', such as the Orbit): with any, a switch above the
  * chart picks Account value or one of them (kept in this browser, `bot-portfolio-chart`). They get `status`,
  * `selected`, `onSelect`, `onShowPosition` and `onOpenPosition` (`chartProps`).
+ * `entryParts` = plugin panels of the place 'ledger-entry' (entry-euro plugin), drawn under each row's entry price.
  */
-export default function Portfolio({ status, rawTrades, trades, busy, tradeChart, charts = [], chartProps = {}, onOpenPosition, onInspect, onClose, onShow }) {
+export default function Portfolio({ status, rawTrades, trades, busy, tradeChart, charts = [], chartProps = {}, onOpenPosition, onInspect, onClose, onShow, entryParts = [] }) {
   const [chartId, setChartId] = useLocalState('bot-portfolio-chart', 'account')
   const [trailing, setTrailing] = useSharedLocal(TRAILING_KEY, 'on') // the Trailing stop tool above the table (also the position dialog)
   const trailingOn = trailingToolOn(trailing)
@@ -64,7 +65,7 @@ export default function Portfolio({ status, rawTrades, trades, busy, tradeChart,
         currentStop={!!status.stopDisplay?.table} trailingMark={trailingOn} busy={busy}
         highlight={shown?.key || marked} picked={picked}
         onHover={setHover} onPick={pickRow}
-        onInspect={onInspect} onClose={onClose} onShow={onShow}
+        onInspect={onInspect} onClose={onClose} onShow={onShow} entryParts={entryParts}
       />
     </div>
   )
