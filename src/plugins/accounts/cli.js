@@ -8,7 +8,7 @@
  * up it starts the normal bot instead (scripts/run.js, as npm start).
  */
 import fs from 'node:fs';
-import http from 'node:http';
+import { makeServer } from './tls.js';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { spawn } from 'node:child_process';
@@ -76,7 +76,17 @@ function startGateway() {
   });
   const secret = mode === 'google' ? sessionSecret(path.join(dir, 'session.key')) : null; // signs the gateway's own cookies
   const open = publicAccessFor(secret);
-  const server = http.createServer(makeGateway({ auth: signInFor(secret, book, !!open), book, publicUrl: settings.publicUrl, publicUrls: settings.publicUrls, max: settings.max, open }));
+  const gateway = makeGateway({ auth: signInFor(secret, book, !!open), book, publicUrl: settings.publicUrl, publicUrls: settings.publicUrls, max: settings.max, open });
+  let server;
+  try {
+    server = makeServer(settings, gateway); // https when ACCOUNTS_TLS_CERT / ACCOUNTS_TLS_KEY are set (tls.js)
+  } catch (err) {
+    console.error(`Accounts: could not read the HTTPS certificate or key (${err.message}). Check ACCOUNTS_TLS_CERT and ACCOUNTS_TLS_KEY.`);
+    runner.stopAll();
+    open?.guests.stopAll();
+    setTimeout(() => process.exit(1), 3000);
+    return;
+  }
   server.on('error', (err) => {
     // usually the normal bot (npm start) or an earlier gateway still holds the port
     console.error(err.code === 'EADDRINUSE'
@@ -87,7 +97,7 @@ function startGateway() {
     setTimeout(() => process.exit(1), 3000);
   });
   server.listen(settings.port, settings.host, () => {
-    console.log(`Accounts: gateway on http://${settings.host}:${settings.port} for ${settings.publicUrls.join(', ')} (sign-in: ${mode === 'google' ? 'Google, by the gateway' : 'Cloudflare Access'}), ${accounts.filter((a) => a.allowed).length} account(s), up to ${settings.max}`);
+    console.log(`Accounts: gateway on ${settings.tlsCert ? 'https' : 'http'}://${settings.host}:${settings.port} for ${settings.publicUrls.join(', ')} (sign-in: ${mode === 'google' ? 'Google, by the gateway' : 'Cloudflare Access'}), ${accounts.filter((a) => a.allowed).length} account(s), up to ${settings.max}`);
     if (open) console.log(`Accounts: public access (paper only) on, up to ${settings.publicMax} at a time, files in ${open.guests.dir} while they run`);
   });
 
