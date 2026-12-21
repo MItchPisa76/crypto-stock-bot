@@ -1,14 +1,17 @@
 import { parseEmails } from './accountList.js';
+import { parseAddresses } from './addresses.js';
 
 /**
  * The gateway's settings, read from its .env and environment (cli.js). Never copied into a bot.
  * @returns { settings, missing: [names that must be set], mode: 'cloudflare' | 'google' | 'none' (normal bot), cloudflare }
  */
 export function gatewaySettings(env) {
+  const publicUrls = parseAddresses(env.ACCOUNTS_PUBLIC_URL); // one address, or several separated by commas
   const settings = {
     teamDomain: (env.CF_ACCESS_TEAM_DOMAIN || '').trim(),
     aud: (env.CF_ACCESS_AUD || '').trim(),
-    publicUrl: (env.ACCOUNTS_PUBLIC_URL || '').trim().replace(/\/+$/, ''),
+    publicUrl: publicUrls[0] || '', // the main address
+    publicUrls, // every address people may open; each is answered on its own (addresses.js)
     allowed: parseEmails(env.ACCOUNTS_ALLOWED), // optional: when set, only these emails
     live: parseEmails(env.ACCOUNTS_LIVE),
     deny: parseEmails(env.ACCOUNTS_DENY), // blocked emails; everyone else who signs in gets an account

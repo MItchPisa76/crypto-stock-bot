@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { parseCookies, sign, unsign, cookieHeader } from './session.js';
 import { sendPage, signInHtml, esc, SIGN_IN_PATH } from './pages.js';
+import { addressFor } from './addresses.js';
 
 /**
  * Google sign-in done by the gateway itself, for when Cloudflare Access is not set up (settings.js mode
@@ -14,6 +15,8 @@ import { sendPage, signInHtml, esc, SIGN_IN_PATH } from './pages.js';
  * The ID token comes straight from Google over HTTPS in answer to our client secret, so Google's page says its
  * signature need not be checked again; its issuer, audience, expiry, nonce and email_verified are checked.
  * The client ID and secret stay in the gateway; no bot ever sees them.
+ * With several public addresses (addresses.js) the sign-in runs on the address the browser arrived on: Google
+ * sends it back to that address's callback (each one added in Google Cloud), so it ends where it started.
  */
 
 export const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
@@ -55,16 +58,25 @@ export function checkIdToken(idToken, { clientId, nonce, now = Date.now() }) {
 export class GoogleSignIn {
   /**
    * @param publicUrl  the address people open (redirect address = publicUrl + CALLBACK_PATH, added in Google Cloud)
+   * @param publicUrls optional: every address people may open, the main one first (default [publicUrl])
    * @param secret     signs the cookies (session.js sessionSecret)
    * @param fetch      injectable for tests (no network in tests)
    * @param register  optional (email) -> AccountBook.find answer, for a sign-in started from Register a new account
    * @param publicAccess  true = the sign-in page also has Public access (paper only) (gateway.js)
    */
-  constructor({ clientId, clientSecret, publicUrl, secret, register = null, publicAccess = false, fetch = globalThis.fetch, now = () => Date.now() }) {
-    Object.assign(this, { clientId, clientSecret, publicUrl, secret, register, publicAccess, fetch, now });
+  constructor({ clientId, clientSecret, publicUrl, publicUrls = [publicUrl], secret, register = null, publicAccess = false, fetch = globalThis.fetch, now = () => Date.now() }) {
+    Object.assign(this, { clientId, clientSecret, publicUrl, publicUrls, secret, register, publicAccess, fetch, now });
     this.signOut = SIGN_OUT_PATH;
-    this.secure = publicUrl.startsWith('https://');
-    this.redirectUri = `${publicUrl}${CALLBACK_PATH}`;
+  }
+
+  /** The address this request arrived on (one of publicUrls). */
+  #address(req) {
+    return addressFor(req, this.publicUrls);
+  }
+
+  /** Cookies get Secure on an https address. */
+  #secure(req) {
+    return this.#address(req).startsWith('https://');
   }
 
   /** The signed-in email from the session cookie; throws when there is none. */
@@ -79,40 +91,44 @@ export class GoogleSignIn {
     const page = req.method === 'GET' && String(req.headers.accept || '').includes('text/html');
     if (page) return redirect(res, `${SIGN_IN_PATH}?back=${encodeURIComponent(safeBack(req.url))}`);
     res.writeHead(401, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' });
-    res.end(`Not signed in. Open ${this.publicUrl} to sign in with Google.`);
+    res.end(`Not signed in. Open ${this.#address(req)} to sign in with Google.`);
   }
 
   /** The sign-in addresses. Returns true when it answered the request. */
   async routes(req, res) {
     const url = new URL(req.url, this.publicUrl);
     if (url.pathname === SIGN_IN_PATH) return this.#signInPage(res, url), true;
-    if (url.pathname === LOGIN_PATH) return this.#login(res, url), true;
+    if (url.pathname === LOGIN_PATH) return this.#login(req, res, url), true;
     if (url.pathname === CALLBACK_PATH) return await this.#callback(req, res, url), true;
-    if (url.pathname === SIGN_OUT_PATH) return this.#signOut(res), true;
+    if (url.pathname === SIGN_OUT_PATH) return this.#signOut(req, res), true;
     return false;
   }
 
   #signInPage(res, url) {
-    const back = encodeURIComponent(safeBack(url.searchParams.get('back')));
-    sendPage(res, 200, 'Sign in', signInHtml({ signIn: `${LOGIN_PATH}?back=${back}`, register: `${LOGIN_PATH}?back=${back}&register=1`, publicAccess: this.publicAccess }));
+    const path = safeBack(url.searchParams.get('back'));
+    const back = encodeURIComponent(path);
+    sendPage(res, 200, 'Sign in', signInHtml({ signIn: `${LOGIN_PATH}?back=${back}`, register: `${LOGIN_PATH}?back=${back}&register=1`, publicAccess: this.publicAccess, back: path }));
   }
 
-  #login(res, url) {
+  #login(req, res, url) {
     const state = crypto.randomBytes(16).toString('base64url');
     const nonce = crypto.randomBytes(16).toString('base64url');
     const back = safeBack(url.searchParams.get('back'));
     const register = url.searchParams.get('register') === '1';
     const exp = this.now() + STATE_MINUTES * 60_000;
+    // Google comes back to the address the browser is on, so the session cookie is set there
+    const redirectUri = `${this.#address(req)}${CALLBACK_PATH}`;
     const query = new URLSearchParams({
-      client_id: this.clientId, redirect_uri: this.redirectUri, response_type: 'code',
+      client_id: this.clientId, redirect_uri: redirectUri, response_type: 'code',
       scope: 'openid email', state, nonce, prompt: 'select_account',
     });
-    redirect(res, `${AUTH_URL}?${query}`, cookieHeader(STATE_COOKIE, sign({ state, nonce, back, register, exp }, this.secret), { maxAgeS: STATE_MINUTES * 60, secure: this.secure }));
+    redirect(res, `${AUTH_URL}?${query}`, cookieHeader(STATE_COOKIE, sign({ state, nonce, back, register, redirectUri, exp }, this.secret), { maxAgeS: STATE_MINUTES * 60, secure: this.#secure(req) }));
   }
 
   async #callback(req, res, url) {
     const started = unsign(parseCookies(req.headers.cookie)[STATE_COOKIE], this.secret, this.now());
-    const clearState = cookieHeader(STATE_COOKIE, '', { maxAgeS: 0, secure: this.secure });
+    const secure = this.#secure(req);
+    const clearState = cookieHeader(STATE_COOKIE, '', { maxAgeS: 0, secure });
     if (url.searchParams.get('error')) return page(res, 403, `Google sign-in was cancelled (${esc(url.searchParams.get('error'))}).`, clearState);
     if (!started || url.searchParams.get('state') !== started.state) return page(res, 403, 'This sign-in link is old or did not start here. Try again.', clearState);
     let claims;
@@ -122,7 +138,7 @@ export class GoogleSignIn {
         headers: { 'content-type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
           code: url.searchParams.get('code') || '', client_id: this.clientId, client_secret: this.clientSecret,
-          redirect_uri: this.redirectUri, grant_type: 'authorization_code',
+          redirect_uri: started.redirectUri || `${this.#address(req)}${CALLBACK_PATH}`, grant_type: 'authorization_code',
         }).toString(),
       });
       const body = await answer.json().catch(() => ({}));
@@ -139,17 +155,17 @@ export class GoogleSignIn {
       if (made.refused === 'full') return page(res, 503, 'This bot has no room for another account. Ask the owner.', clearState);
     }
     const exp = this.now() + SESSION_DAYS * 86_400_000;
-    const session = cookieHeader(SESSION_COOKIE, sign({ email, exp }, this.secret), { maxAgeS: SESSION_DAYS * 86_400, secure: this.secure });
+    const session = cookieHeader(SESSION_COOKIE, sign({ email, exp }, this.secret), { maxAgeS: SESSION_DAYS * 86_400, secure });
     redirect(res, safeBack(started.back), [session, clearState]);
   }
 
-  /** The Set-Cookie header that ends the session here (Cancel account). */
-  endSession() {
-    return cookieHeader(SESSION_COOKIE, '', { maxAgeS: 0, secure: this.secure });
+  /** The Set-Cookie header that ends the session on the address of this request (Cancel account). */
+  endSession(req) {
+    return cookieHeader(SESSION_COOKIE, '', { maxAgeS: 0, secure: this.#secure(req) });
   }
 
-  #signOut(res) {
-    page(res, 200, `Signed out. <a href="${SIGN_IN_PATH}">Sign in again</a>`, cookieHeader(SESSION_COOKIE, '', { maxAgeS: 0, secure: this.secure }));
+  #signOut(req, res) {
+    page(res, 200, `Signed out. <a href="${SIGN_IN_PATH}">Sign in again</a>`, this.endSession(req));
   }
 }
 
