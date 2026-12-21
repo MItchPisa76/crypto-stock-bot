@@ -1,8 +1,8 @@
 /**
  * npm run ai-mcp: the bot's AI routes as an MCP server over stdio, for Gemini CLI, Claude Desktop or any MCP
  * client. A small hand-written JSON-RPC loop (one JSON message per line), no extra packages. It reaches the bot
- * like the research script (botClient.js: BOT_URL + BOT_AI_KEY from .env or the client's env block), so it is
- * read only too. Nothing but MCP messages may go to stdout: notes go to stderr.
+ * like the research script (botClient.js: BOT_URL + BOT_AI_KEY from .env or the client's env block), so it can
+ * only read, backtest and fill the AI's own test profile. Nothing but MCP messages may go to stdout: notes go to stderr.
  */
 import '../../loadEnv.js';
 import readline from 'node:readline';
@@ -47,6 +47,24 @@ export const TOOLS = [
       },
     },
     run: (bot, a) => bot.backtest(a),
+  },
+  {
+    name: 'get_test_profile',
+    description: 'The AI\'s own strategy profile "AI tests": each asset\'s strategy and own values. It never runs until the owner switches to it.',
+    inputSchema: { type: 'object', properties: {} },
+    run: (bot) => bot.profile(),
+  },
+  {
+    name: 'save_test_profile',
+    description: 'Save good values in the test profile "AI tests" (never the profile in use). changes = { assets: { id: { strategy, values } }, defaults: { strategy: values } }; reset = start from the running setup again.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        reset: { type: 'boolean' },
+        changes: { type: 'object', properties: { assets: { type: 'object' }, defaults: { type: 'object' } } },
+      },
+    },
+    run: (bot, a) => bot.saveProfile({ changes: a.changes || {}, reset: a.reset === true }),
   },
 ];
 

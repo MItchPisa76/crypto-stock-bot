@@ -152,7 +152,7 @@ export function accountView({ handle, settings, view, paramsOf, account = {} }) 
     positions,
     pendingApprovals: handle.pendingApprovals(),
     notes: [
-      'Read only: this API never changes a setting and never trades. Values found by a backtest are applied by the owner on the Strategies tab.',
+      'This API never changes what the bot runs and never trades. Good values go into the test profile "AI tests" (updateTestProfile); the owner switches to it in the top bar to try them.',
       'Percent values are fractions: 0.02 = 2%.',
     ],
   };

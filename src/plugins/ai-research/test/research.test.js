@@ -45,6 +45,18 @@ test('the loop: baseline, rounds of candidates, errors sent back to the AI, the 
   assert.deepEqual(report.best.map((b) => b.values.fast), [30, 20, 12]);
   assert.equal(report.note, 'enough');
   assert.equal(report.tried.length, 4);
+  assert.equal(report.saved, null);
+});
+
+test('--save-profile puts the best values in the AI profile, nothing else', async () => {
+  const bot = fakeBot();
+  const saves = [];
+  bot.saveProfile = async (body) => { saves.push(body); return {}; };
+  let n = 0;
+  const llm = { provider: 'f', model: 'm', ask: async () => (n++ ? { done: true } : { candidates: [{ strategy: 'crossover', values: { fast: 25 }, risk: { stopLossPct: 0.03 } }] }) };
+  const report = await runResearch({ bot, llm, asset: 'x:A', saveProfile: true });
+  assert.deepEqual(saves, [{ changes: { assets: { 'x:A': { strategy: 'crossover', values: { fast: 25 } } } } }]);
+  assert.match(report.saved, /AI tests.*stop and target values are not part of a profile/);
 });
 
 test('scoreOf: too few trades or a recent loss is not ranked', () => {

@@ -1,7 +1,8 @@
 /**
  * ai-research plugin: lets an AI (a custom GPT in ChatGPT, Gemini, Claude...) read this account and backtest
  * strategy values on its assets, through /api/ai/ with a key made in the plugin's Settings dialog.
- * Read only: no route here changes a setting or places an order; values an AI finds are applied by the owner.
+ * No route here changes what the bot runs or places an order: the one thing an AI may write is its own strategy
+ * profile "AI tests", which the owner switches to (or not) in the top bar.
  *
  * Routes:
  *   GET  /api/ai/openapi?server=https://…   the description for a GPT's Actions (no key needed: no data in it)
@@ -10,6 +11,8 @@
  *   GET  /api/ai/trades?asset=&limit=             account.js tradesView
  *   POST /api/ai/backtest                         backtest.js (a job; waits up to 25 s)
  *   GET  /api/ai/backtest/:id                     the job
+ *   GET  /api/ai/profile, POST /api/ai/profile     the AI's own strategy profile "AI tests" (profile.js), kept by the
+ *                                                  strategy-profiles plugin; never the one in use, never a switch
  *   GET  /api/ai-key, POST /api/ai-key/create, POST /api/ai-key/delete   the dashboard's key buttons (dashboard token)
  * The /api/ai/ routes need `Authorization: Bearer <key>` (auth.js). Inside the accounts gateway a key starts
  * with the account's folder name (ACCOUNT_ID), and the gateway passes it to that account's bot.
@@ -27,6 +30,7 @@ import { requireAiKey } from './auth.js';
 import { accountView, strategyCatalog, tradesView } from './account.js';
 import { BacktestJobs, checkRequest, summarize } from './backtest.js';
 import { openApiSpec, serverOf } from './openapi.js';
+import { PROFILE_NAME, askProfiles, applyChanges, profileView } from './profile.js';
 
 export const KEY_FILE = 'ai-research.json';
 
@@ -83,6 +87,35 @@ export default function register(api) {
     if (!job) return res.status(404).json({ success: false, message: 'No such backtest (only the latest 20 are kept, until a restart).' });
     res.json(jobs.view(job));
   }));
+
+  // the AI's own strategy profile (needs the strategy-profiles plugin)
+  const strategyNow = (id) => view().assets.find((a) => a.id === id)?.strategy ?? null;
+  const ids = () => handle.assets().map((a) => a.id);
+  const ask = (req) => {
+    const answer = askProfiles(api.emit, { name: PROFILE_NAME, ...req });
+    if (!answer) throw Object.assign(new Error('Strategy profiles are off: the owner turns on the strategy-profiles plugin (Plugins tab) and restarts.'), { code: 409 });
+    if (answer.error) throw new Error(answer.error);
+    return answer;
+  };
+  const fail = (res, err) => res.status(err.code || 400).json({ success: false, message: err.message });
+
+  api.route('get', '/ai/profile', guarded((req, res) => {
+    try { res.json(profileView(ask({ action: 'get' }), ids(), strategyNow)); } catch (err) { fail(res, err); }
+  }));
+  api.route('post', '/ai/profile', guarded((req, res) => {
+    try {
+      const now = ask({ action: 'get' });
+      if (now.inUse) throw new Error(`"${PROFILE_NAME}" is the profile in use: the owner switches to another profile before it can be changed.`);
+      // a new AI profile starts as a copy of what the bot runs now
+      const base = req.body?.reset === true || !now.exists ? handle.strategySetup() : now.setup;
+      const setup = applyChanges(base, req.body?.changes ?? {}, { assetIds: ids(), strategyNow });
+      const saved = ask({ action: 'put', setup });
+      api.logger.info(`[AI] the "${PROFILE_NAME}" strategy profile was changed (not in use)`);
+      res.json({ success: true, ...profileView(saved, ids(), strategyNow) });
+    } catch (err) {
+      fail(res, err);
+    }
+  }), { token: false });
 
   // the dashboard's key buttons (writes need the dashboard token, as every plugin write)
   api.route('get', '/ai-key', (req, res) => res.json(keys.view()));

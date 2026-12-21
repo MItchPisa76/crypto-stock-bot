@@ -1,8 +1,8 @@
 /**
  * npm run ai-research -- --asset <id> [--provider gemini|openai] [--strategy <name>] [--days 365] [--rounds 5]
- *                        [--per-round 3] [--model <name>] [--url <bot address>] [--key <AI key>]
- * An AI proposes strategy values, the bot backtests them, round after round (research.js). Read only: the bot
- * is never changed. The report is printed and saved in the data folder (ai-research/<time>.json).
+ *                        [--per-round 3] [--model <name>] [--url <bot address>] [--key <AI key>] [--save-profile]
+ * An AI proposes strategy values, the bot backtests them, round after round (research.js). What the bot runs is
+ * never changed; --save-profile puts the best values in the strategy profile "AI tests". The report is printed and saved in the data folder (ai-research/<time>.json).
  * Settings from .env: BOT_URL, BOT_AI_KEY, GEMINI_API_KEY / OPENAI_API_KEY, GEMINI_MODEL / OPENAI_MODEL.
  */
 import '../../loadEnv.js';
@@ -21,6 +21,7 @@ const HELP = `Usage: npm run ai-research -- --asset <venue:SYMBOL> [options]
   --model <name>    the AI model                 (default: GEMINI_MODEL / OPENAI_MODEL, else ${PROVIDERS.gemini.model} / ${PROVIDERS.openai.model})
   --url <address>   the bot or account address   (default: BOT_URL, else http://localhost:3000)
   --key <key>       the AI key                   (default: BOT_AI_KEY)
+  --save-profile    put the best values in the strategy profile "AI tests" (never the profile in use)
 Without --asset it lists the account's assets.`;
 
 function parseArgs(argv) {
@@ -52,6 +53,7 @@ async function main() {
   const report = await runResearch({
     bot, llm, asset: String(args.asset), strategy: args.strategy ? String(args.strategy) : null,
     days: clamp(args.days, 30, 1825, 365), rounds: clamp(args.rounds, 1, 20, 5), perRound: clamp(args['per-round'], 1, 5, 3),
+    saveProfile: args['save-profile'] === true,
     log: (l) => console.log(l),
   });
   console.log('\nBest values found:');

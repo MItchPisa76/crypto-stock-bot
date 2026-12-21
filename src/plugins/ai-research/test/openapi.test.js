@@ -14,9 +14,9 @@ test('the spec fits a GPT: every operation has an id and a description under 300
   assert.equal(spec.servers[0].url, 'https://bot.example.com');
   assert.deepEqual(spec.components.securitySchemes.aiKey, { type: 'http', scheme: 'bearer' });
   const ops = Object.values(spec.paths).flatMap((p) => Object.values(p));
-  assert.deepEqual(ops.map((o) => o.operationId), ['getAccount', 'listStrategies', 'listTrades', 'runBacktest', 'getBacktest']);
+  assert.deepEqual(ops.map((o) => o.operationId), ['getAccount', 'listStrategies', 'listTrades', 'runBacktest', 'getTestProfile', 'updateTestProfile', 'getBacktest']);
   for (const o of ops) assert.ok(o.description.length < 300, o.operationId);
   assert.ok(Object.keys(spec.paths).every((p) => p.startsWith('/api/ai/')));
-  const methods = Object.values(spec.paths).flatMap((p) => Object.keys(p));
-  assert.deepEqual(methods.filter((m) => m !== 'get'), ['post']); // the only POST is the backtest, which saves nothing
+  const posts = Object.entries(spec.paths).filter(([, p]) => p.post).map(([path]) => path);
+  assert.deepEqual(posts, ['/api/ai/backtest', '/api/ai/profile']); // a backtest (saves nothing) and the AI's own test profile
 });

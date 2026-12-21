@@ -1,6 +1,6 @@
 /**
  * The bot's /api/ai/ routes seen from outside (the research script and the MCP server use it): any bot, or one
- * account behind the accounts gateway, with its AI key. Only reads and backtests, like the routes themselves.
+ * account behind the accounts gateway, with its AI key. Reads, backtests and the AI's own test profile, like the routes.
  */
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -35,6 +35,9 @@ export function botClient({ url, key, fetch = globalThis.fetch, sleep = wait, po
     account: () => call('GET', '/api/ai/account'),
     strategies: () => call('GET', '/api/ai/strategies'),
     trades: ({ asset = null, limit = 100 } = {}) => call('GET', `/api/ai/trades?${new URLSearchParams({ ...(asset ? { asset } : {}), limit: String(limit) })}`),
+    profile: () => call('GET', '/api/ai/profile'),
+    /** Save values in the AI's own test profile "AI tests" (never the profile in use): { changes, reset }. */
+    saveProfile: (body) => call('POST', '/api/ai/profile', body),
     backtestJob: (id) => call('GET', `/api/ai/backtest/${encodeURIComponent(id)}`),
 
     /** Run a backtest and wait for its result (the bot answers "running" after 25 s; then this asks again). */

@@ -1,8 +1,9 @@
 # AI research: ChatGPT, Gemini and other AIs
 
 The `ai-research` plugin lets an AI read one account of the bot and backtest strategy values on its assets, so
-you can ask it to look for better settings. It is **read only**: no AI route changes a setting, switches a
-mode or places an order, paper or real. Values an AI finds are set by you on the Strategies tab.
+you can ask it to look for better settings. No AI route changes what the bot runs, switches a mode or places an
+order, paper or real. The one thing an AI may write is its own strategy profile **AI tests** (next section),
+which you switch to yourself when you want to try it.
 
 Three ways to use it:
 
@@ -13,6 +14,17 @@ Three ways to use it:
 | `npm run ai-mcp` | Gemini CLI, Claude Desktop or any MCP client | the bot's folder on that computer |
 
 The Gemini app and its Gems cannot call outside services, so for Gemini use the research script or Gemini CLI.
+
+## The test profile "AI tests"
+
+With the `strategy-profiles` plugin on (it is by default), the AI keeps the values it likes in a strategy profile
+of its own called **AI tests**: which strategy each asset follows and its option and signal values. The first
+time it is a copy of the setup the bot runs; then the AI changes only what it names. It is never the profile in
+use: while you have switched to it, the AI cannot change it. To try it, pick **AI tests** in the top bar's
+profile picker (the bot then trades it on paper as usual; real-money assets stay under the live desk's limits)
+and pick your own profile again to go back. Stops and targets (stop-loss, take-profit, trailing) are account
+settings, not part of a profile: the AI can test them in a backtest and tell you, and you set them on the
+Settings tab.
 
 ## 1. Make an AI key
 
@@ -49,7 +61,7 @@ The research script and the MCP server can use any address, port 1010 or `http:/
 2. **Instructions**: the dialog's **Copy instructions** button, or this text:
 
 ```text
-You help the owner of a paper-trading bot find better strategy settings. You can read one account of the bot and backtest values on its assets through the actions; you cannot change settings or trade.
+You help the owner of a paper-trading bot find better strategy settings. Through the actions you can read one account of the bot, backtest values on its assets and save good values in your own test profile "AI tests". You cannot change what the bot runs, and you cannot trade.
 
 How to work:
 1. Call getAccount first: it lists the mode, each asset with its strategy, option and signal values, stops and costs. Call listStrategies to see which options exist, their limits and choices.
@@ -57,7 +69,8 @@ How to work:
 3. Test with runBacktest: one asset, one strategy, a few values changed at a time. If the answer says status running, call getBacktest with its id after about 20 seconds.
 4. Judge a result by totalReturnPct, maxDrawdownPct, sharpe, profitFactor and the number of trades, always against buyAndHold, and check that the recent part (the latest third) agrees. Fewer than 30 trades proves little. Be wary of values that only win on the whole period: that is overfitting.
 5. Percent values are fractions: 0.02 = 2%. Fees and slippage are already in the results.
-6. At the end give the best values found as a short list (asset, strategy, option = value) and say how sure you are. The owner sets them on the Strategies tab; say so.
+6. When the owner agrees, save the best values with updateTestProfile (per asset: strategy and values). getTestProfile shows what is in it. Stops and targets (risk) are not part of a profile: tell the owner to set them on the Settings tab.
+7. At the end give the best values found as a short list (asset, strategy, option = value) and say how sure you are. To try them, the owner switches to the "AI tests" profile in the top bar (paper trading) and can switch back at any time; say so.
 
 Answer in the language the owner writes in. Never promise profits.
 ```
@@ -91,15 +104,16 @@ Each round the AI gets the asset's settings, its recent trades, the option list 
 proposes up to `--per-round` (3) sets of values; the bot backtests each one with its own backtester (fees and
 slippage included). At the end the script prints the best three: ranked by Sharpe ratio among results with at
 least 20 trades that made money both on the whole period and in the recent third. The report is saved in
-`data/ai-research/<time>.json`. Nothing is changed in the bot. Check promising values with `npm run walkforward`
+`data/ai-research/<time>.json`. Nothing the bot runs is changed; with `--save-profile` the best values go into
+the **AI tests** profile. Check promising values with `npm run walkforward`
 before trusting them: values tuned on one history often fail on the next.
 
 The AI's calls are paid by its own key (Gemini has a free tier); a run of 5 rounds is 5 AI calls.
 
 ## 5. MCP: Gemini CLI, Claude Desktop
 
-`npm run ai-mcp` is a small MCP server over stdio with the tools `get_account`, `list_strategies`, `list_trades`
-and `run_backtest`. Gemini CLI, in `~/.gemini/settings.json`:
+`npm run ai-mcp` is a small MCP server over stdio with the tools `get_account`, `list_strategies`, `list_trades`,
+`run_backtest`, `get_test_profile` and `save_test_profile`. Gemini CLI, in `~/.gemini/settings.json`:
 
 ```json
 {
@@ -128,6 +142,8 @@ All under `/api/ai/`, with `Authorization: Bearer <key>`:
 | `GET /api/ai/trades?asset=&limit=` | closed paper trades with entry, exit, profit after fees, why each ended, which signal acted |
 | `POST /api/ai/backtest` | `{ asset, days, timeframe, strategy, values, risk }`: the asset's own settings plus these values, never saved; `strategy` omitted or `all` = every strategy. Waits up to 25 s, then answers `{ id, status: 'running' }` |
 | `GET /api/ai/backtest/<id>` | that backtest: `running`, `done` with `result`, or `failed` with `error` (latest 20, until a restart) |
+| `GET /api/ai/profile` | the **AI tests** profile: per asset its strategy and own values, the changed defaults, whether it exists and is in use |
+| `POST /api/ai/profile` | `{ changes: { assets: { <id>: { strategy, values } }, defaults: { <strategy>: values } }, reset }`: merged into the AI tests profile (made from the running setup the first time, or again with `reset: true`); `values: {}` = back to the defaults; refused while the profile is in use; needs the `strategy-profiles` plugin |
 | `GET /api/ai/openapi?server=` | the OpenAPI description for a GPT (no key needed: no data in it) |
 
 One backtest runs at a time. `risk` may try `stopLossPct`, `stopAtrMult`, `takeProfitPct`, `trailingStopPct`,

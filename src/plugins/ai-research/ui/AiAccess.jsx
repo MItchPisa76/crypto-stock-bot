@@ -54,8 +54,9 @@ export default function AiAccess({ status, busy, onToast }) {
     <>
       <h3 className="group__title">AI key</h3>
       <p className="group__hint">
-        An AI with this key can read this account (mode, each asset's strategy, options and signals, positions, trades) and run backtests.
-        It cannot change settings or trade. Only one key at a time.
+        An AI with this key can read this account (mode, each asset's strategy, options and signals, positions, trades), run backtests
+        and save values in its own strategy profile <b>AI tests</b>. It cannot change what the bot runs or trade: you try its profile by
+        switching to it in the top bar. Only one key at a time.
       </p>
       <p>
         {view?.hasKey

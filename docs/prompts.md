@@ -664,7 +664,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/bus.js; do not explore the rest of the repository.
 - It uses no other box.
-- Used by: PM-API, PLUGIN-BTHISTORY. Check them only if you change what this box exports or answers.
+- Used by: PM-API, PLUGIN-PROFILES, PLUGIN-BTHISTORY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugins_loader.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -963,14 +963,14 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-PROFILES] (src/plugins/strategy-profiles).
-What it does: Strategy profiles: named sets of every asset's strategy and the strategy options (signals included) for the same account and connections (profiles.js ProfileBook, saved key strategyProfiles); routes /api/strategy-profiles (+ /create, /switch, /rename, /delete); a switch goes through the trader handle's applyStrategySetup and keeps the old setup in the old profile; picker in the top bar (place top-bar), list in its Plugins-tab Settings dialog.
+What it does: Strategy profiles: named sets of every asset's strategy and the strategy options (signals included) for the same account and connections (profiles.js ProfileBook, saved key strategyProfiles); routes /api/strategy-profiles (+ /create, /switch, /rename, /delete); a switch goes through the trader handle's applyStrategySetup and keeps the old setup in the old profile; picker in the top bar (place top-bar), list in its Plugins-tab Settings dialog; bus event strategy-profile = another plugin (ai-research) reads or fills a profile that is not in use (put), never a switch.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/strategy-profiles; do not explore the rest of the repository.
-- It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); UI-PLUGINS (client/src/pluginUi.js, client/src/pluginParts.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
+- It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); PM-BUS (src/core/bus.js); UI-PLUGINS (client/src/pluginUi.js, client/src/pluginParts.js). Look up only what you need there (grep for the name), do not read them whole.
+- Used by: UI-PLUGINS, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/strategy-profiles/test/profiles.test.js src/plugins/strategy-profiles/test/routes.test.js src/plugins/strategy-profiles/test/text.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -1251,15 +1251,15 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-AIRESEARCH] (src/plugins/ai-research).
-What it does: Lets an AI read this account and backtest strategy values, read only (never a setting change or an order): routes /api/ai/ with Authorization: Bearer <AI key> (keys.js: made in its Plugins-tab Settings dialog, shown once, saved as a hash in data/ai-research.json; auth.js: wrong-key and request limits per caller); account.js (mode, settings, each asset's strategy with its option and signal values, stops and costs, positions, paper stats; strategy catalog; closed trades), backtest.js (the core comparison on chosen strategies with values to try, as jobs that answer within 25 s), openapi.js (GET /api/ai/openapi for a custom GPT's Actions); outside the bot npm run ai-research (cli.js, research.js, llm.js: Gemini or OpenAI proposes values round after round, botClient.js tests them) and npm run ai-mcp (mcp.js, an MCP server over stdio for Gemini CLI / Claude Desktop). Inside the accounts gateway a key starts with the account's folder name (ACCOUNT_ID), so the gateway passes it to that account's bot. Guide docs/ai-research.md.
+What it does: Lets an AI read this account, backtest strategy values and fill its own strategy profile "AI tests" (profile.js, through the bus event strategy-profile to strategy-profiles; never the profile in use, never a switch or an order): routes /api/ai/ with Authorization: Bearer <AI key> (keys.js: made in its Plugins-tab Settings dialog, shown once, saved as a hash in data/ai-research.json; auth.js: wrong-key and request limits per caller); account.js (mode, settings, each asset's strategy with its option and signal values, stops and costs, positions, paper stats; strategy catalog; closed trades), backtest.js (the core comparison on chosen strategies with values to try, as jobs that answer within 25 s), openapi.js (GET /api/ai/openapi for a custom GPT's Actions); outside the bot npm run ai-research (cli.js, research.js, llm.js: Gemini or OpenAI proposes values round after round, botClient.js tests them) and npm run ai-mcp (mcp.js, an MCP server over stdio for Gemini CLI / Claude Desktop). Inside the accounts gateway a key starts with the account's folder name (ACCOUNT_ID), so the gateway passes it to that account's bot. Guide docs/ai-research.md.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/ai-research; do not explore the rest of the repository.
-- It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); CORE-BACKTEST (src/backtest); CORE-STRAT (src/strategy); CORE-SETTINGS (src/settings.js); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-DATADIR (src/dataDir.js); CORE-RISK (src/risk); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); PM-BUS (src/core/bus.js); PLUGIN-PROFILES (src/plugins/strategy-profiles); CORE-BACKTEST (src/backtest); CORE-STRAT (src/strategy); CORE-SETTINGS (src/settings.js); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-DATADIR (src/dataDir.js); CORE-RISK (src/risk); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
 - No other box imports it.
-- Tests to run before each commit: node --test src/plugins/ai-research/test/account.test.js src/plugins/ai-research/test/backtest.test.js src/plugins/ai-research/test/keys_auth.test.js src/plugins/ai-research/test/llm.test.js src/plugins/ai-research/test/mcp.test.js src/plugins/ai-research/test/openapi.test.js src/plugins/ai-research/test/research.test.js src/plugins/ai-research/test/routes.test.js src/plugins/ai-research/test/ui_text.test.js
+- Tests to run before each commit: node --test src/plugins/ai-research/test/account.test.js src/plugins/ai-research/test/backtest.test.js src/plugins/ai-research/test/keys_auth.test.js src/plugins/ai-research/test/llm.test.js src/plugins/ai-research/test/mcp.test.js src/plugins/ai-research/test/openapi.test.js src/plugins/ai-research/test/profile.test.js src/plugins/ai-research/test/research.test.js src/plugins/ai-research/test/routes.test.js src/plugins/ai-research/test/ui_text.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
