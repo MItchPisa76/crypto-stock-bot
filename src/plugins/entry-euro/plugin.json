@@ -1,0 +1,8 @@
+{
+  "name": "entry-euro",
+  "version": "1.0.0",
+  "description": "In the positions list, the value of each entry in euro (size x entry price) under the entry price, at the ECB rate of the day it was opened. Display only.",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}
