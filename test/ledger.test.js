@@ -152,3 +152,26 @@ test('pages: the rows of one page, numbers shown, the page kept in range, the pa
   assert.equal(pageWith(many, 'k30', 100), 1);
   assert.equal(pageWith(many, 'nope'), null);
 });
+
+test('pairTrades keeps the buy\'s rate into account money as entryFx, only for broker stocks (ccy set)', () => {
+  const [stock] = pairTrades([
+    { symbol: 'ibkr:AAPL', side: 'buy', price: 200, qty: 1, time: 1000, ccy: 'USD', fx: 0.92 },
+    { symbol: 'ibkr:AAPL', side: 'sell', price: 210, qty: 1, time: 2000, pnl: 9.2, ccy: 'USD', fx: 0.93 },
+  ])
+  assert.equal(stock.entryFx, 0.92, 'the buy\'s rate, not the sell\'s')
+  const [oil] = pairTrades(raw).filter((t) => t.symbol === 'etoro:cfd:OIL')
+  assert.equal('entryFx' in oil, false, 'no ccy on the buy = no entryFx')
+})
+
+test('ledgerRows keep what the entry-euro plugin reads: the open position and the closed trade with its entryFx', () => {
+  const [open, closed] = ledgerRows(
+    [{ symbol: 'ibkr:MSFT', entry: 400, qty: 1, openedAt: 10, ccy: 'USD', fx: 0.9 }],
+    pairTrades([
+      { symbol: 'ibkr:AAPL', side: 'buy', price: 200, qty: 1, time: 1000, ccy: 'USD', fx: 0.92 },
+      { symbol: 'ibkr:AAPL', side: 'sell', price: 210, qty: 1, time: 2000, pnl: 9.2, ccy: 'USD' },
+    ]), {})
+  assert.equal(open.position.fx, 0.9)
+  assert.equal(open.position.ccy, 'USD')
+  assert.equal(closed.trade.entryFx, 0.92)
+  assert.equal(closed.openedAt, 1000)
+})
