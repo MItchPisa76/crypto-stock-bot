@@ -20,6 +20,9 @@ export function gatewaySettings(env) {
     firstPort: Number(env.ACCOUNTS_FIRST_PORT) || 3101,
     port: Number(env.PORT) || 3000,
     host: env.HOST || '127.0.0.1',
+    // optional HTTPS by the gateway itself (tls.js): certificate and key files, e.g. from certbot
+    tlsCert: (env.ACCOUNTS_TLS_CERT || '').trim(),
+    tlsKey: (env.ACCOUNTS_TLS_KEY || '').trim(),
     googleId: (env.GOOGLE_CLIENT_ID || '').trim(), // the gateway's own Google sign-in, used without Cloudflare
     googleSecret: (env.GOOGLE_CLIENT_SECRET || '').trim(),
     // Public access (paper only) on the sign-in page: on unless ACCOUNTS_PUBLIC=false; only with the gateway's own
@@ -40,5 +43,8 @@ export function gatewaySettings(env) {
   if (google && !settings.googleId) missing.push('GOOGLE_CLIENT_ID');
   if (google && !settings.googleSecret) missing.push('GOOGLE_CLIENT_SECRET');
   if (mode !== 'none' && !settings.publicUrl) missing.push('ACCOUNTS_PUBLIC_URL');
+  // HTTPS needs both files: one without the other is a mistake, not plain http
+  if (mode !== 'none' && settings.tlsCert && !settings.tlsKey) missing.push('ACCOUNTS_TLS_KEY');
+  if (mode !== 'none' && settings.tlsKey && !settings.tlsCert) missing.push('ACCOUNTS_TLS_CERT');
   return { settings, missing, cloudflare, mode };
 }
