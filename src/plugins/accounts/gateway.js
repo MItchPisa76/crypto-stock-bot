@@ -1,6 +1,7 @@
 import { forward as forwardToBot } from './proxy.js';
 import { sendPage, registerHtml, cookiesHtml, esc, REGISTER_PATH, PUBLIC_PATH, PUBLIC_END_PATH, COOKIES_PATH, GUEST_COOKIE } from './pages.js';
 import { parseCookies, sign, unsign, cookieHeader } from './session.js';
+import { addressFor } from './addresses.js';
 
 export const CANCEL_PATH = '/auth/cancel';
 const GUEST_HOURS = 12; // a public session's cookie is signed for at most this long
@@ -48,7 +49,8 @@ export function cloudflareAuth(verify, publicUrl) {
 
 /**
  * The gateway's request handler: a request reaches an account's bot only when signed in, for an email that
- * is not blocked and has an account, and (when it has an Origin) only from ACCOUNTS_PUBLIC_URL.
+ * is not blocked and has an account, and (when it has an Origin) only from the ACCOUNTS_PUBLIC_URL address it
+ * arrived on (addresses.js: one address, or several separated by commas).
  * A signed-in email without an account gets the Register a new account page; its button (a POST to
  * /auth/register from this site) makes the account (book.js) and starts its bot.
  *
@@ -63,15 +65,17 @@ export function cloudflareAuth(verify, publicUrl) {
  * The cookie policy (/auth/cookies) is open to everyone.
  *
  * Public access (only when `open` is given, Google sign-in by the gateway): the sign-in page's button (a POST to
- * /auth/public from this site) starts a fresh paper-only bot (guests.js) and gives the browser a signed
- * browser-session cookie naming it; requests with that cookie go to that bot. /auth/public/end stops it.
+ * /auth/public from this site) starts a fresh paper-only bot (guests.js), gives the browser a signed
+ * browser-session cookie naming it and goes back to the page it came from (the form's `back`); requests with
+ * that cookie go to that bot. /auth/public/end stops it.
  *
  * @param publicUrl   the address people open, e.g. https://bot.example.com
+ * @param publicUrls  optional: every address people may open, the main one first (default [publicUrl])
  * @param open        optional { guests: GuestBook, secret (signs the cookie), idleMinutes, now }
  */
-export function makeGateway({ auth, verify, book, publicUrl, max, open = null, forward = forwardToBot }) {
+export function makeGateway({ auth, verify, book, publicUrl, publicUrls = [publicUrl], max, open = null, forward = forwardToBot }) {
   const signIn = auth || cloudflareAuth(verify, publicUrl);
-  const secure = publicUrl.startsWith('https://');
+  const here = (req) => addressFor(req, publicUrls); // the address this request arrived on
   const now = () => (open?.now ? open.now() : Date.now());
   return async (req, res) => {
     const path = req.url.split('?')[0];
@@ -85,11 +89,12 @@ export function makeGateway({ auth, verify, book, publicUrl, max, open = null, f
       return signIn.notSignedIn(req, res, err);
     }
     const origin = req.headers.origin;
-    if (origin && origin !== publicUrl) return plain(res, 403, 'Blocked: this request came from another website');
+    const address = here(req);
+    if (origin && origin !== address) return plain(res, 403, 'Blocked: this request came from another website');
     if (req.method === 'POST' && path === CANCEL_PATH) return cancel(req, res, email);
     const register = req.method === 'POST' && path === REGISTER_PATH;
     // registering must come from this site's own form (a browser always sends Origin with a form POST)
-    if (register && origin !== publicUrl) return plain(res, 403, 'Blocked: register from the bot\'s own page');
+    if (register && origin !== address) return plain(res, 403, 'Blocked: register from the bot\'s own page');
     const found = register ? book.find(email) : book.look(email);
     if (found.refused === 'blocked') return plain(res, 403, `${email} cannot use this bot. Ask the owner if this is a mistake.`);
     if (found.refused === 'leaving') return plain(res, 409, `The account for ${email} is still being cancelled. Try again in a minute.`);
@@ -99,7 +104,7 @@ export function makeGateway({ auth, verify, book, publicUrl, max, open = null, f
       return res.end();
     }
     if (found.missing) {
-      if (!isPage(req)) return plain(res, 403, `There is no account for ${email} yet. Open ${publicUrl} to register one.`);
+      if (!isPage(req)) return plain(res, 403, `There is no account for ${email} yet. Open ${address} to register one.`);
       return sendPage(res, 200, 'Register a new account', registerHtml({ email, back: req.url, signOut: signIn.signOut || '/' }));
     }
     forward(req, res, found.account);
@@ -109,14 +114,16 @@ export function makeGateway({ auth, verify, book, publicUrl, max, open = null, f
   async function guestRoutes(req, res, path) {
     const { guests, secret } = open;
     const id = unsign(parseCookies(req.headers.cookie)[GUEST_COOKIE], secret, now())?.id;
+    const address = here(req);
+    const secure = address.startsWith('https://');
     const clear = cookieHeader(GUEST_COOKIE, '', { maxAgeS: 0, secure });
     if (req.method === 'POST' && path === PUBLIC_PATH) {
-      if (req.headers.origin !== publicUrl) return plain(res, 403, 'Blocked: start public access from the bot\'s own sign-in page'), true;
+      if (req.headers.origin !== address) return plain(res, 403, 'Blocked: start public access from the bot\'s own sign-in page'), true;
       if (id) guests.end(id); // each public access starts afresh
       const made = guests.start();
       if (made.refused) return sendPage(res, 503, 'Public access', `<p>Every public place is in use right now (${guests.max} at most). Try again in a few minutes.</p><a class="btn other" href="/">Back</a>`, { cookies: clear }), true;
       const value = sign({ id: made.guest.id, exp: now() + GUEST_HOURS * 3_600_000 }, secret);
-      res.writeHead(303, { location: '/', 'cache-control': 'no-store', 'set-cookie': cookieHeader(GUEST_COOKIE, value, { secure }) });
+      res.writeHead(303, { location: backOf(await formOf(req)), 'cache-control': 'no-store', 'set-cookie': cookieHeader(GUEST_COOKIE, value, { secure }) });
       return res.end(), true;
     }
     if (path === PUBLIC_END_PATH) {
@@ -133,7 +140,7 @@ export function makeGateway({ auth, verify, book, publicUrl, max, open = null, f
       return true;
     }
     const origin = req.headers.origin;
-    if (origin && origin !== publicUrl) return plain(res, 403, 'Blocked: this request came from another website'), true;
+    if (origin && origin !== address) return plain(res, 403, 'Blocked: this request came from another website'), true;
     const done = guests.visit(guest); // a public bot with no open request for a while is stopped (guests.js)
     res.on('close', done);
     forward(req, res, guest);
@@ -142,11 +149,11 @@ export function makeGateway({ auth, verify, book, publicUrl, max, open = null, f
 
   async function cancel(req, res, email) {
     // only this site's own form, and only with the email typed again
-    if (req.headers.origin !== publicUrl) return plain(res, 403, 'Blocked: cancel from the bot\'s own Settings tab');
+    if (req.headers.origin !== here(req)) return plain(res, 403, 'Blocked: cancel from the bot\'s own Settings tab');
     const typed = String((await formOf(req)).get('confirm') || '').trim().toLowerCase();
     if (typed !== email) return sendPage(res, 400, 'Cancel account', `<p>The email you typed does not match ${esc(email)}, so nothing was cancelled.</p><a class="btn other" href="/">Back to the bot</a>`);
     if (!book.cancel(email)) return sendPage(res, 404, 'Cancel account', `<p>There is no account for ${esc(email)}.</p>`);
-    const out = signIn.endSession?.() || undefined;
+    const out = signIn.endSession?.(req) || undefined;
     sendPage(res, 200, 'Account cancelled', `<h1>Account cancelled</h1><p>The account for <b>${esc(email)}</b> is cancelled and its bot is stopped. Its files are kept aside on the server, so the owner can bring them back.</p><a class="btn other" href="${esc(signIn.signOut || '/')}">Sign out</a>`, { cookies: out });
   }
 }
