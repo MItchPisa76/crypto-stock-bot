@@ -122,7 +122,7 @@ export function makeGateway({ auth, verify, book, publicUrl, publicUrls = [publi
   };
 
   /**
-   * An AI (a custom GPT, the research script, the MCP server) with an AI key: no sign-in, straight to the bot of the
+   * An AI (the research script, the MCP server) with an AI key: no sign-in, straight to the bot of the
    * account named at the start of the key; that bot checks the key and answers only its read-only /api/ai/ routes.
    */
   function aiRoute(req, res) {

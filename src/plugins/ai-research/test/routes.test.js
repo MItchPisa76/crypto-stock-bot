@@ -27,7 +27,7 @@ const call = (route, { headers = {}, query = {}, body, params = {} } = {}) => ne
 
 test('the AI routes need the key; the backtest POST takes no dashboard token (it has its own key)', async () => {
   const { routes, status, ready } = load();
-  assert.deepEqual(Object.keys(routes).sort(), ['GET /ai-key', 'GET /ai/account', 'GET /ai/backtest/:id', 'GET /ai/openapi', 'GET /ai/profile', 'GET /ai/strategies', 'GET /ai/trades', 'POST /ai-key/create', 'POST /ai-key/delete', 'POST /ai/backtest', 'POST /ai/profile']);
+  assert.deepEqual(Object.keys(routes).sort(), ['GET /ai-key', 'GET /ai/account', 'GET /ai/backtest/:id', 'GET /ai/profile', 'GET /ai/strategies', 'GET /ai/trades', 'POST /ai-key/create', 'POST /ai-key/delete', 'POST /ai/backtest', 'POST /ai/profile']);
   assert.equal(routes['POST /ai/backtest'].opts.token, false);
   assert.equal(routes['POST /ai-key/create'].opts.token, undefined); // the dashboard token, as every plugin write
   assert.equal((await call(routes['GET /ai/account'])).code, 401);
@@ -42,8 +42,6 @@ test('the AI routes need the key; the backtest POST takes no dashboard token (it
   assert.deepEqual(trades.body, { total: 0, trades: [] });
   const missing = await call(routes['GET /ai/backtest/:id'], { headers: auth, params: { id: 'nope' } });
   assert.equal(missing.code, 404);
-  const spec = await call(routes['GET /ai/openapi'], { query: { server: 'https://b.com' } });
-  assert.equal(spec.body.servers[0].url, 'https://b.com'); // no key needed: no data in it
   await call(routes['POST /ai-key/delete']);
   assert.equal((await call(routes['GET /ai/trades'], { headers: auth })).code, 401);
 });

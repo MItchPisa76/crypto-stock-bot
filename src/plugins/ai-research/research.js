@@ -90,7 +90,16 @@ export async function runResearch({ bot, llm, asset: assetId, strategy = null, d
   const tried = [];
   let note = '';
   for (let round = 1; round <= rounds; round++) {
-    const answer = await llm.ask(SYSTEM, roundPrompt({ asset, catalog, baseline, tried, trades, round, rounds, perRound }));
+    let answer;
+    try {
+      answer = await llm.ask(SYSTEM, roundPrompt({ asset, catalog, baseline, tried, trades, round, rounds, perRound }));
+    } catch (err) {
+      if (!tried.length) throw err; // nothing found yet: the error is the whole answer
+      // e.g. the free tier's request limit: keep what the earlier rounds found instead of losing it
+      note = `Stopped at round ${round}: ${err.message}`;
+      log(note);
+      break;
+    }
     note = String(answer?.note || note);
     const candidates = candidatesOf(answer, perRound);
     if (answer?.done || !candidates.length) { log(`Round ${round}: the AI has nothing more to try.${note ? ` ${note}` : ''}`); break; }

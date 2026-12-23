@@ -379,11 +379,10 @@ Public access (paper only), with the gateway's own Google sign-in:
 - The browser holds a signed cookie `bot_guest` until it closes (12 hours at most). At most `ACCOUNTS_PUBLIC_MAX` (default 5) public bots run at once, on ports from `ACCOUNTS_PUBLIC_FIRST_PORT` (default 3201). `ACCOUNTS_PUBLIC=false` removes the button. Behind Cloudflare Access there is no public access (nobody reaches the gateway without signing in).
 - **Cookie policy**: `/auth/cookies`, linked from the sign-in pages and the Settings tab's Account section, lists the cookies (`bot_session`, `bot_signin`, `bot_guest`; all needed for the site to work, no tracking or advertising) and what the dashboard keeps in the browser.
 
-### AI research: ChatGPT, Gemini (plugin `ai-research`, on by default)
-Let an AI look for better strategy settings. Plugins tab, **ai-research**, **Settings**, **Make a key** (shown once). With the key an AI can read this account (mode, risk, every asset with its strategy, option and signal values, stops and costs, positions, closed trades) and run backtests with values to try, through `/api/ai/`, and keep good values in its own strategy profile **AI tests**; it never changes what the bot runs and never trades: you try its profile by picking **AI tests** in the top bar, and go back the same way. Three ways, all in [docs/ai-research.md](docs/ai-research.md):
-- **A custom GPT in ChatGPT**: the dialog's **Copy instructions** and **Copy schema** (Actions, API key, Bearer). ChatGPT only calls https on port 443: forward port 443 to the bot or the accounts gateway; the dialog says when the address will not work.
-- **`npm run ai-research -- --asset <id> --provider gemini|openai`**: with `BOT_URL`, `BOT_AI_KEY` and `GEMINI_API_KEY` or `OPENAI_API_KEY` in `.env`, the AI proposes values, the bot backtests them, round after round; the best three are printed and saved in `data/ai-research/`, and with `--save-profile` the best one goes into the **AI tests** profile.
-- **`npm run ai-mcp`**: the same as MCP tools for Gemini CLI or Claude Desktop (the Gemini app's Gems cannot call outside services).
+### AI research: Gemini (plugin `ai-research`, on by default)
+Let an AI look for better strategy settings. Plugins tab, **ai-research**, **Settings**, **Make a key** (shown once). With the key an AI can read this account (mode, risk, every asset with its strategy, option and signal values, stops and costs, positions, closed trades) and run backtests with values to try, through `/api/ai/`, and keep good values in its own strategy profile **AI tests**; it never changes what the bot runs and never trades: you try its profile by picking **AI tests** in the top bar, and go back the same way. Two ways, both in [docs/ai-research.md](docs/ai-research.md):
+- **`npm run ai-research -- --asset <id>`**: with `BOT_URL`, `BOT_AI_KEY` and `GEMINI_API_KEY` (free tier, for your own use) in `.env`, Gemini proposes values, the bot backtests them, round after round; the best three are printed and saved in `data/ai-research/`, and with `--save-profile` the best one goes into the **AI tests** profile.
+- **`npm run ai-mcp`**: the same as MCP tools for Antigravity CLI, Gemini CLI (paid key) or Claude Desktop (the Gemini app's Gems cannot call outside services). ChatGPT is not supported (OpenAI is retiring custom GPTs).
 
 With the accounts gateway each account makes its own key, and a request with it goes straight to that account's bot without the Google sign-in (the key opens only `/api/ai/`).
 
@@ -462,8 +461,8 @@ Reports total return vs **buy & hold**, CAGR, max drawdown, Sharpe / Sortino / C
 - `npm run calendars:check` → Compare the holiday rules with the reference data and list the coming holidays
 - `npm run build` → Build the React dashboard for production
 - `npm run accounts` → Sign-in gateway: one bot per account behind Cloudflare Access (see Accounts with Google sign-in)
-- `npm run ai-research` → Gemini or OpenAI looks for strategy values on one asset, the bot backtests them (see AI research; plugin `ai-research`)
-- `npm run ai-mcp` → The bot's AI routes as an MCP server for Gemini CLI or Claude Desktop
+- `npm run ai-research` → Gemini looks for strategy values on one asset, the bot backtests them (see AI research; plugin `ai-research`)
+- `npm run ai-mcp` → The bot's AI routes as an MCP server for Antigravity CLI, Gemini CLI or Claude Desktop
 
 ## Plugins
 **Plugin colors**: the chart plugins (Orbit, line chart, candles chart, trade chart, bias) have a **Colors** part in their **Settings** dialog on the Plugins tab: pick a color for each thing they draw (for example gains, losses, the price line), **Theme** puts one back and **Reset colors** all of them. A color changes only that plugin's chart, and is kept in this browser.

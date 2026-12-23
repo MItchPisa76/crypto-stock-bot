@@ -1,11 +1,10 @@
 /**
- * ai-research plugin: lets an AI (a custom GPT in ChatGPT, Gemini, Claude...) read this account and backtest
+ * ai-research plugin: lets an AI (Gemini through the research script or an MCP client, Claude...) read this account and backtest
  * strategy values on its assets, through /api/ai/ with a key made in the plugin's Settings dialog.
  * No route here changes what the bot runs or places an order: the one thing an AI may write is its own strategy
  * profile "AI tests", which the owner switches to (or not) in the top bar.
  *
  * Routes:
- *   GET  /api/ai/openapi?server=https://…   the description for a GPT's Actions (no key needed: no data in it)
  *   GET  /api/ai/account                          account.js accountView
  *   GET  /api/ai/strategies                       account.js strategyCatalog
  *   GET  /api/ai/trades?asset=&limit=             account.js tradesView
@@ -29,7 +28,6 @@ import { KeyStore } from './keys.js';
 import { requireAiKey } from './auth.js';
 import { accountView, strategyCatalog, tradesView } from './account.js';
 import { BacktestJobs, checkRequest, summarize } from './backtest.js';
-import { openApiSpec, serverOf } from './openapi.js';
 import { PROFILE_NAME, askProfiles, applyChanges, profileView } from './profile.js';
 
 export const KEY_FILE = 'ai-research.json';
@@ -67,8 +65,6 @@ export default function register(api) {
       .catch((err) => { if (!res.headersSent) res.status(400).json({ success: false, message: err.message }); });
   });
   const view = () => strategiesView({ assets: handle.assets(), paramsOf: (a) => getAssetParams(a).strategy });
-
-  api.route('get', '/ai/openapi', (req, res) => res.json(openApiSpec(serverOf(req.query.server))));
 
   api.route('get', '/ai/account', guarded((req, res) => res.json(accountView({ handle, settings: getSettings(), view: view(), paramsOf: getAssetParams, account }))));
   api.route('get', '/ai/strategies', guarded((req, res) => res.json(strategyCatalog(view(), signalOptions()))));

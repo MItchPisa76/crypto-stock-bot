@@ -3,7 +3,7 @@
  * the values to try on top, never saved. The same engine and comparison as the Backtest tab (core
  * backtest/compare.js in a worker), so a result here matches what the dashboard would show for those values.
  *
- * A comparison can take longer than an AI waits for an answer (ChatGPT: 45 s), so each one is a job: the POST
+ * A comparison can take longer than an AI waits for an answer (MCP clients often give up after a minute or less), so each one is a job: the POST
  * waits up to `waitMs` and then answers with the job id; GET /api/ai/backtest/<id> gives the result later.
  */
 import crypto from 'node:crypto';

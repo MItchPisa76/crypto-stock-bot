@@ -59,6 +59,17 @@ test('--save-profile puts the best values in the AI profile, nothing else', asyn
   assert.match(report.saved, /AI tests.*stop and target values are not part of a profile/);
 });
 
+test('an AI error after a round keeps what was found; before any round it is the answer', async () => {
+  let n = 0;
+  const llm = { provider: 'f', model: 'm', ask: async () => { if (n++) throw new Error('Gemini m: too many requests'); return { candidates: [{ strategy: 'crossover', values: { fast: 25 } }] }; } };
+  const report = await runResearch({ bot: fakeBot(), llm, asset: 'x:A', rounds: 5, log: () => {} });
+  assert.equal(report.tried.length, 1);
+  assert.equal(report.best[0].values.fast, 25);
+  assert.match(report.note, /Stopped at round 2: Gemini m: too many requests/);
+  const failing = { provider: 'f', model: 'm', ask: async () => { throw new Error('Gemini m: too many requests'); } };
+  await assert.rejects(runResearch({ bot: fakeBot(), llm: failing, asset: 'x:A', log: () => {} }), /too many requests/);
+});
+
 test('scoreOf: too few trades or a recent loss is not ranked', () => {
   const e = (trades, recent) => ({ full: { trades, returnPct: 5, sharpe: 1 }, recent: { returnPct: recent } });
   assert.equal(scoreOf(e(MIN_TRADES, 1)), 1);

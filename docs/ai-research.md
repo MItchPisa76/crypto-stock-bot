@@ -1,19 +1,19 @@
-# AI research: ChatGPT, Gemini and other AIs
+# AI research: Gemini and other AIs
 
 The `ai-research` plugin lets an AI read one account of the bot and backtest strategy values on its assets, so
 you can ask it to look for better settings. No AI route changes what the bot runs, switches a mode or places an
 order, paper or real. The one thing an AI may write is its own strategy profile **AI tests** (next section),
 which you switch to yourself when you want to try it.
 
-Three ways to use it:
+Two ways to use it:
 
 | Way | Who drives | Needs |
 |---|---|---|
-| A custom GPT in ChatGPT | you, chatting | ChatGPT Plus (or a plan that can make GPTs), the bot on **https, port 443** |
-| `npm run ai-research` | Gemini or OpenAI on its own, round after round | `GEMINI_API_KEY` or `OPENAI_API_KEY` |
-| `npm run ai-mcp` | Gemini CLI, Claude Desktop or any MCP client | the bot's folder on that computer |
+| `npm run ai-research` | Gemini on its own, round after round | `GEMINI_API_KEY` (free tier from Google AI Studio) |
+| `npm run ai-mcp` | you, chatting in an MCP client: Antigravity CLI, Gemini CLI (paid key), Claude Desktop | the bot's folder on that computer |
 
-The Gemini app and its Gems cannot call outside services, so for Gemini use the research script or Gemini CLI.
+The Gemini app and its Gems cannot call outside services, so for Gemini use the research script or an MCP client.
+ChatGPT is not supported: OpenAI is retiring custom GPTs and their Actions.
 
 ## The test profile "AI tests"
 
@@ -40,64 +40,26 @@ needs the sign-in. Public access (paper only) has no key.
 Wrong keys are counted per caller: after 5 in a minute, that caller waits a minute. Every caller may make 60
 requests a minute.
 
-## 2. Reach the bot from outside
+## 2. Where the bot is
 
-ChatGPT calls the bot from OpenAI's servers, and GPT Actions accept only **https on port 443** with a valid
-certificate. An address like `https://example.ddnsfree.com:1010` does not work for a GPT:
+The research script and the MCP server call the bot from the computer they run on, at `BOT_URL`: the address
+you open the dashboard on (`http://localhost:3000` on the same computer, or the public address of the bot or
+of the accounts gateway, any port). They need the bot's folder there (`npm install` done) for the code.
 
-1. On the router, forward port **443** to the computer and port the gateway listens on (keep the old port too if
-   you like).
-2. Put the address without the port in `ACCOUNTS_PUBLIC_URL` (several addresses may be listed, comma-separated) and
-   restart `npm run accounts`.
-3. With the gateway's own Google sign-in, add the callback of the new address in the Google console
-   (`https://<address>/auth/google/callback`).
-4. Open the dashboard on the new address: the plugin's Settings dialog says when the address will not work for a GPT.
-
-The research script and the MCP server can use any address, port 1010 or `http://localhost:3000` included.
-
-## 3. A custom GPT (ChatGPT)
-
-1. ChatGPT, **Explore GPTs**, **Create**, **Configure**.
-2. **Instructions**: the dialog's **Copy instructions** button, or this text:
-
-```text
-You help the owner of a paper-trading bot find better strategy settings. Through the actions you can read one account of the bot, backtest values on its assets and save good values in your own test profile "AI tests". You cannot change what the bot runs, and you cannot trade.
-
-How to work:
-1. Call getAccount first: it lists the mode, each asset with its strategy, option and signal values, stops and costs. Call listStrategies to see which options exist, their limits and choices.
-2. Before you propose, look at listTrades for the asset: why trades ended (stop-loss, take-profit, signal) shows what to change.
-3. Test with runBacktest: one asset, one strategy, a few values changed at a time. If the answer says status running, call getBacktest with its id after about 20 seconds.
-4. Judge a result by totalReturnPct, maxDrawdownPct, sharpe, profitFactor and the number of trades, always against buyAndHold, and check that the recent part (the latest third) agrees. Fewer than 30 trades proves little. Be wary of values that only win on the whole period: that is overfitting.
-5. Percent values are fractions: 0.02 = 2%. Fees and slippage are already in the results.
-6. When the owner agrees, save the best values with updateTestProfile (per asset: strategy and values). getTestProfile shows what is in it. Stops and targets (risk) are not part of a profile: tell the owner to set them on the Settings tab.
-7. At the end give the best values found as a short list (asset, strategy, option = value) and say how sure you are. To try them, the owner switches to the "AI tests" profile in the top bar (paper trading) and can switch back at any time; say so.
-
-Answer in the language the owner writes in. Never promise profits.
-```
-
-3. **Create new action**:
-   - **Authentication**: API key, **Auth type** Bearer, the key from step 1.
-   - **Schema**: the dialog's **Copy schema** button, or **Import from URL** with
-     `https://<address>/api/ai/openapi?server=https://<address>` (the `server` part becomes the address the GPT calls).
-4. Try it: "Read my account and tell me which asset has the weakest strategy, then try better values."
-
-Keep the GPT private (Only me): anyone using it reads your account through your key.
-
-## 4. The research script (Gemini or OpenAI on its own)
+## 3. The research script (Gemini on its own)
 
 In `.env` of the computer that runs it (any computer with the bot's folder):
 
 ```ini
 BOT_URL=https://<address>          # or http://localhost:3000
 BOT_AI_KEY=<the AI key>
-GEMINI_API_KEY=<from Google AI Studio>   # and/or
-OPENAI_API_KEY=<from platform.openai.com>
-# GEMINI_MODEL=gemini-3.6-flash    OPENAI_MODEL=gpt-5.4-mini   (defaults; model names change often)
+GEMINI_API_KEY=<from Google AI Studio>
+# GEMINI_MODEL=gemini-3.6-flash    (the default; model names change often)
 ```
 
 ```sh
 npm run ai-research                                   # lists the account's assets
-npm run ai-research -- --asset binance:BTC/USDT --provider gemini --strategy crossover --days 365 --rounds 5
+npm run ai-research -- --asset binance:BTC/USDT --strategy crossover --days 365 --rounds 5
 ```
 
 Each round the AI gets the asset's settings, its recent trades, the option list and every result so far, and
@@ -108,12 +70,19 @@ least 20 trades that made money both on the whole period and in the recent third
 the **AI tests** profile. Check promising values with `npm run walkforward`
 before trusting them: values tuned on one history often fail on the next.
 
-The AI's calls are paid by its own key (Gemini has a free tier); a run of 5 rounds is 5 AI calls.
+A run of 5 rounds is 5 Gemini calls. The free tier is enough for that, but its limits are small and change
+(your key's limits are in Google AI Studio); on the free tier Google may use what you send to improve its
+products, and Google's terms keep the free tier for your own use: an app offered to other people in the EU
+needs a paid key. When Gemini answers "too many requests", the script stops and keeps what the earlier rounds
+found; wait a minute or use fewer `--rounds` / `--per-round`. When Gemini no longer knows the model, the error
+lists the Flash models your key can use: put one in `GEMINI_MODEL` (or `--model`). The script asks Gemini through
+its `generateContent` API, which Google still supports while it recommends its newer Interactions API for new
+work.
 
-## 5. MCP: Gemini CLI, Claude Desktop
+## 4. MCP: Antigravity CLI, Gemini CLI, Claude Desktop
 
 `npm run ai-mcp` is a small MCP server over stdio with the tools `get_account`, `list_strategies`, `list_trades`,
-`run_backtest`, `get_test_profile` and `save_test_profile`. Gemini CLI, in `~/.gemini/settings.json`:
+`run_backtest`, `get_test_profile` and `save_test_profile`. Every MCP client takes the same block:
 
 ```json
 {
@@ -128,7 +97,12 @@ The AI's calls are paid by its own key (Gemini has a free tier); a run of 5 roun
 }
 ```
 
-Claude Desktop takes the same block in `claude_desktop_config.json` (with the full path in `args` instead of `cwd`).
+- **Antigravity CLI** (`agy`, Google's terminal agent; a free personal Google account gets it with a weekly
+  quota): in `~/.gemini/config/mcp_config.json`.
+- **Gemini CLI**: in `~/.gemini/settings.json`. Since June 2026 it no longer serves free personal accounts
+  (Google moved them to Antigravity CLI); it still works with a paid Gemini API key.
+- **Claude Desktop**: in `claude_desktop_config.json` (with the full path in `args` instead of `cwd`).
+
 Then ask, for example: "Use the trading-bot tools to find better crossover values for BTC."
 
 ## The API
@@ -144,7 +118,6 @@ All under `/api/ai/`, with `Authorization: Bearer <key>`:
 | `GET /api/ai/backtest/<id>` | that backtest: `running`, `done` with `result`, or `failed` with `error` (latest 20, until a restart) |
 | `GET /api/ai/profile` | the **AI tests** profile: per asset its strategy and own values, the changed defaults, whether it exists and is in use |
 | `POST /api/ai/profile` | `{ changes: { assets: { <id>: { strategy, values } }, defaults: { <strategy>: values } }, reset }`: merged into the AI tests profile (made from the running setup the first time, or again with `reset: true`); `values: {}` = back to the defaults; refused while the profile is in use; needs the `strategy-profiles` plugin |
-| `GET /api/ai/openapi?server=` | the OpenAPI description for a GPT (no key needed: no data in it) |
 
 One backtest runs at a time. `risk` may try `stopLossPct`, `stopAtrMult`, `takeProfitPct`, `trailingStopPct`,
 `takeProfitRunPct` (fractions: 0.02 = 2%). Results use the same engine as the Backtest tab: `metrics` = the whole

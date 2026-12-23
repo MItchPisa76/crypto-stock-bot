@@ -1,6 +1,6 @@
 /**
- * npm run ai-mcp: the bot's AI routes as an MCP server over stdio, for Gemini CLI, Claude Desktop or any MCP
- * client. A small hand-written JSON-RPC loop (one JSON message per line), no extra packages. It reaches the bot
+ * npm run ai-mcp: the bot's AI routes as an MCP server over stdio, for Antigravity CLI, Gemini CLI, Claude Desktop or
+ * any MCP client. A small hand-written JSON-RPC loop (one JSON message per line), no extra packages. It reaches the bot
  * like the research script (botClient.js: BOT_URL + BOT_AI_KEY from .env or the client's env block), so it can
  * only read, backtest and fill the AI's own test profile. Nothing but MCP messages may go to stdout: notes go to stderr.
  */

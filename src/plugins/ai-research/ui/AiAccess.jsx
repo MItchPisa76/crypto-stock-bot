@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../../../../client/src/api.js'
 import { Dialog } from '../../../../client/src/components/Controls.jsx'
 import { localTime } from '../../../../client/src/format.js'
-import { GPT_INSTRUCTIONS, addressProblems, envLines, schemaUrl } from './text.js'
+import { envLines } from './text.js'
 
 /** Copy text to the clipboard, with a toast either way. */
 async function copy(text, what, onToast) {
@@ -16,7 +16,7 @@ async function copy(text, what, onToast) {
 
 /**
  * Settings dialog of the ai-research plugin (Plugins tab): the AI key (made, shown once, removed) and how to
- * connect a custom GPT, the research script and the MCP server to this account.
+ * connect the research script and the MCP server to this account.
  */
 export default function AiAccess({ status, busy, onToast }) {
   const [view, setView] = useState(status?.aiResearch || null)
@@ -24,7 +24,6 @@ export default function AiAccess({ status, busy, onToast }) {
   const [working, setWorking] = useState(false)
   const [ask, setAsk] = useState(null) // 'new' | 'remove' | null: the question before replacing or removing a key
   const origin = window.location.origin
-  const problems = addressProblems(origin)
   useEffect(() => { if (status?.aiResearch) setView(status.aiResearch) }, [status?.aiResearch])
 
   const act = async (path, done) => {
@@ -41,14 +40,6 @@ export default function AiAccess({ status, busy, onToast }) {
   }
   const create = () => act('/api/ai-key/create', (r) => { setAsk(null); setKey(r.key); onToast?.({ text: 'New AI key made: copy it now, it is shown only once' }) })
   const remove = () => act('/api/ai-key/delete', () => { setAsk(null); setKey(''); onToast?.({ text: 'AI key removed: AI access is off' }) })
-  const copySchema = async () => {
-    try {
-      const res = await fetch(schemaUrl(origin))
-      await copy(JSON.stringify(await res.json(), null, 2), 'Schema', onToast)
-    } catch (e) {
-      onToast?.({ text: e.message, error: true })
-    }
-  }
 
   return (
     <>
@@ -80,7 +71,7 @@ export default function AiAccess({ status, busy, onToast }) {
           </>
         )}
       >
-        <p>{ask === 'remove' ? 'Every AI using it loses access to this account.' : 'The old key stops working, so a GPT or script using it needs the new one.'}</p>
+        <p>{ask === 'remove' ? 'Every AI using it loses access to this account.' : 'The old key stops working, so a script or MCP client using it needs the new one.'}</p>
       </Dialog>
       {key && (
         <div className="group__hint" style={{ margin: '8px 0' }}>
@@ -92,18 +83,11 @@ export default function AiAccess({ status, busy, onToast }) {
         </div>
       )}
 
-      <h3 className="group__title">ChatGPT (a custom GPT)</h3>
-      <ol className="group__hint" style={{ paddingLeft: 18 }}>
-        <li>In ChatGPT: Explore GPTs, Create, Configure.</li>
-        <li>Instructions: paste these <button type="button" className="btn btn--small" onClick={() => copy(GPT_INSTRUCTIONS, 'Instructions', onToast)}>Copy instructions</button></li>
-        <li>Create new action: Authentication = API key, Auth type = Bearer, the key above. Schema: paste it <button type="button" className="btn btn--small" onClick={copySchema}>Copy schema</button> or import from <code>{schemaUrl(origin)}</code></li>
-      </ol>
-      {problems.map((p) => <p key={p} className="group__hint" style={{ color: 'var(--loss)' }}>{p}</p>)}
-
-      <h3 className="group__title">Research script and Gemini</h3>
+      <h3 className="group__title">Gemini</h3>
       <p className="group__hint">
-        On any computer with the bot's folder, put these in <code>.env</code> with <code>GEMINI_API_KEY</code> or <code>OPENAI_API_KEY</code>,
-        then run <code>npm run ai-research -- --asset &lt;id&gt; --provider gemini</code>. For Gemini CLI or Claude Desktop use <code>npm run ai-mcp</code> (docs/ai-research.md).
+        On any computer with the bot's folder, put these lines in <code>.env</code> together with <code>GEMINI_API_KEY</code> (a free key from
+        Google AI Studio, for your own use), then run <code>npm run ai-research -- --asset &lt;id&gt;</code>. To ask in a chat instead, add
+        {' '}<code>npm run ai-mcp</code> as an MCP server in Antigravity CLI, Gemini CLI (paid key) or Claude Desktop (docs/ai-research.md).
       </p>
       <pre style={{ fontSize: 12, whiteSpace: 'pre-wrap' }}>{envLines(origin, key).join('\n')}</pre>
     </>
