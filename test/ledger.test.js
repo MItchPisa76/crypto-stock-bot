@@ -159,6 +159,7 @@ test('pairTrades keeps the buy\'s rate into account money as entryFx, only for b
     { symbol: 'ibkr:AAPL', side: 'sell', price: 210, qty: 1, time: 2000, pnl: 9.2, ccy: 'USD', fx: 0.93 },
   ])
   assert.equal(stock.entryFx, 0.92, 'the buy\'s rate, not the sell\'s')
+  assert.equal(stock.exitFx, 0.93, 'the sale\'s rate (currency-portfolios)')
   const [oil] = pairTrades(raw).filter((t) => t.symbol === 'etoro:cfd:OIL')
   assert.equal('entryFx' in oil, false, 'no ccy on the buy = no entryFx')
 })
