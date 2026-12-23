@@ -1669,7 +1669,6 @@ export class Trader {
       checks: this.connChecks,
       live,
       alerts: { email: this.notifier?.status(), telegram: this.telegram?.status() },
-      binanceTestnet: !!config.crypto.testnet,
       names: this.#venueNames(),
     });
   }

@@ -94,6 +94,8 @@ The tabs (Settings, Strategies, News, Calendar, Connections, Backtest results, P
 - `npm test` runs the unit tests.
 
 ### Commissions
+Prices are always the real market's: Binance candles and the live stream come from the real exchange even with `BINANCE_TESTNET=true` (that setting now only says that `BINANCE_API_KEY` is a testnet key, for Test connection).
+
 Every buy and sell pays a fee. The rate comes from, in order: a per-asset override, `FEES` (per exchange, e.g. `{"kraken":0.0026}`), `STOCK_FEE_PCT` for stocks, `FEE_PCT` if you set it, the fee the exchange reports, a built-in table of typical taker fees (Binance 0.1%, Kraken 0.26%, Coinbase 1.2% ...), else 0.1%. Alpaca stocks are commission free, but sells pay the US regulatory fees Alpaca passes on: the SEC fee (`STOCK_SEC_FEE_PCT`, default 0.00206% of the sale) and the FINRA trading activity fee (`STOCK_TAF_PER_SHARE`, default $0.000195 per share, at most `STOCK_TAF_MAX` $9.79), each rounded up to the cent. Forex has no commission: each buy and sell pays half the live bid/ask spread OANDA reports (until the first price arrives, half a typical EUR/USD spread). Slippage (`SLIPPAGE_PCT`, or `FOREX_SLIPPAGE_PCT` for forex) is charged on top.
 
 ### Exchanges and stocks

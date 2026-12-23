@@ -169,7 +169,6 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) return console.log(HELP);
   logger.silent = true; // we print our own output
-  config.crypto.testnet = false; // history must come from the real market, not the Binance testnet
   const plugins = await startPlugins(); // platforms added by plugins (etoro:...) and their settings, as in the bot
   if (args.saved) useSavedStrategies();
   if (args.filters || args['filter-walkforward'] || args['calendar-report']) return calendarModes(args);

@@ -66,7 +66,7 @@ const config = {
     exchange: (process.env.EXCHANGE || 'binance').toLowerCase(), // default venue for bare "BTC/USDT"
     apiKey: process.env.BINANCE_API_KEY || '',
     secret: process.env.BINANCE_SECRET || '',
-    testnet: bool(process.env.BINANCE_TESTNET, true), // only used for Binance; other venues use public market data
+    testnet: bool(process.env.BINANCE_TESTNET, true), // only says that BINANCE_API_KEY is a testnet key (Test connection); prices are always the real market's
     symbol: assetSpecs.find(s => s.includes('/'))?.split(':').pop() || 'BTC/USDT', // primary crypto symbol (backtest)
     timeframe: file.timeframe || process.env.TIMEFRAME || '5m',
   },

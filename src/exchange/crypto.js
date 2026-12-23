@@ -11,6 +11,8 @@ export class CryptoExchange {
 
     const keyPrefix = venue.toUpperCase();
     const isBinance = venue === 'binance';
+    // Prices always come from the real market, also for Binance with BINANCE_TESTNET=true: the testnet has its own
+    // order book with play money, so its prices, volumes and spread are not the market's.
     this.exchange = new ccxt[venue]({
       apiKey: isBinance ? config.crypto.apiKey : process.env[`${keyPrefix}_API_KEY`] || '',
       secret: isBinance ? config.crypto.secret : process.env[`${keyPrefix}_SECRET`] || '',
@@ -20,12 +22,6 @@ export class CryptoExchange {
       // testnet key with BINANCE_TESTNET=false) fails every download with -2008 "Invalid Api-Key ID".
       options: { defaultType: 'spot', fetchCurrencies: false, fetchMargins: false },
     });
-
-    // Paper trading only needs public market data, so only Binance uses its testnet.
-    if (isBinance && config.crypto.testnet) {
-      this.exchange.setSandboxMode(true);
-      logger.info('Binance running in TESTNET / paper mode');
-    }
   }
 
   async fetchOHLCV(symbol, timeframe = config.crypto.timeframe, limit = 100, since = undefined) {

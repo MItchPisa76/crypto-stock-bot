@@ -27,7 +27,6 @@ export async function compareCandles(asset, days, warnings, minTimeframe = null,
     const file = cachePath(asset, timeframe);
     candles = fs.existsSync(file) ? loadCandles(file) : [];
     if (!candles.length || candles[0].timestamp > since + 7 * 86_400_000 || candles[candles.length - 1].timestamp < Date.now() - 3 * tf) {
-      if (asset.venue === 'binance' && config.crypto.testnet) warnings.push('Prices come from the Binance testnet, which can differ from the real market. For real Binance history run: npm run compare -- --asset ' + asset.id);
       candles = await downloadHistory(asset, timeframe, since, { maxPages: Math.ceil(MAX_COMPARE_CANDLES / 1000) + 1 });
       if (candles.length) saveCandles(file, candles);
     }

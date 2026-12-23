@@ -200,7 +200,7 @@ function serverOf(exchange) {
     : getVenue(exchange) ? `${name} market data, with the keys in the Configuration section of the Settings tab`
     : exchange === 'alpaca' ? `Alpaca market data, ${config.stocks.feed.toUpperCase()} feed${config.stocks.feed === 'iex' ? ' (free: prices from the IEX exchange only)' : ' (all US exchanges)'}`
       : exchange === 'oanda' ? `OANDA ${config.forex.env === 'live' ? 'live' : 'practice'} account prices`
-        : exchange === 'binance' ? `Live price stream from Binance${config.crypto.testnet ? ' testnet' : ''}, public data, no keys needed`
+        : exchange === 'binance' ? `Live price stream from Binance, public data, no keys needed`
           : `Prices fetched from ${name} every few seconds, public data, no keys needed`;
   // state of the connection when the bot already watches something there (null otherwise)
   const status = svc ? { state: svc.state, lastAt: svc.lastAt || null, error: svc.error || null } : null;

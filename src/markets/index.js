@@ -133,7 +133,6 @@ export const markAdded = (rows, ids) => { const s = new Set(ids); return rows.ma
 export function publicExchange(venue) {
   if (!ccxt.exchanges.includes(venue)) throw new Error(`Unknown exchange "${venue}"`);
   const ex = new ccxt[venue]({ enableRateLimit: true, timeout: 15_000, options: { defaultType: 'spot' } });
-  if (venue === 'binance' && config.crypto.testnet) ex.setSandboxMode(true); // the same markets the bot's feed sees
   return ex;
 }
 

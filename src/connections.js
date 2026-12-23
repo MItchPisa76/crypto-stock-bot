@@ -69,7 +69,7 @@ export function feedState({ running, demo, health, error, now = Date.now() }) {
  * @param alerts  { email, telegram } notifier status
  * @param names   venue -> display name of a platform (from its venue object, e.g. eToro)
  */
-export function summarizeConnections({ feeds = [], running, demo, checks = {}, live = {}, alerts = {}, binanceTestnet = false, names = {}, now = Date.now() }) {
+export function summarizeConnections({ feeds = [], running, demo, checks = {}, live = {}, alerts = {}, names = {}, now = Date.now() }) {
   const byVenue = new Map();
   for (const f of feeds) {
     if (!byVenue.has(f.venue)) byVenue.set(f.venue, []);
@@ -91,7 +91,7 @@ export function summarizeConnections({ feeds = [], running, demo, checks = {}, l
     const type = list[0].type;
     const check = checks[venue] || null;
     const how = demo ? 'Made-up prices (demo)'
-      : kinds.has('stream') ? 'Live stream' + (venue === 'binance' && binanceTestnet ? ' from the Binance testnet' : '')
+      : kinds.has('stream') ? 'Live stream'
         : pollText(list.map(f => f.health));
     const lastAt = Math.max(0, ...assets.map(a => a.lastMessageAt || 0)) || null;
     const raw = assets.find(a => a.error && a.state === 'down')?.error || null;
