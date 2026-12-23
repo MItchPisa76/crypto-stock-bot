@@ -98,7 +98,7 @@ export default function App() {
   const [theme, setTheme] = useLocalState('bot-theme', '')
   const [restoredSeen, setRestoredSeen] = useLocalState('bot-restored-seen', 0)
   const { status, online } = useLiveStatus(selected || undefined)
-  const assetKey = status?.symbols?.map((s) => `${s.symbol}@${s.timeframe}`).join(',') || ''
+  const assetKey = (status?.symbols?.map((s) => `${s.symbol}@${s.timeframe}`).join(',') || '') + (status?.wallets ? '+2 cashes' : '') // two paper cashes: other fees
   const config = useConfig(assetKey)
   if (config) { setAccountCurrency(config.accountCurrency); registerCurrencies(config.assets) }
   const rawTrades = useTrades((status?.totalTrades || 0) + (status?.live?.trades || 0))
@@ -388,6 +388,7 @@ export default function App() {
                   onPlugins={() => setTab('plugins')}
                   onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
                   onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
+                  onBuyAmount={(v) => act('Amount per paper buy changed', () => api.post('/api/settings', { paperBuyAmount: v }))}
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
                 />
               )}

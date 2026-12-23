@@ -10,7 +10,7 @@ test('isGuest: only a status that says account.guest', () => {
 
 const STATUS = { symbols: [{ symbol: 'binance:BTC/USDT' }, { symbol: 'alpaca:AAPL' }] };
 const SETTINGS = {
-  behavior: 'auto', leverage: 1, refreshSeconds: 5, riskOverrides: { riskPerTrade: 0.01 },
+  behavior: 'auto', leverage: 1, paperBuyAmount: 200, refreshSeconds: 5, riskOverrides: { riskPerTrade: 0.01 },
   timeframes: { 'binance:BTC/USDT': '15m' }, strategies: { 'alpaca:AAPL': 'dip' }, other: 'not kept',
 };
 const STRATEGIES = {
@@ -24,7 +24,7 @@ test('snapshotOf: assets with candle size and strategy, main settings, saved def
       { id: 'binance:BTC/USDT', timeframe: '15m', strategy: null },
       { id: 'alpaca:AAPL', timeframe: null, strategy: 'dip' },
     ],
-    settings: { behavior: 'auto', leverage: 1, refreshSeconds: 5, risk: { riskPerTrade: 0.01 } },
+    settings: { behavior: 'auto', leverage: 1, paperBuyAmount: 200, refreshSeconds: 5, risk: { riskPerTrade: 0.01 } },
     defaults: { crossover: { smaFast: 8 } },
     own: [{ id: 'alpaca:AAPL', strategy: 'dip', values: { dipPct: 3 } }],
   });
@@ -48,7 +48,7 @@ test('restoreSteps: remove the extra assets, add the missing ones, then candle s
     ['/api/assets/strategy', { id: 'alpaca:AAPL', name: 'dip' }],
     ['/api/strategies/options', { strategy: 'crossover', values: { smaFast: 8 } }],
     ['/api/strategies/options', { strategy: 'dip', id: 'alpaca:AAPL', values: { dipPct: 3 } }],
-    ['/api/settings', { behavior: 'auto', leverage: 1, refreshSeconds: 5, risk: { riskPerTrade: 0.01 } }],
+    ['/api/settings', { behavior: 'auto', leverage: 1, paperBuyAmount: 200, refreshSeconds: 5, risk: { riskPerTrade: 0.01 } }],
   ]);
   assert.deepEqual(restoreSteps({ assets: [{ id: 'x' }], settings: {}, defaults: {}, own: [] }, ['x']), []);
 });

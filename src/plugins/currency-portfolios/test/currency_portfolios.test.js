@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import register, { PANEL } from '../index.js';
-import { DEMO_RATE, LatestRates, REFRESH_MS, RETRY_MS } from '../rates.js';
+import { DEMO_RATE, LatestRates, REFRESH_MS, RETRY_MS } from '../../../brokers/latestRates.js';
 import { currencyOf, keepFor, netOf, ratesNeeded, splitByCurrency } from '../ui/split.js';
 
 const quoteOf = (id) => (id.includes('/') ? id.split('/').pop() : 'USD');

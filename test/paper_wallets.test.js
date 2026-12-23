@@ -1,0 +1,181 @@
+// The paper account's second cash (src/executor/wallet.js): moving money, buying from the cash of the asset's own
+// currency, account totals at the exchange rate, sizes, saving, a fresh account. Account in dollars, rate 1.25 $/€.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import PaperExecutor from '../src/executor/paper.js';
+import { closeWallet, moveCash, restoreWallet, setWalletRate, walletFor } from '../src/executor/wallet.js';
+import { RiskManager } from '../src/risk/riskManager.js';
+import { Trader } from '../src/trader.js';
+import { parseAsset } from '../src/assets.js';
+import { traderHandle } from '../src/core/traderHandle.js';
+import { paperSalesNow } from '../src/plugins/tax-italy/afterTax.js';
+
+const EUR = 'kraken:BTC/EUR';
+const USD = 'binance:BTC/USDT';
+const near = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} is not ${b}`);
+const quiet = { info() {}, warn() {}, error() {} };
+const account = (o = {}) => new PaperExecutor(10000, { feePct: 0.001, slippagePct: 0, logger: quiet, ...o });
+const split = (ex, amount = 5000) => { moveCash(ex, { ccy: 'EUR', into: true, amount, rate: 1.25 }); return ex; };
+
+test('moving money: the account value stays, each cash is in its own money', () => {
+  const ex = split(account());
+  assert.equal(ex.cash, 5000);
+  assert.equal(ex.wallet.cash, 4000);
+  near(ex.getEquity(), 10000);
+  near(ex.getStats().cash, 10000);
+  near(ex.wallet.share, 0.5);
+  moveCash(ex, { ccy: 'EUR', into: false, amount: 1000, rate: 1.25 });
+  assert.deepEqual([ex.cash, ex.wallet.cash], [6250, 3000]);
+});
+
+test('moving money: refused without a rate, without an amount, above the free cash, or back from nothing', () => {
+  const ex = account();
+  for (const bad of [{ rate: null }, { rate: 0 }, { amount: 0 }, { amount: NaN }, { amount: -5 }, { amount: 10001 }, { into: false }]) {
+    assert.throws(() => moveCash(ex, { ccy: 'EUR', into: true, amount: 100, rate: 1.25, ...bad }), JSON.stringify(bad));
+  }
+  assert.equal(ex.wallet, null, 'a refused move opens nothing');
+  assert.equal(ex.cash, 10000);
+});
+
+test('walletFor: the second cash only for assets in its currency', () => {
+  const ex = account();
+  assert.equal(walletFor(ex, EUR), null, 'one cash: as always');
+  split(ex);
+  assert.deepEqual([EUR, 'kraken:BTC/EURC', USD, 'alpaca:AAPL', 'kraken:BTC/GBP'].map((id) => walletFor(ex, id)), ['EUR', 'EUR', null, null, null]);
+});
+
+test('a euro position is paid from and into the euro cash; dollars are not touched', () => {
+  const ex = split(account());
+  const pos = ex.open(EUR, 100, { qty: 10, wallet: 'EUR' });
+  assert.equal(pos.wallet, 'EUR');
+  near(ex.wallet.cash, 4000 - 1000 - 1);
+  assert.equal(ex.cash, 5000);
+  ex.markToMarket(EUR, { open: 110, high: 110, low: 110, close: 110, timestamp: 1 });
+  near(ex.getEquity(), 5000 + (3999 + 100) * 1.25);
+  const t = ex.close(EUR, 110);
+  near(t.pnl, 100 - 1 - 1.1); // in euro
+  assert.deepEqual([t.wallet, t.walletFx], ['EUR', 1.25]);
+  near(ex.wallet.cash, 4000 + t.pnl);
+  assert.equal(ex.cash, 5000);
+  near(ex.getStats().realizedPnl, t.pnl * 1.25); // the statistics add up in account money
+  near(ex.getStats().feesPaid, 2.1 * 1.25);
+});
+
+test('the euro cash limits a euro buy, and a liquidation costs only its margin', () => {
+  const ex = split(account());
+  const pos = ex.open(EUR, 100, { qty: 1000, wallet: 'EUR' });
+  assert.ok(pos.qty < 40 && pos.qty > 39.9);
+  assert.ok(ex.wallet.cash >= -1e-9);
+  const lev = split(account());
+  lev.open(EUR, 100, { qty: 10, leverage: 5, wallet: 'EUR' });
+  const t = lev.markToMarket(EUR, { open: 70, high: 70, low: 70, close: 70, timestamp: 1 });
+  assert.equal(t.reason, 'liquidation');
+  near(lev.getEquity(), 5000 + (4000 - 200 - 1) * 1.25);
+});
+
+test('a new rate changes the account value by the euro part only; a bad one is refused', () => {
+  const ex = split(account());
+  assert.equal(setWalletRate(ex, 1.5), true);
+  near(ex.getEquity(), 5000 + 4000 * 1.5);
+  assert.equal(setWalletRate(ex, NaN), false);
+  assert.equal(ex.wallet.rate, 1.5);
+  assert.equal(setWalletRate(account(), 1.5), false);
+});
+
+test('back to one cash: refused with an open euro position, then everything returns', () => {
+  const ex = split(account());
+  ex.open(EUR, 100, { qty: 1, wallet: 'EUR' });
+  assert.throws(() => closeWallet(ex, 1.25), /Close the open EUR positions/);
+  ex.close(EUR, 100);
+  const before = ex.getEquity();
+  closeWallet(ex, 1.25);
+  assert.equal(ex.wallet, null);
+  near(ex.cash, before);
+});
+
+test('a fresh account is split the same way', () => {
+  const ex = split(account());
+  ex.open(EUR, 100, { qty: 10, wallet: 'EUR' });
+  ex.startFresh(20000);
+  near(ex.cash, 10000);
+  near(ex.wallet.cash, 8000);
+  near(ex.getEquity(), 20000);
+});
+
+test('saving: both cashes come back; one cash saves exactly as before', () => {
+  assert.equal('wallet' in account().snapshot(), false);
+  const ex = split(account());
+  ex.open(EUR, 100, { qty: 10, wallet: 'EUR' });
+  const back = account();
+  back.restore(JSON.parse(JSON.stringify(ex.snapshot())));
+  near(back.getEquity(), ex.getEquity());
+  assert.deepEqual(back.wallet, ex.wallet);
+});
+
+test('the account itself moved to euro: the two cashes become one', () => {
+  const ex = split(account());
+  ex.open(EUR, 100, { qty: 10, wallet: 'EUR' });
+  const saved = ex.wallet;
+  restoreWallet(ex, saved, 'EUR');
+  assert.equal(ex.wallet, null);
+  assert.equal(ex.positions[EUR].wallet, undefined);
+  near(ex.cash, 5000 + 2999);
+});
+
+const make = () => {
+  const t = new Trader({ assets: [parseAsset(EUR), parseAsset(USD)], executor: account(), risk: new RiskManager({ startingEquity: 10000 }), demo: true, persist: false });
+  for (const id of [EUR, USD]) t.state[id].lastPrice = 100;
+  return t;
+};
+
+test('trader: each currency is sized on its own money; without a second cash nothing changes', () => {
+  const t = make();
+  t.live.opts.maxOrder = 1e9; // so the risk per trade decides, not the most one buy may be worth
+  const whole = t.sizing(EUR, 100);
+  t.movePaperCash({ into: true, amount: 5000, rate: 1.25 });
+  near(t.sizing(EUR, 100).qty, whole.qty * 0.4); // 4,000 € of 10,000
+  near(t.sizing(USD, 100).qty, whole.qty * 0.5); // 5,000 $ of 10,000
+  t.movePaperCash({ into: false, amount: 4000, rate: 1.25 });
+  assert.equal(t.sizing(EUR, 100).qty, 0, 'no euro, no euro buy');
+});
+
+test('trader: a real-money asset is still sized on the whole account', () => {
+  const t = make();
+  t.live.opts.maxOrder = 1e9;
+  const whole = t.sizing(EUR, 100).qty;
+  t.movePaperCash({ into: true, amount: 5000, rate: 1.25 });
+  t.live.isLive = (id) => id === EUR;
+  near(t.sizing(EUR, 100).qty, whole);
+});
+
+test('trader: a manual buy uses the euro cash, and its form speaks euro', () => {
+  const t = make();
+  assert.equal('currency' in t.manualPreview(EUR), false);
+  assert.equal(t.getStatus(EUR).wallets, undefined);
+  t.movePaperCash({ into: true, amount: 5000, rate: 1.25 });
+  const p = t.manualPreview(EUR);
+  assert.deepEqual([p.currency, p.cash], ['EUR', 4000]);
+  assert.equal(t.manualPreview(USD).currency, 'USD');
+  assert.throws(() => t.openPosition(EUR, { value: 4500, stopLossPct: 0.02 }), /Not enough cash: at most .* EUR/);
+  assert.equal(t.openPosition(EUR, { value: 1000, stopLossPct: 0.02 }).wallet, 'EUR');
+  assert.equal(t.executor.cash, 5000);
+  near(t.groupExposure('crypto').value, 1250);
+  const [usd, eur] = t.getStatus(EUR).wallets;
+  assert.deepEqual([usd.ccy, eur.ccy, usd.cash], ['USD', 'EUR', 5000]);
+});
+
+// Kraken's fee: 0.26% of 1,000 € at the buy and of 1,100 € at the sale
+test('handle: paper trades come in account money, open euro positions carry their rate (daily summary, taxes)', () => {
+  const t = make();
+  t.movePaperCash({ into: true, amount: 5000, rate: 1.25 });
+  t.openPosition(EUR, { value: 1000, stopLossPct: 0.02 });
+  t.executor.lastPrices[EUR] = 110;
+  const h = traderHandle(t);
+  const acc = h.paperAccount();
+  assert.equal(acc.positions[0].accountFx, 1.25);
+  near(paperSalesNow(acc, 1).trades[0].pnl, (100 - 2.6 - 2.86) * 1.25);
+  t.executor.close(EUR, 110);
+  const sale = h.paperAccount().trades.at(-1);
+  near(sale.pnl, (100 - 2.6 - 2.86) * 1.25);
+  assert.equal(sale.wallet, undefined);
+});

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Dialog } from './Controls.jsx'
 import { WaitNote } from './WaitNote.jsx'
-import { priceIn, splitId, usd as money, venueName } from '../format.js'
+import { currencySign, money as plain, priceIn, splitId, usd, venueName } from '../format.js'
 import SignalReactions, { ownOnly } from './SignalReactions.jsx'
 
 const pctText = (v) => (v ? String(Math.round(v * 10000) / 100) : '0')
@@ -54,6 +54,8 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
     api.get(`/api/open?symbol=${encodeURIComponent(id)}${q}`).then((d) => live && setInfo(d)).catch((e) => live && setError(e.message))
     return () => { live = false }
   }, [open, id, lev, side]) // eslint-disable-line react-hooks/exhaustive-deps
+  // amounts are in account money, or with two paper cashes in the money of the one this asset uses (info.currency)
+  const money = (n, d = 2) => (info?.currency ? `${plain(n, d)} ${currencySign(info.currency)}` : usd(n, d))
   const ceiling = info?.leverageCeiling || 1
   const levels = [1, 2, 3, 5, 10].filter((l) => l <= ceiling)
   if (!levels.includes(ceiling) && ceiling > 1) levels.push(ceiling)
@@ -154,7 +156,7 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
               )}
             </div>
             <label className="field">
-              <span>Position value in dollars{info.suggestedValue ? ` (the bot would buy ${money(info.suggestedValue)}${leverage > 1 ? ' at 1x' : ''})` : ''}</span>
+              <span>Position value in {info.currency === 'EUR' ? 'euro' : 'dollars'}{info.suggestedValue ? ` (the bot would buy ${money(info.suggestedValue)}${leverage > 1 ? ' at 1x' : ''})` : ''}</span>
               <input type="number" min="1" step="1" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} />
             </label>
             <div className="openpos__row">

@@ -2,7 +2,7 @@
  * The Portfolio view split by currency: a card for dollars, one for euro and one for all the others, paper and
  * real money apart. A click on a card keeps only its rows in the positions table under it (`onOnly`).
  */
-import { accountCurrency, currencySign, money, pct, quoteOf, signedMoney, tone, usd } from '../../../../client/src/format.js'
+import { accountCurrency, currencySign, money, pct, quoteOf, signedMoney, tone } from '../../../../client/src/format.js'
 import { ledgerRows } from '../../../../client/src/ledger.js'
 import { currencyOf, groupOf, keepFor, ratesNeeded, splitByCurrency } from './split.js'
 import { useRates } from './useRates.js'
@@ -56,7 +56,8 @@ export default function CurrencyPortfolios({ status, trades, only, onOnly }) {
   const rows = ledgerRows(status.positions || [], trades || [], last)
   const needed = ratesNeeded(rows, quoteOf)
   const answer = useRates(needed)
-  const cashGroup = groupOf(currencyOf(accountCurrency()))
+  // the paper cash of each card: one cash in the account's currency, or two (status.wallets, paper-wallets plugin)
+  const cashOf = Object.fromEntries((status.wallets || [{ ccy: accountCurrency(), cash: status.cash }]).map((w) => [groupOf(w.ccy), `${money(w.cash)} ${currencySign(w.ccy)}`]))
   // paper always (it has the cash); real money only once there is some
   const kinds = [false, true].filter((live) => !live || rows.some((r) => r.live))
   const missing = answer ? needed.filter((c) => !answer.rates[c]) : []
@@ -75,7 +76,7 @@ export default function CurrencyPortfolios({ status, trades, only, onOnly }) {
                 const label = `${g.label}${kinds.length > 1 ? (live ? ', real money' : ', paper') : ''}`
                 const picked = only?.id === id
                 return (
-                  <Card key={id} group={g} picked={picked} cash={!live && g.id === cashGroup ? usd(status.cash) : null}
+                  <Card key={id} group={g} picked={picked} cash={live ? null : cashOf[g.id]}
                     onPick={() => onOnly(picked ? null : { id, label, keep: keepFor(g.id, live, quoteOf) })} />
                 )
               })}
