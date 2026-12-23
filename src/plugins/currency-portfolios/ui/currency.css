@@ -1,0 +1,24 @@
+/* currency-portfolios: the cards by currency at the top of the Portfolio view */
+.ccy { margin: 0 0 20px; }
+.ccy__title { margin: 12px 0 8px; font-size: 14px; }
+.ccy__bar { display: flex; gap: 2px; height: 8px; margin-bottom: 10px; border-radius: 999px; overflow: hidden; }
+.ccy__part--USD { background: var(--fast); }
+.ccy__part--EUR { background: var(--slow); }
+.ccy__part--other { background: var(--ink-3); }
+.ccy__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.ccy__card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--rule); border-top-width: 3px; border-radius: 8px; background: var(--panel); color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.ccy__card--USD { border-top-color: var(--fast); }
+.ccy__card--EUR { border-top-color: var(--slow); }
+.ccy__card--other { border-top-color: var(--ink-3); }
+.ccy__card:hover:not(:disabled) { background: var(--panel-2); }
+.ccy__card[aria-pressed='true'] { background: var(--panel-2); outline: 2px solid var(--ink); outline-offset: -1px; }
+.ccy__card:disabled { cursor: default; }
+.ccy__head { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
+.ccy__share { font-weight: 600; color: var(--ink-2); }
+.ccy__figures { margin: 0; display: grid; gap: 3px; }
+.ccy__figures > div { display: flex; justify-content: space-between; gap: 10px; }
+.ccy__figures dt { color: var(--ink-2); }
+.ccy__figures dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ccy__name { font-weight: 600; }
+.ccy__note { color: var(--ink-2); font-size: 12px; }
+.ccy__hint { margin: 8px 0 0; font-size: 12.5px; max-width: none; }

@@ -514,6 +514,8 @@ td.verdict { white-space: normal; min-width: 240px; max-width: 420px; }
 .portfolio__bar { align-items: center; justify-content: space-between; margin-top: 26px; }
 .portfolio__switch { margin: 0 0 12px; }
 .portfolio__title { font-size: 17px; font-weight: 700; margin: 0; }
+.portfolio__only { font-weight: 500; }
+.portfolio__only .linklike { font-size: 13px; margin-left: 8px; }
 .ledger__filters { display: flex; flex-wrap: wrap; align-items: end; gap: 10px 18px; margin-bottom: 10px; font-size: 13px; }
 .ledger__pick { display: grid; gap: 3px; color: var(--ink-2); }
 .ledger__pick select { font: inherit; color: var(--ink); background: var(--panel); border: 1px solid var(--rule); border-radius: 6px; padding: 4px 6px; }

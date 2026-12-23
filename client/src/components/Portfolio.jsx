@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLocalState, useSharedLocal } from '../hooks.js'
 import { TRAILING_KEY, trailingToolOn } from '../trailing.js'
 import AccountHistory from './AccountHistory.jsx'
+import { tradeKey } from '../ledger.js'
 import LedgerTable from './LedgerTable.jsx'
 import { twinsByKey } from './TwinNotes.jsx'
 
@@ -14,9 +15,11 @@ import { twinsByKey } from './TwinNotes.jsx'
  * `charts` = plugin charts for this view (place 'portfolio-chart', such as the Orbit): with any, a switch above the
  * chart picks Account value or one of them (kept in this browser, `bot-portfolio-chart`). They get `status`,
  * `selected`, `onSelect`, `onShowPosition` and `onOpenPosition` (`chartProps`).
+ * `topParts` = plugin panels of the place 'portfolio-top' (currency-portfolios plugin), drawn above the chart. They get
+ * `status`, `trades`, `only` and `onOnly({ id, label, keep(row) } | null)`: the table then shows only the rows kept.
  * `entryParts` = plugin panels of the place 'ledger-entry' (entry-euro plugin), drawn under each row's entry price.
  */
-export default function Portfolio({ status, rawTrades, trades, busy, tradeChart, charts = [], chartProps = {}, onOpenPosition, onInspect, onClose, onShow, entryParts = [] }) {
+export default function Portfolio({ status, rawTrades, trades, busy, tradeChart, charts = [], chartProps = {}, onOpenPosition, onInspect, onClose, onShow, entryParts = [], topParts = [] }) {
   const [chartId, setChartId] = useLocalState('bot-portfolio-chart', 'account')
   const [trailing, setTrailing] = useSharedLocal(TRAILING_KEY, 'on') // the Trailing stop tool above the table (also the position dialog)
   const trailingOn = trailingToolOn(trailing)
@@ -33,11 +36,21 @@ export default function Portfolio({ status, rawTrades, trades, busy, tradeChart,
     if (tradeChart && r.openedAt) setShown(r)
     else setFocus({ key: r.key, time: r.closedAt })
   }
+  const [picks, setOnly] = useState(null) // { id, label, keep }: the part of the portfolio picked in a top panel
+  const only = topParts.length ? picks : null
+  const kept = (list) => (only ? list.filter(only.keep) : list)
+  // a dot clicked on the account chart: its row must be in the table, so a pick that hides it is cleared
+  const pickDot = (key) => {
+    if (only && !kept(trades).some((t) => tradeKey(t.symbol, t.exitAt ?? t.exitTime) === key)) setOnly(null)
+    setPinned(key)
+    setPicked(key)
+  }
   const back = () => { if (shown) setFocus({ key: shown.key, time: shown.closedAt }); setShown(null) }
   const Chart = tradeChart?.Component
   const pick = (id) => { setShown(null); setChartId(id) }
   return (
     <div className="portfolio">
+      {topParts.map((P) => <P.Component key={P.label} status={status} trades={trades} only={only} onOnly={setOnly} />)}
       {charts.length > 0 && (
         <div className="seg chartbar__switch portfolio__switch" role="radiogroup" aria-label="Portfolio chart">
           <button type="button" role="radio" aria-checked={!plugin && !shown} onClick={() => pick('account')}>Account value</button>
@@ -50,18 +63,18 @@ export default function Portfolio({ status, rawTrades, trades, busy, tradeChart,
         <AccountHistory
           status={status} trades={rawTrades}
           highlight={marked} focus={focus}
-          onTradeHover={setHover} onTradePick={(key) => { setPinned(key); setPicked(key) }}
+          onTradeHover={setHover} onTradePick={pickDot}
         />
       )}
       <div className="positions__bar portfolio__bar">
-        <h3 className="portfolio__title">Positions history</h3>
+        <h3 className="portfolio__title">Positions history{only && <span className="portfolio__only">: {only.label} <button type="button" className="linklike" onClick={() => setOnly(null)}>Show all</button></span>}</h3>
         <button className="btn btn--small" aria-pressed={trailingOn} onClick={() => setTrailing(trailingOn ? 'off' : 'on')}
           title="A Trailing chip next to the stop of a position whose trailing stop is on (point at it: since when)">Trailing stop</button>
         <button className="btn btn--small" onClick={onOpenPosition}>Open a position</button>
       </div>
       {tradeChart && <p className="group__hint">Click a closed trade to see its price from the open to the close.</p>}
       <LedgerTable
-        positions={status.positions || []} trades={trades} symbols={status.symbols} twins={twinsByKey(status)}
+        positions={kept(status.positions || [])} trades={kept(trades)} symbols={status.symbols} twins={twinsByKey(status)}
         currentStop={!!status.stopDisplay?.table} trailingMark={trailingOn} busy={busy}
         highlight={shown?.key || marked} picked={picked}
         onHover={setHover} onPick={pickRow}
