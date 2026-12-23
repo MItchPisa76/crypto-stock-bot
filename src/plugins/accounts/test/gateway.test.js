@@ -136,3 +136,31 @@ test('Cancel account: only from this site with the email typed again; then the a
   assert.equal(book.look('new@x.com').missing, true);
   assert.equal((await form('confirm=new%40x.com', PUBLIC)).status, 404); // nothing left to cancel
 });
+
+const KEY_TAIL = 'x'.repeat(43); // an AI key is <account id>.<43 random characters>
+
+test('an AI key reaches its account\'s bot without a sign-in: key passed on, caller address added, cookies not', async () => {
+  const res = await call('/api/ai/account', { headers: { authorization: `Bearer a.${KEY_TAIL}`, cookie: 'bot_session=s; other=1' } });
+  assert.equal(res.status, 201);
+  const got = seen.at(-1);
+  assert.equal(got.url, '/api/ai/account');
+  assert.equal(got.headers.authorization, `Bearer a.${KEY_TAIL}`); // the bot checks the whole key
+  assert.equal(got.headers['x-forwarded-for'], '127.0.0.1');
+  assert.equal(got.headers.cookie, 'other=1');
+});
+
+test('an AI key for no account, a blocked account, or outside /api/ai/: nothing reaches a bot', async () => {
+  const before = seen.length;
+  for (const id of ['nobody', 'blocked']) {
+    const res = await call('/api/ai/account', { headers: { authorization: `Bearer ${id}.${KEY_TAIL}` } });
+    assert.equal(res.status, 401);
+    assert.match((await res.json()).message, /Wrong AI key/);
+  }
+  const elsewhere = await call('/api/status', { headers: { authorization: `Bearer a.${KEY_TAIL}` } });
+  assert.equal(elsewhere.status, 403); // a key opens only the AI routes: the rest still needs a sign-in
+  const other = await call('/api/ai/account', { headers: { authorization: `Bearer a.${KEY_TAIL}`, origin: 'https://evil.example' } });
+  assert.equal(other.status, 403);
+  const noKey = await call('/api/ai/account');
+  assert.equal(noKey.status, 403); // no key = the usual sign-in
+  assert.equal(seen.length, before);
+});

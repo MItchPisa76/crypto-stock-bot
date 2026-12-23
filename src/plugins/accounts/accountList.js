@@ -89,6 +89,7 @@ export function botEnv(account, { dir, live = [], demo = false, signOut = null, 
     HOST: '127.0.0.1',
     PORT: String(account.port),
     ACCOUNT_EMAIL: account.email,
+    ACCOUNT_ID: account.id, // its folder name: the ai-research plugin starts its AI key with it, so the gateway finds the bot
   });
   if (!live.includes(account.email)) out.LIVE_TRADING = 'false';
   if (demo) out.DEMO = 'true';

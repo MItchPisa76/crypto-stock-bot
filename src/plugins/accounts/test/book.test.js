@@ -74,3 +74,12 @@ test('cancel: off the list (saved), its bot ended; no new account for it until t
   assert.equal(book.cancel('a@x.com'), false);
   assert.deepEqual(ended, ['a@x.com', 'a@x.com']);
 });
+
+test('byId: the account with that folder name, only while it may use the bot', () => {
+  const { book } = makeBook({ accounts: [{ email: 'a@x.com', id: 'a', port: 3101, allowed: true }, { email: 'b@x.com', id: 'b', port: 3102, allowed: false }], rule: { deny: ['b@x.com'] } });
+  assert.equal(book.byId('a').email, 'a@x.com');
+  assert.equal(book.byId('b'), null);
+  assert.equal(book.byId('zzz'), null);
+  book.cancel('a@x.com');
+  assert.equal(book.byId('a'), null);
+});

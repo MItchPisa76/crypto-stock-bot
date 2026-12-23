@@ -34,6 +34,27 @@ export default function register(api) {
 
   api.route('get', '/strategy-profiles', (req, res) => { if (ready(res)) answer(res); });
 
+  // Another plugin (ai-research) reads or fills one named profile through the bus, never the one in use and never
+  // a switch: { action: 'get' | 'put', name, setup, reply(answer) }. reply gets { name, exists, inUse, setup }
+  // or { error }.
+  api.on('strategy-profile', (req) => {
+    const reply = typeof req?.reply === 'function' ? req.reply : () => {};
+    try {
+      if (!trader) throw new Error('The bot is still starting.');
+      if (req.action === 'put') {
+        book.put(req.name, req.setup);
+        trader.saveSoon();
+      } else if (req.action !== 'get') {
+        throw new Error(`Unknown profile action "${req.action}"`);
+      }
+      const name = book.find(cleanName(req.name));
+      const inUse = name !== null && name === book.active;
+      reply({ name: name ?? cleanName(req.name), exists: name !== null, inUse, setup: name === null ? null : inUse ? trader.strategySetup() : book.setupOf(name) });
+    } catch (err) {
+      reply({ error: err.message });
+    }
+  });
+
   // { name, from: 'current' | 'defaults' }: a copy of the profile in use, or every strategy with its defaults
   api.route('post', '/strategy-profiles/create', (req, res) => change(res, () => {
     const from = req.body?.from === 'defaults' ? null : trader.strategySetup();

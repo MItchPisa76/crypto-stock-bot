@@ -28,6 +28,12 @@ export class AccountBook {
     return { missing: true };
   }
 
+  /** The account with this folder name (`id`), only when it may use the bot and is not being cancelled; else null. */
+  byId(id) {
+    const account = this.accounts.find((a) => a.id === id);
+    return account && account.allowed !== false && isAllowed(account.email, this.rule) && !this.leaving.has(account.email) ? account : null;
+  }
+
   /** Register (or find): { account } (its bot runs), { account, created: true } (its bot just started), or { refused: 'blocked' | 'full' | 'leaving' } */
   find(email) {
     if (!isAllowed(email, this.rule)) return { refused: 'blocked' };

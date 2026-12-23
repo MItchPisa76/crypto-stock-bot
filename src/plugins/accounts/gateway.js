@@ -4,6 +4,16 @@ import { parseCookies, sign, unsign, cookieHeader } from './session.js';
 import { addressFor } from './addresses.js';
 
 export const CANCEL_PATH = '/auth/cancel';
+export const AI_PATH = '/api/ai/'; // the ai-research plugin's routes: reached with an AI key instead of a sign-in
+
+/**
+ * The account folder name at the start of an AI key (`Authorization: Bearer <id>.<secret>`, made by the
+ * ai-research plugin inside that account's bot), or null. The bot itself checks the whole key.
+ */
+export function aiAccountId(req) {
+  const m = /^Bearer\s+([a-z0-9][a-z0-9-]{0,62})\.\S{20,}$/i.exec(String(req.headers.authorization || ''));
+  return m ? m[1] : null;
+}
 const GUEST_HOURS = 12; // a public session's cookie is signed for at most this long
 
 const plain = (res, status, text) => {
@@ -80,6 +90,7 @@ export function makeGateway({ auth, verify, book, publicUrl, publicUrls = [publi
   return async (req, res) => {
     const path = req.url.split('?')[0];
     if (req.method === 'GET' && path === COOKIES_PATH) return sendPage(res, 200, 'Cookie policy', cookiesHtml({ publicAccess: !!open, idleMinutes: open?.idleMinutes }));
+    if (path.startsWith(AI_PATH) && aiAccountId(req)) return aiRoute(req, res);
     if (open && await guestRoutes(req, res, path)) return;
     if (signIn.routes && await signIn.routes(req, res)) return;
     let email;
@@ -109,6 +120,22 @@ export function makeGateway({ auth, verify, book, publicUrl, publicUrls = [publi
     }
     forward(req, res, found.account);
   };
+
+  /**
+   * An AI (the research script, the MCP server) with an AI key: no sign-in, straight to the bot of the
+   * account named at the start of the key; that bot checks the key and answers only its read-only /api/ai/ routes.
+   */
+  function aiRoute(req, res) {
+    const origin = req.headers.origin;
+    if (origin && origin !== here(req)) return plain(res, 403, 'Blocked: this request came from another website');
+    const account = book.byId?.(aiAccountId(req));
+    if (!account) {
+      res.writeHead(401, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+      return res.end(JSON.stringify({ success: false, message: 'Wrong AI key: make one in the ai-research plugin\'s Settings dialog of your account.' }));
+    }
+    req.headers['x-forwarded-for'] = req.socket?.remoteAddress || ''; // the bot counts requests per caller (ai-research auth.js)
+    forward(req, res, account);
+  }
 
   /** Public access: start, end, or pass a request to the visitor's public bot. true = answered. */
   async function guestRoutes(req, res, path) {

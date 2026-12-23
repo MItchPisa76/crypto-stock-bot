@@ -2,7 +2,8 @@
  * The event bus: plugins and the core tell each other what happened without importing each other.
  *
  * Event names in use: candle, signal, order, trade, position, alert, backtest (a finished strategy comparison:
- * { at, asset, timeframe, days, ...the /api/compare answer }).
+ * { at, asset, timeframe, days, ...the /api/compare answer }), strategy-profile (ai-research asks the strategy-profiles
+ * plugin to read or fill one named profile: { action, name, setup, reply }).
  * A listener that throws is logged and skipped; it never stops the others or the bot.
  */
 export class Bus {

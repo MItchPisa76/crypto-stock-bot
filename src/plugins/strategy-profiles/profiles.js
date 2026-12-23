@@ -75,6 +75,15 @@ export class ProfileBook {
     return name;
   }
 
+  /** Put `setup` in profile `name`, made when missing; never the one in use (its truth is the bot's settings). */
+  put(rawName, setup, at = Date.now()) {
+    const found = this.find(rawName);
+    if (!found) return this.create(rawName, setup, at);
+    if (found === this.active) throw new Error(`The profile "${found}" is in use: switch to another profile first, so the bot's running setup is never changed from outside.`);
+    this.profiles[found] = { ...cleanSetup(setup), savedAt: at };
+    return found;
+  }
+
   rename(rawName, rawTo) {
     const name = this.#need(rawName);
     const to = cleanName(rawTo);

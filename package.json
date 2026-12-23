@@ -17,6 +17,8 @@
     "compare": "node src/backtest.js --compare",
     "bias": "node src/plugins/bias-study/cli.js",
     "accounts": "node src/plugins/accounts/cli.js",
+    "ai-research": "node src/plugins/ai-research/cli.js",
+    "ai-mcp": "node src/plugins/ai-research/mcp.js",
     "test": "node --test \"test/*.test.js\" \"src/plugins/*/test/*.test.js\"",
     "client": "cd client && npm run dev",
     "build": "cd client && npm run build",
