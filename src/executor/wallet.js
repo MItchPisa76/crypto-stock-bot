@@ -72,6 +72,49 @@ export function splitStart(executor) {
   w.cash = part / w.rate;
 }
 
+/** The trading profit in one cash, in its own money: its closed trades and its open positions now, after the fees paid. */
+function profitOf(executor, wallet) {
+  const mine = (x) => (x.wallet ?? null) === wallet;
+  const closed = executor.trades.filter((t) => mine(t) && t.side === 'sell').reduce((sum, t) => sum + t.pnl, 0);
+  const open = Object.values(executor.positions).filter(mine);
+  const cash = wallet ? executor.wallet.cash : executor.cash;
+  return closed + executor.equityOf(wallet) - cash - open.reduce((sum, p) => sum + p.margin + (p.entryFee || 0), 0);
+}
+
+/**
+ * Start one of the two cashes again (`wallet` = the second one's currency, null = the account's own) with `amount` in
+ * its own money: its positions and trades go, the other cash keeps everything. The starting amount of the account is
+ * set so that the profit since the start is the profit of the cash that stays. Returns the number of positions dropped.
+ */
+export function resetCash(executor, wallet, amount) {
+  const w = executor.wallet;
+  const goes = (x) => (x.wallet ?? null) === wallet;
+  const other = wallet ? null : w.ccy;
+  const keptProfit = profitOf(executor, other) * walletRate(executor, other);
+
+  const dropped = Object.values(executor.positions).filter(goes);
+  for (const p of dropped) delete executor.positions[p.symbol];
+  executor.statsFrom = executor.trades.slice(0, executor.statsFrom).filter((t) => !goes(t)).length;
+  executor.trades = executor.trades.filter((t) => !goes(t));
+  if (wallet) w.cash = amount; else executor.cash = amount;
+
+  const total = executor.getEquity();
+  w.share = (executor.equityOf(w.ccy) * w.rate) / total;
+  const start = total - keptProfit;
+  executor.setStart(start > 0 ? start : total);
+  return dropped.length;
+}
+
+/** Start both cashes again: `own` in account money, `second` in the second cash's money. */
+export function resetBothCashes(executor, own, second) {
+  const w = executor.wallet;
+  const total = own + second * w.rate;
+  w.share = (second * w.rate) / total;
+  executor.startFresh(total);
+  executor.cash = own; // exactly what was typed, without rounding dust
+  w.cash = second;
+}
+
 /**
  * The saved second cash, checked. When the account itself is now in that currency (ACCOUNT_CURRENCY changed) the
  * two are one (also when a damaged file has no usable rate): its cash is added and its positions become ordinary ones.

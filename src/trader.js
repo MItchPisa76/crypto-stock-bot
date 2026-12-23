@@ -27,7 +27,7 @@ import { checkEntry, anyRuleOn, describeCheck } from './calendar/rules.js';
 import { todayStrip } from './calendar/today.js';
 import { priceIn, signedIn, signedUsd, usd, registerCurrency } from './utils/money.js';
 import { getVenue } from './brokers/index.js';
-import { closeWallet, moveCash, otherCurrency, setWalletRate, walletFor, walletRate } from './executor/wallet.js';
+import { closeWallet, moveCash, otherCurrency, resetBothCashes, resetCash, setWalletRate, walletFor, walletRate } from './executor/wallet.js';
 import { fxForAsset, setFxRate, accountCurrency } from './brokers/fx.js';
 import { runBeforeEntry } from './core/plugins/hooks.js';
 import { reactToSignal, checkOwnSignals, ownSignalsOf, signalOptions, signalDefaults } from './strategy/signals.js';
@@ -62,6 +62,12 @@ function tradeAlert(t, asset) {
 const MAX_ASSETS = 30;
 /** The largest starting cash a fresh paper account may be given (paper-reset's amount field). */
 export const MAX_PAPER_START = 1_000_000_000;
+
+function checkPaperStart(amount) {
+  if (!(Number.isFinite(amount) && amount >= 1 && amount <= MAX_PAPER_START)) {
+    throw new Error(`The starting amount must be a number from 1 to ${MAX_PAPER_START.toLocaleString('en-US')}.`);
+  }
+}
 
 // Signals: 'buy' and 'short' open a position, 'sell' and 'cover' close one (short = paper only, see #signal)
 const SIDE_WORD = { buy: 'Buy', sell: 'Sell', short: 'Short', cover: 'Cover' };
@@ -1493,17 +1499,23 @@ export class Trader {
    * Returns { closed: number of paper positions dropped, backup: backup file or null }.
    */
   freshPaperAccount({ amount } = {}) {
-    if (amount !== undefined && !(Number.isFinite(amount) && amount >= 1 && amount <= MAX_PAPER_START)) {
-      throw new Error(`The starting amount must be a number from 1 to ${MAX_PAPER_START.toLocaleString('en-US')}.`);
-    }
-    let backup = null;
-    if (this.persist) {
-      this.save(); // back up what is there right now
-      try { backup = backupState(this.stateFile); } catch (err) { logger.error(`Could not back up ${this.stateFile}: ${err.message}`); }
-    }
+    if (amount !== undefined) checkPaperStart(amount);
+    return this.#startPaperAgain(() => this.executor.startFresh(amount));
+  }
+
+  /** Save and back up the state file before paper money is reset. Returns the backup file or null. */
+  #backupPaper() {
+    if (!this.persist) return null;
+    this.save(); // back up what is there right now
+    try { return backupState(this.stateFile); } catch (err) { logger.error(`Could not back up ${this.stateFile}: ${err.message}`); return null; }
+  }
+
+  /** The whole paper account again: `startFresh()` puts the new cash in the executor. */
+  #startPaperAgain(startFresh) {
+    const backup = this.#backupPaper();
     this.history.backup();
     const closed = this.executor.openCount();
-    this.executor.startFresh(amount);
+    startFresh();
     this.risk.rebase(this.executor.getEquity());
     for (const [pid, p] of this.pending) if (!p.live) this.pending.delete(pid);
     for (const st of Object.values(this.state)) {
@@ -1513,6 +1525,39 @@ export class Trader {
     this.history.reset();
     this.equityHistory = [];
     logger.warn(`[PAPER] fresh paper account: ${closed} paper position(s) dropped, cash ${this.executor.cash.toFixed(2)}${backup ? `, old state backed up to ${backup}` : ''}`);
+    this.save();
+    this.#emit();
+    return { closed, backup };
+  }
+
+  /**
+   * With two paper cashes: start one of them again, or both. `amounts` = { USD: 5000 }, { EUR: 4000 } or both, each in
+   * its own money. One currency: its cash, positions, trades and waiting approvals only; the other currency, the chart
+   * and the loss limits' percentages stay. Both = a fresh paper account. Real money is not touched, and a halt stays.
+   */
+  resetPaperCash(amounts) {
+    const second = this.executor.wallet?.ccy;
+    if (!second) throw new Error('The paper account has one cash: start a fresh account instead.');
+    const own = accountCurrency();
+    const ccys = Object.keys(amounts || {});
+    if (!ccys.length || !ccys.every((c) => c === own || c === second)) throw new Error(`Say which cash to reset: ${own}, ${second} or both.`);
+    for (const c of ccys) checkPaperStart(amounts[c]);
+    if (ccys.length === 2) return this.#startPaperAgain(() => resetBothCashes(this.executor, amounts[own], amounts[second]));
+
+    const wallet = ccys[0] === second ? second : null;
+    const backup = this.#backupPaper();
+    const oldTrades = this.executor.trades;
+    const before = this.executor.getEquity();
+    const closed = resetCash(this.executor, wallet, amounts[ccys[0]]);
+    this.risk.rescale(before, this.executor.getEquity());
+    const kept = new Set(this.executor.trades);
+    for (const [id, st] of Object.entries(this.state)) {
+      if (st.seenTrades) st.seenTrades.paper = oldTrades.slice(0, st.seenTrades.paper).filter((t) => kept.has(t)).length; // the same place in the shorter list
+      if (this.live.isLive(id) || this.#walletOf(id) !== wallet) continue;
+      if (!this.executor.getPosition(id)) st.reentryBlocked = false;
+      for (const [pid, p] of this.pending) if (p.symbol === id && !p.live) this.pending.delete(pid);
+    }
+    logger.warn(`[PAPER] ${ccys[0]} cash started again with ${amounts[ccys[0]]}: ${closed} paper position(s) dropped${backup ? `, old state backed up to ${backup}` : ''}`);
     this.save();
     this.#emit();
     return { closed, backup };

@@ -385,17 +385,21 @@ class PaperExecutor {
     this.statsSince = time;
   }
 
+  /** The amount the profit since the start is measured from; the configured one is remembered while another is used. */
+  setStart(amount) {
+    if (amount === this.startingEquity) return;
+    const configured = this.configuredStart ?? this.startingEquity;
+    this.configuredStart = amount === configured ? null : configured; // back to the configured amount = nothing to remember
+    this.startingEquity = amount;
+  }
+
   /**
    * Start the paper account again: the starting cash, no positions, no trades. Last prices are kept.
    * `amount` (optional) = a new starting cash chosen by the user. `configuredStart` remembers the
    * STARTING_EQUITY it replaced, so a restart keeps the chosen amount until STARTING_EQUITY itself changes.
    */
   startFresh(amount) {
-    if (Number.isFinite(amount) && amount > 0 && amount !== this.startingEquity) {
-      const configured = this.configuredStart ?? this.startingEquity;
-      this.configuredStart = amount === configured ? null : configured; // back to the configured amount = nothing to remember
-      this.startingEquity = amount;
-    }
+    if (Number.isFinite(amount) && amount > 0) this.setStart(amount);
     this.cash = this.startingEquity;
     splitStart(this);
     this.positions = {};

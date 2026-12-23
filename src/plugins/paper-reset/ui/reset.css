@@ -1,0 +1,7 @@
+/* paper-reset: the dialog that resets one of two paper cashes */
+.reset-cash { border: 1px solid var(--rule); border-radius: 8px; margin: 0 0 10px; padding: 10px 12px; }
+.reset-cash__pick { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.reset-cash__pick + .field { margin-top: 10px; }
+.reset-cash__hints { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 0; }
+.reset-cash__effects { margin: 0; padding-left: 18px; }
+.reset-cash__effects li { margin: 4px 0; }

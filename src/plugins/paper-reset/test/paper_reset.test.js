@@ -143,3 +143,14 @@ test('POST /api/paper/fresh-account: an amount is used, a bad one is refused wit
   assert.equal(t.executor.openCount(), 1, 'a refused amount closes nothing');
   assert.equal(t.executor.startingEquity, 7500);
 });
+
+test('POST /api/paper/fresh-account with amounts: one of two paper cashes, or 400', async () => {
+  const t = traderWithTrades();
+  assert.equal((await call('/paper/fresh-account', { amounts: { EUR: 500 } })).code, 400, 'only one cash');
+  t.movePaperCash({ into: true, amount: 1000, rate: 1.25 });
+  const { out } = await call('/paper/fresh-account', { amounts: { EUR: 500 } });
+  assert.deepEqual(out, { success: true, closed: 0, backedUp: false });
+  assert.equal(t.executor.wallet.cash, 500);
+  assert.equal(t.executor.openCount(), 1, 'the dollar position stays');
+  assert.equal((await call('/paper/fresh-account', { amounts: { GBP: 500 } })).code, 400);
+});

@@ -22,7 +22,7 @@ test('the handle is frozen and offers only its listed functions (no live desk, r
   assert.deepEqual(Object.keys(h).sort(), [
     'accountLine', 'alertChannels', 'applyStrategySetup', 'assetState', 'assets', 'closePaper', 'closePaperWallet', 'closePosition', 'demo', 'directionOf', 'equity', 'equityPoints',
     'freshPaperAccount', 'haltState', 'isLive', 'movePaperCash', 'newsEnabled', 'newsFor', 'onUpdate', 'openPositions', 'panic', 'paperAccount',
-    'paperPositions', 'paperWallets', 'pendingApprovals', 'portfolioLimits', 'priceHistory', 'realMoneySummary', 'realTrades', 'resetPaperStats', 'riskState', 'running',
+    'paperPositions', 'paperWallets', 'pendingApprovals', 'portfolioLimits', 'priceHistory', 'realMoneySummary', 'realTrades', 'resetPaperCash', 'resetPaperStats', 'riskState', 'running',
     'saveSoon', 'setMode', 'setPaperWalletRate', 'strategySetup',
   ]);
   for (const k of Object.keys(h)) assert.equal(typeof h[k], 'function', k);
