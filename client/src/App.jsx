@@ -88,6 +88,9 @@ export default function App() {
   const [trailingTool] = useSharedLocal(TRAILING_KEY, 'on') // the Portfolio view's Trailing stop tool, also used by the position dialog
   // chart tools from plugins (chart-line...): the chosen one, else the first
   // plugin board views (place 'board-view'): a button under Portfolio each; view = 'board:<label>' while one is shown
+  const topParts = (panels || []).filter((p) => p.id === 'portfolio-top')
+  const [onlyPicked, setOnly] = useState(null) // the part of the portfolio picked in a 'portfolio-top' panel (Portfolio.jsx), memory only
+  const only = topParts.length ? onlyPicked : null
   const boards = (panels || []).filter((p) => p.id === 'board-view')
   const board = boardOf(view, boards)
   const [chartId, setChartId] = useChartChoice()
@@ -223,7 +226,8 @@ export default function App() {
           portfolio={portfolio} onPortfolio={() => setView('portfolio')} openPositions={status.openPositions}
           boards={boards.map((b) => ({ label: b.label, current: board === b, onShow: () => setView(`board:${b.label}`) }))}
           rowParts={(panels || []).filter((p) => p.id === 'asset-rating')}
-          foldParts={(panels || []).filter((p) => p.id === 'strategy-fold')} trades={trades} status={status} onToast={setToast} />
+          foldParts={(panels || []).filter((p) => p.id === 'strategy-fold')} trades={trades} status={status} onToast={setToast}
+          only={only} onOnly={setOnly} />
 
         <main className="main">
           {status.risk?.halted && (
@@ -271,7 +275,7 @@ export default function App() {
                 tradeChart={(panels || []).find((p) => p.id === 'portfolio-trade') || null}
                 charts={(panels || []).filter((p) => p.id === 'portfolio-chart')}
                 entryParts={(panels || []).filter((p) => p.id === 'ledger-entry')}
-                topParts={(panels || []).filter((p) => p.id === 'portfolio-top')}
+                topParts={topParts} only={only} onOnly={setOnly}
                 chartProps={{ selected: symbol, onSelect: selectAsset, onShowPosition: showPosition, onShowInChart: showInChart, onOpenPosition: openPositionFor }}
                 onOpenPosition={() => setBuyOpen(true)}
                 onInspect={(r) => (r.kind === 'open' ? setShowPos(r.symbol) : setShowTrade(r.trade))}

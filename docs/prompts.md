@@ -1215,7 +1215,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-CURRENCY] (src/plugins/currency-portfolios).
-What it does: At the top of the Portfolio view, positions and results split by currency: dollars, euro, the others together; each one's share of the open positions, compared in euro. A click keeps only its rows in the positions table. The latest ECB rates come from core latestRates.js (route GET /api/currency-portfolios/rates; demo = a fixed rate), ui/ = panel portfolio-top (split.js pure helpers). Display only.
+What it does: At the top of the Portfolio view, positions and results split by currency: dollars, euro, the others together; each one's share of the open positions, compared in euro. Pick one, several, All or None: the positions table, the Orbit and the assets list show only those. The latest ECB rates come from core latestRates.js (route GET /api/currency-portfolios/rates; demo = a fixed rate), ui/ = panel portfolio-top (split.js pure helpers). Display only.
 
 Task: <write the change here>
 
