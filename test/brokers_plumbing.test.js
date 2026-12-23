@@ -65,6 +65,9 @@ test('fees: commission model, and the currency cost only for other currencies', 
   assert.equal(eur.fxFeePct, 0.0002);
   assert.deepEqual(eur.risk.commission, { pct: 0.0005, min: 1.25 });
   assert.equal(eur.risk.sellFees, null); // US regulatory fees only on dollar stocks
+  const ownCash = getAssetParams(parseAsset('fake:SAP/EUR'), { ownCash: true }); // paid from a euro cash: nothing to convert
+  assert.deepEqual([ownCash.risk.feePct, ownCash.fxFeePct], [0, 0]);
+  assert.deepEqual(ownCash.risk.commission, eur.risk.commission);
   const usdStock = getAssetParams(parseAsset('fake:AAPL/USD'));
   assert.equal(usdStock.risk.feePct, 0);
   assert.ok(usdStock.risk.sellFees);
@@ -132,6 +135,12 @@ test('trader: broker stock in another currency is sized in whole shares at the b
   assert.ok(Math.abs(pos.fx - 1 / 0.92) < 1e-9);
   assert.equal(pos.qty, Math.floor(pos.qty));
   assert.match(usd(1), /\$$/);
+  t.executor.close(id, t.state[id].lastPrice);
+  assert.equal(t.manualPreview(id).feePct, 0.0002, 'one cash: the conversion cost is paid');
+  t.movePaperCash({ into: true, amount: 5000, rate: 1.25 });
+  assert.equal(t.manualPreview(id).feePct, 0, 'bought from the euro cash: no conversion cost');
+  t.live.isLive = () => true;
+  assert.equal(t.paramsOf(id).risk.feePct, 0.0002, 'real money: the cost stays');
   t.stop();
   clearFxRates();
   t.state[id].asset.currency = 'GBP'; // no rate known: buys are refused, not assumed 1:1

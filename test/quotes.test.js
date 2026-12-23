@@ -95,3 +95,16 @@ test('price source: real exchange prices, one exchange only, a broker\'s own pri
   assert.equal(kind('ibkr:AAPL'), 'delayed');
   assert.equal(priceSource(parseAsset('binance:BTC/USDT'), { demo: true }).kind, 'demo');
 });
+
+test('a position paid from the second paper cash pays the spread there too, in that cash\'s own money', () => {
+  const ex = new PaperExecutor(1000);
+  ex.wallet = { ccy: 'EUR', cash: 500, rate: 1.1, share: 0.5 };
+  ex.spreadOf = () => 0.01;
+  const pos = ex.open('kraken:BTC/EUR', 100, { qty: 1, wallet: 'EUR', feePct: 0, stopLossPct: 0, takeProfitPct: 0 });
+  near(pos.costs.spread, 0.5); // half of 1% of 100 euro, not turned into dollars
+  near(ex.wallet.cash, 500 - pos.entry);
+  assert.equal(ex.cash, 1000);
+  const trade = ex.close('kraken:BTC/EUR', 100, 'signal');
+  near(trade.costs.spread, 0.5);
+  assert.equal(trade.wallet, 'EUR');
+});

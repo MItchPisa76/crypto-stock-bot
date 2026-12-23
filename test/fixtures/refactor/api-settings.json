@@ -2,6 +2,7 @@
   "behavior": "signals",
   "leverage": 1,
   "riskOverrides": {},
+  "paperBuyAmount": null,
   "refreshSeconds": 5,
   "refreshOptions": [
     1,

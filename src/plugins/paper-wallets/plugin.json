@@ -1,0 +1,8 @@
+{
+  "name": "paper-wallets",
+  "version": "1.0.0",
+  "description": "Two paper cashes, one in dollars and one in euro: move part of the paper money into the other currency, and each asset is bought from the cash of its own currency. Nothing changes until you move money. Paper only: real money is never touched.",
+  "group": "trading",
+  "needs": [],
+  "enabledByDefault": true
+}

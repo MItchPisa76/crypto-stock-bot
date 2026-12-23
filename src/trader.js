@@ -27,6 +27,7 @@ import { checkEntry, anyRuleOn, describeCheck } from './calendar/rules.js';
 import { todayStrip } from './calendar/today.js';
 import { priceIn, signedIn, signedUsd, usd, registerCurrency } from './utils/money.js';
 import { getVenue } from './brokers/index.js';
+import { closeWallet, moveCash, otherCurrency, setWalletRate, walletFor, walletRate } from './executor/wallet.js';
 import { fxForAsset, setFxRate, accountCurrency } from './brokers/fx.js';
 import { runBeforeEntry } from './core/plugins/hooks.js';
 import { reactToSignal, checkOwnSignals, ownSignalsOf, signalOptions, signalDefaults } from './strategy/signals.js';
@@ -493,8 +494,12 @@ export class Trader {
     }
   }
 
-  /** Extra paper-order settings for broker stocks: currency rate, commission model, whole shares. */
-  #paperExtras(asset, params) {
+  /**
+   * Extra paper-order settings for broker stocks: currency rate, commission model, whole shares.
+   * With `wallet` (the second paper cash, src/executor/wallet.js) the asset trades in its own money: no rate needed.
+   */
+  #paperExtras(asset, params, wallet = null) {
+    if (wallet) return { extras: { wallet, ...('currency' in asset ? { commission: params.risk.commission, wholeShares: asset.wholeShares !== false } : {}) } };
     if (!('currency' in asset)) return { extras: {} };
     const fx = fxForAsset(asset);
     if (!(fx > 0)) return { error: asset.currency ? `no ${asset.currency}/${accountCurrency()} rate yet` : 'the instrument currency is not known yet' };
@@ -943,7 +948,7 @@ export class Trader {
   /** @param how  'signal' (automatic) or 'approved': how a new position is opened, kept on it (display only) */
   #execute(side, id, price, how = 'signal') {
     const st = this.state[id];
-    const params = getAssetParams(st.asset);
+    const params = this.paramsOf(id);
     if (this.live.isLive(id)) return side === 'short' && !this.live.allowsShort(st.asset) ? null : this.#executeLive(side, id, price, params, how); // real shorts only with every lock open
 
     if (!isEntry(side)) {
@@ -959,7 +964,7 @@ export class Trader {
     // calendar rules can make a paper entry smaller, never bigger (real-money orders are not changed here)
     const cal = this.calendarCheck(id);
     if (cal?.allow && cal.scale < 1 && qty > 0) {
-      const { extras } = this.#paperExtras(st.asset, params);
+      const { extras } = this.#paperExtras(st.asset, params, this.#walletOf(id));
       qty *= cal.scale;
       if (extras.wholeShares) qty = Math.floor(qty + 1e-9);
       if (qty <= 0) limitedBy = `calendar rule (${describeCheck(cal)}) leaves less than one share`;
@@ -971,7 +976,7 @@ export class Trader {
     // plugins can make a paper entry smaller too, never bigger
     const plug = this.#pluginCheck(id, price);
     if (plug.allow && plug.scale < 1 && qty > 0) {
-      const { extras } = this.#paperExtras(st.asset, params);
+      const { extras } = this.#paperExtras(st.asset, params, this.#walletOf(id));
       qty *= plug.scale;
       if (extras.wholeShares) qty = Math.floor(qty + 1e-9);
       if (qty <= 0) limitedBy = `a plugin (${plug.reasons.join('; ') || 'smaller size'}) leaves less than one share`;
@@ -981,7 +986,7 @@ export class Trader {
       logger.warn(`[RISK] BUY ${id}: computed size is 0 (${limitedBy})`);
       return null;
     }
-    const { extras } = this.#paperExtras(st.asset, params);
+    const { extras } = this.#paperExtras(st.asset, params, this.#walletOf(id));
     return this.executor.open(id, price, {
       ...extras,
       qty,
@@ -1082,35 +1087,95 @@ export class Trader {
     let value = 0;
     for (const [sym, pos] of Object.entries(this.executor.positions)) {
       const t = this.state[sym]?.asset.type ?? (() => { try { return parseAsset(sym).type; } catch { return 'crypto'; } })();
-      if (t === type) value += pos.qty * (this.executor.lastPrices[sym] ?? pos.entry) * (this.executor.fxOf(sym) || pos.fx || 1);
+      if (t === type) value += pos.qty * (this.executor.lastPrices[sym] ?? pos.entry) * (pos.wallet ? walletRate(this.executor, pos.wallet) : this.executor.fxOf(sym) || pos.fx || 1);
     }
     const limit = risk.maxGroupExposurePct ?? 1;
     const room = limit >= 1 ? Infinity : Math.max(0, limit * equity - value);
     return { type, value, pct: equity > 0 ? value / equity : 0, limit, room };
   }
 
+  /** The second paper cash a paper asset trades from, or null (the account's own cash; always for real money). */
+  #walletOf(id) {
+    return this.live.isLive(id) ? null : walletFor(this.executor, id);
+  }
+
+  /** An asset's parameters as it trades now: a buy from the cash of its own currency pays no conversion cost. */
+  paramsOf(id) {
+    return getAssetParams(this.state[id].asset, { ownCash: !!this.#walletOf(id) });
+  }
+
+  /**
+   * The most one buy of `id` may be worth, in the asset's currency. Real money: always LIVE_MAX_ORDER. Paper: the
+   * amount chosen in Settings (0 = no amount, the risk limits decide); nothing chosen = LIVE_MAX_ORDER too.
+   */
+  #mostPerBuy(id) {
+    const realMax = this.live?.opts?.maxOrder ?? config.live.maxOrder;
+    const chosen = getSettings().paperBuyAmount;
+    if (this.live.isLive(id) || chosen === null) return realMax;
+    return chosen === 0 ? Infinity : chosen;
+  }
+
+  /** The money a buy is sized on: its own currency's part of the paper account. Real buys keep the whole account. */
+  #sizingMoney(id, wallet) {
+    const ex = this.executor;
+    if (this.live.isLive(id)) return { equity: ex.getEquity(), cash: ex.getStats().cash };
+    return { equity: ex.equityOf(wallet), cash: wallet ? ex.wallet.cash : ex.cash };
+  }
+
+  /** The two paper cashes for the dashboard: [{ ccy, cash, equity, rate }], the account's own first; null with one. */
+  paperWallets() {
+    const ex = this.executor;
+    if (!ex.wallet) return null;
+    return [
+      { ccy: accountCurrency(), cash: ex.cash, equity: ex.equityOf(null), rate: 1 },
+      { ccy: ex.wallet.ccy, cash: ex.wallet.cash, equity: ex.equityOf(ex.wallet.ccy), rate: ex.wallet.rate },
+    ];
+  }
+
+  /** Move paper cash into the other currency (`into`) or back, at `rate`; `amount` in the currency it leaves. */
+  movePaperCash({ into, amount, rate }) {
+    moveCash(this.executor, { ccy: otherCurrency(accountCurrency()), into: !!into, amount, rate });
+    logger.warn(`[PAPER] moved ${amount.toFixed(2)} ${into ? 'into' : 'back from'} ${this.executor.wallet.ccy} at ${rate}`);
+    this.save();
+    this.#emit();
+  }
+
+  /** Back to one paper cash, at `rate`. */
+  closePaperWallet(rate) {
+    closeWallet(this.executor, rate);
+    logger.warn('[PAPER] back to one cash');
+    this.save();
+    this.#emit();
+  }
+
+  /** A newer rate for the second paper cash (nothing without one). */
+  setPaperWalletRate(rate) {
+    if (setWalletRate(this.executor, rate)) this.saveSoon();
+  }
+
   /**
    * Size of a paper buy of `id` at `price`: stop distance (fixed or ATR), then the quantity that loses
    * about the risk per trade at the stop after fees and slippage, within the position, cash and group limits.
+   * With a second paper cash each currency is sized on its own money; the amounts are then in that currency.
    */
-  sizing(id, price, params = getAssetParams(this.state[id].asset)) {
+  sizing(id, price, params = this.paramsOf(id)) {
     const st = this.state[id];
     // leverage is a crypto/futures-style setting; stocks always trade 1x
     const leverage = st.asset.type === 'stock' ? 1 : getSettings().leverage;
     const stop = stopDistance(params.risk, st, price);
-    const { extras, error } = this.#paperExtras(st.asset, params);
+    const wallet = this.#walletOf(id);
+    const { extras, error } = this.#paperExtras(st.asset, params, wallet);
     if (error) return { qty: 0, limitedBy: error, riskPct: 0, notional: 0, stopLossPct: stop.pct, leverage, stop };
     const fx = extras.fx ?? 1;
     const detail = this.risk.sizeDetail({
-      equity: this.executor.getEquity(),
-      cash: this.executor.cash,
+      ...this.#sizingMoney(id, wallet),
       price: price * fx, // account money per share; the quantity is the same
 
       leverage,
       feePct: params.risk.feePct,
       slippagePct: this.executor.fillGap(id),
-      groupRoom: this.groupExposure(st.asset.type, params.risk).room,
-      orderRoom: (this.live?.opts?.maxOrder ?? config.live.maxOrder) * fx, // the same most-per-buy as real money (LIVE_MAX_ORDER, in the asset's currency)
+      groupRoom: this.groupExposure(st.asset.type, params.risk).room / walletRate(this.executor, wallet),
+      orderRoom: this.#mostPerBuy(id) * fx,
       riskPerTradePct: params.risk.riskPerTradePct,
       stopLossPct: stop.pct,
       maxPositionPct: params.risk.maxPositionPct,
@@ -1460,7 +1525,7 @@ export class Trader {
   manualPreview(id, { leverage: wanted, short = false } = {}) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
-    const params = getAssetParams(st.asset);
+    const params = this.paramsOf(id);
     const price = st.lastPrice;
     const canLeverage = this.#canLeverage(st.asset);
     const ceiling = canLeverage ? getSettings().leverageCeiling : 1;
@@ -1468,6 +1533,8 @@ export class Trader {
     const check = this.#manualCheck(id, params);
     const suggested = price > 0 && check.ok ? this.sizing(id, price, params) : null;
     const feePct = params.risk.feePct;
+    const wallet = this.#walletOf(id);
+    const cash = wallet ? this.executor.wallet.cash : this.executor.cash;
     const canShort = this.#canShort(id);
     const isShort = !!short && canShort;
     return {
@@ -1488,9 +1555,10 @@ export class Trader {
       spreadPct: spreadFor(id), // null = not known (OANDA: it is the fee)
       slippagePct: this.executor.slippagePct,
       commission: params.risk.commission ?? null, // per order, for a broker with a minimum
-      cash: this.executor.cash,
-      equity: this.executor.getEquity(),
-      maxValue: Math.max(0, this.executor.cash / (1 / leverage + feePct) / (1 + this.executor.fillGap(id))),
+      ...(this.executor.wallet ? { currency: wallet ?? accountCurrency() } : {}), // two cashes: the money the amounts are in
+      cash,
+      equity: this.executor.getEquity() / walletRate(this.executor, wallet),
+      maxValue: Math.max(0, cash / (1 / leverage + feePct) / (1 + this.executor.fillGap(id))),
       suggestedValue: suggested && suggested.qty > 0 ? suggested.notional : null,
       stopLossPct: suggested ? suggested.stop.pct : params.risk.stopLossPct,
       takeProfitPct: params.risk.takeProfitPct,
@@ -1561,7 +1629,7 @@ export class Trader {
   openPosition(id, { value, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, leverage, short = false, signalExit, signals } = {}) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
-    const params = getAssetParams(st.asset);
+    const params = this.paramsOf(id);
     const check = this.#manualCheck(id, params);
     if (!check.ok) throw new Error(check.reason);
     const num = (v, name, max) => {
@@ -1582,9 +1650,9 @@ export class Trader {
     }
     const ownSignals = checkOwnSignals(signals);
     const preview = this.manualPreview(id, { leverage, short });
-    if (v > preview.maxValue * 1.0001) throw new Error(`Not enough cash: at most ${usd(preview.maxValue)} at ${preview.leverage}x`);
+    if (v > preview.maxValue * 1.0001) throw new Error(`Not enough cash: at most ${preview.currency ? `${preview.maxValue.toFixed(2)} ${preview.currency}` : usd(preview.maxValue)} at ${preview.leverage}x`);
     const price = st.lastPrice;
-    const { extras, error } = this.#paperExtras(st.asset, params);
+    const { extras, error } = this.#paperExtras(st.asset, params, this.#walletOf(id));
     if (error) throw new Error(`Cannot buy yet: ${error}`);
     const fillFactor = short ? 1 - this.executor.fillGap(id) : 1 + this.executor.fillGap(id); // a short sells first
     const qty = v / (price * (extras.fx ?? 1) * fillFactor);
@@ -1760,7 +1828,7 @@ export class Trader {
 
   /** What one order of this asset costs besides the spread, for the dashboard. */
   #costsOf(asset) {
-    const { risk, feeSource } = getAssetParams(asset);
+    const { risk, feeSource } = getAssetParams(asset, { ownCash: !!this.#walletOf(asset.id) });
     return { feePct: risk.feePct, commission: risk.commission ?? null, sellFees: risk.sellFees, slippagePct: this.executor.slippagePct, feeSource };
   }
 
@@ -1770,20 +1838,25 @@ export class Trader {
     const price = st?.lastPrice;
     if (!(price > 0) || this.live.isLive(id)) return null;
     try {
-      const params = getAssetParams(st.asset);
+      const params = this.paramsOf(id);
       const d = this.sizing(id, price, params);
       const g = this.groupExposure(st.asset.type, params.risk);
+      // the settings text speaks about the whole account: a buy from the second cash is turned into its money
       const equity = this.executor.getEquity();
+      const wallet = this.#walletOf(id);
+      const rate = walletRate(this.executor, wallet);
+      const part = this.executor.wallet && equity > 0 ? (this.executor.equityOf(wallet) * rate) / equity : 1;
       return {
         symbol: id,
         type: st.asset.type,
         price,
         qty: d.qty,
-        value: d.notional,
-        valuePct: equity > 0 ? d.notional / equity : 0,
+        value: d.notional * rate,
+        amount: d.notional / (this.#paperExtras(st.asset, params, wallet).extras?.fx ?? 1), // the same in the asset's own currency
+        valuePct: equity > 0 ? (d.notional * rate) / equity : 0,
         limitedBy: d.limitedBy,
-        riskPct: d.riskPct,
-        intendedRiskPct: d.intendedRiskPct,
+        riskPct: d.riskPct * part,
+        intendedRiskPct: d.intendedRiskPct * part,
         stopPct: d.stop.pct,
         stopSource: d.stop.source,
         leverage: d.leverage,
@@ -1813,6 +1886,7 @@ export class Trader {
       lastCandleTime: st.lastCandleTime,
       equity: stats.equity,
       cash: stats.cash,
+      ...(this.executor.wallet ? { wallets: this.paperWallets() } : {}), // two paper cashes (src/executor/wallet.js)
       openPositions: stats.openPositions,
       totalTrades: stats.totalTrades,
       winRatePct: stats.winRatePct,
@@ -1847,6 +1921,7 @@ export class Trader {
       leverageCeiling: settings.leverageCeiling,
       riskOverrides: settings.riskOverrides,
       riskLimits: settings.riskLimits,
+      paperBuyAmount: settings.paperBuyAmount,
       risk: this.risk.getState(),
       pending: [...this.pending.values()],
       // paper positions also carry the price where the gain covers the fees (Orbit view)

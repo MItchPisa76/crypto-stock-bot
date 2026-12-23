@@ -114,7 +114,7 @@ app.get('/api/config', (req, res) => {
     demo: config.demo,
     authRequired: !!config.server.token,
     assets: trader.assets.map(a => {
-      const p = getAssetParams(a);
+      const p = trader.paramsOf(a.id);
       return { ...a, timeframe: p.timeframe, feeSource: p.feeSource, fxFeePct: p.fxFeePct || 0, strategy: p.strategy, risk: pick(p.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'takeProfitRunPct', 'riskPerTradePct', 'maxPositionPct', 'feePct', 'sellFees', 'commission', 'slippagePct', 'spreadPct']) };
     }),
     riskDefaults: pick(config.risk, ['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'takeProfitRunPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'maxDailyLossPct', 'maxDrawdownPct', 'maxGroupExposurePct', 'stopAtrMult']),

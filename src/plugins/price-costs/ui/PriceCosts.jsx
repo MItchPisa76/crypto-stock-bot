@@ -12,7 +12,7 @@ export default function PriceCosts({ assetId, status }) {
   const { quote, costs, priceSource: source } = s
   const money = (v, d = 2) => moneyIn(v, assetId, d)
   const inFee = costs?.feeSource === 'spread' || assetId.startsWith('oanda:') // OANDA: the fee is half the spread
-  const next = status.sizing?.symbol === assetId ? status.sizing.value : 0 // the size of the bot's next buy
+  const next = status.sizing?.symbol === assetId ? status.sizing.amount : 0 // the size of the bot's next buy, in the asset's own currency
   const trip = roundTrip({ value: next, price: s.lastPrice, spreadPct: quote?.spreadPct ?? null, costs })
   return (
     <section className="pcosts" aria-label="Prices and costs">

@@ -140,6 +140,7 @@ export function pairTrades(raw) {
         ...(t.signal ? { signal: t.signal, signalNote: t.signalNote } : {}), // the signal that sold it or moved the stop it hit
         ...(t.openedBy ? { openedBy: t.openedBy } : {}), // how it was opened (client/src/tradeSignals.js)
         ...(e.ccy ? { entryFx: e.fx } : {}), // broker stocks: the rate into account money the buy used
+        ...(t.ccy ? { exitFx: t.fx } : {}), // and the sale's: its profit is in account money at this rate
         ...(t.signalStats ? { signalStats: t.signalStats } : {}), // the position signals' answers while it was open
       })
       delete open[t.symbol]

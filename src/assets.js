@@ -84,13 +84,13 @@ export function parseAssets(specs = config.assets) {
   return out;
 }
 
-function resolveFee(asset, ov) {
+function resolveFee(asset, ov, ownCash) {
   if (ov.risk && ov.risk.feePct !== undefined) return { fee: ov.risk.feePct, source: 'override' };
   const broker = getVenue(asset.venue);
   if (broker) {
     // broker model: commission per order (pct / per share / minimum) plus the currency conversion cost
     const m = broker.fees(asset);
-    const fxPct = asset.currency && asset.currency !== config.account.currency ? m.fxPct || 0 : 0;
+    const fxPct = !ownCash && asset.currency && asset.currency !== config.account.currency ? m.fxPct || 0 : 0;
     const pct = config.fees[asset.venue] !== undefined ? config.fees[asset.venue] : m.pct || 0;
     return { fee: pct + fxPct, source: config.fees[asset.venue] !== undefined ? 'config' : m.source || 'model', commission: m.commission || null, fxPct };
   }
@@ -119,11 +119,12 @@ export function strategyParamsAs(asset, name) {
  * Effective parameters for one asset.
  * Priority (low -> high): defaults/env/file  <  per-asset overrides  <  runtime settings (risk only).
  * The trading fee follows the order described in fees.js.
+ * @param ownCash  true = paid from a cash in the asset's own currency (paper): no currency conversion cost
  */
-export function getAssetParams(asset) {
+export function getAssetParams(asset, { ownCash = false } = {}) {
   const ov = config.overrides[asset.id] || config.overrides[asset.symbol] || {};
   const defaultTf = asset.type === 'stock' ? config.stocks.timeframe : asset.type === 'forex' ? config.forex.timeframe : config.crypto.timeframe;
-  const { fee, source, commission = null, fxPct = 0 } = resolveFee(asset, ov);
+  const { fee, source, commission = null, fxPct = 0 } = resolveFee(asset, ov, ownCash);
   const spread = spreadFor(asset.id);
   return {
     // runtime setting (dashboard) > per-asset override > default

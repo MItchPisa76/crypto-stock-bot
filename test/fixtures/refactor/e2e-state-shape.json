@@ -197,6 +197,7 @@
       "minScore": "number",
       "scorer": "string"
     },
+    "paperBuyAmount": "null",
     "refreshSeconds": "null",
     "riskOverrides": {},
     "stopDisplay": {

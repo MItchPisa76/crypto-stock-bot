@@ -98,7 +98,7 @@ export default function App() {
   const [theme, setTheme] = useLocalState('bot-theme', '')
   const [restoredSeen, setRestoredSeen] = useLocalState('bot-restored-seen', 0)
   const { status, online } = useLiveStatus(selected || undefined)
-  const assetKey = status?.symbols?.map((s) => `${s.symbol}@${s.timeframe}`).join(',') || ''
+  const assetKey = (status?.symbols?.map((s) => `${s.symbol}@${s.timeframe}`).join(',') || '') + (status?.wallets ? '+2 cashes' : '') // two paper cashes: other fees
   const config = useConfig(assetKey)
   if (config) { setAccountCurrency(config.accountCurrency); registerCurrencies(config.assets) }
   const rawTrades = useTrades((status?.totalTrades || 0) + (status?.live?.trades || 0))
@@ -271,6 +271,7 @@ export default function App() {
                 tradeChart={(panels || []).find((p) => p.id === 'portfolio-trade') || null}
                 charts={(panels || []).filter((p) => p.id === 'portfolio-chart')}
                 entryParts={(panels || []).filter((p) => p.id === 'ledger-entry')}
+                topParts={(panels || []).filter((p) => p.id === 'portfolio-top')}
                 chartProps={{ selected: symbol, onSelect: selectAsset, onShowPosition: showPosition, onShowInChart: showInChart, onOpenPosition: openPositionFor }}
                 onOpenPosition={() => setBuyOpen(true)}
                 onInspect={(r) => (r.kind === 'open' ? setShowPos(r.symbol) : setShowTrade(r.trade))}
@@ -387,6 +388,7 @@ export default function App() {
                   onPlugins={() => setTab('plugins')}
                   onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
                   onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
+                  onBuyAmount={(v) => act('Amount per paper buy changed', () => api.post('/api/settings', { paperBuyAmount: v }))}
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
                 />
               )}

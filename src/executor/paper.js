@@ -2,6 +2,7 @@ import config from '../config.js';
 import logger from '../logger.js';
 import { steppedTrail } from '../risk/stops.js';
 import { commissionFee, regulatorySellFee } from '../fees.js';
+import { restoreWallet, splitStart, walletRate } from './wallet.js';
 import { closingFields } from '../strategy/tradeSignals.js';
 
 /**
@@ -18,6 +19,8 @@ import { closingFields } from '../strategy/tradeSignals.js';
  *  - short positions (pos.short = true): sold at the open, bought back at the close; the stop and the
  *    liquidation are ABOVE the entry, the take-profit below, the trailing stop follows the lowest price.
  *    Trades keep side 'buy' = entry and 'sell' = exit (so statistics and saved files stay the same) and carry short: true.
+ *  - an optional second cash in the other main currency (wallet.js): a position with `wallet` pays from it and is
+ *    paid back into it, all its amounts in that currency
  */
 /** The trailing stop (TRAILING_STOP_PCT) has passed the fixed stop: it is the one that sells now. */
 const trailingActive = (pos) => pos.trailStop > 0 && (!(pos.stop > 0) || (pos.short ? pos.trailStop < pos.stop : pos.trailStop > pos.stop));
@@ -26,6 +29,7 @@ class PaperExecutor {
   constructor(startingEquity = config.risk.startingEquity, opts = {}) {
     this.startingEquity = startingEquity;
     this.cash = startingEquity;
+    this.wallet = null; // the second cash (wallet.js), null = one cash
     this.configuredStart = null; // STARTING_EQUITY, while a chosen amount replaces it (startFresh)
     this.feePct = opts.feePct ?? config.risk.feePct;
     this.slippagePct = opts.slippagePct ?? config.risk.slippagePct;
@@ -43,6 +47,7 @@ class PaperExecutor {
 
   /** Rate in use now for a position: the latest known, else the one at entry. */
   #fx(symbol, pos) {
+    if (pos?.wallet) return 1; // already in the money of its own cash
     const r = this.fxOf(symbol);
     return r > 0 ? r : pos?.fx ?? 1;
   }
@@ -67,6 +72,11 @@ class PaperExecutor {
     return pos && price > 0 ? this.#costs(symbol, price, pos.qty, this.#fx(symbol, pos)) : null;
   }
 
+  /** The cash a position pays from and is paid into: the second one (wallet.js) or the account's own. Has `cash`. */
+  #purse(wallet) {
+    return wallet && this.wallet?.ccy === wallet ? this.wallet : this;
+  }
+
   getPosition(symbol) {
     return this.positions[symbol] || null;
   }
@@ -76,7 +86,8 @@ class PaperExecutor {
   }
 
   /** Open a long (or a short with `short: true`). Returns the position or null if it could not be opened. */
-  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0, feePct = this.feePct, sellFees = null, commission = null, fx = 1, ccy = null, wholeShares = false, short = false, time = Date.now(), openedBy = null }) {
+  open(symbol, price, { qty, leverage = 1, stopLossPct = 0, takeProfitPct = 0, trailingStopPct = 0, takeProfitRunPct = 0, feePct = this.feePct, sellFees = null, commission = null, fx = 1, ccy = null, wholeShares = false, short = false, time = Date.now(), openedBy = null, wallet = null }) {
+    const purse = this.#purse(wallet);
     if (this.positions[symbol]) return null;
     if (!(qty > 0) || !(price > 0) || !(fx > 0)) return null;
 
@@ -86,23 +97,24 @@ class PaperExecutor {
     const cost = (q) => ((q * fill) / lev + q * fill * feePct + commissionFee(q, fill, commission) + (short && sellFees ? regulatorySellFee(q, fill, sellFees) : 0)) * fx;
 
     // shrink the order if margin + fees would exceed available cash
-    const maxQty = Math.max(0, this.cash - commissionFee(1, fill, commission) * fx) / (fill * fx * (1 / lev + feePct));
+    const maxQty = Math.max(0, purse.cash - commissionFee(1, fill, commission) * fx) / (fill * fx * (1 / lev + feePct));
     qty = Math.min(qty, maxQty);
     if (wholeShares) qty = Math.floor(qty + 1e-9);
-    while (qty > 0 && cost(qty) > this.cash + 1e-9) qty = wholeShares ? qty - 1 : qty * 0.999;
+    while (qty > 0 && cost(qty) > purse.cash + 1e-9) qty = wholeShares ? qty - 1 : qty * 0.999;
     if (!(qty > 0)) return null;
 
     const notional = qty * fill;
     const margin = (notional * fx) / lev;
     // a short pays the sell-only regulatory fees when it opens (that is its sale); a long pays them when it closes
     const fee = (notional * feePct + commissionFee(qty, fill, commission) + (short && sellFees ? regulatorySellFee(qty, fill, sellFees) : 0)) * fx;
-    this.cash -= margin + fee;
+    purse.cash -= margin + fee;
     const costs = this.#costs(symbol, price, qty, fx);
 
     const sign = short ? -1 : 1; // levels below the entry for a long are above it for a short
     const pos = {
       symbol,
       ...(short ? { short: true } : {}),
+      ...(purse === this ? {} : { wallet }),
       qty,
       entry: fill,
       margin,
@@ -135,12 +147,17 @@ class PaperExecutor {
     this.positions[symbol] = pos;
     this.lastPrices[symbol] = price;
 
-    this.trades.push({ side: 'buy', symbol, price: fill, qty, leverage: lev, fee, costs, ...(short ? { short: true } : {}), ...(ccy ? { ccy, fx } : {}), time, at: Date.now() }); // time = candle, at = clock
+    this.trades.push({ side: 'buy', symbol, price: fill, qty, leverage: lev, fee, costs, ...(short ? { short: true } : {}), ...(ccy ? { ccy, fx } : {}), ...this.#walletFields(pos), time, at: Date.now() }); // time = candle, at = clock
     this.log.info(
       `[PAPER] ${short ? 'SHORT' : 'BUY'} ${qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} x${lev} | ` +
-      `stop ${pos.stop?.toFixed(4) ?? '-'} tp ${pos.takeProfit?.toFixed(4) ?? '-'} | cash ${this.cash.toFixed(2)}`
+      `stop ${pos.stop?.toFixed(4) ?? '-'} tp ${pos.takeProfit?.toFixed(4) ?? '-'} | cash ${purse.cash.toFixed(2)}`
     );
     return pos;
+  }
+
+  /** What a trade of the second cash keeps: which one, and its rate then (the statistics add up in account money). */
+  #walletFields(pos) {
+    return pos.wallet ? { wallet: pos.wallet, walletFx: walletRate(this, pos.wallet) } : {};
   }
 
   /** The fees of closing `pos` at fill price `fill`, in the account currency (same rules as close()). */
@@ -235,13 +252,14 @@ class PaperExecutor {
     const fx = this.#fx(symbol, pos);
     const fee = this.#sellFee(pos, fill, fx);
     const costs = exact ? null : this.#costs(symbol, price, pos.qty, fx);
+    const purse = this.#purse(pos.wallet);
 
     let pnl;
     if (reason === 'liquidation') {
       pnl = -pos.margin - pos.entryFee; // margin is lost, nothing comes back
     } else {
       const gross = this.#gross(pos, fill, fx);
-      this.cash += pos.margin + gross - fee;
+      purse.cash += pos.margin + gross - fee;
       pnl = gross - fee - pos.entryFee;
     }
 
@@ -250,11 +268,11 @@ class PaperExecutor {
 
     // which signal sold it (`why`), or moved the stop it hit: the same fields as a backtest trade (signal, signalNote)
     const by = why?.signal ? why : reason === 'stop-loss' ? pos.stopBy : null;
-    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, ...(costs ? { costs } : {}), ...(pos.short ? { short: true } : {}), ...(pos.ccy ? { ccy: pos.ccy, fx } : {}), ...(by ? { signal: by.signal, signalNote: by.note } : {}), ...closingFields(pos), time, at: Date.now() };
+    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, ...(costs ? { costs } : {}), ...(pos.short ? { short: true } : {}), ...(pos.ccy ? { ccy: pos.ccy, fx } : {}), ...(by ? { signal: by.signal, signalNote: by.note } : {}), ...closingFields(pos), ...this.#walletFields(pos), time, at: Date.now() };
     this.trades.push(trade);
     this.log.info(
       `[PAPER] ${pos.short ? 'COVER' : 'SELL'} (${reason}) ${pos.qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} | ` +
-      `PnL ${pnl.toFixed(2)} | cash ${this.cash.toFixed(2)}`
+      `PnL ${pnl.toFixed(2)} | cash ${purse.cash.toFixed(2)}`
     );
     return trade;
   }
@@ -344,9 +362,17 @@ class PaperExecutor {
     return null;
   }
 
+  /** The whole account's value, in account money. */
   getEquity() {
-    let equity = this.cash;
+    const own = this.equityOf(null);
+    return this.wallet ? own + this.equityOf(this.wallet.ccy) * this.wallet.rate : own;
+  }
+
+  /** The value of one cash and the positions that trade from it, in its own money (`null` = the account's own cash). */
+  equityOf(wallet) {
+    let equity = this.#purse(wallet).cash;
     for (const [symbol, pos] of Object.entries(this.positions)) {
+      if ((pos.wallet ?? null) !== wallet) continue;
       const last = this.lastPrices[symbol] ?? pos.entry;
       equity += pos.margin + this.#gross(pos, last, this.#fx(symbol, pos));
     }
@@ -371,6 +397,7 @@ class PaperExecutor {
       this.startingEquity = amount;
     }
     this.cash = this.startingEquity;
+    splitStart(this);
     this.positions = {};
     this.trades = [];
     this.statsFrom = 0;
@@ -387,6 +414,7 @@ class PaperExecutor {
       trades: this.trades,
       ...(this.statsSince ? { statsFrom: this.statsFrom, statsSince: this.statsSince } : {}), // only after a statistics reset
       ...(this.configuredStart != null ? { configuredStart: this.configuredStart } : {}), // only after an amount was chosen
+      ...(this.wallet ? { wallet: this.wallet } : {}), // only with a second cash
     };
   }
 
@@ -397,6 +425,7 @@ class PaperExecutor {
     if (s.positions && typeof s.positions === 'object') this.positions = s.positions;
     if (s.lastPrices && typeof s.lastPrices === 'object') this.lastPrices = s.lastPrices;
     if (Array.isArray(s.trades)) this.trades = s.trades;
+    restoreWallet(this, s.wallet, config.account.currency);
     const reset = Number.isInteger(s.statsFrom) && s.statsFrom >= 0 && s.statsFrom <= this.trades.length;
     this.statsFrom = reset ? s.statsFrom : 0;
     this.statsSince = reset && Number.isFinite(s.statsSince) ? s.statsSince : null;
@@ -408,13 +437,13 @@ class PaperExecutor {
     const wins = closed.filter(t => t.pnl > 0).length;
     return {
       equity: this.getEquity(),
-      cash: this.cash,
+      cash: this.cash + (this.wallet ? this.wallet.cash * this.wallet.rate : 0),
       openPositions: this.openCount(),
       totalTrades: counted.length,
       closedTrades: closed.length,
       winRatePct: closed.length ? (wins / closed.length) * 100 : 0,
-      realizedPnl: closed.reduce((s, t) => s + t.pnl, 0),
-      feesPaid: counted.reduce((s, t) => s + (t.fee || 0), 0),
+      realizedPnl: closed.reduce((s, t) => s + t.pnl * (t.walletFx ?? 1), 0),
+      feesPaid: counted.reduce((s, t) => s + (t.fee || 0) * (t.walletFx ?? 1), 0),
     };
   }
 }

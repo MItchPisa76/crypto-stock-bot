@@ -20,10 +20,10 @@ test('the handle is frozen and offers only its listed functions (no live desk, r
   const h = traderHandle(make());
   assert.equal(Object.isFrozen(h), true);
   assert.deepEqual(Object.keys(h).sort(), [
-    'accountLine', 'alertChannels', 'applyStrategySetup', 'assetState', 'assets', 'closePaper', 'closePosition', 'demo', 'directionOf', 'equity', 'equityPoints',
-    'freshPaperAccount', 'haltState', 'isLive', 'newsEnabled', 'newsFor', 'onUpdate', 'openPositions', 'panic', 'paperAccount',
-    'paperPositions', 'pendingApprovals', 'portfolioLimits', 'priceHistory', 'realMoneySummary', 'realTrades', 'resetPaperStats', 'riskState', 'running',
-    'saveSoon', 'setMode', 'strategySetup',
+    'accountLine', 'alertChannels', 'applyStrategySetup', 'assetState', 'assets', 'closePaper', 'closePaperWallet', 'closePosition', 'demo', 'directionOf', 'equity', 'equityPoints',
+    'freshPaperAccount', 'haltState', 'isLive', 'movePaperCash', 'newsEnabled', 'newsFor', 'onUpdate', 'openPositions', 'panic', 'paperAccount',
+    'paperPositions', 'paperWallets', 'pendingApprovals', 'portfolioLimits', 'priceHistory', 'realMoneySummary', 'realTrades', 'resetPaperStats', 'riskState', 'running',
+    'saveSoon', 'setMode', 'setPaperWalletRate', 'strategySetup',
   ]);
   for (const k of Object.keys(h)) assert.equal(typeof h[k], 'function', k);
   for (const k of ['live', 'risk', 'executor', 'secrets', 'state', 'updateSettings']) assert.equal(h[k], undefined, k);
