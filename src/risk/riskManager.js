@@ -102,7 +102,7 @@ export class RiskManager {
       ['cap', (equity * maxPositionPct * lev) / fill],
       ['cash', Math.max(0, cash) / (fill * (1 / lev + feePct))], // the executor needs margin + fee in cash
       ['group', Math.max(0, groupRoom) / fill],
-      ['order', Math.max(0, orderRoom) / fill], // the most one buy may be worth (paper follows LIVE_MAX_ORDER, as real money)
+      ['order', Math.max(0, orderRoom) / fill], // the most one buy may be worth (LIVE_MAX_ORDER, or the amount chosen for paper)
     ];
     let [limitedBy, qty] = options[0];
     for (const [k, q] of options.slice(1)) if (q < qty - 1e-12) { limitedBy = k; qty = q; }

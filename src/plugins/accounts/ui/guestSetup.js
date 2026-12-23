@@ -15,7 +15,7 @@ export function isGuest(status) {
 
 /**
  * The setup to keep, from the status, GET /api/settings and GET /api/strategies:
- * { assets: [{ id, timeframe, strategy }], settings: { behavior, leverage, risk, refreshSeconds },
+ * { assets: [{ id, timeframe, strategy }], settings: { behavior, leverage, paperBuyAmount, risk, refreshSeconds },
  *   defaults: { strategy: values }, own: [{ id, strategy, values }] }. Positions and trades are not kept.
  */
 export function snapshotOf({ status, settings = {}, strategies = {} }) {
@@ -28,7 +28,7 @@ export function snapshotOf({ status, settings = {}, strategies = {} }) {
   for (const st of strategies.strategies || []) if (hasKeys(st.savedDefaults)) defaults[st.name] = st.savedDefaults
   const own = (strategies.assets || []).filter((a) => hasKeys(a.own)).map((a) => ({ id: a.id, strategy: a.strategy, values: a.own }))
   const kept = {}
-  for (const key of ['behavior', 'leverage', 'refreshSeconds']) if (settings[key] !== undefined) kept[key] = settings[key]
+  for (const key of ['behavior', 'leverage', 'paperBuyAmount', 'refreshSeconds']) if (settings[key] !== undefined) kept[key] = settings[key]
   if (hasKeys(settings.riskOverrides)) kept.risk = settings.riskOverrides
   return { assets, settings: kept, defaults, own }
 }

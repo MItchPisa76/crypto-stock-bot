@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { currencySign, money, pct, signedUsd, splitId, usd, venueName } from '../format.js'
+import { currencySign, money, moneyIn, pct, signedUsd, splitId, usd, venueName } from '../format.js'
 import { Dialog } from './Controls.jsx'
+import PaperBuyAmount from './PaperBuyAmount.jsx'
 
 const BEHAVIOR_CHOICES = [
   { value: 'auto', name: 'Trade automatically', desc: 'The bot places orders on its own as soon as a signal appears (real ones for assets switched to real money).' },
@@ -156,7 +157,7 @@ const LIMITED_BY = {
   cap: 'the largest position setting is reached first',
   cash: 'there is not enough cash for more',
   group: 'the most-in-one-market limit is reached first',
-  order: 'the most one buy may spend (the real-money maximum order, LIVE_MAX_ORDER) is reached first',
+  order: 'the amount per paper buy chosen above is reached first',
 }
 
 const MARKET = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex', cfd: 'CFD' }
@@ -177,7 +178,7 @@ function NextBuy({ sizing }) {
   const stop = `${pct(sizing.stopPct * 100, 1)} below the buy price${sizing.stopSource === 'atr' ? ', set from the recent price swings' : ''}`
   return (
     <p className="sizing" role="note">
-      A buy of {sym} now would be about {usd(sizing.value, 0)} ({pct(sizing.valuePct * 100, 0)} of the account{sizing.leverage > 1 ? `, at ${sizing.leverage}x` : ''}), with the stop {stop}.{' '}
+      A buy of {sym} now would be about {moneyIn(sizing.amount ?? sizing.value, sizing.symbol, 0)} ({pct(sizing.valuePct * 100, 0)} of the account{sizing.leverage > 1 ? `, at ${sizing.leverage}x` : ''}), with the stop {stop}.{' '}
       {why
         ? <>If the stop is hit you lose about <strong>{pct(sizing.riskPct * 100, 2)}</strong> of the account including fees, less than the {pct(sizing.intendedRiskPct * 100, 2)} risk per trade, because {why}.</>
         : <>If the stop is hit you lose about <strong>{pct(sizing.riskPct * 100, 2)}</strong> of the account, fees and slippage included.</>}
@@ -219,7 +220,7 @@ function StrategyRows({ name, s }) {
   )
 }
 
-export default function SettingsPanel({ status, config, asset, busy, onToast, onBehavior, onLeverage, onRisk, onLive, onStrategies, onPlugins }) {
+export default function SettingsPanel({ status, config, asset, busy, onToast, onBehavior, onLeverage, onRisk, onBuyAmount, onLive, onStrategies, onPlugins }) {
   const overrides = status.riskOverrides || {}
   const defaults = config?.riskDefaults || {}
   const limits = status.riskLimits || {}
@@ -276,9 +277,10 @@ export default function SettingsPanel({ status, config, asset, busy, onToast, on
 
       <div className="group">
         {asset && onLive && <RealMoney status={status} symbol={symbol} onLive={onLive} />}
+        <PaperBuyAmount value={status.paperBuyAmount} standard={status.live?.maxOrder} onChange={onBuyAmount} />
+        <NextBuy sizing={status.sizing} />
         <h3 className="group__title">Risk limits</h3>
         <p className="group__hint">Changes apply to new positions and take effect right away. They override your config file until you reset them.</p>
-        <NextBuy sizing={status.sizing} />
         {status.risk?.timezone && <p className="group__hint">Your time zone: {status.risk.timezone}. Set TIMEZONE in your .env file to change it.</p>}
         {RISK_ROWS.map((row) => {
           const def = defaults[row.key]

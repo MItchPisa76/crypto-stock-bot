@@ -30,6 +30,9 @@ const RISK_LIMITS = {
   stopAtrMult: [0, 10],
 };
 
+// Most one paper buy may be worth when the user picks an amount (0 = no amount: the risk limits decide)
+const PAPER_BUY_LIMITS = [1, 1_000_000];
+
 function clampLeverage(v) {
   const n = Number(v);
   if (!Number.isFinite(n)) return 1;
@@ -48,6 +51,7 @@ const settings = {
   behavior: BEHAVIORS.includes(config.behavior) ? config.behavior : 'approve',
   leverage: clampLeverage(config.risk.leverage),
   riskOverrides: {},
+  paperBuyAmount: null, // most one paper buy spends, in the asset's currency; null = LIVE_MAX_ORDER, 0 = only the risk limits
   refreshSeconds: null, // null = use REFRESH_SECONDS / per-asset value
   timeframes: {}, // asset id -> candle size chosen in the dashboard
   strategies: {}, // asset id -> strategy name chosen in the dashboard
@@ -86,6 +90,7 @@ export function getSettings() {
     behavior: settings.behavior,
     leverage: settings.leverage,
     riskOverrides: { ...settings.riskOverrides },
+    paperBuyAmount: settings.paperBuyAmount,
     refreshSeconds: settings.refreshSeconds ?? config.refreshSeconds,
     refreshOptions: REFRESH_OPTIONS,
     timeframeOptions: TIMEFRAME_OPTIONS,
@@ -185,6 +190,12 @@ export function updateSettings(patch = {}) {
   if (patch.leverage !== undefined) {
     settings.leverage = clampLeverage(patch.leverage);
   }
+  if (patch.paperBuyAmount !== undefined) {
+    const v = patch.paperBuyAmount;
+    const [min, max] = PAPER_BUY_LIMITS;
+    if (v !== null && v !== 0 && !(typeof v === 'number' && v >= min && v <= max)) throw new Error(`paperBuyAmount must be between ${min} and ${max}, 0 (the risk limits decide) or null (the default)`);
+    settings.paperBuyAmount = v;
+  }
   if (patch.refreshSeconds !== undefined) {
     if (patch.refreshSeconds === null) settings.refreshSeconds = null;
     else {
@@ -251,7 +262,7 @@ export function updateSettings(patch = {}) {
 export function snapshotSettings() {
   const options = snapshotStrategyOptions(); // saved only once someone changed a strategy option
   const strategyOptions = Object.keys(options.defaults).length || Object.keys(options.assets).length ? { strategyOptions: options } : {};
-  return { ...strategyOptions, behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...parkedStrategies, ...settings.strategies }, news: { ...settings.news }, calendar: copyCalendar(), ...pluginSnapshot() };
+  return { ...strategyOptions, behavior: settings.behavior, leverage: settings.leverage, riskOverrides: { ...settings.riskOverrides }, paperBuyAmount: settings.paperBuyAmount, refreshSeconds: settings.refreshSeconds, timeframes: { ...settings.timeframes }, strategies: { ...parkedStrategies, ...settings.strategies }, news: { ...settings.news }, calendar: copyCalendar(), ...pluginSnapshot() };
 }
 
 /** Plugin sections to save: the loaded ones, plus saved ones whose plugin is off now (kept unchanged). */
@@ -266,6 +277,7 @@ export function restoreSettings(s = {}) {
   const tryApply = (patch) => { try { updateSettings(patch); } catch { /* ignore stale value */ } };
   if (s.behavior !== undefined) tryApply({ behavior: s.behavior });
   if (s.leverage !== undefined) tryApply({ leverage: s.leverage });
+  if (s.paperBuyAmount !== undefined) tryApply({ paperBuyAmount: s.paperBuyAmount });
   if (s.refreshSeconds !== undefined) tryApply({ refreshSeconds: s.refreshSeconds });
   for (const [k, v] of Object.entries(s.riskOverrides || {})) tryApply({ risk: { [k]: v } });
   for (const [id, tf] of Object.entries(s.timeframes || {})) if (typeof tf === 'string') settings.timeframes[id] = tf;
@@ -275,7 +287,7 @@ export function restoreSettings(s = {}) {
   if (s.calendar?.global) tryApply({ calendar: { global: s.calendar.global } });
   for (const [id, r] of Object.entries(s.calendar?.assets || {})) tryApply({ calendar: { assets: { [id]: r } } });
   // anything else is a plugin's section: applied if its plugin is loaded, otherwise kept for later
-  const core = new Set(['behavior', 'leverage', 'riskOverrides', 'refreshSeconds', 'timeframes', 'strategies', 'strategyOptions', 'news', 'calendar']);
+  const core = new Set(['behavior', 'leverage', 'riskOverrides', 'paperBuyAmount', 'refreshSeconds', 'timeframes', 'strategies', 'strategyOptions', 'news', 'calendar']);
   savedPluginValues = Object.fromEntries(Object.entries(s).filter(([k, v]) => !core.has(k) && v && typeof v === 'object'));
   for (const k of Object.keys(savedPluginValues)) if (pluginSections.has(k)) tryRestoreSection(k, savedPluginValues[k]);
   if (s.news) tryApply({ news: { filter: s.news.filter, minScore: s.news.minScore, highRiskHours: s.news.highRiskHours, ...(s.news.scorer ? { scorer: s.news.scorer } : {}) } });

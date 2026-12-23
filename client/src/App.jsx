@@ -388,6 +388,7 @@ export default function App() {
                   onPlugins={() => setTab('plugins')}
                   onLeverage={(l) => act(null, () => api.post('/api/settings', { leverage: l }))}
                   onRisk={(patch) => act(null, () => api.post('/api/settings', { risk: patch }))}
+                  onBuyAmount={(v) => act('Amount per paper buy changed', () => api.post('/api/settings', { paperBuyAmount: v }))}
                   onLive={(on, confirm) => act(on ? `${pair} now trades with ${status.live?.sandbox ? 'the exchange test account' : 'real money'}` : `${pair} is back on paper`, () => api.post('/api/live', { id: status.symbol, on, confirm }))}
                 />
               )}

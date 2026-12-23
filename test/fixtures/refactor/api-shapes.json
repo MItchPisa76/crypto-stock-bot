@@ -177,6 +177,7 @@
       "enabled": "boolean"
     },
     "openPositions": "number",
+    "paperBuyAmount": "null",
     "paperReset": {
       "statsSince": "null"
     },
@@ -285,6 +286,7 @@
     "rsi": "number",
     "running": "boolean",
     "sizing": {
+      "amount": "number",
       "group": {
         "limit": "number",
         "used": "number"
@@ -491,6 +493,7 @@
         "number"
       ]
     },
+    "paperBuyAmount": "null",
     "refreshOptions": [
       "number"
     ],

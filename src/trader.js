@@ -1093,6 +1093,17 @@ export class Trader {
     return getAssetParams(this.state[id].asset, { ownCash: !!this.#walletOf(id) });
   }
 
+  /**
+   * The most one buy of `id` may be worth, in the asset's currency. Real money: always LIVE_MAX_ORDER. Paper: the
+   * amount chosen in Settings (0 = no amount, the risk limits decide); nothing chosen = LIVE_MAX_ORDER too.
+   */
+  #mostPerBuy(id) {
+    const realMax = this.live?.opts?.maxOrder ?? config.live.maxOrder;
+    const chosen = getSettings().paperBuyAmount;
+    if (this.live.isLive(id) || chosen === null) return realMax;
+    return chosen === 0 ? Infinity : chosen;
+  }
+
   /** The money a buy is sized on: its own currency's part of the paper account. Real buys keep the whole account. */
   #sizingMoney(id, wallet) {
     const ex = this.executor;
@@ -1153,7 +1164,7 @@ export class Trader {
       feePct: params.risk.feePct,
       slippagePct: this.executor.slippagePct,
       groupRoom: this.groupExposure(st.asset.type, params.risk).room / walletRate(this.executor, wallet),
-      orderRoom: (this.live?.opts?.maxOrder ?? config.live.maxOrder) * fx, // the same most-per-buy as real money (LIVE_MAX_ORDER, in the asset's currency)
+      orderRoom: this.#mostPerBuy(id) * fx,
       riskPerTradePct: params.risk.riskPerTradePct,
       stopLossPct: stop.pct,
       maxPositionPct: params.risk.maxPositionPct,
@@ -1822,6 +1833,7 @@ export class Trader {
         price,
         qty: d.qty,
         value: d.notional * rate,
+        amount: d.notional / (this.#paperExtras(st.asset, params, wallet).extras?.fx ?? 1), // the same in the asset's own currency
         valuePct: equity > 0 ? (d.notional * rate) / equity : 0,
         limitedBy: d.limitedBy,
         riskPct: d.riskPct * part,
@@ -1890,6 +1902,7 @@ export class Trader {
       leverageCeiling: settings.leverageCeiling,
       riskOverrides: settings.riskOverrides,
       riskLimits: settings.riskLimits,
+      paperBuyAmount: settings.paperBuyAmount,
       risk: this.risk.getState(),
       pending: [...this.pending.values()],
       // paper positions also carry the price where the gain covers the fees (Orbit view)
