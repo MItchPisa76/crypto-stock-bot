@@ -38,6 +38,7 @@ export function riskText(r = {}) {
   if (r.trailingStopPct > 0) parts.push(`trailing ${pctText(r.trailingStopPct)}`);
   if (r.takeProfitRunPct > 0) parts.push(`run past the take-profit, sell on ${pctText(r.takeProfitRunPct)} drop`);
   if (r.feePct !== undefined) parts.push(`fee ${pctText(r.feePct)}`);
+  if (r.spreadPct > 0) parts.push(`spread ${pctText(r.spreadPct)}`);
   if (r.slippagePct !== undefined) parts.push(`slippage ${pctText(r.slippagePct)}`);
   return parts.join(', ');
 }

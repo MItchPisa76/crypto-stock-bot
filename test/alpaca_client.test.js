@@ -107,3 +107,11 @@ test('alpaca 6: bars and clock for the stock feed keep their old shape', async (
   assert.equal(typeof clock.nextOpen, 'string');
   stocks.reset();
 });
+
+test('alpaca 6: bid and ask come from all US exchanges, 15 minutes late without the paid plan', async () => {
+  const f = fakeAlpaca({ 'GET /v2/stocks/quotes/latest': { quotes: { AAPL: { ap: 230.02, as: 1, ax: 'V', bp: 230, bs: 1, bx: 'V', c: ['R'], t: '2026-12-18T15:00:00Z', z: 'C' } } } });
+  stocks.client = f.client(true);
+  assert.deepEqual(await stocks.fetchQuotes(['AAPL', 'MSFT']), { AAPL: { bid: 230, ask: 230.02, delayed: 15 } });
+  assert.deepEqual([f.calls[0].query.symbols, f.calls[0].query.feed], ['AAPL,MSFT', 'delayed_sip']);
+  stocks.reset();
+});

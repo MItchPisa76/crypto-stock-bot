@@ -3,6 +3,7 @@ import config from './config.js';
 import { getRiskOverrides, getRefreshOverride, getTimeframeOverride, getStrategyOverride } from './settings.js';
 import { savedDefaults, savedAssetValues } from './strategy/userOptions.js';
 import { feeFor, feeSource } from './fees.js';
+import { spreadFor } from './quotes/store.js';
 import { getVenue } from './brokers/index.js';
 import { registerCurrency } from './utils/money.js';
 
@@ -124,6 +125,7 @@ export function getAssetParams(asset, { ownCash = false } = {}) {
   const ov = config.overrides[asset.id] || config.overrides[asset.symbol] || {};
   const defaultTf = asset.type === 'stock' ? config.stocks.timeframe : asset.type === 'forex' ? config.forex.timeframe : config.crypto.timeframe;
   const { fee, source, commission = null, fxPct = 0 } = resolveFee(asset, ov, ownCash);
+  const spread = spreadFor(asset.id);
   return {
     // runtime setting (dashboard) > per-asset override > default
     timeframe: getTimeframeOverride(asset.id) || ov.timeframe || defaultTf,
@@ -135,6 +137,7 @@ export function getAssetParams(asset, { ownCash = false } = {}) {
       // forex pays the spread as its fee, so the generic crypto slippage would double count it
       ...(asset.type === 'forex' && ov.risk?.slippagePct === undefined ? { slippagePct: config.forex.slippagePct } : {}),
       feePct: fee,
+      ...(spread !== null ? { spreadPct: spread } : {}), // the real bid/ask spread now (src/quotes), for backtests too
       // per-order commission (broker fee models), in the instrument currency
       commission: ov.risk?.commission ?? commission,
       // sell-only US regulatory fees (stocks in dollars)

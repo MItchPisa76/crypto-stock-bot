@@ -46,8 +46,11 @@ export function strategyOf(baseOpts, name) {
 
 /** The stops, targets and costs every strategy ran with (fractions, 0.02 = 2%). */
 function riskUsed(r) {
-  const { stopLossPct, stopAtrMult, takeProfitPct, trailingStopPct, takeProfitRunPct, feePct, slippagePct } = r;
-  return { stopLossPct, stopAtrMult, takeProfitPct, trailingStopPct, takeProfitRunPct, feePct, slippagePct };
+  const { stopLossPct, stopAtrMult, takeProfitPct, trailingStopPct, takeProfitRunPct, feePct, slippagePct, spreadPct, commission } = r;
+  return {
+    stopLossPct, stopAtrMult, takeProfitPct, trailingStopPct, takeProfitRunPct, feePct, slippagePct,
+    ...(spreadPct > 0 ? { spreadPct } : {}), ...(commission ? { commission } : {}), // only when the asset has them
+  };
 }
 
 /** Trades ended by each position signal (signals plugin): { signal name: trades }. */

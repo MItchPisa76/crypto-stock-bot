@@ -92,6 +92,11 @@
         "lastAt": "null",
         "name": "string",
         "nextOpen": "null",
+        "source": {
+          "kind": "string",
+          "note": "string",
+          "text": "string"
+        },
         "state": "string",
         "stateText": "null",
         "what": "string"
@@ -186,8 +191,18 @@
       "breakEven": "number",
       "ccy": "null",
       "commission": "null",
+      "costs": {
+        "slippage": "number",
+        "spread": "null",
+        "spreadPct": "null"
+      },
       "entry": "number",
       "entryFee": "number",
+      "exitCosts": {
+        "slippage": "number",
+        "spread": "null",
+        "spreadPct": "null"
+      },
       "feePct": "number",
       "fx": "number",
       "highest": "number",
@@ -329,6 +344,17 @@
     {
       "calendar": "null",
       "connected": "boolean",
+      "costs": {
+        "commission": "null",
+        "feePct": "number",
+        "feeSource": "string",
+        "sellFees": {
+          "secPct": "number",
+          "tafMax": "number",
+          "tafPerShare": "number"
+        },
+        "slippagePct": "number"
+      },
       "error": "null",
       "lastPrice": "number",
       "lastSignal": "string",
@@ -336,6 +362,12 @@
         "string"
       ],
       "live": "boolean",
+      "priceSource": {
+        "kind": "string",
+        "note": "string",
+        "text": "string"
+      },
+      "quote": "null",
       "strategy": {
         "label": "string",
         "name": "string"

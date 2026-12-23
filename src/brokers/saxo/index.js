@@ -233,6 +233,29 @@ export class SaxoVenue {
     return candles.slice(-limit);
   }
 
+  /** Bid and ask in one read: Map(id -> { bid, ask, delayed }). Saxo leaves them out without market data rights. */
+  async quotes(assets) {
+    const byUic = new Map();
+    for (const a of assets) byUic.set((await this.resolve(a)).uic, a.id);
+    const body = await this.dataClient().get('/trade/v1/infoprices/list', { AssetType: 'Stock', Uics: [...byUic.keys()].join(','), FieldGroups: 'Quote' });
+    const out = new Map();
+    for (const row of Array.isArray(body?.Data) ? body.Data : []) {
+      const id = byUic.get(toNum(row?.Uic));
+      const [bid, ask] = [toNum(row?.Quote?.Bid), toNum(row?.Quote?.Ask)];
+      if (id && bid > 0 && ask > 0) out.set(id, { bid, ask, delayed: toNum(row.Quote.DelayedByMinutes) ?? 0 });
+    }
+    return out;
+  }
+
+  /** Saxo says with each chart how late it is. */
+  priceSource(asset) {
+    const read = [...this.bars].find(([key]) => key.startsWith(`${asset.id}|`))?.[1];
+    if (!read) return { kind: 'unknown', text: 'Exchange prices through Saxo', note: 'Saxo says if they are late once the first prices have come.' };
+    return read.delayed > 0
+      ? { kind: 'delayed', text: `Exchange prices through Saxo, ${read.delayed} minutes late`, note: 'Real time needs a market data subscription at Saxo for that exchange.' }
+      : { kind: 'official', text: 'Exchange prices through Saxo, real time', note: 'Saxo reports no delay.' };
+  }
+
   async clock(asset) {
     const d = await this.resolve(asset);
     const body = await this.schedules.wrap(d.uic, () => this.dataClient().get(`/ref/v1/instruments/tradingschedule/${d.uic}/Stock`));

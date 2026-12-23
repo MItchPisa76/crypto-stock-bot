@@ -37,7 +37,6 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) return console.log(HELP);
   logger.silent = true; // only our own output
-  config.crypto.testnet = false; // history from the real market, not the Binance testnet
   const plugins = await startPlugins(); // platforms added by plugins (etoro:...) and the direction hooks
   const asset = parseAsset(args.asset || config.assets[0]);
   const kinds = args.kind === 'all' ? KINDS : [args.kind || 'hour'];

@@ -37,7 +37,7 @@ test('errors in plain language', () => {
 
 test('summary: one entry per server, worst asset wins, real-money and alert channels listed', () => {
   const c = summarizeConnections({
-    running: true, demo: false, now: NOW, binanceTestnet: true,
+    running: true, demo: false, now: NOW,
     feeds: [
       { id: 'binance:BTC/USDT', venue: 'binance', type: 'crypto', health: h({ kind: 'stream' }) },
       { id: 'binance:ETH/USDT', venue: 'binance', type: 'crypto', health: h({ kind: 'stream', connected: false, lastError: { message: 'socket hang up' } }) },
@@ -56,7 +56,7 @@ test('summary: one entry per server, worst asset wins, real-money and alert chan
   assert.equal(by['market:binance'].state, 'down');
   assert.equal(by['market:binance'].error, 'The connection was cut off');
   assert.equal(by['market:binance'].detail, 'socket hang up');
-  assert.match(by['market:binance'].how, /Live stream from the Binance testnet/);
+  assert.match(by['market:binance'].how, /^Live stream$/);
   assert.equal(by['market:alpaca'].state, 'closed');
   assert.equal(by['market:alpaca'].what, 'Stock prices');
   assert.equal(by['market:alpaca'].nextOpen, NOW + 3_600_000);

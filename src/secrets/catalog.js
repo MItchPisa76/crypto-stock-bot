@@ -30,7 +30,7 @@ function cryptoService(venue) {
   const link = KEY_PAGES[venue];
   const dataKeys = venue === 'binance'
     ? [
-      { env: 'BINANCE_API_KEY', label: 'Testnet / data API key', hint: 'Optional: prices are public. Used with the Binance testnet.', link: 'https://testnet.binance.vision/', secret: true, apply: 'restart' },
+      { env: 'BINANCE_API_KEY', label: 'Testnet / data API key', hint: 'Optional: prices are public and always the real market\'s. Only Test connection uses it.', link: 'https://testnet.binance.vision/', secret: true, apply: 'restart' },
       { env: 'BINANCE_SECRET', label: 'Testnet / data secret', hint: 'Shown once when you create the key.', link: 'https://testnet.binance.vision/', secret: true, apply: 'restart' },
     ]
     : [

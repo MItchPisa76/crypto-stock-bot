@@ -15,7 +15,7 @@ const { feeFor, feeSource, learnFee, clearLearnedFees } = await import('../src/f
 test('fee order: exchange-reported beats the built-in table', () => {
   clearLearnedFees();
   const a = { id: 'kraken:BTC/USD', venue: 'kraken' };
-  assert.equal(feeFor(a), 0.0026);
+  assert.equal(feeFor(a), 0.008);
   assert.equal(feeSource(a), 'table');
   learnFee(a.id, 0.0016);
   assert.equal(feeFor(a), 0.0016);

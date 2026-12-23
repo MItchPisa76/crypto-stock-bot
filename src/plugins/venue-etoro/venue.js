@@ -3,7 +3,7 @@ import { marketState } from '../../calendar/exchanges.js';
 import { forexMarketOpen } from '../../exchange/forex.js';
 import { EtoroClient, KEYS } from './client.js';
 import { INTERVALS, cfdMarket, parseEtoro } from './ids.js';
-import { readCandles, readSearch } from './replies.js';
+import { readCandles, readRates, readSearch } from './replies.js';
 import { DemoChecks } from './demoChecks.js';
 import { loadList } from './list.js';
 
@@ -116,6 +116,19 @@ export class EtoroVenue {
     return candles.slice(-limit);
   }
 
+  /** The bid and ask of these assets, in one read (up to 100 at a time): Map(id -> { bid, ask }). */
+  async quotes(assets) {
+    const byInstrument = new Map();
+    for (const a of assets.slice(0, 100)) byInstrument.set((await this.resolve(a)).instrumentId, a.id);
+    const rates = readRates(await this.dataClient().get('/api/v1/market-data/instruments/rates', { instrumentIds: [...byInstrument.keys()].join(',') }));
+    return new Map([...rates].filter(([n, q]) => byInstrument.has(n) && q.bid && q.ask).map(([n, q]) => [byInstrument.get(n), { bid: q.bid, ask: q.ask }]));
+  }
+
+  /** eToro quotes its own prices: close to the exchange's, not the same (src/quotes/source.js). */
+  priceSource() {
+    return { kind: 'broker', text: 'eToro\'s own prices, real time', note: 'What eToro\'s customers trade at. They follow the exchange but are not its official prices.' };
+  }
+
   async clock(asset) {
     if (asset?.type === 'crypto') return { isOpen: true, nextOpen: null };
     if (asset?.type === 'cfd') return { isOpen: forexMarketOpen(this.now()), nextOpen: null };
@@ -149,14 +162,21 @@ export class EtoroVenue {
   }
 
   /**
-   * Paper fees (an estimate, from eToro's published fees): no commission on US stocks, ETFs and CFDs (the spread is
-   * in the price; CFD overnight fees are not counted), 1% each way on crypto. ETORO_FEE_PCT replaces all of them.
+   * Paper fees (an estimate, from eToro's published fees): 1 $ on each buy and each sell of a stock (eToro says 1 or 2 $ by
+   * country and exchange: ETORO_STOCK_COMMISSION; ETFs pay none, but the bot cannot tell an ETF by its ticker), 1% each way
+   * on crypto, no commission on CFDs (their overnight fees are not counted). The spread comes on top (quotes).
+   * ETORO_FEE_PCT replaces all of them.
    */
   fees(asset) {
     const set = env('ETORO_FEE_PCT');
     if (set) {
       const n = Number(set);
       if (Number.isFinite(n) && n >= 0 && n < 0.1) return { pct: n, commission: null, fxPct: 0, source: 'config' };
+    }
+    if (asset?.type === 'stock') {
+      const n = env('ETORO_STOCK_COMMISSION') === '' ? 1 : Number(env('ETORO_STOCK_COMMISSION'));
+      const min = Number.isFinite(n) && n >= 0 && n < 100 ? n : 1;
+      return { pct: 0, commission: min > 0 ? { min } : null, fxPct: 0, source: env('ETORO_STOCK_COMMISSION') ? 'config' : 'estimate' };
     }
     return { pct: asset?.type === 'crypto' ? 0.01 : 0, commission: null, fxPct: 0, source: 'estimate' };
   }

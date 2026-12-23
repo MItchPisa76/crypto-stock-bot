@@ -6,6 +6,9 @@ import { parseAsset, parseAssets, getAssetParams } from './assets.js';
 import { saveStoredAssets } from './assetStore.js';
 import { loadState, saveState, backupState, STATE_FILE } from './stateStore.js';
 import { fetchClosedCandles } from './exchange/data.js';
+import { QuoteDesk } from './quotes/desk.js';
+import { quoteFor, spreadFor } from './quotes/store.js';
+import { priceSource } from './quotes/source.js';
 import { createFeed } from './feeds/index.js';
 import { DemoFeed, DemoMarket } from './feeds/demoFeed.js';
 import { strategySignal, warmupFor, indicatorLines, describeStrategy, hasFinalExit } from './strategy/index.js';
@@ -137,6 +140,12 @@ export class Trader {
     this.symbols = assets.map(a => a.id); // asset ids, e.g. "binance:BTC/USDT"
     this.timeframe = config.crypto.timeframe; // default label; each asset has its own in state[id].timeframe
     this.executor = executor;
+    this.executor.spreadOf = spreadFor; // the real spread, kept fresh by the quote desk while the bot runs
+    this.quotes = new QuoteDesk({
+      demo,
+      assets: () => this.assets.filter(a => { const feed = this.state[a.id]?.feed; return feed && !feed.getHealth().marketClosed; }), // loaded, and its market is open
+      priceOf: (id) => this.state[id]?.lastPrice,
+    });
     this.executor.fxOf = (sym) => { const a = this.state[sym]?.asset; return a ? fxForAsset(a) : null; };
     this.risk = risk;
     this.live = live; // real-money positions (assets switched on in the dashboard)
@@ -352,6 +361,7 @@ export class Trader {
     for (const asset of ok) this.#startFeed(asset);
 
     this.running = true;
+    this.quotes.start();
     this.live.reconcile().catch(() => {});
     this.liveTimer = setInterval(() => this.live.reconcile().catch(() => {}), 30_000);
     this.liveTimer.unref?.();
@@ -429,6 +439,7 @@ export class Trader {
     clearTimeout(this.emitTimer);
     this.notifier?.stop?.();
     this.telegram?.stop?.();
+    this.quotes.stop();
     clearInterval(this.liveTimer);
     this.liveTimer = null;
     clearInterval(this.fxTimer);
@@ -926,7 +937,7 @@ export class Trader {
       ? this.live.sell(id, price, 'signal').then((t) => { st.cooldownUntil = st.candleCount + params.strategy.cooldownCandles; return t; })
       : open(st.asset, price, { wantCost: this.#liveCost(id, price, params), ...plan, openedBy: openedBy(how, this.#strategyName(st.asset)) });
     // what paper would have assumed for the same order (for the paper-vs-real comparison plugins); no effect on the order
-    const told = { id, side, signalPrice: price, plan: { ...plan, feePct: params.risk.feePct, slippagePct: this.executor.slippagePct }, at: Date.now() };
+    const told = { id, side, signalPrice: price, plan: { ...plan, feePct: params.risk.feePct, slippagePct: this.executor.fillGap(id) }, at: Date.now() };
     this.#tellLiveOrder({ ...told, phase: 'placed' });
     job.then((result) => this.#tellLiveOrder({ ...told, phase: 'filled', result: result ?? null, at: Date.now() }),
       (err) => this.#tellLiveOrder({ ...told, phase: 'failed', error: String(err?.message || err), at: Date.now() }));
@@ -1162,7 +1173,7 @@ export class Trader {
 
       leverage,
       feePct: params.risk.feePct,
-      slippagePct: this.executor.slippagePct,
+      slippagePct: this.executor.fillGap(id),
       groupRoom: this.groupExposure(st.asset.type, params.risk).room / walletRate(this.executor, wallet),
       orderRoom: this.#mostPerBuy(id) * fx,
       riskPerTradePct: params.risk.riskPerTradePct,
@@ -1171,7 +1182,7 @@ export class Trader {
     });
     if (extras.wholeShares && detail.qty > 0) {
       const whole = Math.floor(detail.qty + 1e-9);
-      const fill = price * fx * (1 + this.executor.slippagePct);
+      const fill = price * fx * (1 + this.executor.fillGap(id));
       return { ...detail, qty: whole, notional: whole * fill, riskPct: detail.qty ? (detail.riskPct * whole) / detail.qty : 0, limitedBy: whole ? detail.limitedBy : 'one share costs more than the size allowed', leverage, stop };
     }
     return { ...detail, leverage, stop };
@@ -1541,10 +1552,13 @@ export class Trader {
         : isShort ? price * (1 + 1 / leverage - 0.005)
           : leverage > 1 ? price * (1 - 1 / leverage + 0.005) : null,
       feePct,
+      spreadPct: spreadFor(id), // null = not known (OANDA: it is the fee)
+      slippagePct: this.executor.slippagePct,
+      commission: params.risk.commission ?? null, // per order, for a broker with a minimum
       ...(this.executor.wallet ? { currency: wallet ?? accountCurrency() } : {}), // two cashes: the money the amounts are in
       cash,
       equity: this.executor.getEquity() / walletRate(this.executor, wallet),
-      maxValue: Math.max(0, cash / (1 / leverage + feePct) / (1 + this.executor.slippagePct)),
+      maxValue: Math.max(0, cash / (1 / leverage + feePct) / (1 + this.executor.fillGap(id))),
       suggestedValue: suggested && suggested.qty > 0 ? suggested.notional : null,
       stopLossPct: suggested ? suggested.stop.pct : params.risk.stopLossPct,
       takeProfitPct: params.risk.takeProfitPct,
@@ -1640,7 +1654,7 @@ export class Trader {
     const price = st.lastPrice;
     const { extras, error } = this.#paperExtras(st.asset, params, this.#walletOf(id));
     if (error) throw new Error(`Cannot buy yet: ${error}`);
-    const fillFactor = short ? 1 - this.executor.slippagePct : 1 + this.executor.slippagePct; // a short sells first
+    const fillFactor = short ? 1 - this.executor.fillGap(id) : 1 + this.executor.fillGap(id); // a short sells first
     const qty = v / (price * (extras.fx ?? 1) * fillFactor);
     if (extras.wholeShares && Math.floor(qty + 1e-9) < 1) throw new Error('The amount does not buy one whole share');
     const pos = this.executor.open(id, price, {
@@ -1730,14 +1744,13 @@ export class Trader {
     return summarizeConnections({
       feeds: this.symbols.map(id => {
         const s = this.state[id];
-        return { id, venue: s.asset.venue, type: s.asset.type, stream: s.asset.type === 'crypto' && s.asset.venue === 'binance', health: s.feed ? s.feed.getHealth() : null, error: s.error };
+        return { id, venue: s.asset.venue, type: s.asset.type, stream: s.asset.type === 'crypto' && s.asset.venue === 'binance', health: s.feed ? s.feed.getHealth() : null, error: s.error, source: priceSource(s.asset, { demo: this.demo }) };
       }),
       running: this.running,
       demo: this.demo,
       checks: this.connChecks,
       live,
       alerts: { email: this.notifier?.status(), telegram: this.telegram?.status() },
-      binanceTestnet: !!config.crypto.testnet,
       names: this.#venueNames(),
     });
   }
@@ -1812,6 +1825,12 @@ export class Trader {
   }
 
   // ---------- status ----------
+
+  /** What one order of this asset costs besides the spread, for the dashboard. */
+  #costsOf(asset) {
+    const { risk, feeSource } = getAssetParams(asset, { ownCash: !!this.#walletOf(asset.id) });
+    return { feePct: risk.feePct, commission: risk.commission ?? null, sellFees: risk.sellFees, slippagePct: this.executor.slippagePct, feeSource };
+  }
 
   /** What the next paper buy of `id` would look like (for the Settings explanation). */
   #sizingPreview(id) {
@@ -1906,7 +1925,7 @@ export class Trader {
       risk: this.risk.getState(),
       pending: [...this.pending.values()],
       // paper positions also carry the price where the gain covers the fees (Orbit view)
-      positions: [...Object.values(this.executor.positions).map(p => ({ ...p, breakEven: this.executor.breakEven(p.symbol), sellFee: this.executor.sellFeeAt(p.symbol, this.executor.lastPrices[p.symbol]) })), ...Object.values(this.live.positions)],
+      positions: [...Object.values(this.executor.positions).map(p => ({ ...p, breakEven: this.executor.breakEven(p.symbol), sellFee: this.executor.sellFeeAt(p.symbol, this.executor.lastPrices[p.symbol]), exitCosts: this.executor.exitCostsAt(p.symbol, this.executor.lastPrices[p.symbol]) })), ...Object.values(this.live.positions)],
       live: { ...this.live.status(), open: this.live.openCount(), trades: this.live.trades.length, blocked: this.live.blockedReason(st.asset), on: this.live.isLive(primary) },
       symbols: this.symbols.map(id => {
         const s = this.state[id];
@@ -1915,6 +1934,9 @@ export class Trader {
           type: s.asset.type,
           timeframe: s.timeframe,
           lastPrice: s.lastPrice,
+          quote: quoteFor(id), // { bid, ask, spreadPct, at, delayed } or null
+          costs: this.#costsOf(s.asset), // the broker's fee and the assumed slippage per order
+          priceSource: priceSource(s.asset, { demo: this.demo }), // where the prices come from: { kind, text, note }
           lastSignal: s.lastSignal,
           updatedAt: s.lastTickAt || s.lastCandleTime,
           connected: s.feed ? s.feed.getHealth().connected : false,

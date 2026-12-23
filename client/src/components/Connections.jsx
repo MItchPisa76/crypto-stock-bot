@@ -123,6 +123,7 @@ export default function Connections({ connections, now, busy, onCheck, onToast }
                   <div className="conn__main">
                     <div className="conn__title"><strong>{s.name}</strong><span>{s.what}</span></div>
                     <div className="conn__how">{s.how}</div>
+                    {s.source && <div className="conn__how" title={s.source.note}><strong>{s.source.text}.</strong> {s.source.note}</div>}
                     {s.assets.length > 0 && (
                       <div className="conn__assets">
                         {s.assets.map((a) => (

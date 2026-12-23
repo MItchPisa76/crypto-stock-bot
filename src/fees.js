@@ -15,7 +15,7 @@ export const VENUE_TAKER_FEES = {
   binance: 0.001,
   bybit: 0.001,
   okx: 0.001,
-  kraken: 0.0026,
+  kraken: 0.008, // Kraken Pro, first tier (30-day volume under 2.5K): 0.80% taker, 0.40% maker (December 2026)
   coinbase: 0.012, // Advanced Trade, first tier (under USD 1K a month): 1.2% taker, 0.6% maker
   kucoin: 0.001,
   bitget: 0.001,

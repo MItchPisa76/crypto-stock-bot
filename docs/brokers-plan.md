@@ -278,7 +278,8 @@ Unverified (the bot reads them carefully and stops when an answer does not fit, 
 - Candle intervals other than `OneDay` (`OneMinute` ... `FourHours` are tried; a refusal says to use `1d`).
 - The balance fields of the P&L answer (`availableBalance`, `credit`).
 - The close route (`POST /api/v1/trading/execution/[demo/]market-close-orders/positions/{positionId}`) and its answer.
-- Fees: no commission on US stocks and ETFs, 1% on crypto are eToro's published prices, used as a paper estimate.
+- Fees: 1 or 2 $ per stock order by country and exchange (the bot takes 1; the exact amount for Italy was not confirmed on eToro's own page), nothing on ETFs, 1% on crypto: eToro's published prices, used as a paper estimate.
+- Bid and ask: `GET /api/v1/market-data/instruments/rates` as documented, not yet seen with a real key; whether eToro's candles are bid or middle prices is not documented (the paper fills take them as the price between the two).
 - Whether a new position appears in the portfolio within 30 s of a market order (the bot waits that long, then reports it
   and does not assume a fill; the stop-loss is sent with the order, so a late fill still has it, but the bot does not follow
   that position: it must be closed on eToro by hand).

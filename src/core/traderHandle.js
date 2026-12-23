@@ -9,9 +9,12 @@
 import { updateSettings } from '../settings.js';
 import { walletRate } from '../executor/wallet.js';
 
+/** A fill's spread and slippage at an exchange rate; the spread stays null when it is not known. */
+const costsAt = (c, rate) => ({ ...c, spread: c.spread === null ? null : c.spread * rate, slippage: c.slippage * rate });
+
 /** A paper trade with its money in the account's currency (only trades of the second paper cash change). */
 const inAccountMoney = ({ wallet, walletFx, ...t }) => (wallet
-  ? { ...t, fee: (t.fee || 0) * walletFx, ...(t.pnl === undefined ? {} : { pnl: t.pnl * walletFx }) }
+  ? { ...t, fee: (t.fee || 0) * walletFx, ...(t.costs ? { costs: costsAt(t.costs, walletFx) } : {}), ...(t.pnl === undefined ? {} : { pnl: t.pnl * walletFx }) }
   : t);
 
 export function traderHandle(trader) {

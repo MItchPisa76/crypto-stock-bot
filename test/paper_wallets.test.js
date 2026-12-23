@@ -165,6 +165,7 @@ test('trader: a manual buy uses the euro cash, and its form speaks euro', () => 
 });
 
 // Kraken's fee: 0.26% of 1,000 € at the buy and of 1,100 € at the sale
+// Kraken takes 0.80%: 8 euro on the 1000 euro buy, 8.80 on the 1100 euro sale
 test('handle: paper trades come in account money, open euro positions carry their rate (daily summary, taxes)', () => {
   const t = make();
   t.movePaperCash({ into: true, amount: 5000, rate: 1.25 });
@@ -173,9 +174,10 @@ test('handle: paper trades come in account money, open euro positions carry thei
   const h = traderHandle(t);
   const acc = h.paperAccount();
   assert.equal(acc.positions[0].accountFx, 1.25);
-  near(paperSalesNow(acc, 1).trades[0].pnl, (100 - 2.6 - 2.86) * 1.25);
+  near(paperSalesNow(acc, 1).trades[0].pnl, (100 - 8 - 8.8) * 1.25);
   t.executor.close(EUR, 110);
   const sale = h.paperAccount().trades.at(-1);
-  near(sale.pnl, (100 - 2.6 - 2.86) * 1.25);
+  near(sale.pnl, (100 - 8 - 8.8) * 1.25);
+  assert.equal(sale.costs.spread, null); // no quote in this test: not known, never 0
   assert.equal(sale.wallet, undefined);
 });

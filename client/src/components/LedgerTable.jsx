@@ -81,6 +81,7 @@ function FeesCell({ r }) {
     <>
       {r.buyFee === null ? '–' : m(r.buyFee)} buy
       <div className="cell__sub">{r.sellFee === null ? '–' : `${r.kind === 'open' ? 'about ' : ''}${m(r.sellFee)}`} sell</div>
+      {r.spread !== null && <div className="cell__sub" title="The bid/ask spread of the buy and the sell together: already inside the prices and the profit">{m(r.spread)} spread</div>}
       {r.carryFee !== null && r.carryFee !== undefined && <div className="cell__sub">{carryFeeText(r.carryFee, m)}</div>}
     </>
   )
@@ -157,7 +158,7 @@ export default function LedgerTable({ positions = [], trades = [], symbols = [],
                 <th className="num" title="Now for an open position; sold at (a short: bought back at) for a closed trade">Now / exit</th>
                 <SortTh col="pnl" sort={sort} onSort={sortBy} num title="Price move x size, before any fee">Trade profit</SortTh>
                 <SortTh col="pnlPct" sort={sort} onSort={sortBy} num title="Change with the leverage">Change</SortTh>
-                <SortTh col="fees" sort={sort} onSort={sortBy} num title="The buy fee and the sell fee (open: about what selling now would cost)">Fees</SortTh>
+                <SortTh col="fees" sort={sort} onSort={sortBy} num title="The buy fee and the sell fee (open: about what selling now would cost), and the spread, which is already inside the prices">Fees</SortTh>
                 <SortTh col="net" sort={sort} onSort={sortBy} num title="Profit minus the fees. Open: also minus about what selling now would cost">Net profit</SortTh>
                 <th title="Open: the stop-loss and target. Closed: what ended the trade">Stop, target / ended by</th>
                 <th className="num">Actions</th>

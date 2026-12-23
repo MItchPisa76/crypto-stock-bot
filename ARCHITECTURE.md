@@ -31,6 +31,7 @@ flowchart TD
     DATADIR["[CORE-DATADIR] Data folder"]
     ASSETS["[CORE-ASSETS] Assets and fees"]
     FEEDS["[CORE-FEEDS] Price feeds"]
+    QUOTES["[CORE-QUOTES] Bid and ask"]
     EXCH["[CORE-EXCH] Market data"]
     STRAT["[CORE-STRAT] Strategy runner"]
     EXEC["[CORE-EXEC] Paper executor"]
@@ -105,6 +106,7 @@ flowchart TD
       P_CCY["[PLUGIN-CURRENCY] Portfolio by currency"]
       P_WALLET["[PLUGIN-WALLETS] Paper cash in dollars and euro"]
       P_ANEWS["[PLUGIN-ASSETNEWS] Asset news"]
+      P_COSTS["[PLUGIN-PRICECOSTS] Prices and costs"]
       P_DISPLAY["[PLUGIN-DISPLAY] Display"]
     end
   end
@@ -134,6 +136,8 @@ flowchart TD
   PLUGINS -->|"register(api)"| PAPI
 
   TRADER --> FEEDS
+  TRADER --> QUOTES
+  QUOTES --> EXCH
   FEEDS --> EXCH
   EXCH --> BROKERS
   TRADER --> STRAT
@@ -196,6 +200,7 @@ flowchart TD
   P_WALLET -->|"ECB rates"| BROKERS
   P_TAX -->|"ECB rates"| BROKERS
   CLIENT -->|"asset-top panel"| P_ANEWS
+  CLIENT -->|"asset-top panel"| P_COSTS
   CLIENT -->|"app panel"| P_DISPLAY
   CLIENT -->|"Taxes tab, comparison after tax"| P_TAX
   P_TAX --> THANDLE
@@ -218,6 +223,7 @@ flowchart TD
   click DATADIR "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-datadir"
   click ASSETS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-assets"
   click FEEDS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-feeds"
+  click QUOTES "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-quotes"
   click EXCH "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-exch"
   click STRAT "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-strat"
   click EXEC "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#core-exec"
@@ -274,6 +280,7 @@ flowchart TD
   click P_CCY "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-currency"
   click P_WALLET "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-wallets"
   click P_ANEWS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-assetnews"
+  click P_COSTS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-pricecosts"
   click P_DISPLAY "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-display"
   click P_TAX "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-taxitaly"
 ```
@@ -297,14 +304,15 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 
 | Node ID | Path | Responsibilities | Dependencies |
 |---|---|---|---|
-| [`[CORE-TRADER]`](docs/prompts.md#core-trader) | [src/trader.js](src/trader.js) | Runs every asset: feed → strategy → behavior (auto/approve/signals) → risk → executor; add/remove assets. | CORE-FEEDS, CORE-STRAT, CORE-RISK, CORE-EXEC, CORE-LIVE, CORE-NEWS, CORE-CAL, CORE-EVENTS, CORE-CONN, CORE-STATE, CORE-HIST, CORE-ASSETS, PM-HOOKS, PM-HANDLE |
+| [`[CORE-TRADER]`](docs/prompts.md#core-trader) | [src/trader.js](src/trader.js) | Runs every asset: feed → strategy → behavior (auto/approve/signals) → risk → executor; add/remove assets. | CORE-FEEDS, CORE-QUOTES, CORE-STRAT, CORE-RISK, CORE-EXEC, CORE-LIVE, CORE-NEWS, CORE-CAL, CORE-EVENTS, CORE-CONN, CORE-STATE, CORE-HIST, CORE-ASSETS, PM-HOOKS, PM-HANDLE |
 | [`[CORE-CONFIG]`](docs/prompts.md#core-config) | [src/config.js](src/config.js), [src/loadEnv.js](src/loadEnv.js) | Defaults, `.env` and `bot.config.json` into one config object. `loadEnv.js` reads the `.env` file (or `ENV_FILE`) before anything else. | CORE-ASSETS (asset store) |
 | [`[CORE-SETTINGS]`](docs/prompts.md#core-settings) | [src/settings.js](src/settings.js) | Settings changed at runtime (behavior, leverage, risk overrides, amount per paper buy, refresh rate, plugin sections). | CORE-CONFIG, CORE-STRAT, CORE-CAL |
 | [`[CORE-STATE]`](docs/prompts.md#core-state) | [src/stateStore.js](src/stateStore.js) | Saves and restores the paper account, risk state, settings (`data/state.json`). | CORE-DATADIR |
 | [`[CORE-HIST]`](docs/prompts.md#core-hist) | [src/equityHistory.js](src/equityHistory.js) | Long account-value history (`data/state.history.json`). | — |
 | [`[CORE-DATADIR]`](docs/prompts.md#core-datadir) | [src/dataDir.js](src/dataDir.js) | The folder for every saved file (`data`, or `DATA_DIR`), `dataPath(...)` for the paths in it; used by the core stores and the plugins that save files (tax-italy, asset-ratings, venue-etoro, backtest-history). | — |
-| [`[CORE-ASSETS]`](docs/prompts.md#core-assets) | [src/assets.js](src/assets.js), [src/assetStore.js](src/assetStore.js), [src/fees.js](src/fees.js) | Asset ids and parsing, per-asset parameters, saved asset list, fees. | CORE-BROKERS, CORE-SETTINGS, CORE-STRAT, CORE-DATADIR |
+| [`[CORE-ASSETS]`](docs/prompts.md#core-assets) | [src/assets.js](src/assets.js), [src/assetStore.js](src/assetStore.js), [src/fees.js](src/fees.js) | Asset ids and parsing, per-asset parameters, saved asset list, fees. | CORE-BROKERS, CORE-QUOTES (spread), CORE-SETTINGS, CORE-STRAT, CORE-DATADIR |
 | [`[CORE-FEEDS]`](docs/prompts.md#core-feeds) | [src/feeds](src/feeds) | Live prices: Binance WebSocket, polling feed, demo feed. | CORE-EXCH, CORE-BROKERS |
+| [`[CORE-QUOTES]`](docs/prompts.md#core-quotes) | [src/quotes](src/quotes) | The real bid and ask of each asset, read every 20 s (`desk.js`, `fetch.js`), kept in memory (`store.js`): paper fills and backtests pay the spread; `source.js` says where prices come from (official, one exchange, broker, delayed). | CORE-EXCH, CORE-BROKERS, CORE-CONN (platform names), CORE-CONFIG |
 | [`[CORE-EXCH]`](docs/prompts.md#core-exch) | [src/exchange](src/exchange) | Candles and prices from ccxt exchanges, Alpaca stocks, OANDA forex. | CORE-BROKERS, CORE-ASSETS (fees) |
 | [`[CORE-STRAT]`](docs/prompts.md#core-strat) | [src/strategy](src/strategy) | Strategy registry, options, per-asset choices; the position-signals registry (`signals.js`, asked by the trader and the backtester); what opened a trade and what its signals did (`tradeSignals.js`, kept on the position, copied to the closing trade); loads the strategy plugins. | PM-DISCOVER |
 | [`[CORE-EXEC]`](docs/prompts.md#core-exec) | [src/executor](src/executor) | Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees; the second paper cash in the other main currency (`wallet.js`: each asset is paid from the cash of its own currency, nothing converted); the closing trade takes `openedBy` / `signalStats`. | CORE-ASSETS (fees), CORE-RISK (trailing steps), CORE-STRAT (tradeSignals), CORE-UTILS (money) |
@@ -371,6 +379,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-CURRENCY]`](docs/prompts.md#plugin-currency) | [src/plugins/currency-portfolios](src/plugins/currency-portfolios) | At the top of the Portfolio view, positions and results split by currency: dollars, euro, the others together; each one's share of the open positions, compared in euro. A click keeps only its rows in the positions table. The latest ECB rates come from core `latestRates.js` (route `GET /api/currency-portfolios/rates`; demo = a fixed rate), `ui/` = panel `portfolio-top` (`split.js` pure helpers). Display only. | PM-API, CORE-BROKERS (`latestRates.js`), UI (components and helpers in `client/src`) |
 | [`[PLUGIN-WALLETS]`](docs/prompts.md#plugin-wallets) | [src/plugins/paper-wallets](src/plugins/paper-wallets) | Two paper cashes, dollars and euro: moves paper money between them at the latest ECB rate and keeps the rate up to date in the core (`src/executor/wallet.js` holds the cash and the rules). Routes `GET /api/paper-wallets`, `POST /api/paper-wallets/move` / `close`; `ui/` = the cash line and dialog in the Portfolio view (panel `portfolio-top`) and on the Plugins tab. Paper only. | PM-API, CORE-BROKERS (`latestRates.js`), UI (components and helpers in `client/src`) |
 | [`[PLUGIN-ASSETNEWS]`](docs/prompts.md#plugin-assetnews) | [src/plugins/asset-news](src/plugins/asset-news) | At the top of the asset view, under its header, the shown asset's latest news headlines with their score and the news filter's state (`api.panel` `asset-top` + `ui/`; `ui/pick.js` picks them out of the core `GET /api/news`); **Show** / **Hide** and how many headlines, kept in the browser (`bot-asset-news`). Dashboard only; with the news feed off it says so. | PM-API, UI (helpers in `client/src`), CORE-NEWS (`GET /api/news`, read only) |
+| [`[PLUGIN-PRICECOSTS]`](docs/prompts.md#plugin-pricecosts) | [src/plugins/price-costs](src/plugins/price-costs) | At the top of the asset view: buy and sell price now, the spread, the fee per order, what a round trip of the bot's next buy costs, and where the prices come from (`api.panel` `asset-top` + `ui/`). Display only, from the core status. | PM-API, CORE-ASSETS (fee rules), UI (helpers in `client/src`) |
 | [`[PLUGIN-DISPLAY]`](docs/prompts.md#plugin-display) | [src/plugins/display](src/plugins/display) | How the dashboard looks in this browser: text size (zoom on `#root`), compact rows (class `display--compact`), number format and clock (core `client/src/format.js` `setDisplayFormat`), kept in the browser (`bot-display`; `ui/prefs.js`). Its part in place `app` (`ui/ApplyDisplay.jsx`, mounted once by `App.jsx`) applies them; the defaults change nothing. Dashboard only. | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-STOPDISPLAY]`](docs/prompts.md#plugin-stopdisplay) | [src/plugins/stop-display](src/plugins/stop-display) | Shows the stop the bot really sells at (chart, table, Telegram). Its Settings form and recap line in `ui/`. | PM-API, CORE-RISK, UI (helpers in `client/src`) |
 

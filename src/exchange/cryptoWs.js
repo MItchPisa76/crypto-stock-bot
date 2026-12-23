@@ -94,10 +94,8 @@ export class CryptoWebSocket {
   }
 
   #url() {
-    const baseUrl = config.crypto.testnet
-      ? 'wss://stream.testnet.binance.vision/ws'
-      : 'wss://stream.binance.com:9443/ws';
-    return `${baseUrl}/${this.symbol}@kline_${this.timeframe}`;
+    // always the real market, never the testnet's own prices (see exchange/crypto.js)
+    return `wss://stream.binance.com:9443/ws/${this.symbol}@kline_${this.timeframe}`;
   }
 
   #open() {

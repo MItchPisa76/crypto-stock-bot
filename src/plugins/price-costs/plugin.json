@@ -1,0 +1,8 @@
+{
+  "name": "price-costs",
+  "version": "1.0.0",
+  "description": "At the top of the asset view: the price to buy and to sell at now, the spread between them, the broker's fee, what a round trip costs, and where the prices come from (real time, late or one exchange only).",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}

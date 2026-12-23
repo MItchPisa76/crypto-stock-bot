@@ -215,6 +215,23 @@ export class IbkrVenue {
     return t ? { price: t.price ?? t.bid, delayed: t.delayed } : null;
   }
 
+  /** Bid and ask from the same streaming prices (delayed without a subscription): Map(id -> { bid, ask, delayed }). */
+  async quotes(assets) {
+    const out = new Map();
+    for (const a of assets) {
+      await this.lastPrice(a); // starts the stream the first time
+      const t = this.prices.get((await this.resolve(a)).conId)?.();
+      if (t?.bid > 0 && t?.ask > 0) out.set(a.id, { bid: t.bid, ask: t.ask, delayed: t.delayed ? 15 : 0 });
+    }
+    return out;
+  }
+
+  priceSource() {
+    return settings().marketData === 'live'
+      ? { kind: 'official', text: 'Exchange prices through IBKR, real time', note: 'Real time only on the exchanges your IBKR market data subscription covers.' }
+      : { kind: 'delayed', text: 'Exchange prices through IBKR, 15 to 20 minutes late', note: 'Real time needs an IBKR market data subscription for that exchange and "Price data" set to live (Settings of Interactive Brokers, Connections tab).' };
+  }
+
   async clock(asset) {
     const d = await this.resolve(asset);
     const h = parseHours(d.liquidHours, d.timeZoneId, this.now());

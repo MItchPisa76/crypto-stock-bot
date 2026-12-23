@@ -127,16 +127,32 @@ test('search: names give stock ids (other exchanges left out), X/USD gives the c
   } finally { restore(); }
 });
 
-test('fees: an estimate (0 on stocks, 1% on crypto) unless ETORO_FEE_PCT is set', () => {
-  const restore = withKeys({ ETORO_FEE_PCT: undefined });
+test('fees: an estimate (1 $ per stock order, 1% on crypto, none on CFDs) unless ETORO_FEE_PCT is set', () => {
+  const restore = withKeys({ ETORO_FEE_PCT: undefined, ETORO_STOCK_COMMISSION: undefined });
   try {
     const { venue } = venueWith({});
-    assert.equal(venue.fees({ type: 'stock' }).pct, 0);
+    assert.deepEqual(venue.fees({ type: 'stock' }), { pct: 0, commission: { min: 1 }, fxPct: 0, source: 'estimate' });
+    assert.equal(venue.fees({ type: 'cfd' }).commission, null);
+    process.env.ETORO_STOCK_COMMISSION = '0';
+    assert.equal(venue.fees({ type: 'stock' }).commission, null);
     assert.equal(venue.fees({ type: 'crypto' }).pct, 0.01);
     process.env.ETORO_FEE_PCT = '0.002';
     assert.deepEqual(venue.fees({ type: 'crypto' }), { pct: 0.002, commission: null, fxPct: 0, source: 'config' });
     process.env.ETORO_FEE_PCT = '5';
     assert.equal(venue.fees({ type: 'crypto' }).source, 'estimate', 'nonsense ignored');
+  } finally { restore(); }
+});
+
+test('quotes: bid and ask of several assets in one read, matched by instrument id', async () => {
+  const restore = withKeys(DEMO_KEYS);
+  try {
+    const { fake, venue } = venueWith({
+      [`GET ${SEARCH}`]: appleSearch,
+      'GET /api/v1/market-data/instruments/rates': { rates: [{ instrumentID: 1001, bid: 230, ask: 230.4, lastExecution: 230.2 }, { instrumentID: 5, bid: 1, ask: 2 }] },
+    });
+    const q = await venue.quotes([{ id: 'etoro:AAPL', venue: 'etoro' }]);
+    assert.deepEqual([...q], [['etoro:AAPL', { bid: 230, ask: 230.4 }]]);
+    assert.equal(fake.calls.at(-1).query.instrumentIds, '1001');
   } finally { restore(); }
 });
 
@@ -203,7 +219,7 @@ test('plugin: registers the eToro venue and its Configuration card', () => {
   register({ addVenue: (v) => added.venues.push(v), configCard: (c) => added.cards.push(c) });
   assert.equal(added.venues[0].id, 'etoro');
   assert.equal(typeof added.venues[0].test, 'function');
-  assert.deepEqual(added.cards[0].fields.map(f => f.env), ['ETORO_API_KEY', 'ETORO_USER_KEY', 'ETORO_FEE_PCT', 'ETORO_MIN_ORDER', 'ETORO_LIVE_API_KEY', 'ETORO_LIVE_USER_KEY']);
+  assert.deepEqual(added.cards[0].fields.map(f => f.env), ['ETORO_API_KEY', 'ETORO_USER_KEY', 'ETORO_FEE_PCT', 'ETORO_STOCK_COMMISSION', 'ETORO_MIN_ORDER', 'ETORO_LIVE_API_KEY', 'ETORO_LIVE_USER_KEY']);
   assert.ok(added.cards[0].fields.filter(f => /KEY$/.test(f.env)).every(f => f.secret));
 });
 
