@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useLocalState, useSharedLocal } from '../hooks.js'
 import { TRAILING_KEY, trailingToolOn } from '../trailing.js'
 import AccountHistory from './AccountHistory.jsx'
@@ -16,10 +16,11 @@ import { twinsByKey } from './TwinNotes.jsx'
  * chart picks Account value or one of them (kept in this browser, `bot-portfolio-chart`). They get `status`,
  * `selected`, `onSelect`, `onShowPosition` and `onOpenPosition` (`chartProps`).
  * `topParts` = plugin panels of the place 'portfolio-top' (currency-portfolios plugin), drawn above the chart. They get
- * `status`, `trades`, `only` and `onOnly({ id, label, keep(row) } | null)`: the table then shows only the rows kept.
+ * `status`, `trades`, `only` and `onOnly({ label, keep(row), keepAsset(id) } | null)`: the table then shows only the rows kept, a plugin
+ * chart and the assets list only the assets kept (the state is in App.jsx). The account value stays the whole account.
  * `entryParts` = plugin panels of the place 'ledger-entry' (entry-euro plugin), drawn under each row's entry price.
  */
-export default function Portfolio({ status, rawTrades, trades, busy, tradeChart, charts = [], chartProps = {}, onOpenPosition, onInspect, onClose, onShow, entryParts = [], topParts = [] }) {
+export default function Portfolio({ status, rawTrades, trades, busy, tradeChart, charts = [], chartProps = {}, onOpenPosition, onInspect, onClose, onShow, entryParts = [], topParts = [], only = null, onOnly }) {
   const [chartId, setChartId] = useLocalState('bot-portfolio-chart', 'account')
   const [trailing, setTrailing] = useSharedLocal(TRAILING_KEY, 'on') // the Trailing stop tool above the table (also the position dialog)
   const trailingOn = trailingToolOn(trailing)
@@ -36,12 +37,14 @@ export default function Portfolio({ status, rawTrades, trades, busy, tradeChart,
     if (tradeChart && r.openedAt) setShown(r)
     else setFocus({ key: r.key, time: r.closedAt })
   }
-  const [picks, setOnly] = useState(null) // { id, label, keep }: the part of the portfolio picked in a top panel
-  const only = topParts.length ? picks : null
   const kept = (list) => (only ? list.filter(only.keep) : list)
+  const keptPositions = kept(status.positions || [])
+  const keptTrades = kept(trades)
+  // the plugin charts draw the picked part only; the same object while nothing changed, so they redraw on new prices only
+  const chartStatus = useMemo(() => (only ? { ...status, symbols: (status.symbols || []).filter((s) => only.keepAsset(s.symbol)), positions: (status.positions || []).filter(only.keep) } : status), [status, only])
   // a dot clicked on the account chart: its row must be in the table, so a pick that hides it is cleared
   const pickDot = (key) => {
-    if (only && !kept(trades).some((t) => tradeKey(t.symbol, t.exitAt ?? t.exitTime) === key)) setOnly(null)
+    if (only && !keptTrades.some((t) => tradeKey(t.symbol, t.exitAt ?? t.exitTime) === key)) onOnly(null)
     setPinned(key)
     setPicked(key)
   }
@@ -50,7 +53,7 @@ export default function Portfolio({ status, rawTrades, trades, busy, tradeChart,
   const pick = (id) => { setShown(null); setChartId(id) }
   return (
     <div className="portfolio">
-      {topParts.map((P) => <P.Component key={P.label} status={status} trades={trades} only={only} onOnly={setOnly} />)}
+      {topParts.map((P) => <P.Component key={P.label} status={status} trades={trades} only={only} onOnly={onOnly} />)}
       {charts.length > 0 && (
         <div className="seg chartbar__switch portfolio__switch" role="radiogroup" aria-label="Portfolio chart">
           <button type="button" role="radio" aria-checked={!plugin && !shown} onClick={() => pick('account')}>Account value</button>
@@ -59,7 +62,7 @@ export default function Portfolio({ status, rawTrades, trades, busy, tradeChart,
           ))}
         </div>
       )}
-      {shown && Chart ? <Chart trade={shown} onBack={back} /> : plugin ? <plugin.Component status={status} {...chartProps} /> : (
+      {shown && Chart ? <Chart trade={shown} onBack={back} /> : plugin ? <plugin.Component status={chartStatus} {...chartProps} /> : (
         <AccountHistory
           status={status} trades={rawTrades}
           highlight={marked} focus={focus}
@@ -67,19 +70,19 @@ export default function Portfolio({ status, rawTrades, trades, busy, tradeChart,
         />
       )}
       <div className="positions__bar portfolio__bar">
-        <h3 className="portfolio__title">Positions history{only && <span className="portfolio__only">: {only.label} <button type="button" className="linklike" onClick={() => setOnly(null)}>Show all</button></span>}</h3>
+        <h3 className="portfolio__title">Positions history{only && <span className="portfolio__only">: {only.label} <button type="button" className="linklike" onClick={() => onOnly(null)}>Show all</button></span>}</h3>
         <button className="btn btn--small" aria-pressed={trailingOn} onClick={() => setTrailing(trailingOn ? 'off' : 'on')}
           title="A Trailing chip next to the stop of a position whose trailing stop is on (point at it: since when)">Trailing stop</button>
         <button className="btn btn--small" onClick={onOpenPosition}>Open a position</button>
       </div>
       {tradeChart && <p className="group__hint">Click a closed trade to see its price from the open to the close.</p>}
-      <LedgerTable
-        positions={kept(status.positions || [])} trades={kept(trades)} symbols={status.symbols} twins={twinsByKey(status)}
+      {only && !keptPositions.length && !keptTrades.length ? <div className="empty">{only.ids?.length === 0 ? 'Pick a currency above to see its positions.' : 'No positions or trades here.'}</div> : <LedgerTable
+        positions={keptPositions} trades={keptTrades} symbols={status.symbols} twins={twinsByKey(status)}
         currentStop={!!status.stopDisplay?.table} trailingMark={trailingOn} busy={busy}
         highlight={shown?.key || marked} picked={picked}
         onHover={setHover} onPick={pickRow}
         onInspect={onInspect} onClose={onClose} onShow={onShow} entryParts={entryParts}
-      />
+      />}
     </div>
   )
 }

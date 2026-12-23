@@ -963,7 +963,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-PAPERRESET] (src/plugins/paper-reset).
-What it does: Reset paper statistics or start a fresh paper account. Its Plugins-tab dialog and recap line in ui/.
+What it does: Reset paper statistics or start a fresh paper account; with two paper cashes also one currency at a time (ui/CashReset.jsx). Its Plugins-tab dialog and recap line in ui/.
 
 Task: <write the change here>
 
@@ -971,7 +971,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/paper-reset; do not explore the rest of the repository.
 - It uses: PM-API (src/core/pluginApi.js); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/paper-reset/test/amount.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/paper-reset/test/recap.test.js
+- Tests to run before each commit: node --test src/plugins/paper-reset/test/amount.test.js src/plugins/paper-reset/test/cashes.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/paper-reset/test/recap.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -1215,7 +1215,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-CURRENCY] (src/plugins/currency-portfolios).
-What it does: At the top of the Portfolio view, positions and results split by currency: dollars, euro, the others together; each one's share of the open positions, compared in euro. A click keeps only its rows in the positions table. The latest ECB rates come from core latestRates.js (route GET /api/currency-portfolios/rates; demo = a fixed rate), ui/ = panel portfolio-top (split.js pure helpers). Display only.
+What it does: At the top of the Portfolio view, positions and results split by currency: dollars, euro, the others together; each one's share of the open positions, compared in euro. Pick one, several, All or None: the positions table, the Orbit and the assets list show only those. The latest ECB rates come from core latestRates.js (route GET /api/currency-portfolios/rates; demo = a fixed rate), ui/ = panel portfolio-top (split.js pure helpers). Display only.
 
 Task: <write the change here>
 

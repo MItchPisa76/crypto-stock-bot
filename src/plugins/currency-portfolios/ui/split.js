@@ -79,3 +79,30 @@ export function ratesNeeded(rows, quoteOf) {
 
 /** Which rows a picked group keeps in the table: its currency, and paper or real money. */
 export const keepFor = (groupId, live, quoteOf) => (row) => !!row.live === live && groupOf(currencyOf(quoteOf(row.symbol))) === groupId
+
+/**
+ * The cards picked after a click on `id`. `picked` = the ids picked now, or null = all of them (nothing hidden).
+ * From all, a click keeps only that card; after that each click adds or removes one. Every card of `all` = null again.
+ */
+export function pickCard(picked, id, all) {
+  if (!picked) return all.length > 1 ? [id] : null
+  const next = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]
+  return all.every((a) => next.includes(a)) ? null : next
+}
+
+/**
+ * What the Portfolio view shows for the picked cards (`cards` = [{ id, group, live, label }]): null = everything, else
+ * { ids, label, keep(row), keepAsset(id) }. Positions and trades by currency and paper / real money; an asset of the
+ * list by its currency only.
+ */
+export function selectionOf(ids, cards, quoteOf) {
+  if (!ids) return null
+  const picked = cards.filter((c) => ids.includes(c.id))
+  const groups = picked.map((c) => c.group)
+  return {
+    ids,
+    label: picked.map((c) => c.label).join(', ') || 'no currency selected',
+    keep: (row) => picked.some((c) => keepFor(c.group, c.live, quoteOf)(row)),
+    keepAsset: (assetId) => groups.includes(groupOf(currencyOf(quoteOf(assetId)))),
+  }
+}

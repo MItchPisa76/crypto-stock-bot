@@ -1,6 +1,8 @@
 /* currency-portfolios: the cards by currency at the top of the Portfolio view */
 .ccy { margin: 0 0 20px; }
 .ccy__title { margin: 12px 0 8px; font-size: 14px; }
+.ccy__pick { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 13px; }
+.ccy__check { display: inline-block; width: 1.2em; }
 .ccy__bar { display: flex; gap: 2px; height: 8px; margin-bottom: 10px; border-radius: 999px; overflow: hidden; }
 .ccy__part--USD { background: var(--fast); }
 .ccy__part--EUR { background: var(--slow); }
@@ -11,7 +13,7 @@
 .ccy__card--EUR { border-top-color: var(--slow); }
 .ccy__card--other { border-top-color: var(--ink-3); }
 .ccy__card:hover:not(:disabled) { background: var(--panel-2); }
-.ccy__card[aria-pressed='true'] { background: var(--panel-2); outline: 2px solid var(--ink); outline-offset: -1px; }
+.ccy__card[aria-pressed='false']:not(:disabled) .ccy__figures, .ccy__card[aria-pressed='false']:not(:disabled) .ccy__head { opacity: .55; }
 .ccy__card:disabled { cursor: default; }
 .ccy__head { display: flex; justify-content: space-between; gap: 10px; font-size: 15px; }
 .ccy__share { font-weight: 600; color: var(--ink-2); }

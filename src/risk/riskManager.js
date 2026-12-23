@@ -128,6 +128,16 @@ export class RiskManager {
     this.dayStartEquity = equity;
   }
 
+  /**
+   * The account value changed without a trade (part of the paper money was reset): the drawdown and today's loss stay
+   * the same percentage, so the change neither halts trading nor gives new room.
+   */
+  rescale(before, after) {
+    if (!(before > 0 && after > 0)) return this.rebase(after);
+    this.peakEquity *= after / before;
+    this.dayStartEquity *= after / before;
+  }
+
   restore(s = {}) {
     if (Number.isFinite(s.peakEquity)) this.peakEquity = s.peakEquity;
     if (Number.isFinite(s.dayStartEquity)) this.dayStartEquity = s.dayStartEquity;

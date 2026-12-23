@@ -1,7 +1,7 @@
 {
   "name": "currency-portfolios",
   "version": "1.0.0",
-  "description": "At the top of the Portfolio view, the positions and results split by currency: dollars, euro and the others together, with each one's share. Click one to see only its positions. Display only.",
+  "description": "At the top of the Portfolio view, the positions and results split by currency: dollars, euro and the others together, with each one's share. Pick one, several, all or none to see only their assets. Display only.",
   "group": "display",
   "needs": [],
   "enabledByDefault": true

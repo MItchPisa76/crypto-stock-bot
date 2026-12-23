@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import register, { PANEL } from '../index.js';
 import { DEMO_RATE, LatestRates, REFRESH_MS, RETRY_MS } from '../../../brokers/latestRates.js';
-import { currencyOf, keepFor, netOf, ratesNeeded, splitByCurrency } from '../ui/split.js';
+import { currencyOf, keepFor, netOf, pickCard, ratesNeeded, selectionOf, splitByCurrency } from '../ui/split.js';
 
 const quoteOf = (id) => (id.includes('/') ? id.split('/').pop() : 'USD');
 const open = (symbol, o = {}) => ({ kind: 'open', symbol, live: false, qty: 1, exit: 100, gross: 10, buyFee: 1, sellFee: 1, carryFee: null, position: {}, ...o });
@@ -91,4 +91,30 @@ test('LatestRates: a failed download keeps the last rate, says so and tries agai
   assert.deepEqual(await r.get(['USD']), { rates: { USD: { rate: 0.8, day: '2026-12-18' } }, error: 'ECB rates: offline' });
   fail = false; now += RETRY_MS + 1;
   assert.equal((await r.get(['USD'])).error, undefined);
+});
+
+test('pickCard: from all a click keeps one; then each click adds or removes; every card = all again', () => {
+  const all = ['a', 'b', 'c'];
+  assert.deepEqual(pickCard(null, 'b', all), ['b']);
+  assert.deepEqual(pickCard(['b'], 'a', all), ['b', 'a']);
+  assert.equal(pickCard(['b', 'a'], 'c', all), null);
+  assert.deepEqual(pickCard(['b'], 'b', all), [], 'the last one off = none');
+  assert.deepEqual(pickCard([], 'c', all), ['c']);
+  assert.equal(pickCard(null, 'a', ['a']), null, 'a single card is always all');
+});
+
+test('selectionOf: rows by currency and paper / real money, assets by currency; none keeps nothing', () => {
+  const quote = (id) => id.split('/')[1];
+  const cards = [
+    { id: 'paper-USD', group: 'USD', live: false, label: 'Dollars (paper)' },
+    { id: 'paper-EUR', group: 'EUR', live: false, label: 'Euro (paper)' },
+    { id: 'real-USD', group: 'USD', live: true, label: 'Dollars (real money)' },
+  ];
+  assert.equal(selectionOf(null, cards, quote), null);
+  const two = selectionOf(['paper-USD', 'paper-EUR'], cards, quote);
+  assert.equal(two.label, 'Dollars (paper), Euro (paper)');
+  assert.deepEqual([two.keep({ symbol: 'x:BTC/USDT' }), two.keep({ symbol: 'x:BTC/USDT', live: true }), two.keep({ symbol: 'x:BTC/EUR' }), two.keep({ symbol: 'x:BTC/GBP' })], [true, false, true, false]);
+  assert.deepEqual(['x:BTC/USDT', 'x:BTC/EUR', 'x:BTC/GBP'].map(two.keepAsset), [true, true, false]);
+  const none = selectionOf([], cards, quote);
+  assert.deepEqual([none.keep({ symbol: 'x:BTC/EUR' }), none.keepAsset('x:BTC/EUR'), none.label], [false, false, 'no currency selected']);
 });

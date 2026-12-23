@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import PaperExecutor from '../src/executor/paper.js';
-import { closeWallet, moveCash, restoreWallet, setWalletRate, walletFor } from '../src/executor/wallet.js';
+import { closeWallet, moveCash, resetBothCashes, resetCash, restoreWallet, setWalletRate, walletFor } from '../src/executor/wallet.js';
 import { RiskManager } from '../src/risk/riskManager.js';
 import { Trader } from '../src/trader.js';
 import { parseAsset } from '../src/assets.js';
@@ -180,4 +180,84 @@ test('handle: paper trades come in account money, open euro positions carry thei
   near(sale.pnl, (100 - 8 - 8.8) * 1.25);
   assert.equal(sale.costs.spread, null); // no quote in this test: not known, never 0
   assert.equal(sale.wallet, undefined);
+});
+
+/** Two cashes with a closed trade and an open position in each: euro bought at 100, sold at 110, bought again. */
+const traded = () => {
+  const ex = split(account());
+  for (const [id, wallet] of [[EUR, 'EUR'], [USD, undefined]]) {
+    ex.open(id, 100, { qty: 10, wallet });
+    ex.close(id, 110);
+    ex.open(id, 100, { qty: 5, wallet });
+  }
+  return ex;
+};
+
+test('reset of the euro cash: only its money, positions and trades; the profit left is the dollar one', () => {
+  const ex = traded();
+  const dollars = JSON.stringify([ex.cash, ex.positions[USD], ex.trades.filter((t) => !t.wallet)]);
+  const dollarProfit = ex.equityOf(null) - 5000;
+  assert.equal(resetCash(ex, 'EUR', 2000), 1);
+  assert.equal(JSON.stringify([ex.cash, ex.positions[USD], ex.trades]), dollars);
+  assert.equal(ex.positions[EUR], undefined);
+  assert.equal(ex.wallet.cash, 2000);
+  near(ex.getEquity() - ex.startingEquity, dollarProfit);
+  assert.equal(ex.configuredStart, 10000, 'a restart does not take it for a new account');
+});
+
+test('reset of the dollar cash: the euro one keeps everything', () => {
+  const ex = traded();
+  const euros = JSON.stringify([ex.wallet.cash, ex.positions[EUR], ex.trades.filter((t) => t.wallet)]);
+  const euroProfit = (ex.equityOf('EUR') - 4000) * 1.25;
+  assert.equal(resetCash(ex, null, 3000), 1);
+  assert.equal(JSON.stringify([ex.wallet.cash, ex.positions[EUR], ex.trades]), euros);
+  assert.equal(ex.cash, 3000);
+  near(ex.getEquity() - ex.startingEquity, euroProfit);
+});
+
+test('reset of one cash after a statistics reset: the same later trades still count', () => {
+  const ex = traded();
+  ex.resetStats(1);
+  ex.close(USD, 120);
+  ex.close(EUR, 120);
+  resetCash(ex, 'EUR', 2000);
+  assert.equal(ex.getStats().totalTrades, 1);
+  assert.equal(ex.getStats().closedTrades, 1);
+});
+
+test('reset of both cashes: exactly the two amounts, in their own money', () => {
+  const ex = traded();
+  resetBothCashes(ex, 3000, 1000);
+  assert.deepEqual([ex.cash, ex.wallet.cash, ex.openCount(), ex.trades.length], [3000, 1000, 0, 0]);
+  near(ex.startingEquity, 4250);
+  near(ex.wallet.share, 1250 / 4250);
+});
+
+test('trader: resetting one cash keeps the other, the loss percentages, the halt and real money', () => {
+  const t = make();
+  t.movePaperCash({ into: true, amount: 5000, rate: 1.25 });
+  t.openPosition(EUR, { value: 1000, stopLossPct: 0.02 });
+  t.openPosition(USD, { value: 1000, stopLossPct: 0.02 });
+  t.state[EUR].reentryBlocked = t.state[USD].reentryBlocked = 'buy';
+  t.pending.set('e', { id: 'e', symbol: EUR }).set('d', { id: 'd', symbol: USD }).set('real', { id: 'real', symbol: EUR, live: true });
+  t.risk.peakEquity = t.executor.getEquity() * 1.1;
+  t.risk.halt('manual', 'test');
+  const drop = t.executor.getEquity() / t.risk.peakEquity;
+  const live = JSON.stringify(t.live.snapshot());
+  assert.equal(t.resetPaperCash({ EUR: 500 }).closed, 1);
+  assert.deepEqual([t.executor.wallet.cash, !!t.executor.positions[USD], !!t.executor.positions[EUR]], [500, true, false]);
+  near(t.executor.getEquity() / t.risk.peakEquity, drop);
+  assert.equal(t.risk.halted, true);
+  assert.deepEqual([t.state[EUR].reentryBlocked, t.state[USD].reentryBlocked], [false, 'buy']);
+  assert.deepEqual([...t.pending.keys()], ['d', 'real']);
+  assert.equal(JSON.stringify(t.live.snapshot()), live);
+});
+
+test('trader: a wrong reset is refused and changes nothing', () => {
+  const t = make();
+  assert.throws(() => t.resetPaperCash({ USD: 100 }), /one cash/);
+  t.movePaperCash({ into: true, amount: 5000, rate: 1.25 });
+  const before = JSON.stringify(t.executor.snapshot());
+  for (const bad of [undefined, {}, 'EUR', { GBP: 100 }, { EUR: 0 }, { EUR: '500' }, { USD: 100, EUR: -1 }]) assert.throws(() => t.resetPaperCash(bad), JSON.stringify(bad));
+  assert.equal(JSON.stringify(t.executor.snapshot()), before);
 });

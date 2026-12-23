@@ -20,11 +20,14 @@ import { WATCH_SORTS, WATCH_SORT_KEY, WATCH_SHOW_KEY, WATCH_ERRORS_KEY, errorIds
  * (`bot-watch-show`); **Hide connection errors** (`bot-watch-errors`) leaves out the assets that could not load or
  * whose server is down, except one with an open position. Select works on the assets shown.
  * `boards` = plugin board views (place 'board-view'): `{ label, current, onShow }`, a button each under Portfolio.
+ * `only` = the part picked in the Portfolio view (`{ label, keepAsset(id) }`, currency-portfolios plugin): only its
+ * assets are listed, with a line that says so and its Show all (`onOnly(null)`).
  * `foldParts` = plugin panels of the place 'strategy-fold' (signals plugin): with one, the asset's strategy becomes
  * a fold-down under its row (StrategyFold), each part drawn only while it is open and given `assetId`, `strategy`,
  * `status`, `trades` (closed trades, format.js pairTrades) and `onToast`. Without one the strategy is plain text.
  */
-export default function Watchlist({ symbols, positions, selected, onSelect, onAdd, onApplyStrategy, onStrategies, picking = false, onPicking, picked = [], onPicked, busy, portfolio = false, onPortfolio, openPositions = 0, rowParts = [], foldParts = [], trades = [], status = null, onToast, boards = [] }) {
+export default function Watchlist({ symbols: allSymbols, positions, selected, onSelect, onAdd, onApplyStrategy, onStrategies, picking = false, onPicking, picked = [], onPicked, busy, portfolio = false, onPortfolio, openPositions = 0, rowParts = [], foldParts = [], trades = [], status = null, onToast, boards = [], only = null, onOnly }) {
+  const symbols = only ? allSymbols.filter((s) => only.keepAsset(s.symbol)) : allSymbols
   const posBy = Object.fromEntries((positions || []).map((p) => [p.symbol, p]))
   const setPicking = onPicking
   const setPicked = onPicked
@@ -58,12 +61,18 @@ export default function Watchlist({ symbols, positions, selected, onSelect, onAd
       ))}
       <div className="watch__head">
         <h2 className="watch__title">Assets</h2>
-        {onApplyStrategy && onPicking && symbols.length > 1 && (
+        {onApplyStrategy && onPicking && allSymbols.length > 1 && (
           <button type="button" className="linklike" aria-pressed={picking} onClick={() => (picking ? stop() : setPicking(true))}>
             {picking ? 'Done' : 'Select'}
           </button>
         )}
       </div>
+      {only && (
+        <span className="watch__count watch__only">
+          {symbols.length} of {allSymbols.length} assets: {only.label}{' '}
+          <button type="button" className="linklike" onClick={() => onOnly(null)}>Show all</button>
+        </span>
+      )}
       {symbols.length > 1 && (
         <div className="watch__tools">
           <input type="search" className="watch__search" placeholder="Find an asset" aria-label="Find an asset (symbol, platform or strategy)"

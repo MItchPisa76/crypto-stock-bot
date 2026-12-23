@@ -1,10 +1,11 @@
 /**
  * The Portfolio view split by currency: a card for dollars, one for euro and one for all the others, paper and
- * real money apart. A click on a card keeps only its rows in the positions table under it (`onOnly`).
+ * real money apart. The cards picked (one, several, All or None) decide which assets the Portfolio view, its table and
+ * the assets list show (`onOnly`).
  */
 import { accountCurrency, currencySign, money, pct, quoteOf, signedMoney, tone } from '../../../../client/src/format.js'
 import { ledgerRows } from '../../../../client/src/ledger.js'
-import { currencyOf, groupOf, keepFor, ratesNeeded, splitByCurrency } from './split.js'
+import { currencyOf, groupOf, pickCard, ratesNeeded, selectionOf, splitByCurrency } from './split.js'
 import { useRates } from './useRates.js'
 import './currency.css'
 
@@ -24,13 +25,12 @@ function Line({ line, named }) {
   )
 }
 
-function Card({ group, picked, cash, onPick }) {
+function Card({ group, picked, cash, usable, onPick }) {
   const empty = !group.lines.length
   return (
-    <button type="button" className={`ccy__card ccy__card--${group.id}`} aria-pressed={picked} disabled={empty} onClick={onPick}
-      title={empty ? undefined : picked ? 'Show all the positions again' : 'Show only these positions in the table'}>
+    <button type="button" className={`ccy__card ccy__card--${group.id}`} aria-pressed={picked} disabled={!usable} onClick={onPick}>
       <span className="ccy__head">
-        <strong>{group.label}</strong>
+        <strong><span className="ccy__check" aria-hidden="true">{picked ? '✓' : ''}</span>{group.label}</strong>
         {group.share !== null && <span className="ccy__share">{pct(group.share * 100, 0)}</span>}
       </span>
       {empty ? <span className="ccy__note">No positions or trades</span>
@@ -60,26 +60,36 @@ export default function CurrencyPortfolios({ status, trades, only, onOnly }) {
   const cashOf = Object.fromEntries((status.wallets || [{ ccy: accountCurrency(), cash: status.cash }]).map((w) => [groupOf(w.ccy), `${money(w.cash)} ${currencySign(w.ccy)}`]))
   // paper always (it has the cash); real money only once there is some
   const kinds = [false, true].filter((live) => !live || rows.some((r) => r.live))
+  const cards = kinds.flatMap((live) => splitByCurrency(rows.filter((r) => r.live === live), quoteOf, answer?.rates).map((group) => ({
+    id: `${live ? 'real' : 'paper'}-${group.id}`, group: group.id, live, data: group,
+    label: `${group.label}${kinds.length > 1 ? (live ? ' (real money)' : ' (paper)') : ''}`,
+    // a card can be picked when it has positions or trades, or (paper) when an asset of the list has its currency
+    usable: group.lines.length > 0 || (!live && (status.symbols || []).some((s) => groupOf(currencyOf(quoteOf(s.symbol))) === group.id)),
+  })))
+  const all = cards.filter((c) => c.usable).map((c) => c.id)
+  const picked = only?.ids ?? null
+  const pick = (ids) => onOnly(selectionOf(ids, cards, quoteOf))
   const missing = answer ? needed.filter((c) => !answer.rates[c]) : []
 
   return (
     <section className="ccy" aria-label="Portfolio by currency">
+      <div className="ccy__pick" role="group" aria-label="Currencies shown">
+        <span>Show</span>
+        <button type="button" className="btn btn--small" aria-pressed={!picked} onClick={() => pick(null)}>All</button>
+        <button type="button" className="btn btn--small" aria-pressed={picked?.length === 0} onClick={() => pick([])}>None</button>
+        <span className="ccy__note">or click the currencies you want, one or more</span>
+      </div>
       {kinds.map((live) => {
-        const groups = splitByCurrency(rows.filter((r) => r.live === live), quoteOf, answer?.rates)
+        const mine = cards.filter((c) => c.live === live)
         return (
           <div key={String(live)}>
             {kinds.length > 1 && <h3 className="ccy__title">{live ? 'Real money' : 'Paper'}</h3>}
-            <ShareBar groups={groups} />
+            <ShareBar groups={mine.map((c) => c.data)} />
             <div className="ccy__cards">
-              {groups.map((g) => {
-                const id = `${live ? 'real' : 'paper'}-${g.id}`
-                const label = `${g.label}${kinds.length > 1 ? (live ? ', real money' : ', paper') : ''}`
-                const picked = only?.id === id
-                return (
-                  <Card key={id} group={g} picked={picked} cash={live ? null : cashOf[g.id]}
-                    onPick={() => onOnly(picked ? null : { id, label, keep: keepFor(g.id, live, quoteOf) })} />
-                )
-              })}
+              {mine.map((c) => (
+                <Card key={c.id} group={c.data} usable={c.usable} picked={c.usable && (!picked || picked.includes(c.id))}
+                  cash={live ? null : cashOf[c.group]} onPick={() => pick(pickCard(picked, c.id, all))} />
+              ))}
             </div>
           </div>
         )
