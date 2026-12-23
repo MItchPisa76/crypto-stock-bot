@@ -109,7 +109,7 @@ export function paperSalesNow(account, now) {
     const fx = p.fx ?? 1;
     const gross = p.qty * (price - p.entry) * fx * (p.short ? -1 : 1);
     const sellFee = p.qty * price * (p.feePct || 0) * fx;
-    trades.push({ side: 'sell', symbol: p.symbol, qty: p.qty, price, pnl: gross - sellFee - (p.entryFee || 0), short: !!p.short, time: now, estimate: true });
+    trades.push({ side: 'sell', symbol: p.symbol, qty: p.qty, price, pnl: (gross - sellFee - (p.entryFee || 0)) * (p.accountFx ?? 1), short: !!p.short, time: now, estimate: true });
   }
   return { trades, missing };
 }

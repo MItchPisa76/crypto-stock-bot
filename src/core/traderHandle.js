@@ -7,6 +7,12 @@
  * signals are handled); every real-money sale still goes through the live desk with its caps and limits.
  */
 import { updateSettings } from '../settings.js';
+import { walletRate } from '../executor/wallet.js';
+
+/** A paper trade with its money in the account's currency (only trades of the second paper cash change). */
+const inAccountMoney = ({ wallet, walletFx, ...t }) => (wallet
+  ? { ...t, fee: (t.fee || 0) * walletFx, ...(t.pnl === undefined ? {} : { pnl: t.pnl * walletFx }) }
+  : t);
 
 export function traderHandle(trader) {
   return Object.freeze({
@@ -21,10 +27,14 @@ export function traderHandle(trader) {
     /** Close a paper position at the latest price with this reason (shown in the trades list). */
     closePaper: (id, reason) => trader.closePaper(id, reason),
 
-    /** The paper account, read only: { startingEquity, stats, statsSince, trades, positions, lastPrices }. */
+    /**
+     * The paper account, read only: { startingEquity, stats, statsSince, trades, positions, lastPrices }. With a second
+     * paper cash its trades' profit and fees are turned into account money (the rate of that trade), so they can be
+     * added up; its open positions keep their own money and carry `accountFx`, account money for one unit of it now.
+     */
     paperAccount: () => {
       const ex = trader.executor;
-      return structuredClone({ startingEquity: ex.startingEquity, stats: ex.getStats(), statsSince: ex.statsSince, trades: ex.trades, positions: Object.values(ex.positions), lastPrices: ex.lastPrices });
+      return structuredClone({ startingEquity: ex.startingEquity, stats: ex.getStats(), statsSince: ex.statsSince, trades: ex.trades.map(inAccountMoney), positions: Object.values(ex.positions).map((p) => (p.wallet ? { ...p, accountFx: walletRate(ex, p.wallet) } : p)), lastPrices: ex.lastPrices });
     },
     /** Account-value points { t, v, lo, hi } between two times (the long history). */
     equityPoints: (from, to) => structuredClone(trader.history.range(from, to, 100_000)),
@@ -50,6 +60,14 @@ export function traderHandle(trader) {
     resetPaperStats: () => trader.resetPaperStats(),
     /** Start a fresh paper account (backed up first), optionally with a new starting cash `{ amount }`. Real money and a halt are not touched. */
     freshPaperAccount: (opts) => trader.freshPaperAccount(opts),
+    /** The two paper cashes [{ ccy, cash, equity, rate }], or null with one (src/executor/wallet.js). Paper only, like the next three. */
+    paperWallets: () => trader.paperWallets(),
+    /** Move paper cash into the other currency (`into` true) or back: { into, amount, rate }, amount in the currency it leaves. */
+    movePaperCash: (opts) => trader.movePaperCash(opts),
+    /** Back to one paper cash at this rate. */
+    closePaperWallet: (rate) => trader.closePaperWallet(rate),
+    /** A newer rate: account money for one unit of the second cash's currency. */
+    setPaperWalletRate: (rate) => trader.setPaperWalletRate(rate),
     /** One line with the account value, as at the end of the alerts. */
     accountLine: () => trader.accountLine(),
     /** The watched assets (copies of the asset objects). */

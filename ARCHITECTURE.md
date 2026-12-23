@@ -103,6 +103,7 @@ flowchart TD
       P_APOS["[PLUGIN-ASSETPOS] Asset positions"]
       P_EURO["[PLUGIN-ENTRYEURO] Entry in euro"]
       P_CCY["[PLUGIN-CURRENCY] Portfolio by currency"]
+      P_WALLET["[PLUGIN-WALLETS] Paper cash in dollars and euro"]
       P_ANEWS["[PLUGIN-ASSETNEWS] Asset news"]
       P_DISPLAY["[PLUGIN-DISPLAY] Display"]
     end
@@ -190,6 +191,8 @@ flowchart TD
   P_EURO -->|"ECB rates"| BROKERS
   CLIENT -->|"portfolio-top panel"| P_CCY
   P_CCY -->|"ECB rates"| BROKERS
+  CLIENT -->|"portfolio-top panel"| P_WALLET
+  P_WALLET -->|"ECB rates"| BROKERS
   P_TAX -->|"ECB rates"| BROKERS
   CLIENT -->|"asset-top panel"| P_ANEWS
   CLIENT -->|"app panel"| P_DISPLAY
@@ -268,6 +271,7 @@ flowchart TD
   click P_APOS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-assetpos"
   click P_EURO "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-entryeuro"
   click P_CCY "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-currency"
+  click P_WALLET "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-wallets"
   click P_ANEWS "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-assetnews"
   click P_DISPLAY "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-display"
   click P_TAX "https://github.com/MItchPisa76/crypto-stock-bot/blob/main/docs/prompts.md#plugin-taxitaly"
@@ -305,7 +309,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[CORE-EXEC]`](docs/prompts.md#core-exec) | [src/executor](src/executor) | Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees; the closing trade takes `openedBy` / `signalStats`. | CORE-ASSETS (fees), CORE-RISK (trailing steps), CORE-STRAT (tradeSignals) |
 | [`[CORE-RISK]`](docs/prompts.md#core-risk) | [src/risk](src/risk) | Position sizing, loss limits, stop levels (`stops.js`). | — |
 | [`[CORE-LIVE]`](docs/prompts.md#core-live) | [src/live](src/live) | Real-money orders: caps, exchange stop after every buy, reconcile, per-platform switch; the sell trade takes `openedBy` / `signalStats` (display only). | CORE-BROKERS, CORE-ASSETS (fees), CORE-RISK (trailing steps), CORE-STRAT (tradeSignals) |
-| [`[CORE-BROKERS]`](docs/prompts.md#core-brokers) | [src/brokers](src/brokers) | Venue interface and registry; IBKR, Saxo, Webull; FX rates; the ECB daily euro rates reader (`ecb.js`, used by `tax-italy`, `entry-euro` and `currency-portfolios`). | CORE-SECRETS |
+| [`[CORE-BROKERS]`](docs/prompts.md#core-brokers) | [src/brokers](src/brokers) | Venue interface and registry; IBKR, Saxo, Webull; FX rates; the ECB daily euro rates reader (`ecb.js`, used by `tax-italy` and `entry-euro`; `latestRates.js` = the latest rate of each currency, used by `currency-portfolios` and `paper-wallets`). | CORE-SECRETS |
 | [`[CORE-SECRETS]`](docs/prompts.md#core-secrets) | [src/secrets](src/secrets) | Saved keys (real-money ones behind the master password), redaction, Test connection, `/api/secrets*`. | CORE-BROKERS, CORE-CONN, CORE-DATADIR |
 | [`[CORE-CONN]`](docs/prompts.md#core-conn) | [src/connections.js](src/connections.js) | Connection status per server in plain language. | — |
 | [`[CORE-MARKETS]`](docs/prompts.md#core-markets) | [src/markets](src/markets) | The add dialog's market lists, cached in `data/markets/`. | CORE-BROKERS, CORE-CONN |
@@ -363,7 +367,8 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-RATINGS]`](docs/prompts.md#plugin-ratings) | [src/plugins/asset-ratings](src/plugins/asset-ratings) | Favorites and 0–5 stars with an optional note per asset (`ratings.js` `RatingsStore`, `data/asset-ratings.json`, memory only in demo); status field `ratings`, `GET` / `POST /api/asset-ratings`; `ui/` = the rating row under each asset of the assets list (`api.panel` `asset-rating`, place in `Watchlist.jsx`). | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-ASSETPOS]`](docs/prompts.md#plugin-assetpos) | [src/plugins/asset-positions](src/plugins/asset-positions) | At the bottom of the asset view, the shown asset's open position and closed trades in the core positions table (`LedgerTable` with `asset`: only that asset, no Asset filter, no Chart button), Inspect and Close as in the Portfolio view (`api.panel` `asset-positions` + `ui/`; `ui/counts.js` `countsOf` for the heading). Dashboard only. | PM-API, UI (components and helpers in `client/src`) |
 | [`[PLUGIN-ENTRYEURO]`](docs/prompts.md#plugin-entryeuro) | [src/plugins/entry-euro](src/plugins/entry-euro) | In the positions table (Portfolio view and the asset's own positions), the entry value in euro (size x entry price) under each entry price: in euro already as it is; a euro paper account with the rate it used for that buy; else the ECB rate of the opening day (the nearest earlier one within 10 days). `rates.js` keeps the ECB rates in memory (route `GET /api/entry-euro`; demo = a fixed rate), `ui/` = panel `ledger-entry`. Display only. | PM-API, CORE-BROKERS (`ecb.js`), UI (components and helpers in `client/src`) |
-| [`[PLUGIN-CURRENCY]`](docs/prompts.md#plugin-currency) | [src/plugins/currency-portfolios](src/plugins/currency-portfolios) | At the top of the Portfolio view, positions and results split by currency: dollars, euro, the others together; each one's share of the open positions, compared in euro. A click keeps only its rows in the positions table. `rates.js` keeps the latest ECB rates in memory (route `GET /api/currency-portfolios/rates`; demo = a fixed rate), `ui/` = panel `portfolio-top` (`split.js` pure helpers). Display only. | PM-API, CORE-BROKERS (`ecb.js`), UI (components and helpers in `client/src`) |
+| [`[PLUGIN-CURRENCY]`](docs/prompts.md#plugin-currency) | [src/plugins/currency-portfolios](src/plugins/currency-portfolios) | At the top of the Portfolio view, positions and results split by currency: dollars, euro, the others together; each one's share of the open positions, compared in euro. A click keeps only its rows in the positions table. The latest ECB rates come from core `latestRates.js` (route `GET /api/currency-portfolios/rates`; demo = a fixed rate), `ui/` = panel `portfolio-top` (`split.js` pure helpers). Display only. | PM-API, CORE-BROKERS (`latestRates.js`), UI (components and helpers in `client/src`) |
+| [`[PLUGIN-WALLETS]`](docs/prompts.md#plugin-wallets) | [src/plugins/paper-wallets](src/plugins/paper-wallets) | Two paper cashes, dollars and euro: moves paper money between them at the latest ECB rate and keeps the rate up to date in the core (`src/executor/wallet.js` holds the cash and the rules). Routes `GET /api/paper-wallets`, `POST /api/paper-wallets/move` / `close`; `ui/` = the cash line and dialog in the Portfolio view (panel `portfolio-top`) and on the Plugins tab. Paper only. | PM-API, CORE-BROKERS (`latestRates.js`), UI (components and helpers in `client/src`) |
 | [`[PLUGIN-ASSETNEWS]`](docs/prompts.md#plugin-assetnews) | [src/plugins/asset-news](src/plugins/asset-news) | At the top of the asset view, under its header, the shown asset's latest news headlines with their score and the news filter's state (`api.panel` `asset-top` + `ui/`; `ui/pick.js` picks them out of the core `GET /api/news`); **Show** / **Hide** and how many headlines, kept in the browser (`bot-asset-news`). Dashboard only; with the news feed off it says so. | PM-API, UI (helpers in `client/src`), CORE-NEWS (`GET /api/news`, read only) |
 | [`[PLUGIN-DISPLAY]`](docs/prompts.md#plugin-display) | [src/plugins/display](src/plugins/display) | How the dashboard looks in this browser: text size (zoom on `#root`), compact rows (class `display--compact`), number format and clock (core `client/src/format.js` `setDisplayFormat`), kept in the browser (`bot-display`; `ui/prefs.js`). Its part in place `app` (`ui/ApplyDisplay.jsx`, mounted once by `App.jsx`) applies them; the defaults change nothing. Dashboard only. | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-STOPDISPLAY]`](docs/prompts.md#plugin-stopdisplay) | [src/plugins/stop-display](src/plugins/stop-display) | Shows the stop the bot really sells at (chart, table, Telegram). Its Settings form and recap line in `ui/`. | PM-API, CORE-RISK, UI (helpers in `client/src`) |

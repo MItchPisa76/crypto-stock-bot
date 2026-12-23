@@ -1,9 +1,9 @@
 /**
  * currency-portfolios: the Portfolio view split by currency (dollars, euro, the others together), in the
  * dashboard place 'portfolio-top' (ui/). The server part only hands out the ECB's latest euro rates, needed to
- * compare the currencies with each other (rates.js). Display only: the paper account stays one.
+ * compare the currencies with each other (core src/brokers/latestRates.js). Display only: the paper account stays one.
  */
-import { LatestRates, MAX_CURRENCIES } from './rates.js';
+import { LatestRates, MAX_CURRENCIES } from '../../brokers/latestRates.js';
 
 export const PANEL = { id: 'portfolio-top', label: 'By currency' };
 

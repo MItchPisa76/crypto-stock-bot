@@ -1,5 +1,5 @@
 import { Sparkline } from './Charts.jsx'
-import { money, pct, signedUsd, tone, usd } from '../format.js'
+import { currencySign, money, pct, signedUsd, tone, usd } from '../format.js'
 
 function Meter({ label, used, limit, hint }) {
   const ratio = limit > 0 ? Math.min(1, Math.max(0, used / limit)) : 0
@@ -30,7 +30,7 @@ export default function Summary({ status, onHistory }) {
         <div className="equity__label">
           Account value
           <span className="equity__cash" title="Money not in any position: what a new buy can use">
-            Cash {usd(status.cash)}{status.equity > 0 ? ` (${pct((status.cash / status.equity) * 100, 0)} of the account)` : ''}
+            Cash {status.wallets ? status.wallets.map((w) => `${money(w.cash)} ${currencySign(w.ccy)}`).join(' + ') : usd(status.cash)}{status.equity > 0 ? ` (${pct((status.cash / status.equity) * 100, 0)} of the account)` : ''}
           </span>
         </div>
         <div className="equity__value">{usd(status.equity)}</div>

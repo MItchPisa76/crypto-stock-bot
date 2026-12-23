@@ -1,8 +1,9 @@
 /**
- * The latest ECB euro rate of each currency (core src/brokers/ecb.js), kept in memory. Asked again after
+ * The latest ECB euro rate of each currency (ecb.js), kept in memory. Used by the plugins
+ * currency-portfolios and paper-wallets. Asked again after
  * REFRESH_MS, or RETRY_MS after a failed download. Demo mode: a fixed made-up dollar rate, no network.
  */
-import { fetchEcbRates } from '../../brokers/ecb.js';
+import { fetchEcbRates } from './ecb.js';
 
 export const REFRESH_MS = 6 * 3600_000; // new ECB rates come once a working day
 export const RETRY_MS = 10 * 60_000;
