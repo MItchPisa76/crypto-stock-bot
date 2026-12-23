@@ -69,7 +69,7 @@ test('botEnv: own folder, own .env, this computer only, none of the gateway\'s k
   assert.deepEqual(out, {
     PATH: '/bin', HOME: '/home/o',
     DATA_DIR: '/srv/accounts/a-x-com/data', ENV_FILE: '/srv/accounts/a-x-com/.env',
-    HOST: '127.0.0.1', PORT: '3101', ACCOUNT_EMAIL: 'a@x.com', LIVE_TRADING: 'false',
+    HOST: '127.0.0.1', PORT: '3101', ACCOUNT_EMAIL: 'a@x.com', ACCOUNT_ID: 'a-x-com', LIVE_TRADING: 'false',
   });
   const live = botEnv(account, { dir: '/srv/accounts', env, live: ['a@x.com'], demo: true });
   assert.equal(live.LIVE_TRADING, undefined); // its own .env decides

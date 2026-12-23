@@ -1,4 +1,7 @@
 {
+  "aiResearch": {
+    "hasKey": "boolean"
+  },
   "behavior": "string",
   "calendar": {
     "events": {

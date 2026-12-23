@@ -88,3 +88,11 @@ test('saved state: round trip; bad parts left out; always one profile', () => {
   c.restore(null);
   assert.deepEqual(c.names(), [FIRST_NAME]);
 });
+
+test('put: makes the profile or replaces it, never the one in use', () => {
+  const book = new ProfileBook();
+  assert.equal(book.put('AI tests', { strategies: { a: 'dip' } }, 1), 'AI tests');
+  assert.equal(book.put('ai tests', { strategies: { a: 'breakout' } }, 2), 'AI tests');
+  assert.deepEqual(book.setupOf('AI tests').strategies, { a: 'breakout' });
+  assert.throws(() => book.put('Main', {}), /in use/);
+});

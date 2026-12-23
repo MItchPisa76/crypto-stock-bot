@@ -1,0 +1,9 @@
+{
+  "name": "ai-research",
+  "version": "1.0.0",
+  "description": "Lets Gemini or another AI read this account (mode, risk, each asset's strategy with its options and signals, positions, trades) and run backtests with values to try, through /api/ai/ with a key you create here, and keep good values in its own strategy profile \"AI tests\" (with the strategy-profiles plugin). It never changes what the bot runs and never trades: you switch to its profile yourself. Also: npm run ai-research (Gemini proposes values, the bot tests them, round after round) and npm run ai-mcp (the same as tools for an MCP client: Antigravity CLI, Gemini CLI with a paid key, Claude Desktop).",
+  "group": "trading",
+  "needs": [],
+  "settings": { "key": "the AI access key: made in the Settings dialog, shown once, saved only as a hash in data/ai-research.json" },
+  "enabledByDefault": true
+}

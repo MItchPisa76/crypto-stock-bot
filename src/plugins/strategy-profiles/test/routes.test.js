@@ -20,8 +20,9 @@ const SOL = 'kraken:SOL/USD';
 
 // a small stand-in for the plugin api: keeps what the plugin registers
 function load() {
-  const got = { routes: {}, status: {}, saved: null, onTrader: null };
+  const got = { routes: {}, status: {}, saved: null, onTrader: null, listeners: {} };
   register({
+    on: (event, f) => { got.listeners[event] = f; },
     logger: { info() {} },
     onTrader: (f) => { got.onTrader = f; },
     saved: (key, v) => { got.saved = v; },
@@ -35,6 +36,7 @@ function load() {
     await got.routes[p]({ body: body ?? {} }, res);
     return { code, out };
   };
+  got.ask = (req) => { let out = null; got.listeners['strategy-profile']({ ...req, reply: (a) => { out = a; } }); return out; };
   return got;
 }
 
@@ -95,4 +97,23 @@ test('refusals: unknown profile, delete the one in use, bad names', async (ctx) 
   assert.equal((await p.call('post /strategy-profiles/switch', { name: 'Main' })).code, 200, 'the one in use: nothing to do');
   const r = await p.call('post /strategy-profiles/rename', { name: 'Main', to: 'Home' });
   assert.equal(r.out.active, 'Home');
+});
+
+test('bus requests (ai-research): read and fill one named profile, never the one in use, never a switch', async (ctx) => {
+  const t = new Trader({ assets: parseAssets([BTC]), demo: true });
+  ctx.after(() => t.stop());
+  const p = load();
+  assert.match(p.ask({ action: 'get', name: 'AI tests' }).error, /starting/);
+  p.onTrader(traderHandle(t));
+  assert.deepEqual(p.ask({ action: 'get', name: 'AI tests' }), { name: 'AI tests', exists: false, inUse: false, setup: null });
+  const setup = { strategies: { [BTC]: 'dip' }, strategyOptions: { defaults: {}, assets: {} } };
+  const put = p.ask({ action: 'put', name: 'AI tests', setup });
+  assert.deepEqual(put, { name: 'AI tests', exists: true, inUse: false, setup });
+  assert.equal(getStrategyOverride(BTC), null, 'the running setup is not touched');
+  assert.equal(p.status.strategyProfiles().active, 'Main');
+  assert.equal(p.ask({ action: 'put', name: 'ai tests', setup: { strategies: {} } }).setup.strategies[BTC], undefined, 'replaced, found by name');
+  const inUse = p.ask({ action: 'put', name: 'Main', setup });
+  assert.match(inUse.error, /in use/);
+  assert.equal(p.ask({ action: 'get', name: 'Main' }).inUse, true);
+  assert.match(p.ask({ action: 'switch', name: 'AI tests' }).error, /Unknown profile action/);
 });

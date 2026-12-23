@@ -126,10 +126,10 @@ export function compareStrategies(candles, baseOpts = {}, { names = STRATEGY_NAM
 
 export { STRATEGIES };
 
-/** compareStrategies in a worker thread (used by the server). */
-export function compareInWorker(candles, baseOpts) {
+/** compareStrategies in a worker thread (used by the server). `names` = only these strategies (default all). */
+export function compareInWorker(candles, baseOpts, { names } = {}) {
   return import('worker_threads').then(({ Worker }) => new Promise((resolve, reject) => {
-    const w = new Worker(new URL('./compareWorker.js', import.meta.url), { workerData: { candles, baseOpts } });
+    const w = new Worker(new URL('./compareWorker.js', import.meta.url), { workerData: { candles, baseOpts, ...(names ? { names } : {}) } });
     w.once('message', (m) => (m.ok ? resolve(m.result) : reject(new Error(m.message))));
     w.once('error', reject);
     w.once('exit', (code) => code !== 0 && reject(new Error(`Comparison stopped (code ${code})`)));
