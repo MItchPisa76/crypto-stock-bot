@@ -22,7 +22,7 @@ function feeText(asset) {
   const sell = asset.risk.sellFees
   const base = fee > 0
     ? `${pct(fee * 100, 3)} per buy and per sell (${FEE_SOURCES[asset.feeSource] || asset.feeSource})`
-    : 'No commission'
+    : asset.risk.commission?.min ? `At least ${asset.risk.commission.min} per order, in the asset's currency` : 'No commission'
   if (!sell || !(sell.secPct > 0 || sell.tafPerShare > 0)) return base
   return `${base}. Sells also pay the SEC fee of ${pct(sell.secPct * 100, 5)} and the FINRA fee of ${sell.tafPerShare} $ per share (at most ${sell.tafMax} $), each rounded up to the cent.`
 }
@@ -267,6 +267,7 @@ export default function SettingsPanel({ status, config, asset, busy, onToast, on
             <dl className="params">
               <StrategyRows name={stratName} s={strat} />
               <dt>Trading fee</dt><dd>{feeText(asset)}</dd>
+              <dt>Spread</dt><dd>{asset.risk.spreadPct > 0 ? `${pct(asset.risk.spreadPct * 100, 3)} now, half on each buy and sell` : asset.feeSource === 'spread' ? 'Is the fee above' : 'Not known now'}</dd>
               <dt>Price slippage</dt><dd>{pct((asset.risk.slippagePct || 0) * 100, 3)} per fill</dd>
               <dt>Wait after closing</dt><dd>{strat.cooldownCandles ? `${strat.cooldownCandles} candles` : 'No wait'}</dd>
             </dl>

@@ -1676,7 +1676,7 @@ export class Trader {
     return summarizeConnections({
       feeds: this.symbols.map(id => {
         const s = this.state[id];
-        return { id, venue: s.asset.venue, type: s.asset.type, stream: s.asset.type === 'crypto' && s.asset.venue === 'binance', health: s.feed ? s.feed.getHealth() : null, error: s.error };
+        return { id, venue: s.asset.venue, type: s.asset.type, stream: s.asset.type === 'crypto' && s.asset.venue === 'binance', health: s.feed ? s.feed.getHealth() : null, error: s.error, source: priceSource(s.asset, { demo: this.demo }) };
       }),
       running: this.running,
       demo: this.demo,
@@ -1757,6 +1757,12 @@ export class Trader {
   }
 
   // ---------- status ----------
+
+  /** What one order of this asset costs besides the spread, for the dashboard. */
+  #costsOf(asset) {
+    const { risk, feeSource } = getAssetParams(asset);
+    return { feePct: risk.feePct, commission: risk.commission ?? null, sellFees: risk.sellFees, slippagePct: this.executor.slippagePct, feeSource };
+  }
 
   /** What the next paper buy of `id` would look like (for the Settings explanation). */
   #sizingPreview(id) {
@@ -1854,6 +1860,7 @@ export class Trader {
           timeframe: s.timeframe,
           lastPrice: s.lastPrice,
           quote: quoteFor(id), // { bid, ask, spreadPct, at, delayed } or null
+          costs: this.#costsOf(s.asset), // the broker's fee and the assumed slippage per order
           priceSource: priceSource(s.asset, { demo: this.demo }), // where the prices come from: { kind, text, note }
           lastSignal: s.lastSignal,
           updatedAt: s.lastTickAt || s.lastCandleTime,

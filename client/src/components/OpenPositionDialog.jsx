@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { api } from '../api.js'
 import { Dialog } from './Controls.jsx'
 import { WaitNote } from './WaitNote.jsx'
-import { priceIn, splitId, usd as money, venueName } from '../format.js'
+import { commissionFee } from '../../../src/fees.js'
+import { pct, priceIn, splitId, usd as money, venueName } from '../format.js'
 import SignalReactions, { ownOnly } from './SignalReactions.jsx'
 
 const pctText = (v) => (v ? String(Math.round(v * 10000) / 100) : '0')
@@ -68,8 +69,9 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
   const stopPct = Number(stop) / 100
   const ready = info?.ok && v > 0 && Number.isFinite(stopPct) && !(short && Number(target) >= 100)
   const qty = ready ? v / now : 0
-  const fee = ready ? v * info.feePct : 0
-  const lossAtStop = ready ? v * stopPct + 2 * fee : 0
+  const fee = ready ? v * info.feePct + commissionFee(qty, now, info.commission) : 0
+  const spread = ready ? v * (info.spreadPct || 0) : 0 // half on the buy, half on the sell
+  const lossAtStop = ready ? v * stopPct + 2 * fee + spread + 2 * v * (info.slippagePct || 0) : 0
   const tooBig = ready && v > info.maxValue
   const margin = ready ? v / leverage : 0
   const liqFirst = ready && leverage > 1 && (stopPct <= 0 || stopPct >= 1 / leverage - 0.005)
@@ -191,7 +193,7 @@ export default function OpenPositionDialog({ open, onClose, onOpened, symbols, i
             ))}
             {ready && !tooBig && (
               <p className="group__hint" style={{ margin: 0 }}>
-                {short ? 'Sells' : 'Buys'} about {qty.toPrecision(4)} {name.split('/')[0]} (fee about {money(fee)}).{' '}
+                {short ? 'Sells' : 'Buys'} about {qty.toPrecision(4)} {name.split('/')[0]} (fee about {money(fee)}{spread > 0 ? `; spread ${pct(info.spreadPct * 100, 3)}, about ${money(spread)} for the buy and the sell together` : ''}).{' '}
                 {short && stopPct > 0 && `Stop-loss at ${priceIn(now * (1 + stopPct), id)}${Number(target) > 0 ? `, take-profit at ${priceIn(now * (1 - Number(target) / 100), id)}` : ''}. `}
                 {(leverage > 1 || (short && liquidation)) && liqLine}
                 {stopPct > 0

@@ -4,6 +4,7 @@ import TwinNotes from './TwinNotes.jsx'
 import SignalWhy from './SignalWhy.jsx'
 import OpenClose from './OpenClose.jsx'
 import TradeSignals from './TradeSignals.jsx'
+import { costRows } from '../costs.js'
 import { closedText, openedText } from '../tradeSignals.js'
 import { dateTime, moneyIn, pct, priceIn, signedIn, splitId, tone } from '../format.js'
 
@@ -27,6 +28,7 @@ export default function TradeDialog({ trade: t, twin = null, open, onClose, onSh
     ['Buy fee', fee(t.buyFee)],
     ['Sell fee', fee(t.sellFee)],
     ['Fees in all', moneyIn(t.fees ?? 0, t.symbol, 2, t.ccy)],
+    ...costRows({ buy: t.buyCosts, sell: t.sellCosts, symbol: t.symbol, fees: t.fees, live: !!t.live, ccy: t.ccy }), // already inside the two prices
     ['Net profit', <strong key="net" className={tone(t.pnl)}>{signedIn(t.pnl, t.symbol, t.ccy)}</strong>],
     ['Leverage', `${t.leverage || 1}x`],
     ['Opened by', <OpenClose what={openedText(t.openedBy, t.short)} />], // how it was opened (trades from before: –)

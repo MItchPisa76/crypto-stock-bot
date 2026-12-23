@@ -7,6 +7,7 @@ import { activeStop, STOP_KIND_SHORT } from '../stops.js'
 import SignalWhy from './SignalWhy.jsx'
 import OpenClose from './OpenClose.jsx'
 import TradeSignals from './TradeSignals.jsx'
+import { costRows } from '../costs.js'
 import { openedText } from '../tradeSignals.js'
 import { carryFeeOf, carryFeeText, sellFeeEstimate } from '../ledger.js'
 import { trailingOf, trailingText } from '../trailing.js'
@@ -33,6 +34,7 @@ export default function PositionDialog({ position: p, now, open, busy, onClose, 
     ['Buy fee', p.entryFee === undefined ? '–' : `${usd(p.entryFee)} paid`],
     ...(carryFee !== null ? [['Overnight fees', carryFeeText(carryFee, usd)]] : []),
     ['Sell fee', sellFee === null ? '–' : `about ${usd(sellFee)} to sell now`],
+    ...costRows({ buy: p.costs, sell: p.exitCosts, symbol: p.symbol, fees: (p.entryFee || 0) + (sellFee || 0), live: !!p.live, ccy: p.ccy, open: true }),
     ['Net profit if sold now', <strong key="net" className={tone(net)}>{signedIn(net, p.symbol)}</strong>],
     ['Fees covered at', p.breakEven ? priceIn(p.breakEven, p.symbol) : '–'],
     ['Stop-loss', price(p.stop)],

@@ -63,7 +63,7 @@ export function feedState({ running, demo, health, error, now = Date.now() }) {
 }
 
 /**
- * @param feeds   [{ id, venue, type, health, error }]
+ * @param feeds   [{ id, venue, type, health, error, source }]
  * @param checks  venue -> { ok, ms, error, at }   (from "Check now")
  * @param live    { [venue]: { assets: [id], error } }  real-money order connections
  * @param alerts  { email, telegram } notifier status
@@ -101,6 +101,7 @@ export function summarizeConnections({ feeds = [], running, demo, checks = {}, l
       name: venueLabel(venue, names),
       what: type === 'stock' ? 'Stock prices' : type === 'forex' ? 'Currency prices' : 'Crypto prices',
       how,
+      source: list[0].source || null, // where the prices come from: { kind, text, note } (src/quotes/source.js)
       state,
       lastAt,
       nextOpen: state === 'closed' ? nextOpenOf(assets) : null,

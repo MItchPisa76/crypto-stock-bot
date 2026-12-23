@@ -92,6 +92,11 @@
         "lastAt": "null",
         "name": "string",
         "nextOpen": "null",
+        "source": {
+          "kind": "string",
+          "note": "string",
+          "text": "string"
+        },
         "state": "string",
         "stateText": "null",
         "what": "string"
@@ -337,6 +342,17 @@
     {
       "calendar": "null",
       "connected": "boolean",
+      "costs": {
+        "commission": "null",
+        "feePct": "number",
+        "feeSource": "string",
+        "sellFees": {
+          "secPct": "number",
+          "tafMax": "number",
+          "tafPerShare": "number"
+        },
+        "slippagePct": "number"
+      },
       "error": "null",
       "lastPrice": "number",
       "lastSignal": "string",

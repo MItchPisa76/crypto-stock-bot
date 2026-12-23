@@ -136,6 +136,7 @@ export function pairTrades(raw) {
       closed.push({
         symbol: t.symbol, entryTime: e.time, exitTime: t.time, exitAt: t.at ?? t.time, entry: e.price, exit: t.price,
         qty: t.qty, pnl: t.pnl, pnlPct: ((t.price - e.price) / e.price) * 100 * dirSign(t), short: !!t.short, reason: t.reason, leverage: e.leverage, fees: (e.fee || 0) + (t.fee || 0), buyFee: e.fee ?? null, sellFee: t.fee ?? null, live: !!t.live, ccy: t.ccy,
+        ...(e.costs || t.costs ? { buyCosts: e.costs ?? null, sellCosts: t.costs ?? null } : {}), // paper: the spread and slippage inside the two prices
         ...(t.signal ? { signal: t.signal, signalNote: t.signalNote } : {}), // the signal that sold it or moved the stop it hit
         ...(t.openedBy ? { openedBy: t.openedBy } : {}), // how it was opened (client/src/tradeSignals.js)
         ...(e.ccy ? { entryFx: e.fx } : {}), // broker stocks: the rate into account money the buy used
