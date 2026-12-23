@@ -279,14 +279,14 @@ Keep the job small and cheap:
 
 ```text
 Work only on [CORE-EXEC] (src/executor).
-What it does: Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees; the closing trade takes openedBy / signalStats.
+What it does: Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees; the second paper cash in the other main currency (wallet.js: each asset is paid from the cash of its own currency, nothing converted); the closing trade takes openedBy / signalStats.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/executor; do not explore the rest of the repository.
-- It uses: CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-RISK (src/risk); CORE-STRAT (src/strategy). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-TRADER, CORE-BACKTEST, PLUGIN-LIVETWIN. Check them only if you change what this box exports or answers.
+- It uses: CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-RISK (src/risk); CORE-STRAT (src/strategy); CORE-UTILS (src/utils, src/version.js). Look up only what you need there (grep for the name), do not read them whole.
+- Used by: CORE-TRADER, CORE-BACKTEST, PM-HANDLE, PLUGIN-LIVETWIN. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/view-orbit/test/orbit.test.js test/brokers_plumbing.test.js test/exit_signal.test.js test/live_paper_parity.test.js test/paper.test.js test/paper_short.test.js test/paper_wallets.test.js test/refactor_e2e.test.js test/restore.test.js test/risk.test.js test/sell_fee.test.js test/signal_why.test.js test/stock_fees.test.js test/trade_signals.test.js test/trail_step.test.js test/trend.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -520,7 +520,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/utils, src/version.js; do not explore the rest of the repository.
 - It uses no other box.
-- Used by: PLUGIN-TELEGRAM. Check them only if you change what this box exports or answers.
+- Used by: CORE-EXEC, PLUGIN-TELEGRAM. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/brokers_plumbing.test.js test/timeframe.test.js test/trend.test.js test/version.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -675,13 +675,13 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PM-HANDLE] (src/core/traderHandle.js).
-What it does: What plugins may do with the trader: read-only views, paper actions, the whole strategy setup (strategySetup / applyStrategySetup, for strategy profiles), only close / panic / mode for real money.
+What it does: What plugins may do with the trader: read-only views, paper actions, the whole strategy setup (strategySetup / applyStrategySetup, for strategy profiles), only close / panic / mode for real money; moves money between the two paper cashes.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/traderHandle.js; do not explore the rest of the repository.
-- It uses no other box.
+- It uses: CORE-EXEC (src/executor). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-TRADER, PM-API, PLUGIN-PROFILES, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-TRADEHISTORY, PLUGIN-BIASSTUDY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/strategy-profiles/test/routes.test.js test/paper_wallets.test.js test/trader_handle.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.

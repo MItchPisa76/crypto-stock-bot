@@ -937,7 +937,7 @@ export class Trader {
   /** @param how  'signal' (automatic) or 'approved': how a new position is opened, kept on it (display only) */
   #execute(side, id, price, how = 'signal') {
     const st = this.state[id];
-    const params = getAssetParams(st.asset);
+    const params = this.paramsOf(id);
     if (this.live.isLive(id)) return side === 'short' && !this.live.allowsShort(st.asset) ? null : this.#executeLive(side, id, price, params, how); // real shorts only with every lock open
 
     if (!isEntry(side)) {
@@ -1088,6 +1088,11 @@ export class Trader {
     return this.live.isLive(id) ? null : walletFor(this.executor, id);
   }
 
+  /** An asset's parameters as it trades now: a buy from the cash of its own currency pays no conversion cost. */
+  paramsOf(id) {
+    return getAssetParams(this.state[id].asset, { ownCash: !!this.#walletOf(id) });
+  }
+
   /** The money a buy is sized on: its own currency's part of the paper account. Real buys keep the whole account. */
   #sizingMoney(id, wallet) {
     const ex = this.executor;
@@ -1131,7 +1136,7 @@ export class Trader {
    * about the risk per trade at the stop after fees and slippage, within the position, cash and group limits.
    * With a second paper cash each currency is sized on its own money; the amounts are then in that currency.
    */
-  sizing(id, price, params = getAssetParams(this.state[id].asset)) {
+  sizing(id, price, params = this.paramsOf(id)) {
     const st = this.state[id];
     // leverage is a crypto/futures-style setting; stocks always trade 1x
     const leverage = st.asset.type === 'stock' ? 1 : getSettings().leverage;
@@ -1498,7 +1503,7 @@ export class Trader {
   manualPreview(id, { leverage: wanted, short = false } = {}) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
-    const params = getAssetParams(st.asset);
+    const params = this.paramsOf(id);
     const price = st.lastPrice;
     const canLeverage = this.#canLeverage(st.asset);
     const ceiling = canLeverage ? getSettings().leverageCeiling : 1;
@@ -1599,7 +1604,7 @@ export class Trader {
   openPosition(id, { value, stopLossPct, takeProfitPct = 0, trailingStopPct = 0, leverage, short = false, signalExit, signals } = {}) {
     const st = this.state[id];
     if (!st) throw new Error('Unknown asset');
-    const params = getAssetParams(st.asset);
+    const params = this.paramsOf(id);
     const check = this.#manualCheck(id, params);
     if (!check.ok) throw new Error(check.reason);
     const num = (v, name, max) => {
@@ -1803,7 +1808,7 @@ export class Trader {
     const price = st?.lastPrice;
     if (!(price > 0) || this.live.isLive(id)) return null;
     try {
-      const params = getAssetParams(st.asset);
+      const params = this.paramsOf(id);
       const d = this.sizing(id, price, params);
       const g = this.groupExposure(st.asset.type, params.risk);
       // the settings text speaks about the whole account: a buy from the second cash is turned into its money

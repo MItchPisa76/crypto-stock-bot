@@ -98,7 +98,7 @@ export default function App() {
   const [theme, setTheme] = useLocalState('bot-theme', '')
   const [restoredSeen, setRestoredSeen] = useLocalState('bot-restored-seen', 0)
   const { status, online } = useLiveStatus(selected || undefined)
-  const assetKey = status?.symbols?.map((s) => `${s.symbol}@${s.timeframe}`).join(',') || ''
+  const assetKey = (status?.symbols?.map((s) => `${s.symbol}@${s.timeframe}`).join(',') || '') + (status?.wallets ? '+2 cashes' : '') // two paper cashes: other fees
   const config = useConfig(assetKey)
   if (config) { setAccountCurrency(config.accountCurrency); registerCurrencies(config.assets) }
   const rawTrades = useTrades((status?.totalTrades || 0) + (status?.live?.trades || 0))

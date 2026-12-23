@@ -154,6 +154,7 @@ flowchart TD
   TRADER --> ASSETS
   TRADER -->|"beforeEntry"| HOOKS
   TRADER --> THANDLE
+  THANDLE -->|"wallet"| EXEC
   BACKTEST --> STRAT
   BACKTEST --> EXEC
   BACKTEST --> RISK
@@ -306,7 +307,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[CORE-FEEDS]`](docs/prompts.md#core-feeds) | [src/feeds](src/feeds) | Live prices: Binance WebSocket, polling feed, demo feed. | CORE-EXCH, CORE-BROKERS |
 | [`[CORE-EXCH]`](docs/prompts.md#core-exch) | [src/exchange](src/exchange) | Candles and prices from ccxt exchanges, Alpaca stocks, OANDA forex. | CORE-BROKERS, CORE-ASSETS (fees) |
 | [`[CORE-STRAT]`](docs/prompts.md#core-strat) | [src/strategy](src/strategy) | Strategy registry, options, per-asset choices; the position-signals registry (`signals.js`, asked by the trader and the backtester); what opened a trade and what its signals did (`tradeSignals.js`, kept on the position, copied to the closing trade); loads the strategy plugins. | PM-DISCOVER |
-| [`[CORE-EXEC]`](docs/prompts.md#core-exec) | [src/executor](src/executor) | Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees; the closing trade takes `openedBy` / `signalStats`. | CORE-ASSETS (fees), CORE-RISK (trailing steps), CORE-STRAT (tradeSignals) |
+| [`[CORE-EXEC]`](docs/prompts.md#core-exec) | [src/executor](src/executor) | Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees; the second paper cash in the other main currency (`wallet.js`: each asset is paid from the cash of its own currency, nothing converted); the closing trade takes `openedBy` / `signalStats`. | CORE-ASSETS (fees), CORE-RISK (trailing steps), CORE-STRAT (tradeSignals), CORE-UTILS (money) |
 | [`[CORE-RISK]`](docs/prompts.md#core-risk) | [src/risk](src/risk) | Position sizing, loss limits, stop levels (`stops.js`). | — |
 | [`[CORE-LIVE]`](docs/prompts.md#core-live) | [src/live](src/live) | Real-money orders: caps, exchange stop after every buy, reconcile, per-platform switch; the sell trade takes `openedBy` / `signalStats` (display only). | CORE-BROKERS, CORE-ASSETS (fees), CORE-RISK (trailing steps), CORE-STRAT (tradeSignals) |
 | [`[CORE-BROKERS]`](docs/prompts.md#core-brokers) | [src/brokers](src/brokers) | Venue interface and registry; IBKR, Saxo, Webull; FX rates; the ECB daily euro rates reader (`ecb.js`, used by `tax-italy` and `entry-euro`; `latestRates.js` = the latest rate of each currency, used by `currency-portfolios` and `paper-wallets`). | CORE-SECRETS |
@@ -333,7 +334,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PM-REGISTRY]`](docs/prompts.md#pm-registry) | [src/core/plugins/registry.js](src/core/plugins/registry.js) | What the loaded plugins added, for the server and trader. | — |
 | [`[PM-HOOKS]`](docs/prompts.md#pm-hooks) | [src/core/plugins/hooks.js](src/core/plugins/hooks.js) | `beforeEntry` vetoes (block wins, smallest scale). | — |
 | [`[PM-BUS]`](docs/prompts.md#pm-bus) | [src/core/bus.js](src/core/bus.js) | Events from the core to plugins. | — |
-| [`[PM-HANDLE]`](docs/prompts.md#pm-handle) | [src/core/traderHandle.js](src/core/traderHandle.js) | What plugins may do with the trader: read-only views, paper actions, the whole strategy setup (`strategySetup` / `applyStrategySetup`, for strategy profiles), only close / panic / mode for real money. | — |
+| [`[PM-HANDLE]`](docs/prompts.md#pm-handle) | [src/core/traderHandle.js](src/core/traderHandle.js) | What plugins may do with the trader: read-only views, paper actions, the whole strategy setup (`strategySetup` / `applyStrategySetup`, for strategy profiles), only close / panic / mode for real money; moves money between the two paper cashes. | CORE-EXEC (`wallet.js`) |
 
 ### Plugins
 
