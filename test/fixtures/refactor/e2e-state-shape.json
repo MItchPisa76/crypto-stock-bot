@@ -16,6 +16,11 @@
       "alpaca:AAPL": {
         "ccy": "null",
         "commission": "null",
+        "costs": {
+          "slippage": "number",
+          "spread": "null",
+          "spreadPct": "null"
+        },
         "entry": "number",
         "entryFee": "number",
         "feePct": "number",
@@ -51,6 +56,11 @@
     "trades": [
       {
         "at": "number",
+        "costs": {
+          "slippage": "number",
+          "spread": "null",
+          "spreadPct": "null"
+        },
         "fee": "number",
         "leverage": "number",
         "openedBy": {

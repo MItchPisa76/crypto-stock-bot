@@ -70,13 +70,23 @@ class StocksExchange {
     }
   }
 
-  /** { isOpen, nextOpen, nextClose } - cached for 60 s. */
+  /**
+   * The best bid and ask over all US exchanges: { SYMBOL: { bid, ask, delayed } }. Without the paid plan they are
+   * 15 minutes late (feed delayed_sip), still right for the usual spread; IEX's own bid and ask are far too wide to use.
+   */
+  async fetchQuotes(symbols) {
+    const paid = config.stocks.feed === 'sip';
+    const body = await this.#alpaca().marketData.stocks.stockLatestQuotes({ symbols: symbols.join(','), feed: paid ? 'sip' : 'delayed_sip' });
+    return Object.fromEntries(Object.entries(body?.quotes || {}).map(([s, q]) => [s, { bid: q.bp, ask: q.ap, delayed: paid ? 0 : 15 }]));
+  }
+
   /** Forget the client so new keys (Configuration, on the Settings tab) are used on the next call. */
   reset() {
     this.client = null;
     this.clockCache = null;
   }
 
+  /** { isOpen, nextOpen, nextClose } - cached for 60 s. */
   async getClock() {
     const now = Date.now();
     if (this.clockCache && now - this.clockCache.at < 60_000) return this.clockCache.value;

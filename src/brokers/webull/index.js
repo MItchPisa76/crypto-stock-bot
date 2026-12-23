@@ -235,6 +235,13 @@ export class WebullVenue {
     return candles.slice(-limit);
   }
 
+  /** The sandbox is 15 minutes late (Webull's docs). The bot does not read Webull's bid and ask yet, so no spread is known. */
+  priceSource() {
+    return env(KEYS.test.key) && env(KEYS.test.secret)
+      ? { kind: 'delayed', text: 'US prices from Webull\'s test service, 15 minutes late', note: 'The real-money app keys give real-time prices, if your Webull account has the market data.' }
+      : { kind: 'official', text: 'US prices through Webull, real time', note: 'As far as your Webull market data covers.' };
+  }
+
   async clock() { return usSession(this.now()); }
 
   /** Webull looks up exact tickers (no name search): "AAPL" or "AAPL, MSFT". */

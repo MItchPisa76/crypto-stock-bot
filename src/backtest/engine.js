@@ -59,6 +59,7 @@ function run(candles, opts = {}) {
   const lev = assetType === 'stock' ? 1 : Math.min(Math.max(1, leverage), r.leverageCeiling);
 
   const executor = new PaperExecutor(startingEquity, { feePct: r.feePct, slippagePct: r.slippagePct });
+  executor.spreadOf = () => r.spreadPct ?? null; // past spreads are not known: the one of now, when the bot has it
   const riskMgr = new RiskManager({ ...r, startingEquity });
 
   const win = Math.min(1500, Math.max(120, warmupFor(s) * 3));
@@ -89,7 +90,7 @@ function run(candles, opts = {}) {
         const stop = stopDistance(r, { highs, lows, closes }, c.open); // candles up to the previous close
         const qty = riskMgr.sizeFor({
           equity, cash: executor.cash, price: c.open, leverage: lev,
-          feePct: r.feePct, slippagePct: r.slippagePct,
+          feePct: r.feePct, slippagePct: executor.fillGap(symbol),
           groupRoom: r.maxGroupExposurePct >= 1 ? Infinity : r.maxGroupExposurePct * equity, // one asset: its group is only itself
           riskPerTradePct: r.riskPerTradePct, stopLossPct: stop.pct, maxPositionPct: r.maxPositionPct,
         });
@@ -97,7 +98,7 @@ function run(candles, opts = {}) {
         if (q > 0) {
           executor.open(symbol, c.open, {
             qty: q, leverage: lev, stopLossPct: stop.pct, takeProfitPct: r.takeProfitPct,
-            trailingStopPct: r.trailingStopPct, takeProfitRunPct: r.takeProfitRunPct, feePct: r.feePct, sellFees: assetType === 'stock' ? r.sellFees : null, time: c.timestamp,
+            trailingStopPct: r.trailingStopPct, takeProfitRunPct: r.takeProfitRunPct, feePct: r.feePct, sellFees: assetType === 'stock' ? r.sellFees : null, commission: r.commission ?? null, time: c.timestamp,
             ...(openShort ? { short: true } : {}),
             openedBy: openedBy('signal', strategyName(s)),
           });

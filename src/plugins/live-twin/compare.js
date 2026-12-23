@@ -48,7 +48,7 @@ export function comparePair(pair, tol) {
     const late = pair.delayMs > 2000 ? ` The order filled ${(pair.delayMs / 1000).toFixed(1)} s after the signal: the price moved while it waited.` : '';
     const worse = short ? entry < 0 : entry > 0;
     const why = worse
-      ? `paper assumes ${(plan.slippagePct * 100).toFixed(3)}% slippage (SLIPPAGE_PCT); the spread or the slippage at the exchange was bigger.${late}`
+      ? `paper assumes ${(plan.slippagePct * 100).toFixed(3)}% for the spread and slippage (SLIPPAGE_PCT); the spread or the slippage at the exchange was bigger.${late}`
       : `the price moved your way between the signal and the fill.${late}`;
     out.push({ kind: 'entry', text: `Entry: ${w.opened} ${px(real.entry)}, ${p2(entry)} ${entry > 0 ? 'higher' : 'lower'} than paper (${px(paper.entry)}; signal ${px(pair.signalPrice)}): ${why}` });
   }

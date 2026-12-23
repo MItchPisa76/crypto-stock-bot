@@ -7,7 +7,8 @@ import { closingFields } from '../strategy/tradeSignals.js';
 /**
  * Paper executor (long, and short when a plugin allows it: `open(..., { short: true })`) with:
  *  - fractional quantities
- *  - fees + slippage (plus sell-only regulatory fees for stocks)
+ *  - fees + slippage + half the real bid/ask spread on each fill when it is known (`costs` on positions and trades;
+ *    spread and slippage are already inside the fill price, so they are never taken from the cash again) (plus sell-only regulatory fees for stocks)
  *  - optional leverage (margin model, isolated) with liquidation
  *  - stop-loss / take-profit checked on every candle (stop first = conservative)
  *  - mark-to-market equity (the old version valued positions at entry price)
@@ -32,6 +33,7 @@ class PaperExecutor {
     this.positions = {};
     this.lastPrices = {};
     this.trades = [];
+    this.spreadOf = () => null; // symbol -> the real bid/ask spread now, a fraction of the price (set by the trader and the backtester; null = not known)
     this.fxOf = () => null; // symbol -> current rate (set by the trader for cross-currency assets)
     // after a statistics reset getStats() counts only the trades from position statsFrom in the list on
     // (the list only grows); statsSince is when that was, for the dashboard
@@ -43,6 +45,26 @@ class PaperExecutor {
   #fx(symbol, pos) {
     const r = this.fxOf(symbol);
     return r > 0 ? r : pos?.fx ?? 1;
+  }
+
+  /** How far from the price a fill lands, as a fraction: the slippage plus half the spread (buy at the ask, sell at the bid). */
+  fillGap(symbol) { return this.slippagePct + this.#halfSpread(symbol); }
+
+  #halfSpread(symbol) {
+    const s = this.spreadOf(symbol);
+    return s > 0 ? s / 2 : 0;
+  }
+
+  /** What the spread and the slippage of one fill cost at `price`, in the account currency (spreadPct null = not known). */
+  #costs(symbol, price, qty, fx) {
+    const spreadPct = this.spreadOf(symbol) ?? null;
+    return { spreadPct, spread: spreadPct === null ? null : qty * price * this.#halfSpread(symbol) * fx, slippage: qty * price * this.slippagePct * fx };
+  }
+
+  /** What the spread and slippage of selling the position now at `price` would cost. null without a position or price. */
+  exitCostsAt(symbol, price) {
+    const pos = this.positions[symbol];
+    return pos && price > 0 ? this.#costs(symbol, price, pos.qty, this.#fx(symbol, pos)) : null;
   }
 
   getPosition(symbol) {
@@ -59,7 +81,8 @@ class PaperExecutor {
     if (!(qty > 0) || !(price > 0) || !(fx > 0)) return null;
 
     const lev = Math.max(1, leverage);
-    const fill = short ? price * (1 - this.slippagePct) : price * (1 + this.slippagePct); // a short sells first
+    const gap = this.fillGap(symbol);
+    const fill = short ? price * (1 - gap) : price * (1 + gap); // a short sells first
     const cost = (q) => ((q * fill) / lev + q * fill * feePct + commissionFee(q, fill, commission) + (short && sellFees ? regulatorySellFee(q, fill, sellFees) : 0)) * fx;
 
     // shrink the order if margin + fees would exceed available cash
@@ -74,6 +97,7 @@ class PaperExecutor {
     // a short pays the sell-only regulatory fees when it opens (that is its sale); a long pays them when it closes
     const fee = (notional * feePct + commissionFee(qty, fill, commission) + (short && sellFees ? regulatorySellFee(qty, fill, sellFees) : 0)) * fx;
     this.cash -= margin + fee;
+    const costs = this.#costs(symbol, price, qty, fx);
 
     const sign = short ? -1 : 1; // levels below the entry for a long are above it for a short
     const pos = {
@@ -84,6 +108,7 @@ class PaperExecutor {
       margin,
       leverage: lev,
       entryFee: fee,
+      costs,
       feePct,
       sellFees,
       commission,
@@ -110,7 +135,7 @@ class PaperExecutor {
     this.positions[symbol] = pos;
     this.lastPrices[symbol] = price;
 
-    this.trades.push({ side: 'buy', symbol, price: fill, qty, leverage: lev, fee, ...(short ? { short: true } : {}), ...(ccy ? { ccy, fx } : {}), time, at: Date.now() }); // time = candle, at = clock
+    this.trades.push({ side: 'buy', symbol, price: fill, qty, leverage: lev, fee, costs, ...(short ? { short: true } : {}), ...(ccy ? { ccy, fx } : {}), time, at: Date.now() }); // time = candle, at = clock
     this.log.info(
       `[PAPER] ${short ? 'SHORT' : 'BUY'} ${qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} x${lev} | ` +
       `stop ${pos.stop?.toFixed(4) ?? '-'} tp ${pos.takeProfit?.toFixed(4) ?? '-'} | cash ${this.cash.toFixed(2)}`
@@ -160,8 +185,8 @@ class PaperExecutor {
     return this.#sellFee(pos, this.#exitFill(pos, price), this.#fx(symbol, pos));
   }
 
-  /** Slippage on an exit: a long sells below the price, a short buys back above it. */
-  #exitFill(pos, price) { return pos.short ? price * (1 + this.slippagePct) : price * (1 - this.slippagePct); }
+  /** Slippage and half the spread on an exit: a long sells below the price, a short buys back above it. */
+  #exitFill(pos, price) { return price * (1 + (pos.short ? 1 : -1) * this.fillGap(pos.symbol)); }
 
   /** Profit before fees of `pos` at fill `fill` (account currency): a short gains when the price falls. */
   #gross(pos, fill, fx) {
@@ -209,6 +234,7 @@ class PaperExecutor {
     const fill = exact ? price : this.#exitFill(pos, price);
     const fx = this.#fx(symbol, pos);
     const fee = this.#sellFee(pos, fill, fx);
+    const costs = exact ? null : this.#costs(symbol, price, pos.qty, fx);
 
     let pnl;
     if (reason === 'liquidation') {
@@ -224,7 +250,7 @@ class PaperExecutor {
 
     // which signal sold it (`why`), or moved the stop it hit: the same fields as a backtest trade (signal, signalNote)
     const by = why?.signal ? why : reason === 'stop-loss' ? pos.stopBy : null;
-    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, ...(pos.short ? { short: true } : {}), ...(pos.ccy ? { ccy: pos.ccy, fx } : {}), ...(by ? { signal: by.signal, signalNote: by.note } : {}), ...closingFields(pos), time, at: Date.now() };
+    const trade = { side: 'sell', symbol, price: fill, qty: pos.qty, pnl, reason, fee, ...(costs ? { costs } : {}), ...(pos.short ? { short: true } : {}), ...(pos.ccy ? { ccy: pos.ccy, fx } : {}), ...(by ? { signal: by.signal, signalNote: by.note } : {}), ...closingFields(pos), time, at: Date.now() };
     this.trades.push(trade);
     this.log.info(
       `[PAPER] ${pos.short ? 'COVER' : 'SELL'} (${reason}) ${pos.qty.toFixed(6)} ${symbol} @ ${fill.toFixed(4)} | ` +

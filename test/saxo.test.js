@@ -72,6 +72,7 @@ class FakeSaxo {
       const step = Number(q.get('Horizon')) * 60_000;
       return json({ ChartInfo: { DelayedByMinutes: 15, Horizon: Number(q.get('Horizon')) }, Data: Array.from({ length: n }, (_, i) => ({ Time: new Date(T0 - (n - i) * step).toISOString(), Open: 100 + i, High: 101 + i, Low: 99 + i, Close: 100.5 + i, Volume: 1000 })) });
     }
+    if (p === '/trade/v1/infoprices/list') return json({ Data: [{ Uic: Number(q.get('Uics')), Quote: { Bid: 100, Ask: 100.2, DelayedByMinutes: 15 } }] });
     if (p === '/trade/v1/infoprices') return json({ Uic: Number(q.get('Uic')), Quote: { Bid: 1.0848, Ask: 1.0852, Mid: 1.085, DelayedByMinutes: 0 } });
     if (p === '/port/v1/accounts/me') return json({ Data: [{ AccountKey: 'LZTc7DdejXODf-WSl2aCyQ==', AccountId: '1234567INET', ClientKey: '7m4I|vtYLUnEGg77o9uQhw==', Currency: 'EUR' }] });
     if (p === '/port/v1/balances/me') return json({ CashAvailableForTrading: this.cash, CashBalance: this.cash, Currency: 'EUR', TotalValue: this.cash + 500 });
@@ -116,6 +117,12 @@ function setup({ loggedIn = ['sim'] } = {}) {
   const v = new sx.SaxoVenue({ auth, fetchFn: fake.fetch, now: clock.get, wait: async (ms) => { now += ms; } });
   return { fake, store, auth, v, clock };
 }
+
+test('quotes: bid and ask for the spread, with how late they are', async () => {
+  const { v } = setup();
+  const sap = parseAsset('saxo:SAP:xetr');
+  assert.deepEqual([...await v.quotes([sap])], [[sap.id, { bid: 100, ask: 100.2, delayed: 15 }]]);
+});
 
 test('ids: symbol:exchange as Saxo writes it', () => {
   assert.deepEqual(sx.parseSaxo('aapl:XNAS'), { symbol: 'AAPL', exchange: 'xnas', currency: null, key: 'AAPL:xnas', wholeShares: true });
