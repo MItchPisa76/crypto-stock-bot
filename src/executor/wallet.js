@@ -53,6 +53,13 @@ export function moveCash(executor, { ccy, into, amount, rate }) {
   w.share = total > 0 ? Math.min(1, Math.max(0, (executor.equityOf(w.ccy) * w.rate) / total)) : 0;
 }
 
+/** Open the second cash, empty, at `rate`; nothing happens when it is open already. */
+export function openWallet(executor, ccy, rate) {
+  if (executor.wallet) return;
+  if (!goodRate(rate)) throw new Error('No exchange rate yet: try again in a few minutes.');
+  executor.wallet = { ccy, cash: 0, rate, share: 0 };
+}
+
 /** Back to one cash: everything returns at `rate`. Refused while a position trades from the second cash. */
 export function closeWallet(executor, rate) {
   const w = executor.wallet;

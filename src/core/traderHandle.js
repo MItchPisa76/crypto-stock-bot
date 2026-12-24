@@ -63,8 +63,8 @@ export function traderHandle(trader) {
     resetPaperStats: () => trader.resetPaperStats(),
     /** Start a fresh paper account (backed up first), optionally with a new starting cash `{ amount }`. Real money and a halt are not touched. */
     freshPaperAccount: (opts) => trader.freshPaperAccount(opts),
-    /** With two paper cashes: start one or both again, `{ USD: 5000 }` / `{ EUR: 4000 }` / both (backed up first). Real money and a halt are not touched. */
-    resetPaperCash: (amounts) => trader.resetPaperCash(amounts),
+    /** Start the paper money of one currency or both again, `{ USD: 5000 }` / `{ EUR: 4000 }` / both (backed up first); `{ rate }` = account money for one unit of the other currency, needed only to open its cash. Real money and a halt are not touched. */
+    resetPaperCash: (amounts, opts) => trader.resetPaperCash(amounts, opts),
     /** The two paper cashes [{ ccy, cash, equity, rate }], or null with one (src/executor/wallet.js). Paper only, like the next three. */
     paperWallets: () => trader.paperWallets(),
     /** Move paper cash into the other currency (`into` true) or back: { into, amount, rate }, amount in the currency it leaves. */

@@ -255,9 +255,33 @@ test('trader: resetting one cash keeps the other, the loss percentages, the halt
 
 test('trader: a wrong reset is refused and changes nothing', () => {
   const t = make();
-  assert.throws(() => t.resetPaperCash({ USD: 100 }), /one cash/);
+  const one = JSON.stringify(t.executor.snapshot());
+  for (const rate of [undefined, null, 0, NaN]) assert.throws(() => t.resetPaperCash({ EUR: 100 }, { rate }), /No exchange rate/);
+  assert.equal(JSON.stringify(t.executor.snapshot()), one);
   t.movePaperCash({ into: true, amount: 5000, rate: 1.25 });
   const before = JSON.stringify(t.executor.snapshot());
   for (const bad of [undefined, {}, 'EUR', { GBP: 100 }, { EUR: 0 }, { EUR: '500' }, { USD: 100, EUR: -1 }]) assert.throws(() => t.resetPaperCash(bad), JSON.stringify(bad));
   assert.equal(JSON.stringify(t.executor.snapshot()), before);
+});
+
+test('trader, one cash: a euro amount opens the euro cash, the dollars keep everything', () => {
+  const t = make();
+  t.openPosition(USD, { value: 1000, stopLossPct: 0.02 });
+  const profit = t.executor.getEquity() - 10000;
+  const dollars = JSON.stringify([t.executor.cash, t.executor.positions, t.executor.trades]);
+  assert.equal(t.resetPaperCash({ EUR: 4000 }, { rate: 1.25 }).closed, 0);
+  assert.equal(JSON.stringify([t.executor.cash, t.executor.positions, t.executor.trades]), dollars);
+  assert.deepEqual([t.executor.wallet.ccy, t.executor.wallet.cash, t.executor.wallet.rate], ['EUR', 4000, 1.25]);
+  near(t.executor.getEquity() - t.executor.startingEquity, profit);
+  assert.equal(t.openPosition(EUR, { value: 500, stopLossPct: 0.02 }).wallet, 'EUR');
+});
+
+test('trader, one cash: both amounts = a fresh account with two cashes; dollars alone = a fresh one with one cash', () => {
+  const t = make();
+  t.openPosition(USD, { value: 1000, stopLossPct: 0.02 });
+  assert.equal(t.resetPaperCash({ USD: 3000, EUR: 2000 }, { rate: 1.25 }).closed, 1);
+  assert.deepEqual([t.executor.cash, t.executor.wallet.cash, t.executor.startingEquity], [3000, 2000, 5500]);
+  const u = make();
+  u.resetPaperCash({ USD: 3000 });
+  assert.deepEqual([u.executor.cash, u.executor.wallet, u.executor.startingEquity], [3000, null, 3000]);
 });

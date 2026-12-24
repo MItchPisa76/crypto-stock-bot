@@ -11,7 +11,7 @@ import './reset.css'
  * Shown only when the plugin is on (status.paperReset exists). Each asks to confirm first.
  */
 export default function PaperReset({ status, busy, onToast }) {
-  const [ask, setAsk] = useState(null) // 'stats' | 'fresh' | 'cash' (two paper cashes) | null
+  const [ask, setAsk] = useState(null) // 'stats' | 'fresh' | 'cash' (by currency) | null
   const [working, setWorking] = useState(false)
   const [amountText, setAmountText] = useState('') // the fresh account's starting cash, as typed
   if (!status?.paperReset) return null
@@ -20,7 +20,7 @@ export default function PaperReset({ status, busy, onToast }) {
   const open = status.openPositions || 0
   const amount = amountOf(amountText)
 
-  const askFresh = () => { if (status.wallets) return setAsk('cash'); setAmountText(start ? String(start) : ''); setAsk('fresh') }
+  const askFresh = () => { setAmountText(start ? String(start) : ''); setAsk('fresh') }
 
   const run = async () => {
     setWorking(true)
@@ -49,7 +49,8 @@ export default function PaperReset({ status, busy, onToast }) {
       </p>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
         <button type="button" className="btn btn--small" disabled={busy} onClick={() => setAsk('stats')}>Reset statistics</button>
-        <button type="button" className="btn btn--small btn--loss" disabled={busy} onClick={askFresh}>{status.wallets ? 'Reset the dollar or euro cash' : 'Start a fresh paper account'}</button>
+        {!status.wallets && <button type="button" className="btn btn--small btn--loss" disabled={busy} onClick={askFresh}>Start a fresh paper account</button>}
+        <button type="button" className="btn btn--small btn--loss" disabled={busy} onClick={() => setAsk('cash')}>Reset by currency ($ / €)</button>
       </div>
       <Dialog
         open={ask === 'stats' || ask === 'fresh'}
@@ -94,7 +95,7 @@ export default function PaperReset({ status, busy, onToast }) {
           </p>
         )}
       </Dialog>
-      {ask === 'cash' && status.wallets && <CashReset status={status} onClose={() => setAsk(null)} onToast={onToast} />}
+      {ask === 'cash' && <CashReset status={status} onClose={() => setAsk(null)} onToast={onToast} />}
     </>
   )
 }

@@ -1,7 +1,7 @@
-// The "which cash" part of the paper-reset dialog (ui/cashes.js).
+// The "which currency" part of the paper-reset dialog (ui/cashes.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { amountsOf, effects, firstForm, openIn } from '../ui/cashes.js';
+import { amountsOf, cashesOf, effects, firstForm, openIn } from '../ui/cashes.js';
 
 const wallets = [{ ccy: 'USD', equity: 5000.123 }, { ccy: 'EUR', equity: 4000 }];
 const positions = [{ symbol: 'a' }, { symbol: 'b', wallet: 'EUR' }, { symbol: 'c', wallet: 'EUR' }, { symbol: 'd', live: true }];
@@ -35,4 +35,16 @@ test('effects say what is deleted and what stays', () => {
   assert.match(texts[2], /Stays: the account-value chart/);
   form.EUR.on = false;
   assert.deepEqual(effects(form, positions, 'USD'), []);
+});
+
+test('with one cash the other currency starts empty, and the effects say it is new', () => {
+  const cashes = cashesOf({ equity: 9000 }, 'USD');
+  assert.deepEqual(cashes.map((c) => c.ccy), ['USD', 'EUR']);
+  assert.deepEqual(cashesOf({ equity: 1 }, 'EUR').map((c) => c.ccy), ['EUR', 'USD']);
+  assert.equal(cashesOf({ wallets }, 'USD'), wallets);
+  const form = firstForm(cashes);
+  assert.equal(form.EUR.text, '');
+  const texts = (usd, eur) => effects({ USD: { on: usd }, EUR: { on: eur } }, [{ symbol: 'a' }], 'USD', false).map((e) => e.text).join(' ');
+  assert.match(texts(false, true), /^New: a euro cash.* Stays: the dollar cash.* Stays: the account-value chart/);
+  assert.match(texts(true, false), /^Deleted: 1 open dollar position and all closed dollar trades. Deleted: the account-value chart/);
 });
