@@ -18,9 +18,10 @@ import { twinsByKey } from './TwinNotes.jsx'
  * `topParts` = plugin panels of the place 'portfolio-top' (currency-portfolios plugin), drawn above the chart. They get
  * `status`, `trades`, `only` and `onOnly({ label, keep(row), keepAsset(id) } | null)`: the table then shows only the rows kept, a plugin
  * chart and the assets list only the assets kept (the state is in App.jsx). The account value stays the whole account.
+ * They also get `currencies` = the plugin panels of the place 'portfolio-currency' (currency-dollar, currency-euro).
  * `entryParts` = plugin panels of the place 'ledger-entry' (entry-euro plugin), drawn under each row's entry price.
  */
-export default function Portfolio({ status, rawTrades, trades, busy, tradeChart, charts = [], chartProps = {}, onOpenPosition, onInspect, onClose, onShow, entryParts = [], topParts = [], only = null, onOnly }) {
+export default function Portfolio({ status, rawTrades, trades, busy, tradeChart, charts = [], chartProps = {}, onOpenPosition, onInspect, onClose, onShow, entryParts = [], topParts = [], only = null, onOnly, currencies = [] }) {
   const [chartId, setChartId] = useLocalState('bot-portfolio-chart', 'account')
   const [trailing, setTrailing] = useSharedLocal(TRAILING_KEY, 'on') // the Trailing stop tool above the table (also the position dialog)
   const trailingOn = trailingToolOn(trailing)
@@ -53,7 +54,7 @@ export default function Portfolio({ status, rawTrades, trades, busy, tradeChart,
   const pick = (id) => { setShown(null); setChartId(id) }
   return (
     <div className="portfolio">
-      {topParts.map((P) => <P.Component key={P.label} status={status} trades={trades} only={only} onOnly={onOnly} />)}
+      {topParts.map((P) => <P.Component key={P.label} status={status} trades={trades} only={only} onOnly={onOnly} currencies={currencies} />)}
       {charts.length > 0 && (
         <div className="seg chartbar__switch portfolio__switch" role="radiogroup" aria-label="Portfolio chart">
           <button type="button" role="radio" aria-checked={!plugin && !shown} onClick={() => pick('account')}>Account value</button>

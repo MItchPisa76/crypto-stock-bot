@@ -23,6 +23,8 @@ export function makePluginApi({ plugin, registry, bus, logger, config, registerV
     name,
     config,
     logger,
+    /** The currencies whose plugin is switched off, e.g. ['EUR'] (src/currencies.js): add nothing about them. */
+    currenciesOff: () => [...(registry.currenciesOff || [])],
 
     /** An exchange, broker or data source, with the venue interface of src/brokers/registry.js. */
     addVenue(venue) { registerVenue(venue); adds(`venue ${venue.id}`); },

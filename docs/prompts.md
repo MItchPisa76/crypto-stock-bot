@@ -16,7 +16,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under client/src; do not explore the rest of the repository.
 - It uses: CORE-SERVER (src/server.js, src/pidFile.js); UI-PLUGINS (client/src/pluginUi.js, client/src/pluginParts.js). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ENTRYEURO, PLUGIN-CURRENCY, PLUGIN-WALLETS, PLUGIN-ASSETNEWS, PLUGIN-PRICECOSTS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
+- Used by: PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-CFD, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ENTRYEURO, PLUGIN-CURRENCY, PLUGIN-DOLLAR, PLUGIN-EUROCARD, PLUGIN-WALLETS, PLUGIN-ASSETNEWS, PLUGIN-PRICECOSTS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/asset-positions/test/asset_positions.test.js src/plugins/display/test/prefs.test.js src/plugins/stop-display/test/stop_display.test.js test/asset_selection.test.js test/connection_settings.test.js test/key_ring.test.js test/ledger.test.js test/market_list_client.test.js test/market_state.test.js test/plugin_colors.test.js test/plugin_recaps.test.js test/plugin_ui.test.js test/short_stops.test.js test/signal_why.test.js test/since_text.test.js test/trade_costs.test.js test/trade_signals_ui.test.js test/trail_step.test.js test/trailing_marker.test.js test/waiting.test.js test/watch_order.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -51,7 +51,7 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/server.js, src/pidFile.js; do not explore the rest of the repository.
-- It uses: PM-BOOT (src/core/plugins/boot.js); CORE-TRADER (src/trader.js); CORE-SECRETS (src/secrets); CORE-MARKETS (src/markets); CORE-BACKTEST (src/backtest); CORE-CAL (src/calendar); CORE-DATADIR (src/dataDir.js). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PM-BOOT (src/core/plugins/boot.js); CORE-TRADER (src/trader.js); CORE-SECRETS (src/secrets); CORE-MARKETS (src/markets); CORE-BACKTEST (src/backtest); CORE-CAL (src/calendar); CORE-DATADIR (src/dataDir.js); CORE-CURRENCY (src/currencies.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI, PLUGIN-ACCOUNTS, PLUGIN-BTHISTORY. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/data_dir.test.js test/pidfile.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
@@ -105,9 +105,9 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/trader.js; do not explore the rest of the repository.
-- It uses: CORE-FEEDS (src/feeds); CORE-QUOTES (src/quotes); CORE-STRAT (src/strategy); CORE-RISK (src/risk); CORE-EXEC (src/executor); CORE-LIVE (src/live); CORE-NEWS (src/news); CORE-CAL (src/calendar); CORE-EVENTS (src/events); CORE-CONN (src/connections.js); CORE-STATE (src/stateStore.js); CORE-HIST (src/equityHistory.js); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); PM-HOOKS (src/core/plugins/hooks.js); PM-HANDLE (src/core/traderHandle.js). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: CORE-FEEDS (src/feeds); CORE-QUOTES (src/quotes); CORE-STRAT (src/strategy); CORE-RISK (src/risk); CORE-EXEC (src/executor); CORE-LIVE (src/live); CORE-NEWS (src/news); CORE-CAL (src/calendar); CORE-EVENTS (src/events); CORE-CONN (src/connections.js); CORE-STATE (src/stateStore.js); CORE-HIST (src/equityHistory.js); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-CURRENCY (src/currencies.js); PM-HOOKS (src/core/plugins/hooks.js); PM-HANDLE (src/core/traderHandle.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-SERVER, CORE-BOT. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/live-twin/test/live_twin.test.js src/plugins/market-close/test/market_close.test.js src/plugins/notify-email/test/email.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/amount.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/strategy-profiles/test/routes.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/brokers_plumbing.test.js test/calendar.test.js test/connections.test.js test/demo.test.js test/equity_history.test.js test/exit_signal.test.js test/forex.test.js test/forex_optional.test.js test/live.test.js test/manual_open.test.js test/news.test.js test/order_cap.test.js test/paper_wallets.test.js test/position_signals.test.js test/prompts.test.js test/refactor_e2e.test.js test/refresh_assets_fees.test.js test/restore.test.js test/risk.test.js test/strategies.test.js test/strategy_setup.test.js test/symbol_strategy.test.js test/timeframe.test.js test/trader_handle.test.js test/venue_plugins.test.js test/webull.test.js
+- Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/live-twin/test/live_twin.test.js src/plugins/market-close/test/market_close.test.js src/plugins/notify-email/test/email.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/amount.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/strategy-profiles/test/routes.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/brokers_plumbing.test.js test/calendar.test.js test/connections.test.js test/currency_off.test.js test/demo.test.js test/equity_history.test.js test/exit_signal.test.js test/forex.test.js test/forex_optional.test.js test/live.test.js test/manual_open.test.js test/news.test.js test/order_cap.test.js test/paper_wallets.test.js test/position_signals.test.js test/prompts.test.js test/refactor_e2e.test.js test/refresh_assets_fees.test.js test/restore.test.js test/risk.test.js test/strategies.test.js test/strategy_setup.test.js test/symbol_strategy.test.js test/timeframe.test.js test/trader_handle.test.js test/venue_plugins.test.js test/webull.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -125,7 +125,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/config.js, src/loadEnv.js; do not explore the rest of the repository.
 - It uses: CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-SETTINGS, CORE-QUOTES, PLUGIN-ACCOUNTS, PLUGIN-TAXITALY. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test test/forex_optional.test.js test/news.test.js test/saxo.test.js test/secrets.test.js
+- Tests to run before each commit: node --test test/currency_off.test.js test/forex_optional.test.js test/news.test.js test/saxo.test.js test/secrets.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -215,7 +215,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/assets.js, src/assetStore.js, src/fees.js; do not explore the rest of the repository.
 - It uses: CORE-BROKERS (src/brokers); CORE-QUOTES (src/quotes); CORE-SETTINGS (src/settings.js); CORE-STRAT (src/strategy); CORE-DATADIR (src/dataDir.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-TRADER, CORE-CONFIG, CORE-EXCH, CORE-EXEC, CORE-LIVE, PLUGIN-TELEGRAM, PLUGIN-PRICECOSTS, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/live-twin/test/live_twin.test.js src/plugins/market-close/test/market_close.test.js src/plugins/notify-email/test/email.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/strategy-profiles/test/routes.test.js src/plugins/trade-cfd/test/trade_cfd.test.js src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/shorts.test.js test/assets.test.js test/backtest_history.test.js test/brokers_plumbing.test.js test/calendar.test.js test/connections.test.js test/demo.test.js test/equity_history.test.js test/exit_signal.test.js test/forex.test.js test/forex_optional.test.js test/ibkr.test.js test/live.test.js test/live_paper_parity.test.js test/manual_open.test.js test/news.test.js test/order_cap.test.js test/paper_wallets.test.js test/position_signals.test.js test/quotes.test.js test/refactor_e2e.test.js test/refresh_assets_fees.test.js test/restore.test.js test/risk.test.js test/saxo.test.js test/stock_fees.test.js test/strategies.test.js test/strategy_setup.test.js test/symbol_strategy.test.js test/timeframe.test.js test/trade_signals.test.js test/trader_handle.test.js test/venue_plugins.test.js test/webull.test.js
+- Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/live-twin/test/live_twin.test.js src/plugins/market-close/test/market_close.test.js src/plugins/notify-email/test/email.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/strategy-profiles/test/routes.test.js src/plugins/trade-cfd/test/trade_cfd.test.js src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/shorts.test.js test/assets.test.js test/backtest_history.test.js test/brokers_plumbing.test.js test/calendar.test.js test/connections.test.js test/currency_off.test.js test/demo.test.js test/equity_history.test.js test/exit_signal.test.js test/forex.test.js test/forex_optional.test.js test/ibkr.test.js test/live.test.js test/live_paper_parity.test.js test/manual_open.test.js test/news.test.js test/order_cap.test.js test/paper_wallets.test.js test/position_signals.test.js test/quotes.test.js test/refactor_e2e.test.js test/refresh_assets_fees.test.js test/restore.test.js test/risk.test.js test/saxo.test.js test/stock_fees.test.js test/strategies.test.js test/strategy_setup.test.js test/symbol_strategy.test.js test/timeframe.test.js test/trade_signals.test.js test/trader_handle.test.js test/venue_plugins.test.js test/webull.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -297,7 +297,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [CORE-EXEC] (src/executor).
-What it does: Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees; the second paper cash in the other main currency (wallet.js: each asset is paid from the cash of its own currency, nothing converted); the closing trade takes openedBy / signalStats.
+What it does: Paper account: fills, stops, take-profit, trailing (0.2% steps), shorts, fees; the second paper cash in the other main currency (wallet.js: each asset is paid from the cash of its own currency, nothing converted); the money of a currency that is switched off (currencyShelf.js); the closing trade takes openedBy / signalStats.
 
 Task: <write the change here>
 
@@ -305,7 +305,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/executor; do not explore the rest of the repository.
 - It uses: CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-RISK (src/risk); CORE-STRAT (src/strategy); CORE-UTILS (src/utils, src/version.js). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-TRADER, CORE-BACKTEST, PM-HANDLE, PLUGIN-LIVETWIN. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/view-orbit/test/orbit.test.js test/brokers_plumbing.test.js test/exit_signal.test.js test/live_paper_parity.test.js test/order_cap.test.js test/paper.test.js test/paper_short.test.js test/paper_wallets.test.js test/quotes.test.js test/refactor_e2e.test.js test/restore.test.js test/risk.test.js test/sell_fee.test.js test/signal_why.test.js test/stock_fees.test.js test/trade_signals.test.js test/trail_step.test.js test/trend.test.js
+- Tests to run before each commit: node --test src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/view-orbit/test/orbit.test.js test/brokers_plumbing.test.js test/currency_off.test.js test/exit_signal.test.js test/live_paper_parity.test.js test/order_cap.test.js test/paper.test.js test/paper_short.test.js test/paper_wallets.test.js test/quotes.test.js test/refactor_e2e.test.js test/restore.test.js test/risk.test.js test/sell_fee.test.js test/signal_why.test.js test/stock_fees.test.js test/trade_signals.test.js test/trail_step.test.js test/trend.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -341,7 +341,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/live; do not explore the rest of the repository.
 - It uses: CORE-BROKERS (src/brokers); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-RISK (src/risk); CORE-STRAT (src/strategy). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-TRADER. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/live-twin/test/live_twin.test.js src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/lock.test.js src/plugins/venue-etoro/test/shorts.test.js test/alpaca_client.test.js test/brokers_plumbing.test.js test/cfd_markets.test.js test/ibkr.test.js test/live.test.js test/live_paper_parity.test.js test/saxo.test.js test/secrets.test.js test/trade_signals.test.js test/webull.test.js
+- Tests to run before each commit: node --test src/plugins/live-twin/test/live_twin.test.js src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/lock.test.js src/plugins/venue-etoro/test/shorts.test.js test/alpaca_client.test.js test/brokers_plumbing.test.js test/cfd_markets.test.js test/currency_off.test.js test/ibkr.test.js test/live.test.js test/live_paper_parity.test.js test/saxo.test.js test/secrets.test.js test/trade_signals.test.js test/webull.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -359,7 +359,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/brokers; do not explore the rest of the repository.
 - It uses: CORE-SECRETS (src/secrets). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-ASSETS, CORE-FEEDS, CORE-QUOTES, CORE-EXCH, CORE-LIVE, CORE-SECRETS, CORE-MARKETS, CORE-EVENTS, PM-API, PLUGIN-ETORO, PLUGIN-PAPERRESET, PLUGIN-TAXITALY, PLUGIN-ENTRYEURO, PLUGIN-CURRENCY, PLUGIN-WALLETS. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/currency-portfolios/test/currency_portfolios.test.js src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/lock.test.js src/plugins/venue-etoro/test/shorts.test.js test/brokers_plumbing.test.js test/ecb_core.test.js test/ibkr.test.js test/refresh_floor.test.js test/saxo.test.js test/venue_plugins.test.js test/webull.test.js
+- Tests to run before each commit: node --test src/plugins/currency-portfolios/test/currency_portfolios.test.js src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/lock.test.js src/plugins/venue-etoro/test/shorts.test.js test/brokers_plumbing.test.js test/currency_off.test.js test/ecb_core.test.js test/ibkr.test.js test/refresh_floor.test.js test/saxo.test.js test/venue_plugins.test.js test/webull.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -538,8 +538,26 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/utils, src/version.js; do not explore the rest of the repository.
 - It uses no other box.
-- Used by: CORE-EXEC, PLUGIN-TELEGRAM. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test test/brokers_plumbing.test.js test/timeframe.test.js test/trend.test.js test/version.test.js
+- Used by: CORE-EXEC, CORE-CURRENCY, PLUGIN-TELEGRAM. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test test/brokers_plumbing.test.js test/currency_off.test.js test/timeframe.test.js test/trend.test.js test/version.test.js
+  plus any other test that imports a file you change (grep). Not the whole suite.
+- If the task needs another box, name it and say why before changing it.
+- Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
+```
+
+## CORE-CURRENCY
+
+```text
+Work only on [CORE-CURRENCY] (src/currencies.js).
+What it does: Which currency an asset belongs to, and what a currency switched off by its plugin (plugin.json currency) leaves out.
+
+Task: <write the change here>
+
+Keep the job small and cheap:
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/currencies.js; do not explore the rest of the repository.
+- It uses: CORE-UTILS (src/utils, src/version.js). Look up only what you need there (grep for the name), do not read them whole.
+- Used by: CORE-SERVER, CORE-TRADER. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test test/currency_off.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -575,7 +593,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/plugins/discover.js; do not explore the rest of the repository.
 - It uses no other box.
 - Used by: CORE-STRAT, PM-LOADER, PM-CHOICES. Check them only if you change what this box exports or answers.
-- No test covers it yet: say so, and run the tests of anything else you change.
+- Tests to run before each commit: node --test test/currency_off.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -628,7 +646,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/pluginApi.js; do not explore the rest of the repository.
 - It uses: PM-REGISTRY (src/core/plugins/registry.js); PM-HOOKS (src/core/plugins/hooks.js); PM-BUS (src/core/bus.js); PM-HANDLE (src/core/traderHandle.js); CORE-BROKERS (src/brokers). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-HOLD, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-ACCOUNTS, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-PROFILES, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ENTRYEURO, PLUGIN-CURRENCY, PLUGIN-WALLETS, PLUGIN-ASSETNEWS, PLUGIN-PRICECOSTS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
+- Used by: PM-LOADER, PLUGIN-CROSSOVER, PLUGIN-BREAKOUT, PLUGIN-DIP, PLUGIN-TRENDPULLBACK, PLUGIN-SQUEEZE, PLUGIN-BIAS, PLUGIN-HOLD, PLUGIN-SIGNALS, PLUGIN-ETORO, PLUGIN-ACCOUNTS, PLUGIN-TELEGRAM, PLUGIN-EMAIL, PLUGIN-DAILY, PLUGIN-MARKETCLOSE, PLUGIN-PAPERRESET, PLUGIN-PROFILES, PLUGIN-CFD, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-CHARTLINE, PLUGIN-CANDLES, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-RATINGS, PLUGIN-ASSETPOS, PLUGIN-ENTRYEURO, PLUGIN-CURRENCY, PLUGIN-DOLLAR, PLUGIN-EUROCARD, PLUGIN-WALLETS, PLUGIN-ASSETNEWS, PLUGIN-PRICECOSTS, PLUGIN-DISPLAY, PLUGIN-STOPDISPLAY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test test/plugin_ui.test.js test/plugins_loader.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -647,7 +665,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/plugins/registry.js; do not explore the rest of the repository.
 - It uses no other box.
 - Used by: PM-API. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/live-twin/test/live_twin.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/exit_signal.test.js test/live.test.js test/plugin_ui.test.js test/plugins_loader.test.js test/position_signals.test.js
+- Tests to run before each commit: node --test src/plugins/live-twin/test/live_twin.test.js src/plugins/trade-cfd/test/trade_cfd.test.js test/currency_off.test.js test/exit_signal.test.js test/live.test.js test/plugin_ui.test.js test/plugins_loader.test.js test/position_signals.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -700,8 +718,8 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/core/traderHandle.js; do not explore the rest of the repository.
 - It uses: CORE-EXEC (src/executor). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-TRADER, PM-API, PLUGIN-PROFILES, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-TRADEHISTORY, PLUGIN-BIASSTUDY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/strategy-profiles/test/routes.test.js test/paper_wallets.test.js test/trader_handle.test.js
+- Used by: CORE-TRADER, PM-API, PLUGIN-PROFILES, PLUGIN-LIVETWIN, PLUGIN-TAXITALY, PLUGIN-ORBIT, PLUGIN-TRADEHISTORY, PLUGIN-BTHISTORY, PLUGIN-BIASSTUDY, PLUGIN-AIRESEARCH. Check them only if you change what this box exports or answers.
+- Tests to run before each commit: node --test src/plugins/daily-summary/test/daily.test.js src/plugins/notify-telegram/test/move_alerts.test.js src/plugins/notify-telegram/test/telegram_commands.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/stop-display/test/stop_display.test.js src/plugins/strategy-profiles/test/routes.test.js test/currency_off.test.js test/paper_wallets.test.js test/trader_handle.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -1131,7 +1149,7 @@ Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/backtest-history; do not explore the rest of the repository.
-- It uses: PM-API (src/core/pluginApi.js); PM-BUS (src/core/bus.js); CORE-SERVER (src/server.js, src/pidFile.js); CORE-STRAT (src/strategy); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PM-API (src/core/pluginApi.js); PM-HANDLE (src/core/traderHandle.js); PM-BUS (src/core/bus.js); CORE-SERVER (src/server.js, src/pidFile.js); CORE-STRAT (src/strategy); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/backtest-history/test/backtest_history.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
@@ -1215,7 +1233,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-CURRENCY] (src/plugins/currency-portfolios).
-What it does: At the top of the Portfolio view, positions and results split by currency: dollars, euro, the others together; each one's share of the open positions, compared in euro. Pick one, several, All or None: the positions table, the Orbit and the assets list show only those. The latest ECB rates come from core latestRates.js (route GET /api/currency-portfolios/rates; demo = a fixed rate), ui/ = panel portfolio-top (split.js pure helpers). Display only.
+What it does: At the top of the Portfolio view, positions and results split by currency: a card per currency plugin (PLUGIN-DOLLAR, PLUGIN-EUROCARD, handed over by the core place portfolio-currency), the others together; each one's share of the open positions, compared in euro. Pick one, several, All or None: the positions table, the Orbit and the assets list show only those. The latest ECB rates come from core latestRates.js (route GET /api/currency-portfolios/rates; demo = a fixed rate), ui/ = panel portfolio-top (split.js pure helpers). Display only.
 
 Task: <write the change here>
 
@@ -1224,6 +1242,42 @@ Keep the job small and cheap:
 - It uses: PM-API (src/core/pluginApi.js); CORE-BROKERS (src/brokers); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
 - No other box imports it.
 - Tests to run before each commit: node --test src/plugins/currency-portfolios/test/currency_portfolios.test.js
+  plus any other test that imports a file you change (grep). Not the whole suite.
+- If the task needs another box, name it and say why before changing it.
+- Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
+```
+
+## PLUGIN-DOLLAR
+
+```text
+Work only on [PLUGIN-DOLLAR] (src/plugins/currency-dollar).
+What it does: The switch of dollars in the whole bot (plugin.json currency; the work is in CORE-CURRENCY, CORE-TRADER and CORE-EXEC): off = nothing in dollars is loaded, shown or traded. On: the dollar card in the Portfolio view's split (panel portfolio-currency).
+
+Task: <write the change here>
+
+Keep the job small and cheap:
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/currency-dollar; do not explore the rest of the repository.
+- It uses: PM-API (src/core/pluginApi.js); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
+- No other box imports it.
+- Tests to run before each commit: node --test src/plugins/currency-dollar/test/currency_dollar.test.js
+  plus any other test that imports a file you change (grep). Not the whole suite.
+- If the task needs another box, name it and say why before changing it.
+- Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
+```
+
+## PLUGIN-EUROCARD
+
+```text
+Work only on [PLUGIN-EUROCARD] (src/plugins/currency-euro).
+What it does: The same for euro.
+
+Task: <write the change here>
+
+Keep the job small and cheap:
+- Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/currency-euro; do not explore the rest of the repository.
+- It uses: PM-API (src/core/pluginApi.js); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
+- No other box imports it.
+- Tests to run before each commit: node --test src/plugins/currency-euro/test/currency_euro.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.

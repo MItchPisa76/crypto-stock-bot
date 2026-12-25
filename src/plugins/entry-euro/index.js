@@ -7,7 +7,7 @@ import { EuroRates } from './rates.js';
 export const PANEL = { id: 'ledger-entry', label: 'Entry in euro' };
 
 export default function register(api) {
-  api.panel(PANEL);
+  if (!api.currenciesOff?.().includes('EUR')) api.panel(PANEL); // with the euro switched off no euro amount is shown
   const rates = new EuroRates({ demo: !!api.config?.demo });
 
   // ?ccy=USD&from=2026-03-01 -> { ccy, rates: { day: euro per unit } } (or { ccy, fixed } for EUR and in demo)

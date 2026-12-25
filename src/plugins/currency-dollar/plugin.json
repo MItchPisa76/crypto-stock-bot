@@ -1,0 +1,9 @@
+{
+  "name": "currency-dollar",
+  "version": "1.0.0",
+  "description": "The dollars in the bot, with their card in the Portfolio view. Dollar stablecoins count as dollars. Off = nothing in dollars exists in the bot after a restart: no assets, positions, trades, paper cash or totals, and no new trades. Nothing is deleted: on again, it all comes back.",
+  "currency": "USD",
+  "group": "trading",
+  "needs": [],
+  "enabledByDefault": true
+}

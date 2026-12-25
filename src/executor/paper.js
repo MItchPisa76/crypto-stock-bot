@@ -30,6 +30,7 @@ class PaperExecutor {
     this.startingEquity = startingEquity;
     this.cash = startingEquity;
     this.wallet = null; // the second cash (wallet.js), null = one cash
+    this.shelf = null; // the money, positions and trades of a currency that is switched off (currencyShelf.js)
     this.configuredStart = null; // STARTING_EQUITY, while a chosen amount replaces it (startFresh)
     this.feePct = opts.feePct ?? config.risk.feePct;
     this.slippagePct = opts.slippagePct ?? config.risk.slippagePct;
@@ -47,7 +48,7 @@ class PaperExecutor {
 
   /** Rate in use now for a position: the latest known, else the one at entry. */
   #fx(symbol, pos) {
-    if (pos?.wallet) return 1; // already in the money of its own cash
+    if (pos?.wallet) return pos.fx ?? 1; // 1 = already in the money of its own cash
     const r = this.fxOf(symbol);
     return r > 0 ? r : pos?.fx ?? 1;
   }
@@ -371,12 +372,16 @@ class PaperExecutor {
   /** The value of one cash and the positions that trade from it, in its own money (`null` = the account's own cash). */
   equityOf(wallet) {
     let equity = this.#purse(wallet).cash;
-    for (const [symbol, pos] of Object.entries(this.positions)) {
+    for (const pos of Object.values(this.positions)) {
       if ((pos.wallet ?? null) !== wallet) continue;
-      const last = this.lastPrices[symbol] ?? pos.entry;
-      equity += pos.margin + this.#gross(pos, last, this.#fx(symbol, pos));
+      equity += this.positionValue(pos);
     }
     return equity;
+  }
+
+  /** What an open position is worth now, in the money of its cash: its margin and its profit before the sell fee. */
+  positionValue(pos) {
+    return pos.margin + this.#gross(pos, this.lastPrices[pos.symbol] ?? pos.entry, this.#fx(pos.symbol, pos));
   }
 
   /** Count the statistics (trades, win rate, realized profit, fees) from now on; the trades themselves stay. */
@@ -419,6 +424,7 @@ class PaperExecutor {
       ...(this.statsSince ? { statsFrom: this.statsFrom, statsSince: this.statsSince } : {}), // only after a statistics reset
       ...(this.configuredStart != null ? { configuredStart: this.configuredStart } : {}), // only after an amount was chosen
       ...(this.wallet ? { wallet: this.wallet } : {}), // only with a second cash
+      ...(this.shelf ? { shelf: this.shelf } : {}), // only while a currency is switched off
     };
   }
 
@@ -429,6 +435,7 @@ class PaperExecutor {
     if (s.positions && typeof s.positions === 'object') this.positions = s.positions;
     if (s.lastPrices && typeof s.lastPrices === 'object') this.lastPrices = s.lastPrices;
     if (Array.isArray(s.trades)) this.trades = s.trades;
+    this.shelf = s.shelf && typeof s.shelf === 'object' ? s.shelf : null;
     restoreWallet(this, s.wallet, config.account.currency);
     const reset = Number.isInteger(s.statsFrom) && s.statsFrom >= 0 && s.statsFrom <= this.trades.length;
     this.statsFrom = reset ? s.statsFrom : 0;

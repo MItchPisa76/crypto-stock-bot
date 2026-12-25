@@ -14,10 +14,10 @@ import { Bus } from '../bus.js';
 import { PluginRegistry } from './registry.js';
 import { makePluginApi } from '../pluginApi.js';
 
-import { CHOICES_FILE, PLUGINS_DIR, discoverPlugins, planPlugins, readChoices } from './discover.js';
+import { CHOICES_FILE, PLUGINS_DIR, currenciesOff, discoverPlugins, planPlugins, readChoices } from './discover.js';
 
 // kept here too, so existing imports from loader.js keep working
-export { CHOICES_FILE, GROUPS, PLUGINS_DIR, ROOT, discoverPlugins, planPlugins, readChoices } from './discover.js';
+export { CHOICES_FILE, GROUPS, PLUGINS_DIR, ROOT, currenciesOff, discoverPlugins, planPlugins, readChoices } from './discover.js';
 
 /**
  * Load the enabled plugins and call their register(api). `deps` are the core pieces the API hands out
@@ -29,6 +29,7 @@ export async function loadPlugins({ dir = PLUGINS_DIR, choicesFile = CHOICES_FIL
   const bus = new Bus({ onError: (event, err) => logger.error(`[PLUGINS] a listener of "${event}" failed: ${err.message}`) });
   const found = discoverPlugins(dir, { warn });
   const { on, off } = planPlugins(found, readChoices({ file: choicesFile, env, warn }), { warn });
+  registry.currenciesOff = currenciesOff(found, off); // before loading: only the user's choice counts, not a failed load
   const loaded = [];
   for (const p of on) {
     registry.plugins.push({ name: p.name, version: p.version, description: p.description, dir: p.dir, adds: [] });

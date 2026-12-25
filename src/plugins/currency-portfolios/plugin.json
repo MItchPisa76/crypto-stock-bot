@@ -1,7 +1,7 @@
 {
   "name": "currency-portfolios",
-  "version": "1.0.0",
-  "description": "At the top of the Portfolio view, the positions and results split by currency: dollars, euro and the others together, with each one's share. Pick one, several, all or none to see only their assets. Display only.",
+  "version": "1.1.0",
+  "description": "At the top of the Portfolio view, the positions and results split by currency, with each one's share: a card for each currency plugin that is on (currency-dollar, currency-euro) and one for the others together. Pick one, several, all or none to see only their assets. Display only.",
   "group": "display",
   "needs": [],
   "enabledByDefault": true

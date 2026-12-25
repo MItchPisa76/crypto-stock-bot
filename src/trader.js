@@ -28,7 +28,9 @@ import { todayStrip } from './calendar/today.js';
 import { priceIn, signedIn, signedUsd, usd, registerCurrency } from './utils/money.js';
 import { getVenue } from './brokers/index.js';
 import { closeWallet, moveCash, openWallet, otherCurrency, resetBothCashes, resetCash, setWalletRate, walletFor, walletRate } from './executor/wallet.js';
-import { fxForAsset, setFxRate, accountCurrency } from './brokers/fx.js';
+import { bringBack, putAway, shelfProblem } from './executor/currencyShelf.js';
+import { currencyName, currencyOfAsset } from './currencies.js';
+import { fxForAsset, setFxRate, accountCurrency, useAccountCurrency } from './brokers/fx.js';
 import { runBeforeEntry } from './core/plugins/hooks.js';
 import { reactToSignal, checkOwnSignals, ownSignalsOf, signalOptions, signalDefaults } from './strategy/signals.js';
 import { openedBy, noteSignal, noteMoved } from './strategy/tradeSignals.js';
@@ -42,6 +44,8 @@ const GROUP_NAME = { crypto: 'Crypto', stock: 'Stock', forex: 'Forex' };
 
 /** data/state.json -> data/state.history.json */
 export const historyFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.history.json');
+/** The chart while a currency is switched off is another one (state.without-eur.history.json): the full account's waits. */
+export const historyWithout = (file, off) => file.replace(/\.history\.json$/, `.without-${off.toLowerCase()}.history.json`);
 /** data/state.json -> data/state.news.json */
 export const newsFileFor = (stateFile) => stateFile.replace(/(\.json)?$/, '.news.json');
 export const eventsDirFor = (stateFile) => path.join(path.dirname(stateFile), 'events');
@@ -191,10 +195,14 @@ export class Trader {
     this.resumeFrom = {}; // asset id -> last candle handled before the restart
 
     this.plugins = plugins; // set before #restore: plugins may keep values in the state file (api.saved)
-    if (persist) this.#restore(assets);
+    this.currencyOff = null; // 'EUR' while that currency is switched off (its plugin): not loaded, not shown, not traded
+    this.currencyNote = null; // why a currency whose plugin is off is still on, for the Plugins tab
+    this.waitingTs = {}; // last candle of the assets of the currency that is off, kept for when they are back
+    if (!persist || !this.#restore(assets)) this.#settleCurrency();
+    if (this.currencyOff && !history && persist) this.history = new EquityHistory({ file: historyWithout(historyFileFor(stateFile), this.currencyOff) });
     if (this.restored?.newAccount) { this.history.backup(); this.history.reset(); } // fresh paper account: fresh chart
     else this.history.importPoints(this.equityHistory);
-    for (const t of this.getTrades()) this.seenTrades.add(t);
+    for (const t of [...this.executor.trades, ...this.live.trades]) this.seenTrades.add(t);
     for (const asset of this.assets) this.#initState(asset);
 
     // plugins that act on the trader get a narrow handle; what they return is called on shutdown
@@ -213,8 +221,10 @@ export class Trader {
 
   #restore(assets) {
     const s = loadState(this.stateFile);
-    if (!s) return;
+    if (!s) return false;
     try {
+      // broker stocks whose id does not say their currency (saxo:SAP:xetr): the one learned last time
+      for (const [id, ccy] of Object.entries(s.currencies || {})) registerCurrency(id, ccy);
       // a new STARTING_EQUITY means a new paper account: keep the settings, back up the old account
       // (an amount chosen at a fresh start is kept: it is compared by the STARTING_EQUITY it replaced)
       const savedStart = s.executor?.configuredStart ?? s.executor?.startingEquity;
@@ -235,8 +245,9 @@ export class Trader {
           `Starting equity changed from ${savedStart} to ${wantStart}: starting a fresh paper account` +
           `${backup ? ' (the old one is backed up next to ' + this.stateFile + ')' : ''}`
         );
+        this.#settleCurrency();
         this.save({ running: !!s.running });
-        return;
+        return true;
       }
       this.executor.restore(s.executor);
       this.risk.restore(s.risk);
@@ -245,6 +256,8 @@ export class Trader {
       if (Array.isArray(s.equityHistory)) this.equityHistory = s.equityHistory.slice(-MAX_HISTORY);
       this.resumeFrom = s.lastTs || {};
       this.#restorePluginValues(s);
+      this.#settleCurrency();
+      assets = this.assets;
       // an open position keeps its asset in the list, even if the list changed meanwhile
       for (const id of Object.keys(this.executor.positions)) {
         if (assets.some(a => a.id === id)) continue;
@@ -263,6 +276,94 @@ export class Trader {
     } catch (err) {
       logger.error(`Could not restore ${this.stateFile}: ${err.message} (starting fresh)`);
     }
+    return true;
+  }
+
+  // ---------- a currency switched off (src/currencies.js) ----------
+
+  /** The currency of an asset id or asset; null = not known yet. */
+  #currencyOf(x) {
+    if (typeof x !== 'string') return currencyOfAsset(x);
+    try { return currencyOfAsset(this.state[x]?.asset ?? parseAsset(x)); } catch { return currencyOfAsset({ id: x }); }
+  }
+
+  /** Is `id` of the currency that is off? An asset still loaded (an open real position) is not hidden. */
+  isHidden(id) {
+    return !!this.currencyOff && !this.state[id] && !this.assets.some(a => a.id === id) && this.#currencyOf(id) === this.currencyOff;
+  }
+
+  /**
+   * At start, once the account is restored: bring back the currency that is on again, and put away the one whose
+   * plugin is off, with its assets. When that is not possible the currency stays on and the Plugins tab says why.
+   */
+  #settleCurrency() {
+    const ex = this.executor;
+    const wanted = this.plugins?.currenciesOff || [];
+    const before = { off: ex.shelf?.off ?? null, equity: ex.getEquity() };
+    if (ex.shelf && !(wanted.length === 1 && wanted[0] === ex.shelf.off)) {
+      this.#backupBeforeCurrency();
+      bringBack(ex, accountCurrency());
+      logger.warn(`${before.off} is switched on again: its assets, positions, trades and paper cash are back`);
+    }
+    if (!wanted.length) return this.#afterCurrencyChange(before);
+
+    const off = wanted[0];
+    const problem = wanted.length > 1 ? 'Dollars and euro cannot both be off.'
+      : this.#noAssetsWithout(off) || (ex.shelf ? null : shelfProblem(ex, this.#shelfAsk(off)));
+    if (problem) {
+      this.currencyNote = { currencies: wanted, text: problem };
+      logger.error(`${wanted.join(' and ')} stays on although its plugin is off. ${problem}`);
+      if (ex.shelf) { this.#backupBeforeCurrency(); bringBack(ex, accountCurrency()); }
+      return this.#afterCurrencyChange(before);
+    }
+
+    const account = accountCurrency();
+    if (!ex.shelf) { this.#backupBeforeCurrency(); putAway(ex, this.#shelfAsk(off)); }
+    if (off === account) useAccountCurrency(otherCurrency(account));
+    this.currencyOff = off;
+    // a real position is never left alone: its asset stays loaded, so its stop and exits go on, without new buys
+    const away = this.assets.filter(a => this.#currencyOf(a) === off && !this.live.getPosition(a.id));
+    this.parked.push(...away);
+    for (const a of away) if (this.resumeFrom[a.id]) this.waitingTs[a.id] = this.resumeFrom[a.id];
+    this.assets = this.assets.filter(a => !away.includes(a));
+    this.symbols = this.assets.map(a => a.id);
+    logger.warn(`${off} is switched off: ${away.length} asset(s) not loaded, and its paper cash, positions and trades wait until its plugin is on again`);
+    this.#afterCurrencyChange(before);
+  }
+
+  /** Keep a copy of the saved account before money moves to or from the shelf. */
+  #backupBeforeCurrency() {
+    if (!this.persist) return;
+    try { backupState(this.stateFile); } catch { /* nothing saved yet */ }
+  }
+
+  /** The account is another one when a currency went or came back: the loss limits keep their percentages, the short chart starts again. */
+  #afterCurrencyChange(before) {
+    if ((this.executor.shelf?.off ?? null) === before.off) return;
+    this.risk.rescale(before.equity, this.executor.getEquity());
+    this.equityHistory = [];
+  }
+
+  #shelfAsk(off) {
+    return { off, account: accountCurrency(), name: currencyName(off), currencyOf: (id) => this.#currencyOf(id) };
+  }
+
+  #noAssetsWithout(off) {
+    return this.assets.some(a => this.#currencyOf(a) !== off) ? null : `Every asset in the list is in ${currencyName(off)}: add one in another currency first.`;
+  }
+
+  /** Why the plugin of `ccy` cannot be switched off now, or null. `othersOff` = the currencies already off, or off at the next start. */
+  currencyOffProblem(ccy, othersOff = []) {
+    if (othersOff.some(c => c !== ccy)) return 'Dollars and euro cannot both be off.';
+    if (this.currencyOff) return this.currencyOff === ccy ? null : `Restart the bot first, so that ${currencyName(this.currencyOff)} is back.`;
+    const real = Object.keys(this.live.positions).filter(id => this.#currencyOf(id) === ccy);
+    if (real.length) return `Close the real-money positions in ${currencyName(ccy)} first: ${real.join(', ')}.`;
+    return this.#noAssetsWithout(ccy) || shelfProblem(this.executor, this.#shelfAsk(ccy));
+  }
+
+  /** Refuse anything new in the currency that is off. */
+  #checkCurrencyOn(ccy) {
+    if (this.currencyOff && ccy === this.currencyOff) throw new Error(`${ccy} is switched off: switch its plugin on (Plugins tab) and restart the bot.`);
   }
 
   /** Write the current state now (also called on shutdown). */
@@ -279,12 +380,19 @@ export class Trader {
         live: this.live.snapshot(),
         settings: snapshotSettings(),
         equityHistory: this.equityHistory,
-        lastTs: Object.fromEntries(Object.entries(this.state).filter(([, st]) => st.lastTs).map(([id, st]) => [id, st.lastTs])),
+        lastTs: { ...this.waitingTs, ...Object.fromEntries(Object.entries(this.state).filter(([, st]) => st.lastTs).map(([id, st]) => [id, st.lastTs])) },
+        ...this.#learnedCurrencies(),
       }, this.stateFile);
       this.history.saveIfDue();
     } catch (err) {
       logger.error(`Could not save the bot state: ${err.message}`);
     }
+  }
+
+  /** The currencies of the broker stocks, saved only when there are some: { currencies: { 'saxo:SAP:xetr': 'EUR' } }. */
+  #learnedCurrencies() {
+    const known = [...this.assets, ...this.parked].filter(a => 'currency' in a && this.#currencyOf(a)).map(a => [a.id, this.#currencyOf(a)]);
+    return known.length ? { currencies: Object.fromEntries(known) } : {};
   }
 
   /** Save shortly after a change; bursts of updates cause one write. */
@@ -485,6 +593,8 @@ export class Trader {
         registerCurrency(asset.id, asset.currency);
       }
     }
+    // a stock whose currency is known only now: not started when that currency is off (not loaded at all from the next start on)
+    if (!this.live.getPosition(asset.id)) this.#checkCurrencyOn(asset.currency);
     await this.refreshFx(asset).catch((err) => logger.warn(`[${asset.id}] currency rate: ${err.message}`));
   }
 
@@ -875,6 +985,7 @@ export class Trader {
 
   /** Buy checks: a halt (panic, drawdown, daily loss) blocks real buys too. */
   #canBuy(id, params) {
+    if (this.currencyOff && this.#currencyOf(id) === this.currencyOff) return { ok: false, reason: `${currencyName(this.currencyOff)} switched off` };
     if (!this.live.isLive(id)) {
       const check = this.risk.canOpen(this.executor.openCount(), params.risk.maxOpenPositions);
       if (!check.ok) return check;
@@ -1140,6 +1251,7 @@ export class Trader {
 
   /** Move paper cash into the other currency (`into`) or back, at `rate`; `amount` in the currency it leaves. */
   movePaperCash({ into, amount, rate }) {
+    this.#checkCurrencyOn(otherCurrency(accountCurrency()));
     moveCash(this.executor, { ccy: otherCurrency(accountCurrency()), into: !!into, amount, rate });
     logger.warn(`[PAPER] moved ${amount.toFixed(2)} ${into ? 'into' : 'back from'} ${this.executor.wallet.ccy} at ${rate}`);
     this.save();
@@ -1243,6 +1355,7 @@ export class Trader {
   async addAsset(spec) {
     const asset = parseAsset(spec); // throws a readable error for unknown exchanges / bad symbols
     if (asset.type === 'forex' && !this.forexOn) throw new Error('Forex is off: add OANDA_API_TOKEN to your .env file and restart to trade currency pairs');
+    this.#checkCurrencyOn(this.#currencyOf(asset));
     if (this.state[asset.id]) throw new Error(`${asset.id} is already in the list`);
     if (this.assets.length >= MAX_ASSETS) throw new Error(`At most ${MAX_ASSETS} assets are supported`);
 
@@ -1449,9 +1562,9 @@ export class Trader {
     return VENUE_CONFIRM[venue] || getVenue(venue)?.confirmText || venue;
   }
 
-  /** Paper and real trades together, oldest first. */
+  /** Paper and real trades together, oldest first (without a currency that is off). */
   getTrades() {
-    return [...this.executor.trades, ...this.live.trades].sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+    return [...this.executor.trades, ...this.live.trades.filter(t => !this.isHidden(t.symbol))].sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
   }
 
   /** Close one position at the latest price (dashboard button). */
@@ -1541,7 +1654,7 @@ export class Trader {
     const second = this.executor.wallet?.ccy ?? otherCurrency(own);
     const ccys = Object.keys(amounts || {});
     if (!ccys.length || !ccys.every((c) => c === own || c === second)) throw new Error(`Say which cash to reset: ${own}, ${second} or both.`);
-    for (const c of ccys) checkPaperStart(amounts[c]);
+    for (const c of ccys) { this.#checkCurrencyOn(c); checkPaperStart(amounts[c]); }
     if (!this.executor.wallet && ccys.includes(second) && !(Number.isFinite(rate) && rate > 0)) {
       throw new Error('No exchange rate yet: try again in a few minutes.'); // checked before anything changes
     }
@@ -1649,6 +1762,7 @@ export class Trader {
   /** Why a manual buy is not possible right now, if it is not. */
   #manualCheck(id, params) {
     const st = this.state[id];
+    if (this.currencyOff && this.#currencyOf(id) === this.currencyOff) return { ok: false, reason: `Assets in ${currencyName(this.currencyOff)} are switched off.` };
     if (this.live.isLive(id)) return { ok: false, reason: 'This asset trades real money. The form opens paper positions only: switch it back to paper first.' };
     if (this.executor.getPosition(id)) return { ok: false, reason: 'There is already an open position for this asset.' };
     if (!(st.lastPrice > 0)) return { ok: false, reason: 'No price yet: wait for the first candles to load.' };
@@ -1751,6 +1865,13 @@ export class Trader {
     this.#emit();
   }
 
+  /** The live desk's status for showing it: without the assets of a currency that is off. */
+  liveStatus() {
+    const s = this.live.status();
+    if (!this.currencyOff) return s;
+    return { ...s, assets: s.assets.filter(id => !this.isHidden(id)), errors: Object.fromEntries(Object.entries(s.errors).filter(([id]) => !this.isHidden(id))) };
+  }
+
   /** One line with the latest account value, for alerts: "Account value 10,445.85 $ (+445.85 $, +4.46% since the start) ..." */
   accountLine() {
     const s = this.executor.getStats();
@@ -1758,7 +1879,7 @@ export class Trader {
     const diff = s.equity - start;
     const pctTxt = start ? `, ${diff >= 0 ? '+' : '-'}${Math.abs((diff / start) * 100).toFixed(2)}%` : '';
     let line = `Account value ${usd(s.equity)} (${signedUsd(diff)}${pctTxt} since the start), cash ${usd(s.cash)}, ${s.openPositions} open ${s.openPositions === 1 ? 'position' : 'positions'}`;
-    const live = this.live.status();
+    const live = this.liveStatus();
     if (live.assets.length) {
       const today = live.todayRealized || 0;
       line += `. Real money today: ${signedUsd(today)}, ${this.live.openCount()} open`;
@@ -1789,7 +1910,7 @@ export class Trader {
   /** Connection status per server: market data per venue, real-money orders, alert channels. */
   getConnections() {
     const live = {};
-    const ls = this.live.status();
+    const ls = this.liveStatus();
     for (const id of ls.assets) {
       const venue = id.split(':')[0];
       if (!live[venue]) live[venue] = { assets: [], errors: {}, sandbox: ls.sandbox, error: null };
@@ -1942,6 +2063,7 @@ export class Trader {
       equity: stats.equity,
       cash: stats.cash,
       ...(this.executor.wallet ? { wallets: this.paperWallets() } : {}), // two paper cashes (src/executor/wallet.js)
+      ...(this.currencyOff ? { currencyOff: this.currencyOff } : {}), // a currency switched off (src/currencies.js)
       openPositions: stats.openPositions,
       totalTrades: stats.totalTrades,
       winRatePct: stats.winRatePct,
@@ -1981,7 +2103,7 @@ export class Trader {
       pending: [...this.pending.values()],
       // paper positions also carry the price where the gain covers the fees (Orbit view)
       positions: [...Object.values(this.executor.positions).map(p => ({ ...p, breakEven: this.executor.breakEven(p.symbol), sellFee: this.executor.sellFeeAt(p.symbol, this.executor.lastPrices[p.symbol]), exitCosts: this.executor.exitCostsAt(p.symbol, this.executor.lastPrices[p.symbol]) })), ...Object.values(this.live.positions)],
-      live: { ...this.live.status(), open: this.live.openCount(), trades: this.live.trades.length, blocked: this.live.blockedReason(st.asset), on: this.live.isLive(primary) },
+      live: { ...this.liveStatus(), open: this.live.openCount(), trades: this.live.trades.filter(t => !this.isHidden(t.symbol)).length, blocked: this.live.blockedReason(st.asset), on: this.live.isLive(primary) },
       symbols: this.symbols.map(id => {
         const s = this.state[id];
         return {

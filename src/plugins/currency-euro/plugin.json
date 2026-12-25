@@ -1,0 +1,9 @@
+{
+  "name": "currency-euro",
+  "version": "1.0.0",
+  "description": "The euro in the bot, with its card in the Portfolio view. Off = nothing in euro exists in the bot after a restart: no assets, positions, trades, paper cash or totals, and no new trades. Nothing is deleted: on again, it all comes back.",
+  "currency": "EUR",
+  "group": "trading",
+  "needs": [],
+  "enabledByDefault": true
+}

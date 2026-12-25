@@ -276,6 +276,7 @@ export default function App() {
                 charts={(panels || []).filter((p) => p.id === 'portfolio-chart')}
                 entryParts={(panels || []).filter((p) => p.id === 'ledger-entry')}
                 topParts={topParts} only={only} onOnly={setOnly}
+                currencies={(panels || []).filter((p) => p.id === 'portfolio-currency')}
                 chartProps={{ selected: symbol, onSelect: selectAsset, onShowPosition: showPosition, onShowInChart: showInChart, onOpenPosition: openPositionFor }}
                 onOpenPosition={() => setBuyOpen(true)}
                 onInspect={(r) => (r.kind === 'open' ? setShowPos(r.symbol) : setShowTrade(r.trade))}

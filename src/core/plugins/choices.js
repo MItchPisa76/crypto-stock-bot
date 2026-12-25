@@ -40,6 +40,7 @@ export function pluginList({ loaded = [], dir = PLUGINS_DIR, file = CHOICES_FILE
     needs: p.needs,
     enabledByDefault: p.enabledByDefault,
     group: p.group,
+    ...(p.currency ? { currency: p.currency } : {}), // off = that currency is off in the whole bot (src/currencies.js)
     loaded: loaded.includes(p.name),
     saved: typeof saved[p.name] === 'boolean' ? saved[p.name] : null,
     env: envChoice(p.name, env),

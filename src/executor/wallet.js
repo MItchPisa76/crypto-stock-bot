@@ -7,18 +7,14 @@
  * amount on them (margin, fees, profit) is in that currency. Everything else stays in the account's own cash.
  * Only the account totals need the rate. Paper only.
  */
-import { quoteOf } from '../utils/money.js';
-
-// stablecoins count as the currency they follow, as in the dashboard ($ and € signs in utils/money.js)
-const SAME_AS = { USDT: 'USD', USDC: 'USD', FDUSD: 'USD', BUSD: 'USD', DAI: 'USD', EURC: 'EUR' };
+import { followedCurrency, quoteOf } from '../utils/money.js';
 
 /** The currency the second cash may have, for this account currency. */
 export const otherCurrency = (account) => (account === 'EUR' ? 'USD' : 'EUR');
 
 /** The wallet an asset trades from: the second cash's currency, or null = the account's own cash. */
 export function walletFor(executor, assetId) {
-  const quote = quoteOf(assetId);
-  return executor.wallet && (SAME_AS[quote] || quote) === executor.wallet.ccy ? executor.wallet.ccy : null;
+  return executor.wallet && followedCurrency(quoteOf(assetId)) === executor.wallet.ccy ? executor.wallet.ccy : null;
 }
 
 /** Account money for one unit of the money a position or trade is in (1 = account money already). */
@@ -80,7 +76,7 @@ export function splitStart(executor) {
 }
 
 /** The trading profit in one cash, in its own money: its closed trades and its open positions now, after the fees paid. */
-function profitOf(executor, wallet) {
+export function profitOf(executor, wallet) {
   const mine = (x) => (x.wallet ?? null) === wallet;
   const closed = executor.trades.filter((t) => mine(t) && t.side === 'sell').reduce((sum, t) => sum + t.pnl, 0);
   const open = Object.values(executor.positions).filter(mine);

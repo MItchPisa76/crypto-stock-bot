@@ -68,7 +68,8 @@ test('plugins tab API: GET /api/plugins lists every plugin; bad switches are ref
   const d = await get('/api/plugins');
   assert.ok(Array.isArray(d.plugins) && Array.isArray(d.off));
   for (const p of d.plugins) assert.equal(d.available.find(a => a.name === p.name)?.loaded, true, `${p.name} is listed as loaded`);
-  for (const a of d.available) assert.deepEqual(Object.keys(a).sort(), ['description', 'enabledByDefault', 'env', 'group', 'loaded', 'name', 'needs', 'next', 'nextReason', 'saved', 'version']);
+  for (const { currency, ...a } of d.available) assert.deepEqual(Object.keys(a).sort(), ['description', 'enabledByDefault', 'env', 'group', 'loaded', 'name', 'needs', 'next', 'nextReason', 'saved', 'version']);
+  assert.deepEqual(d.available.filter((a) => a.currency).map((a) => [a.name, a.currency]), [['currency-dollar', 'USD'], ['currency-euro', 'EUR']]); // only the currency switches carry one
   // only refused requests here: a real switch would write the bot folder's plugins.json (tested in plugins_choices)
   const file = path.join(ROOT, 'plugins.json');
   const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : null;

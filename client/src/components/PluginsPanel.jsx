@@ -31,6 +31,7 @@ export default function PluginsPanel({ status, busy, onToast }) {
   const [data, setData] = useState(null)
   const [settings, setSettings] = useState(null) // GET /api/settings, for the recaps not in the status
   const [saving, setSaving] = useState('')
+  const [asking, setAsking] = useState(null) // currency plugin about to be switched off
   const [open, setOpen] = useState(null) // plugin whose settings dialog is open
   const load = useCallback(() => Promise.all([
     api.get('/api/plugins').then(setData),
@@ -98,6 +99,7 @@ export default function PluginsPanel({ status, busy, onToast }) {
                   )}
                   {p.needs.length > 0 && <div className="conn__how">Needs: {p.needs.join(', ')}</div>}
                   {failed[p.name] && <div className="conn__error loss">Could not load: {failed[p.name].replace(/^failed: /, '')}</div>}
+                  {p.note && <div className="conn__error loss" role="status">{p.note}</div>}
                   {p.env && (
                     <div className="conn__how">
                       Set by PLUGINS_{p.env === 'enabled' ? 'ENABLED' : 'DISABLED'} in .env, which wins over this switch. Change it there.
@@ -114,7 +116,7 @@ export default function PluginsPanel({ status, busy, onToast }) {
                       type="checkbox"
                       checked={wanted}
                       disabled={busy || !!p.env || saving === p.name}
-                      onChange={(e) => toggle(p, e.target.checked)}
+                      onChange={(e) => (p.currency && !e.target.checked ? setAsking(p) : toggle(p, e.target.checked))}
                       aria-label={`${p.name} on`}
                     />
                     <span>On</span>
@@ -126,6 +128,25 @@ export default function PluginsPanel({ status, busy, onToast }) {
         </ul>
         </section>
       ))}
+      <Dialog
+        open={!!asking}
+        onClose={() => setAsking(null)}
+        title={asking ? `Switch off ${asking.currency}?` : ''}
+        actions={(
+          <>
+            <button type="button" className="btn btn--quiet" onClick={() => setAsking(null)}>Cancel</button>
+            <button type="button" className="btn btn--solid" onClick={() => { toggle(asking, false); setAsking(null) }}>Switch off</button>
+          </>
+        )}
+      >
+        {asking && (
+          <p>
+            After a restart nothing in {asking.currency} exists in the bot: no assets, positions, trades, paper cash or totals, and no new trades.
+            Open paper positions are paused, not sold. Nothing is deleted: switch the plugin on again and it all comes back.
+            With an open real-money position in {asking.currency} the switch is refused until you close it.
+          </p>
+        )}
+      </Dialog>
       <Dialog
         open={!!open}
         onClose={close}
