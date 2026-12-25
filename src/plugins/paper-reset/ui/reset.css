@@ -1,4 +1,4 @@
-/* paper-reset: the dialog that resets one of two paper cashes */
+/* paper-reset: the dialog that resets the paper money by currency */
 .reset-cash { border: 1px solid var(--rule); border-radius: 8px; margin: 0 0 10px; padding: 10px 12px; }
 .reset-cash__pick { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .reset-cash__pick + .field { margin-top: 10px; }

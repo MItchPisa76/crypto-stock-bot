@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { api } from '../../../../client/src/api.js'
 import { Dialog } from '../../../../client/src/components/Controls.jsx'
-import { currencySign, money } from '../../../../client/src/format.js'
+import { accountCurrency, currencySign, money } from '../../../../client/src/format.js'
 import { AMOUNT_HINTS, amountOf } from './amount.js'
-import { amountsOf, cashName, effects, firstForm } from './cashes.js'
+import { amountsOf, cashName, cashesOf, effects, firstForm } from './cashes.js'
 
-/** With two paper cashes: pick which one starts again (or both) and with how much, and read what is deleted. */
+/** Pick which currency's paper money starts again (or both) and with how much, and read what is deleted. */
 export default function CashReset({ status, onClose, onToast }) {
-  const wallets = status.wallets
-  const own = wallets[0].ccy // the account's own cash comes first
+  const own = accountCurrency()
+  const wallets = cashesOf(status, own)
   const [form, setForm] = useState(() => firstForm(wallets))
   const [working, setWorking] = useState(false)
   const amounts = amountsOf(form)
@@ -33,7 +33,7 @@ export default function CashReset({ status, onClose, onToast }) {
     <Dialog
       open
       onClose={onClose}
-      title="Which paper cash starts again?"
+      title="Reset which currency?"
       actions={(
         <>
           <button type="button" className="btn btn--quiet" onClick={onClose}>Cancel</button>
@@ -76,7 +76,7 @@ export default function CashReset({ status, onClose, onToast }) {
       })}
       {picked.length ? (
         <ul className="reset-cash__effects">
-          {effects(form, status.positions, own).map((e) => <li key={e.text}>{e.text}</li>)}
+          {effects(form, status.positions, own, !!status.wallets).map((e) => <li key={e.text}>{e.text}</li>)}
           <li>The old account is backed up. Real money is not touched, and a halt stays until you resume.</li>
         </ul>
       ) : <p className="group__hint">Pick at least one.</p>}

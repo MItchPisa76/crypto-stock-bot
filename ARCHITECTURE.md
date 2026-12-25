@@ -199,6 +199,7 @@ flowchart TD
   P_CCY -->|"ECB rates"| BROKERS
   CLIENT -->|"portfolio-top panel"| P_WALLET
   P_WALLET -->|"ECB rates"| BROKERS
+  P_RESET -->|"ECB rates"| BROKERS
   P_TAX -->|"ECB rates"| BROKERS
   CLIENT -->|"asset-top panel"| P_ANEWS
   CLIENT -->|"asset-top panel"| P_COSTS
@@ -372,7 +373,7 @@ Dependencies list the other boxes a box imports from (or, for the dashboard, cal
 | [`[PLUGIN-EMAIL]`](docs/prompts.md#plugin-email) | [src/plugins/notify-email](src/plugins/notify-email) | Email alerts over SMTP. Its Settings form and recap line in `ui/`. | PM-API, CORE-NOTIFY, UI (helpers in `client/src`) |
 | [`[PLUGIN-DAILY]`](docs/prompts.md#plugin-daily) | [src/plugins/daily-summary](src/plugins/daily-summary) | End-of-day summary by email and Telegram. Its Settings form and recap line in `ui/`. | PM-API, CORE-SETTINGS, UI (helpers in `client/src`) |
 | [`[PLUGIN-MARKETCLOSE]`](docs/prompts.md#plugin-marketclose) | [src/plugins/market-close](src/plugins/market-close) | Sells paper positions before the market closes; blocks buys then. Its Settings form and recap line in `ui/`. | PM-API, CORE-CAL, UI (helpers in `client/src`) |
-| [`[PLUGIN-PAPERRESET]`](docs/prompts.md#plugin-paperreset) | [src/plugins/paper-reset](src/plugins/paper-reset) | Reset paper statistics or start a fresh paper account; with two paper cashes also one currency at a time (`ui/CashReset.jsx`). Its Plugins-tab dialog and recap line in `ui/`. | PM-API, UI (helpers in `client/src`) |
+| [`[PLUGIN-PAPERRESET]`](docs/prompts.md#plugin-paperreset) | [src/plugins/paper-reset](src/plugins/paper-reset) | Reset paper statistics or start a fresh paper account; also by currency, dollars, euro or both (`ui/CashReset.jsx`). Its Plugins-tab dialog and recap line in `ui/`. | PM-API, CORE-BROKERS (`latestRates.js`), UI (helpers in `client/src`) |
 | [`[PLUGIN-PROFILES]`](docs/prompts.md#plugin-profiles) | [src/plugins/strategy-profiles](src/plugins/strategy-profiles) | Strategy profiles: named sets of every asset's strategy and the strategy options (signals included) for the same account and connections (`profiles.js` `ProfileBook`, saved key `strategyProfiles`); routes `/api/strategy-profiles` (+ `/create`, `/switch`, `/rename`, `/delete`); a switch goes through the trader handle's `applyStrategySetup` and keeps the old setup in the old profile; picker in the top bar (place `top-bar`), list in its Plugins-tab Settings dialog; bus event `strategy-profile` = another plugin (ai-research) reads or fills a profile that is not in use (`put`), never a switch. | PM-API, PM-HANDLE, PM-BUS, UI-PLUGINS |
 | [`[PLUGIN-CFD]`](docs/prompts.md#plugin-cfd) | [src/plugins/trade-cfd](src/plugins/trade-cfd) | Long and short in paper and backtests, leverage for stocks. Its Settings form and recap line in `ui/`. | PM-API, UI (helpers in `client/src`) |
 | [`[PLUGIN-LIVETWIN]`](docs/prompts.md#plugin-livetwin) | [src/plugins/live-twin](src/plugins/live-twin) | Paper vs real money: a paper twin of each real trade (its own paper account), compared per unit; flags a trade that differs and says why (slippage, late fill, fees, stop gap, different exit). Display only. Told about real orders by `api.liveOrder`. | PM-API, PM-HANDLE, CORE-EXEC |

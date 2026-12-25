@@ -27,7 +27,7 @@ import { checkEntry, anyRuleOn, describeCheck } from './calendar/rules.js';
 import { todayStrip } from './calendar/today.js';
 import { priceIn, signedIn, signedUsd, usd, registerCurrency } from './utils/money.js';
 import { getVenue } from './brokers/index.js';
-import { closeWallet, moveCash, otherCurrency, resetBothCashes, resetCash, setWalletRate, walletFor, walletRate } from './executor/wallet.js';
+import { closeWallet, moveCash, openWallet, otherCurrency, resetBothCashes, resetCash, setWalletRate, walletFor, walletRate } from './executor/wallet.js';
 import { fxForAsset, setFxRate, accountCurrency } from './brokers/fx.js';
 import { runBeforeEntry } from './core/plugins/hooks.js';
 import { reactToSignal, checkOwnSignals, ownSignalsOf, signalOptions, signalDefaults } from './strategy/signals.js';
@@ -1531,21 +1531,31 @@ export class Trader {
   }
 
   /**
-   * With two paper cashes: start one of them again, or both. `amounts` = { USD: 5000 }, { EUR: 4000 } or both, each in
-   * its own money. One currency: its cash, positions, trades and waiting approvals only; the other currency, the chart
+   * Start the paper money of one currency again, or of both. `amounts` = { USD: 5000 }, { EUR: 4000 } or both, each in
+   * its own money. With one paper cash, an amount in the other currency opens the second cash with it at `rate` (account
+   * money for one unit), and the account's own currency alone is a fresh paper account. With two cashes, one currency: its cash, positions, trades and waiting approvals only; the other currency, the chart
    * and the loss limits' percentages stay. Both = a fresh paper account. Real money is not touched, and a halt stays.
    */
-  resetPaperCash(amounts) {
-    const second = this.executor.wallet?.ccy;
-    if (!second) throw new Error('The paper account has one cash: start a fresh account instead.');
+  resetPaperCash(amounts, { rate } = {}) {
     const own = accountCurrency();
+    const second = this.executor.wallet?.ccy ?? otherCurrency(own);
     const ccys = Object.keys(amounts || {});
     if (!ccys.length || !ccys.every((c) => c === own || c === second)) throw new Error(`Say which cash to reset: ${own}, ${second} or both.`);
     for (const c of ccys) checkPaperStart(amounts[c]);
-    if (ccys.length === 2) return this.#startPaperAgain(() => resetBothCashes(this.executor, amounts[own], amounts[second]));
+    if (!this.executor.wallet && ccys.includes(second) && !(Number.isFinite(rate) && rate > 0)) {
+      throw new Error('No exchange rate yet: try again in a few minutes.'); // checked before anything changes
+    }
+    if (ccys.length === 2) {
+      return this.#startPaperAgain(() => {
+        openWallet(this.executor, second, rate);
+        resetBothCashes(this.executor, amounts[own], amounts[second]);
+      });
+    }
+    if (!this.executor.wallet && ccys[0] === own) return this.freshPaperAccount({ amount: amounts[own] });
 
     const wallet = ccys[0] === second ? second : null;
     const backup = this.#backupPaper();
+    if (wallet) openWallet(this.executor, second, rate);
     const oldTrades = this.executor.trades;
     const before = this.executor.getEquity();
     const closed = resetCash(this.executor, wallet, amounts[ccys[0]]);

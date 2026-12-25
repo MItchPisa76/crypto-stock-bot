@@ -3,9 +3,17 @@
  * The work itself is done by the core (trader.resetPaperStats / freshPaperAccount, paper only);
  * this plugin adds the ways to ask for it: two routes, a status field and two Telegram commands.
  */
+import { LatestRates } from '../../brokers/latestRates.js';
 import { resetStatsQuestion, resetStatsDone, freshAccountQuestion, freshAccountDone } from './messages.js';
 
 export default function register(api) {
+  const rates = new LatestRates({ demo: !!api.config.demo });
+  /** Account money for one unit of the other currency, or null while not known. */
+  const otherRate = async () => {
+    const euro = (await rates.get(['USD'])).rates.USD?.rate; // euro for one dollar
+    if (!euro) return null;
+    return api.config.account.currency === 'EUR' ? euro : 1 / euro;
+  };
   let trader = null; // the narrow handle, once the trader is ready
   api.onTrader((t) => { trader = t; });
 
@@ -17,15 +25,21 @@ export default function register(api) {
     if (!trader) return notReady(res);
     res.json({ success: true, stats: trader.resetPaperStats() });
   });
-  api.route('post', '/paper/fresh-account', (req, res) => {
+  api.route('post', '/paper/fresh-account', async (req, res) => {
     if (!trader) return notReady(res);
-    // `amounts` = { USD, EUR }, one or both: with two paper cashes, only those start again, each with its amount.
+    // `amounts` = { USD, EUR }, one or both: only the paper money of those currencies starts again, each with its amount.
+    // With one paper cash, an amount in the other currency opens the second one: only that needs the exchange rate.
     // `amount` (optional) = the new starting cash of the whole account; left out = the same as before
     const amounts = req.body?.amounts;
     const raw = req.body?.amount;
     const amount = raw === undefined || raw === null || raw === '' ? undefined : Number(raw);
     let result;
-    try { result = amounts ? trader.resetPaperCash(amounts) : trader.freshPaperAccount({ amount }); } catch (err) { return res.status(400).json({ success: false, message: err.message }); }
+    try {
+      if (amounts) result = trader.resetPaperCash(amounts, { rate: trader.paperWallets() ? undefined : await otherRate() });
+      else result = trader.freshPaperAccount({ amount });
+    } catch (err) {
+      return res.status(400).json({ success: false, message: err.message });
+    }
     res.json({ success: true, closed: result.closed, backedUp: !!result.backup });
   });
 

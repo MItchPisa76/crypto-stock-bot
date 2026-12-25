@@ -358,7 +358,7 @@ Task: <write the change here>
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/brokers; do not explore the rest of the repository.
 - It uses: CORE-SECRETS (src/secrets). Look up only what you need there (grep for the name), do not read them whole.
-- Used by: CORE-ASSETS, CORE-FEEDS, CORE-QUOTES, CORE-EXCH, CORE-LIVE, CORE-SECRETS, CORE-MARKETS, CORE-EVENTS, PM-API, PLUGIN-ETORO, PLUGIN-TAXITALY, PLUGIN-ENTRYEURO, PLUGIN-CURRENCY, PLUGIN-WALLETS. Check them only if you change what this box exports or answers.
+- Used by: CORE-ASSETS, CORE-FEEDS, CORE-QUOTES, CORE-EXCH, CORE-LIVE, CORE-SECRETS, CORE-MARKETS, CORE-EVENTS, PM-API, PLUGIN-ETORO, PLUGIN-PAPERRESET, PLUGIN-TAXITALY, PLUGIN-ENTRYEURO, PLUGIN-CURRENCY, PLUGIN-WALLETS. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/currency-portfolios/test/currency_portfolios.test.js src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/lock.test.js src/plugins/venue-etoro/test/shorts.test.js test/brokers_plumbing.test.js test/ecb_core.test.js test/ibkr.test.js test/refresh_floor.test.js test/saxo.test.js test/venue_plugins.test.js test/webull.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
@@ -963,13 +963,13 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-PAPERRESET] (src/plugins/paper-reset).
-What it does: Reset paper statistics or start a fresh paper account; with two paper cashes also one currency at a time (ui/CashReset.jsx). Its Plugins-tab dialog and recap line in ui/.
+What it does: Reset paper statistics or start a fresh paper account; also by currency, dollars, euro or both (ui/CashReset.jsx). Its Plugins-tab dialog and recap line in ui/.
 
 Task: <write the change here>
 
 Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/plugins/paper-reset; do not explore the rest of the repository.
-- It uses: PM-API (src/core/pluginApi.js); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
+- It uses: PM-API (src/core/pluginApi.js); CORE-BROKERS (src/brokers); UI (client/src). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: UI-PLUGINS. Check them only if you change what this box exports or answers.
 - Tests to run before each commit: node --test src/plugins/paper-reset/test/amount.test.js src/plugins/paper-reset/test/cashes.test.js src/plugins/paper-reset/test/paper_reset.test.js src/plugins/paper-reset/test/recap.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
