@@ -1,0 +1,8 @@
+{
+  "name": "currency-euro",
+  "version": "1.0.0",
+  "description": "The euro values of the Portfolio view: a card with the euro positions, results, share and paper cash. Off = they are counted in the card of the other currencies. Display only.",
+  "group": "display",
+  "needs": ["currency-portfolios"],
+  "enabledByDefault": true
+}

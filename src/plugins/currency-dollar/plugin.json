@@ -1,0 +1,8 @@
+{
+  "name": "currency-dollar",
+  "version": "1.0.0",
+  "description": "The dollar values of the Portfolio view: a card with the dollar positions, results, share and paper cash. Dollar stablecoins count as dollars. Off = they are counted in the card of the other currencies. Display only.",
+  "group": "display",
+  "needs": ["currency-portfolios"],
+  "enabledByDefault": true
+}

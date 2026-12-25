@@ -1,5 +1,5 @@
 /**
- * currency-portfolios: the Portfolio view split by currency (dollars, euro, the others together), in the
+ * currency-portfolios: the Portfolio view split by currency (one card per currency plugin, currency-dollar and currency-euro, the others together), in the
  * dashboard place 'portfolio-top' (ui/). The server part only hands out the ECB's latest euro rates, needed to
  * compare the currencies with each other (core src/brokers/latestRates.js). Display only: the paper account stays one.
  */

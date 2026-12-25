@@ -4,9 +4,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import register, { PANEL } from '../index.js';
 import { DEMO_RATE, LatestRates, REFRESH_MS, RETRY_MS } from '../../../brokers/latestRates.js';
-import { currencyOf, keepFor, netOf, pickCard, ratesNeeded, selectionOf, splitByCurrency } from '../ui/split.js';
+import { cashByGroup, currencyOf, groupsFor, keepFor, netOf, pickCard, ratesNeeded, selectionOf, splitByCurrency } from '../ui/split.js';
 
 const quoteOf = (id) => (id.includes('/') ? id.split('/').pop() : 'USD');
+const DOLLARS = { id: 'USD', label: 'Dollars' };
+const EURO = { id: 'EUR', label: 'Euro' };
+const BOTH = groupsFor([DOLLARS, EURO]); // both currency plugins on
+const split = (rows, quote, rates) => splitByCurrency(rows, BOTH, quote, rates);
 const open = (symbol, o = {}) => ({ kind: 'open', symbol, live: false, qty: 1, exit: 100, gross: 10, buyFee: 1, sellFee: 1, carryFee: null, position: {}, ...o });
 const closed = (symbol, net, o = {}) => ({ kind: 'closed', symbol, live: false, net, trade: {}, ...o });
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} is not ${b}`);
@@ -39,7 +43,7 @@ test('netOf: after fees; broker stocks have account money turned back into their
 
 test('splitByCurrency: dollars, euro, the others together; shares compared in euro', () => {
   const rows = [open('binance:BTC/USDT'), open('alpaca:AAPL'), open('kraken:ETH/EUR'), open('x:A/GBP', { exit: 50 }), closed('kraken:BTC/EUR', -3)];
-  const [usd, eur, other] = splitByCurrency(rows, quoteOf, { USD: { rate: 0.5 }, GBP: { rate: 2 } });
+  const [usd, eur, other] = split(rows, quoteOf, { USD: { rate: 0.5 }, GBP: { rate: 2 } });
   assert.deepEqual([usd.id, eur.id, other.id], ['USD', 'EUR', 'other']);
   assert.equal(usd.lines.length, 1); // USDT and USD together
   assert.deepEqual([usd.lines[0].open, usd.lines[0].value, usd.lines[0].openNet], [2, 200, 16]);
@@ -49,22 +53,22 @@ test('splitByCurrency: dollars, euro, the others together; shares compared in eu
 });
 
 test('splitByCurrency: no share without the rates or without open positions; no rate needed for euro only', () => {
-  assert.ok(splitByCurrency([open('alpaca:AAPL'), open('k:A/EUR')], quoteOf).every((g) => g.share === null));
+  assert.ok(split([open('alpaca:AAPL'), open('k:A/EUR')], quoteOf).every((g) => g.share === null));
   // another currency without a rate does not hide the dollars and the euro
-  const [usd, eur, other] = splitByCurrency([open('alpaca:AAPL'), open('k:A/EUR'), open('k:A/BTC')], quoteOf, { USD: { rate: 1 } });
+  const [usd, eur, other] = split([open('alpaca:AAPL'), open('k:A/EUR'), open('k:A/BTC')], quoteOf, { USD: { rate: 1 } });
   assert.deepEqual([usd.share, eur.share, other.share], [0.5, 0.5, null]);
-  assert.ok(splitByCurrency([closed('alpaca:AAPL', 1)], quoteOf).every((g) => g.share === null));
-  assert.equal(splitByCurrency([open('k:A/EUR'), closed('alpaca:AAPL', 1)], quoteOf)[1].share, 1);
+  assert.ok(split([closed('alpaca:AAPL', 1)], quoteOf).every((g) => g.share === null));
+  assert.equal(split([open('k:A/EUR'), closed('alpaca:AAPL', 1)], quoteOf)[1].share, 1);
 });
 
 test('splitByCurrency: a position without a price is counted as unknown', () => {
-  const [usd] = splitByCurrency([open('alpaca:AAPL', { exit: null, gross: null })], quoteOf);
+  const [usd] = split([open('alpaca:AAPL', { exit: null, gross: null })], quoteOf);
   assert.deepEqual([usd.lines[0].open, usd.lines[0].unknown, usd.lines[0].value], [1, 1, 0]);
 });
 
 test('ratesNeeded and keepFor', () => {
   assert.deepEqual(ratesNeeded([open('a:X/USDT'), open('a:Y/EUR'), closed('a:Z/GBP', 1), open('a:W/DOGE')], quoteOf), ['USD']);
-  const keep = keepFor('USD', false, quoteOf);
+  const keep = keepFor('USD', false, BOTH, quoteOf);
   assert.deepEqual([keep({ symbol: 'a:X/USDT' }), keep({ symbol: 'a:X/USDT', live: true }), keep({ symbol: 'a:X/EUR' })], [true, false, false]);
 });
 
@@ -110,11 +114,32 @@ test('selectionOf: rows by currency and paper / real money, assets by currency; 
     { id: 'paper-EUR', group: 'EUR', live: false, label: 'Euro (paper)' },
     { id: 'real-USD', group: 'USD', live: true, label: 'Dollars (real money)' },
   ];
-  assert.equal(selectionOf(null, cards, quote), null);
-  const two = selectionOf(['paper-USD', 'paper-EUR'], cards, quote);
+  assert.equal(selectionOf(null, cards, BOTH, quote), null);
+  const two = selectionOf(['paper-USD', 'paper-EUR'], cards, BOTH, quote);
   assert.equal(two.label, 'Dollars (paper), Euro (paper)');
   assert.deepEqual([two.keep({ symbol: 'x:BTC/USDT' }), two.keep({ symbol: 'x:BTC/USDT', live: true }), two.keep({ symbol: 'x:BTC/EUR' }), two.keep({ symbol: 'x:BTC/GBP' })], [true, false, true, false]);
   assert.deepEqual(['x:BTC/USDT', 'x:BTC/EUR', 'x:BTC/GBP'].map(two.keepAsset), [true, true, false]);
-  const none = selectionOf([], cards, quote);
+  const none = selectionOf([], cards, BOTH, quote);
   assert.deepEqual([none.keep({ symbol: 'x:BTC/EUR' }), none.keepAsset('x:BTC/EUR'), none.label], [false, false, 'no currency selected']);
+});
+
+test('a currency whose plugin is off is counted with the others; nothing is lost', () => {
+  const rows = [open('alpaca:AAPL'), open('k:A/EUR'), closed('x:A/GBP', 2)];
+  const rates = { USD: { rate: 1 } };
+  const noEuro = groupsFor([DOLLARS]);
+  const [usd, other] = splitByCurrency(rows, noEuro, quoteOf, rates);
+  assert.deepEqual([usd.share, other.share, other.label], [0.5, 0.5, 'Other currencies']);
+  assert.deepEqual(other.lines.map((l) => l.ccy), ['EUR', 'GBP']);
+  const kept = selectionOf(['paper-other'], [{ id: 'paper-other', group: 'other', live: false, label: 'Other currencies' }], noEuro, quoteOf);
+  assert.deepEqual([kept.keepAsset('k:A/EUR'), kept.keepAsset('alpaca:AAPL')], [true, false]);
+  const [all, ...none] = splitByCurrency(rows, groupsFor([]), quoteOf, rates);
+  assert.deepEqual([all.label, all.share, all.lines.length, none.length], ['All currencies', 1, 3, 0]);
+});
+
+test('cashByGroup: each paper cash on its card, together when they share one', () => {
+  const wallets = [{ ccy: 'USD', cash: 5 }, { ccy: 'EUR', cash: 4 }];
+  const text = (w) => `${w.cash} ${w.ccy}`;
+  assert.deepEqual(cashByGroup(wallets, BOTH, text), { USD: '5 USD', EUR: '4 EUR' });
+  assert.deepEqual(cashByGroup(wallets, groupsFor([DOLLARS]), text), { USD: '5 USD', other: '4 EUR' });
+  assert.deepEqual(cashByGroup(wallets, groupsFor([]), text), { other: '5 USD + 4 EUR' });
 });
