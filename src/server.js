@@ -27,6 +27,9 @@ import { CRYPTO_HOURS, alpacaHours, forexHours, stockHours } from './markets/hou
 import { startPlugins, pluginsView, mountPluginRoutes } from './core/plugins/boot.js';
 import { pluginList, saveChoice } from './core/plugins/choices.js';
 import { dataPath } from './dataDir.js';
+import { withoutCurrency } from './currencies.js';
+import { quoteOf } from './utils/money.js';
+import { parseAsset } from './assets.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -130,9 +133,13 @@ const PRESETS = {
   forex: ['EUR/USD', 'GBP/USD', 'USD/JPY', 'USD/CHF', 'AUD/USD', 'USD/CAD', 'EUR/GBP'],
 };
 const USD_EXCHANGES = ['coinbase', 'kraken']; // list most coins against USD rather than USDT
+// a currency that is switched off (src/currencies.js) is not offered anywhere in the add dialog
+const offered = (rows, currencyOf) => withoutCurrency(rows, trader.currencyOff, currencyOf);
+const presetCurrency = (spec) => { try { const a = parseAsset(spec); return a.currency ?? quoteOf(a.id); } catch { return null; } };
+const offeredPresets = (list) => offered(list, presetCurrency);
 app.get('/api/markets', (req, res) => res.json({
-  exchanges: EXCHANGES, usdExchanges: USD_EXCHANGES, presets: PRESETS, max: 30, forex: trader.forexOn, parkedForex: trader.parked.map(a => a.id),
-  brokers: brokerVenues().map(v => ({ id: v.id, name: v.name, presets: v.presets || [], syntax: v.syntax || '', note: v.note || '', warning: v.warning || '', list: listLoaders.has(v.id) })),
+  exchanges: EXCHANGES, usdExchanges: USD_EXCHANGES, presets: Object.fromEntries(Object.entries(PRESETS).map(([k, list]) => [k, offeredPresets(k === 'forex' ? list.map(p => `oanda:${p}`) : list).map(p => p.replace('oanda:', ''))])), max: 30, forex: trader.forexOn, parkedForex: trader.parked.map(a => a.id),
+  brokers: brokerVenues().map(v => ({ id: v.id, name: v.name, presets: offeredPresets(v.presets || []), syntax: v.syntax || '', note: v.note || '', warning: v.warning || '', list: listLoaders.has(v.id) })),
 }));
 
 // The assets an exchange really offers, for the add dialog: GET /api/markets/binance (read-only, public data;
@@ -180,7 +187,7 @@ app.get('/api/markets/:exchange', listLimit, async (req, res) => {
   }
   try {
     const data = await catalog.list(exchange, { refresh: req.query.refresh === '1' });
-    res.json({ success: true, ...data, ...(data.message ? { message: data.message } : {}), assets: markAdded(data.assets, trader.assets.map(a => a.id)), hours: await hoursOf(exchange), server: serverOf(exchange) });
+    res.json({ success: true, ...data, ...(data.message ? { message: data.message } : {}), assets: markAdded(offered(data.assets, r => r.quote || quoteOf(r.id)), trader.assets.map(a => a.id)), hours: await hoursOf(exchange), server: serverOf(exchange) });
   } catch (err) {
     res.status(502).json({ success: false, exchange, message: err.message });
   }
@@ -216,7 +223,7 @@ app.get('/api/instruments', searchLimit, async (req, res) => {
   if (!/^[\p{L}\p{N} .&'-]{1,40}$/u.test(q)) return res.status(400).json({ success: false, message: 'Type 1 to 40 letters or digits' });
   try {
     const results = config.demo ? demoSearch(venue, q) : await venue.search(q);
-    res.json({ success: true, results: results.slice(0, 20) });
+    res.json({ success: true, results: offered(results, r => r.currency).slice(0, 20) });
   } catch (err) {
     res.status(502).json({ success: false, message: `${venue.name} search failed: ${err.message}` });
   }
@@ -492,13 +499,25 @@ app.post('/api/resume', requireToken, (req, res) => {
   res.json({ success: true });
 });
 
+// a currency whose plugin is off but that had to stay on says why in its row
+const pluginRows = () => pluginList({ loaded: plugins.loaded }).map(p => (!p.next && trader.currencyNote?.currencies.includes(p.currency) ? { ...p, note: `Still on: ${trader.currencyNote.text}` } : p));
+// switching off a currency plugin takes that currency out of the whole bot: refused while that cannot be done safely
+function checkCurrencySwitch(name, enabled) {
+  const rows = pluginList({ loaded: plugins.loaded });
+  const ccy = rows.find(p => p.name === name)?.currency;
+  if (!ccy || enabled !== false) return;
+  const problem = trader.currencyOffProblem(ccy, rows.filter(p => p.currency && p.name !== name && !p.next).map(p => p.currency));
+  if (problem) throw new Error(problem);
+}
+
 // What the plugins add: their routes, and the list the dashboard builds its plugin tabs from
-app.get('/api/plugins', (req, res) => res.json({ ...pluginsView(plugins), available: pluginList({ loaded: plugins.loaded }) }));
+app.get('/api/plugins', (req, res) => res.json({ ...pluginsView(plugins), available: pluginRows() }));
 // Plugins tab: switch a plugin on or off in plugins.json; it applies at the next start.
 // PLUGINS_LOCKED=true (a public bot of the accounts gateway): refused, since plugins.json is shared by every bot of this folder
 app.post('/api/plugins/:name', requireToken, (req, res) => {
   if (process.env.PLUGINS_LOCKED === 'true') return res.status(403).json({ success: false, message: 'Plugins cannot be switched on or off in this bot' });
   try {
+    checkCurrencySwitch(req.params.name, req.body?.enabled);
     const plugin = saveChoice(req.params.name, req.body?.enabled, { loaded: plugins.loaded });
     logger.info(`[PLUGINS] ${plugin.name} switched ${req.body.enabled ? 'on' : 'off'} in plugins.json (applies at the next start)`);
     res.json({ success: true, plugin });

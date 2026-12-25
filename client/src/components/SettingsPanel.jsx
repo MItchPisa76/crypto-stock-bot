@@ -278,7 +278,7 @@ export default function SettingsPanel({ status, config, asset, busy, onToast, on
 
       <div className="group">
         {asset && onLive && <RealMoney status={status} symbol={symbol} onLive={onLive} />}
-        <PaperBuyAmount value={status.paperBuyAmount} standard={status.live?.maxOrder} onChange={onBuyAmount} />
+        <PaperBuyAmount value={status.paperBuyAmount} standard={status.live?.maxOrder} currencyOff={status.currencyOff} onChange={onBuyAmount} />
         <NextBuy sizing={status.sizing} />
         <h3 className="group__title">Risk limits</h3>
         <p className="group__hint">Changes apply to new positions and take effect right away. They override your config file until you reset them.</p>

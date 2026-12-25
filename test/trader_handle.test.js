@@ -21,7 +21,7 @@ test('the handle is frozen and offers only its listed functions (no live desk, r
   assert.equal(Object.isFrozen(h), true);
   assert.deepEqual(Object.keys(h).sort(), [
     'accountLine', 'alertChannels', 'applyStrategySetup', 'assetState', 'assets', 'closePaper', 'closePaperWallet', 'closePosition', 'demo', 'directionOf', 'equity', 'equityPoints',
-    'freshPaperAccount', 'haltState', 'isLive', 'movePaperCash', 'newsEnabled', 'newsFor', 'onUpdate', 'openPositions', 'panic', 'paperAccount',
+    'freshPaperAccount', 'haltState', 'isHidden', 'isLive', 'movePaperCash', 'newsEnabled', 'newsFor', 'onUpdate', 'openPositions', 'panic', 'paperAccount',
     'paperPositions', 'paperWallets', 'pendingApprovals', 'portfolioLimits', 'priceHistory', 'realMoneySummary', 'realTrades', 'resetPaperCash', 'resetPaperStats', 'riskState', 'running',
     'saveSoon', 'setMode', 'setPaperWalletRate', 'strategySetup',
   ]);

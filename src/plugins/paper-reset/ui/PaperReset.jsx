@@ -50,7 +50,7 @@ export default function PaperReset({ status, busy, onToast }) {
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
         <button type="button" className="btn btn--small" disabled={busy} onClick={() => setAsk('stats')}>Reset statistics</button>
         {!status.wallets && <button type="button" className="btn btn--small btn--loss" disabled={busy} onClick={askFresh}>Start a fresh paper account</button>}
-        <button type="button" className="btn btn--small btn--loss" disabled={busy} onClick={() => setAsk('cash')}>Reset by currency ($ / €)</button>
+        {!status.currencyOff && <button type="button" className="btn btn--small btn--loss" disabled={busy} onClick={() => setAsk('cash')}>Reset by currency ($ / €)</button>}
       </div>
       <Dialog
         open={ask === 'stats' || ask === 'fresh'}

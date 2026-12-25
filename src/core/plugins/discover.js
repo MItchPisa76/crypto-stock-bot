@@ -20,7 +20,7 @@ const NAME = /^[a-z][a-z0-9-]{0,39}$/;
 export const GROUPS = ['strategies', 'connections', 'alerts', 'display', 'trading', 'other'];
 const list = (text) => String(text || '').split(',').map(s => s.trim()).filter(Boolean);
 
-/** Every plugin folder with a readable plugin.json: [{ name, version, description, needs, settings, enabledByDefault, group, dir }]. */
+/** Every plugin folder with a readable plugin.json: [{ name, version, description, needs, settings, enabledByDefault, group, currency, dir }]. */
 export function discoverPlugins(dir = PLUGINS_DIR, { warn = () => {} } = {}) {
   if (!fs.existsSync(dir)) return [];
   const out = [];
@@ -38,6 +38,8 @@ export function discoverPlugins(dir = PLUGINS_DIR, { warn = () => {} } = {}) {
       settings: m.settings && typeof m.settings === 'object' ? m.settings : {},
       enabledByDefault: m.enabledByDefault !== false,
       group: GROUPS.includes(m.group) ? m.group : 'other',
+      // a plugin that stands for a currency: switched off, that currency is off in the whole bot (src/currencies.js)
+      currency: /^[A-Z]{3}$/.test(m.currency) ? m.currency : null,
       dir: path.join(dir, entry.name),
     });
   }
@@ -84,6 +86,9 @@ export function planPlugins(found, choices, { warn = () => {} } = {}) {
   }
   return { on: orderByNeeds(ready), off };
 }
+
+/** The currencies whose plugin the user switched off (a plugin that is missing or failed does not switch its currency off). */
+export const currenciesOff = (found, off) => found.filter(p => p.currency && off.some(o => o.name === p.name && o.reason === 'disabled')).map(p => p.currency);
 
 /** Plugins a plugin needs are loaded before it; otherwise alphabetical. */
 function orderByNeeds(plugins) {

@@ -22,6 +22,7 @@ export class PluginRegistry {
     this.chatInfo = [];       // { plugin, fn }  fn(position) -> extra line for Telegram /info, or null
     this.directions = [];     // { plugin, fn }  fn(asset) -> 'long' | 'short' | 'both' (paper and backtest; real money only with every CFD lock, liveDesk.allowsShort)
     this.leverage = [];       // { plugin, fn }  fn(asset) -> true: leverage allowed on a stock (paper manual opens only)
+    this.currenciesOff = [];  // ['EUR']: currencies whose plugin is switched off (plugin.json "currency", src/currencies.js)
     this.liveOrders = [];     // { plugin, fn }  fn(event): told about each real-money order the bot places (read only)
   }
 

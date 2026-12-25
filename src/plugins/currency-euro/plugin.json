@@ -1,8 +1,9 @@
 {
   "name": "currency-euro",
   "version": "1.0.0",
-  "description": "The euro values of the Portfolio view: a card with the euro positions, results, share and paper cash. Off = they are counted in the card of the other currencies. Display only.",
-  "group": "display",
-  "needs": ["currency-portfolios"],
+  "description": "The euro in the bot, with its card in the Portfolio view. Off = nothing in euro exists in the bot after a restart: no assets, positions, trades, paper cash or totals, and no new trades. Nothing is deleted: on again, it all comes back.",
+  "currency": "EUR",
+  "group": "trading",
+  "needs": [],
   "enabledByDefault": true
 }

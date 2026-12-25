@@ -21,6 +21,8 @@ export default function PaperWallets({ status }) {
   const wallets = status.wallets
   const other = accountCurrency() === 'EUR' ? 'USD' : 'EUR'
 
+  if (status.currencyOff) return null // one of the two currencies is switched off: no second cash to speak of
+
   const run = async (job, done) => {
     setWorking(true)
     setError('')

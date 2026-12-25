@@ -10,6 +10,13 @@ export const currencySign = (code = 'USD') => SIGNS[String(code).toUpperCase()] 
 const known = new Map();
 export function registerCurrency(id, code) { if (id && /^[A-Z]{3}$/.test(String(code))) known.set(String(id), String(code)); }
 
+export const knownCurrency = (id) => known.get(String(id)) ?? null;
+
+// stablecoins count as the currency they follow, as in the dashboard
+const FOLLOWS = { USDT: 'USD', USDC: 'USD', FDUSD: 'USD', BUSD: 'USD', DAI: 'USD', TUSD: 'USD', USDP: 'USD', EURC: 'EUR' };
+/** The real currency behind a quote: 'USDT' -> 'USD', 'EUR' -> 'EUR', 'BTC' -> 'BTC'. */
+export const followedCurrency = (quote) => { const q = String(quote ?? '').toUpperCase(); return FOLLOWS[q] || q; };
+
 /** The currency an asset id is priced in: "kraken:BTC/EUR" -> EUR, "alpaca:AAPL" -> USD, "ibkr:SAP@IBIS/EUR" -> EUR. */
 export function quoteOf(id = '') {
   if (known.has(String(id))) return known.get(String(id));

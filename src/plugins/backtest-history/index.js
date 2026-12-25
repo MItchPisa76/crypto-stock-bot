@@ -18,14 +18,19 @@ export default function register(api) {
   api.panel({ id: 'backtest-history', label: 'Backtest history' });
   const store = new HistoryStore({ file: api.config.demo ? null : HISTORY_FILE });
 
+  let trader = null; // the narrow handle, once the trader is ready
+  api.onTrader((t) => { trader = t; });
+  /** The saved runs, without the assets of a currency that is switched off (they stay in the file). */
+  const shown = () => store.list().filter((r) => !trader?.isHidden(r.asset));
+
   api.on('backtest', (e) => store.add(entryFrom(e, describe)));
 
-  api.route('get', '/backtest-history', (req, res) => res.json({ runs: store.list() }));
+  api.route('get', '/backtest-history', (req, res) => res.json({ runs: shown() }));
 
-  // {"ids": ["1765600000000"]} deletes those runs, {"all": true} every run
+  // {"ids": ["1765600000000"]} deletes those runs, {"all": true} every run shown
   api.route('post', '/backtest-history/delete', (req, res) => {
     const body = req.body || {};
-    if (body.all === true) return res.json({ success: true, deleted: store.clear() });
+    if (body.all === true) return res.json({ success: true, deleted: store.remove(shown().map((r) => r.id)) });
     const ids = Array.isArray(body.ids) ? body.ids.filter((id) => typeof id === 'string') : [];
     if (!ids.length) return res.status(400).json({ success: false, message: 'Give the ids of the runs to delete, or all: true.' });
     res.json({ success: true, deleted: store.remove(ids) });

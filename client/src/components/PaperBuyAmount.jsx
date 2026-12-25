@@ -5,7 +5,7 @@ import { money } from '../format.js'
  * How much each paper buy spends (setting `paperBuyAmount`): null = the same as the real-money maximum
  * (`standard`, LIVE_MAX_ORDER), a number = the user's amount, 0 = no amount, the risk limits decide.
  */
-export default function PaperBuyAmount({ value = null, standard = 50, onChange }) {
+export default function PaperBuyAmount({ value = null, standard = 50, currencyOff = null, onChange }) {
   const mode = value === null ? 'standard' : value === 0 ? 'risk' : 'amount'
   const [picked, setPicked] = useState(mode) // the choice shown: "My amount" is saved only with its Save button
   const [text, setText] = useState(String(value || standard))
@@ -28,7 +28,7 @@ export default function PaperBuyAmount({ value = null, standard = 50, onChange }
     <>
       <h3 className="group__title">Amount per paper buy</h3>
       <p className="group__hint">
-        In the currency of each asset: 100 means 100 € for BTC/EUR and 100 $ for BTC/USDT. The risk limits and the free cash can still make a buy smaller.
+        In the currency of each asset{currencyOff ? '' : ': 100 means 100 € for BTC/EUR and 100 $ for BTC/USDT'}. The risk limits and the free cash can still make a buy smaller.
         Stocks bought in whole shares are skipped when one share costs more. Real buys always keep their own maximum of {money(standard, 0)}.
       </p>
       <div className="choice" role="radiogroup" aria-label="Amount per paper buy">

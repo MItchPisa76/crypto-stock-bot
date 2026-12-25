@@ -43,7 +43,7 @@ export function traderHandle(trader) {
     equityPoints: (from, to) => structuredClone(trader.history.range(from, to, 100_000)),
     /** A short real-money summary: { sandbox, assets, todayRealized, open }. No orders, keys or limits. */
     realMoneySummary: () => {
-      const live = trader.live.status();
+      const live = trader.liveStatus();
       return { sandbox: !!live.sandbox, assets: [...live.assets], todayRealized: live.todayRealized || 0, open: trader.live.openCount() };
     },
     /** Whether trading is halted and why: { halted, haltReason }. */
@@ -75,6 +75,8 @@ export function traderHandle(trader) {
     setPaperWalletRate: (rate) => trader.setPaperWalletRate(rate),
     /** One line with the account value, as at the end of the alerts. */
     accountLine: () => trader.accountLine(),
+    /** True for an asset of a currency that is switched off (src/currencies.js): do not show anything about it. */
+    isHidden: (id) => trader.isHidden(id),
     /** The watched assets (copies of the asset objects). */
     assets: () => structuredClone(trader.assets),
     /** One asset's latest state: { asset, lastPrice, lastSignal, timeframe, error } or null. */
@@ -82,7 +84,7 @@ export function traderHandle(trader) {
       const st = trader.state[id];
       return st ? structuredClone({ asset: st.asset, lastPrice: st.lastPrice, lastSignal: st.lastSignal, timeframe: st.timeframe, error: st.error ?? null }) : null;
     },
-    /** The real-money trades (buys and sells, newest last), copies: { side, symbol, price, qty, fee, pnl, reason, time }. */
+    /** All the real-money trades, also of a currency that is switched off (the tax report must be complete) (buys and sells, newest last), copies: { side, symbol, price, qty, fee, pnl, reason, time }. */
     realTrades: () => structuredClone(trader.live.trades),
     /**
      * One asset's closing prices since `since` (ms), oldest first, at most `max` (evenly thinned): [{ t, price }] copies,
