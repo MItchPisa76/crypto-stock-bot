@@ -11,6 +11,7 @@ import { dirSign, pct, priceIn, splitId } from '../../../../client/src/format.js
 import { stopKindName } from '../../../../client/src/stops.js'
 import { usePluginColors } from '../../../../client/src/usePluginColors.js'
 import { COLORS } from './colors.js'
+import { lastSignal, lastSignalText } from './lastSignal.js'
 import { trailingOf, trailingText } from '../../../../client/src/trailing.js'
 
 const reducedMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
@@ -135,13 +136,14 @@ function stopText(p) {
 const middleLabel = (open, idle) => (open && idle ? 'Buy / start price' : open ? 'Buy price' : 'Start price')
 
 /** Details of an open position, shown while the mouse is on it. */
-/** `lineNames` = the asset's own two line names, shown while its average orbits are on (they can differ per asset). */
-function InfoCard({ p, at, now, trend, lineNames, view = FULL }) {
+/** `seen` = its strategy's last signal (status `signalSeen`); `lineNames` = the asset's own two line names, shown while its average orbits are on (they can differ per asset). */
+function InfoCard({ p, at, now, trend, seen, lineNames, view = FULL }) {
   if (!p) return null
   const name = splitId(p.symbol).symbol
   const change = now ? ((now - p.entry) / p.entry) * 100 * (p.leverage || 1) * dirSign(p) : null
   const eta = trend ? etaTo(p, now, trend.perMin) : null
   const arrow = !trend ? '' : trend.dir === 'up' ? '↗ rising' : trend.dir === 'down' ? '↘ falling' : '→ flat'
+  const signal = lastSignal(seen, p)
   const lines = [
     { text: `${name}${p.live ? ' · real money' : ''}`, cls: 'orbit__cardtitle' },
     { text: `Now ${priceIn(now, p.symbol)} (${pct(change, 2, true)})`, cls: change >= 0 ? 'orbit__cardgain' : 'orbit__cardloss' },
@@ -149,6 +151,8 @@ function InfoCard({ p, at, now, trend, lineNames, view = FULL }) {
     { text: `Max ${priceIn(p.highest ?? p.entry, p.symbol)} · Min ${priceIn(p.lowest ?? Math.min(p.entry, now || p.entry), p.symbol)}` },
     { text: trend ? `Trend ${arrow}: ${pct(trend.pct * 100, 2, true)} in ${trend.minutes} min` : 'Trend: not enough candles yet' },
     { text: eta ? `ETA ${eta.target}: ${durationText(eta.minutes)}` : p.runHigh || p.runLow ? 'ETA: past the take-profit, letting it run' : 'ETA: no clear direction now', cls: eta ? (eta.target === 'take-profit' ? 'orbit__cardgain' : 'orbit__cardloss') : '' },
+    { text: lastSignalText(signal) },
+    ...(signal?.note ? [{ text: signal.note, cls: 'orbit__cardsmall' }] : []),
     { text: `${stopText(p)} · Take-profit ${p.takeProfit ? priceIn(p.takeProfit, p.symbol) : 'off'}`, cls: 'orbit__cardsmall' },
     ...(trailingOf(p) ? [{ text: trailingText(p), cls: 'orbit__cardsmall' }] : []),
     ...(lineNames ? [{ text: `Fast line ${lineNames[0]} · Slow line ${lineNames[1]}`, cls: 'orbit__cardsmall' }] : []),
@@ -321,7 +325,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           return (
             <g key={s.symbol} className="orbit__idle" onClick={() => (onNew ? onNew(s.symbol) : onSelect?.(s.symbol))} style={{ cursor: 'pointer' }}
               role="button" tabIndex={0} aria-label={`${splitId(s.symbol).symbol}: no position, open one`} onKeyDown={(e) => { if (e.key === 'Enter') onNew?.(s.symbol) }}>
-              <title>{`${name}: watching, no position. Price ${priceIn(s.lastPrice, s.symbol)}${moved !== null ? `, ${pct(moved, 2, true)} since the view was shown (${priceIn(start, s.symbol)})` : ''}`}</title>
+              <title>{`${name}: watching, no position. Price ${priceIn(s.lastPrice, s.symbol)}${moved !== null ? `, ${pct(moved, 2, true)} since the view was shown (${priceIn(start, s.symbol)})` : ''}. ${lastSignalText(lastSignal(s.signalSeen))}`}</title>
               <circle cx={q.x} cy={q.y} r={s.symbol === selected ? 6 : 4.5} />
               {lightning.which === 'all' && <Lightning x={q.x} y={q.y} flash={flashes[s.symbol]} still={paused} size={0.6} prefs={lightning} />}
               <text x={q.x} y={q.y + (q.y >= 300 ? 16 : -9)}>{name.slice(0, 9)}</text>
@@ -387,7 +391,7 @@ export default function OrbitView({ positions = [], symbols = [], selected, onSe
           )
         })}
         {hover && openIds.has(hover) && places[hover] && (
-          <InfoCard p={open.find((x) => x.symbol === hover)} at={places[hover]} now={last[hover]} trend={bySymbol[hover]?.trend} lineNames={anyAverage ? bySymbol[hover]?.lines : null} view={zoom.view} />
+          <InfoCard p={open.find((x) => x.symbol === hover)} at={places[hover]} now={last[hover]} trend={bySymbol[hover]?.trend} seen={bySymbol[hover]?.signalSeen} lineNames={anyAverage ? bySymbol[hover]?.lines : null} view={zoom.view} />
         )}
       </svg>
       {!open.length && <p className="group__hint" style={{ textAlign: 'center' }}>No open positions: they appear here when the bot buys something or you open one.</p>}

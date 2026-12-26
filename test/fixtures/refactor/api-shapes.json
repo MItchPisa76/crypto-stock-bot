@@ -373,6 +373,7 @@
           "text": "string"
         },
         "quote": "null",
+        "signalSeen": "null",
         "strategy": {
           "label": "string",
           "name": "string"
