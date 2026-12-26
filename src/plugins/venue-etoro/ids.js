@@ -1,10 +1,13 @@
+import { euroMarket } from './euroMarkets.js';
+
 /**
  * eToro asset ids. Only what the bot can price and size safely for now:
  *   etoro:AAPL         a US stock or ETF, in dollars (class shares like BRK.B allowed)
+ *   etoro:ENEL.MI      a European stock in euro, or a US one quoted in euro (etoro:AMZN.EUR); paper only (euroMarkets.js)
  *   etoro:BTC/USD      a crypto, in dollars (eToro's own symbol is BTC)
  *   etoro:cfd:SPX500   a CFD market priced in dollars: a US index or a commodity from CFD_MARKETS,
  *                      or a currency pair ending in USD (etoro:cfd:EURUSD). Paper and backtests only.
- * Other exchanges (symbols like BARC.L or BMW.DE) and CFDs priced in another currency (GER40, USDJPY) are
+ * Other exchanges (symbols like BARC.L, in pence) and CFDs priced in another currency (GER40, USDJPY) are
  * refused: their currency is not known here.
  */
 const STOCK = /^[A-Z][A-Z0-9]{0,9}(\.[ABC])?$/;
@@ -47,7 +50,9 @@ export function parseEtoro(rest) {
   const coin = COIN.exec(s);
   if (coin) return { symbol: s, exchange: null, currency: 'USD', key: s, wholeShares: false, type: 'crypto', etoroSymbol: coin[1] };
   if (STOCK.test(s)) return { symbol: s, exchange: null, currency: 'USD', key: s, wholeShares: false, type: 'stock', etoroSymbol: s };
-  throw new Error('eToro ids look like etoro:AAPL (US stocks and ETFs), etoro:BTC/USD (crypto) or etoro:cfd:SPX500 (CFDs in dollars)');
+  const euro = euroMarket(s);
+  if (euro) return { symbol: s, exchange: euro.exchange, currency: 'EUR', key: s, wholeShares: false, type: 'stock', etoroSymbol: s };
+  throw new Error('eToro ids look like etoro:AAPL (US stocks and ETFs), etoro:ENEL.MI or etoro:AMZN.EUR (stocks in euro), etoro:BTC/USD (crypto) or etoro:cfd:SPX500 (CFDs in dollars)');
 }
 
 /** The bot's candle sizes -> eToro's interval names. Only OneDay is shown in eToro's docs; the others are unverified. */

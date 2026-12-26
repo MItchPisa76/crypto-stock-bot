@@ -5,10 +5,19 @@
  * (crypto as BTCUSD), with the same keys as Alpaca prices. Forex has no news source.
  */
 
+/**
+ * A ticker with its exchange as the ending: AMZN.EUR is Amazon quoted in euro (same news as AMZN); ENEL.MI has no news,
+ * because Alpaca knows US tickers only.
+ */
+function stockKey(symbol) {
+  if (symbol.endsWith('.EUR')) return symbol.slice(0, -4);
+  return /\.[A-Z]{2,3}$/.test(symbol) ? null : symbol;
+}
+
 /** News key of an asset: AAPL for alpaca:AAPL, BTC for binance:BTC/USDT, null for forex. */
 export function newsKey(asset) {
   if (!asset) return null;
-  if (asset.type === 'stock') return asset.symbol.toUpperCase();
+  if (asset.type === 'stock') return stockKey(asset.symbol.toUpperCase());
   if (asset.type === 'crypto') return asset.symbol.split('/')[0].toUpperCase();
   return null;
 }

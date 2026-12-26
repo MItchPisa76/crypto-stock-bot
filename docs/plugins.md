@@ -93,7 +93,8 @@ the reconcile loop: a venue only supplies the broker adapter (`liveBroker`).
 A venue may add `marketList()` -> `{ assets, volume, note? }` (rows in the format of `src/markets/index.js`): the add dialog
 then shows the full list for it, like Alpaca's (`GET /api/markets/<venue>`, kept about an hour), instead of the search;
 in demo mode `venue.demo.list` is used. A venue may give `quotes(assets)` (Map of id -> `{ bid, ask, delayed }`, for the spread) and `priceSource(asset)` (`{ kind, text, note }`, where its prices come from). A venue may say `refreshFloorMs`, the fastest it may be polled per asset (default 3000; eToro 1000, its reads paced one a second for all its assets). A venue may add `liveVeto(sandbox)` -> a reason text or null: the live desk shows it on the platform switch and
-refuses real money while it is set (a veto only: it never lifts the core's own checks). A venue that offers real CFDs and
+refuses real money while it is set (a veto only: it never lifts the core's own checks). `assetVeto(asset)` is the same for one
+asset (eToro: stocks in euro are paper only). A venue that offers real CFDs and
 shorts says `liveCfd: true`; the core then also asks `liveVeto(sandbox, { cfd: true })`, and allows them only with
 `LIVE_CFD=true` (`liveDesk.cfdBlockedReason`). Its broker then has `canShort`, `openShort` and `cover` (`src/brokers/interface.js`).
 A broker may add `carryFee` to its `order()` answer for an open stop: the fees charged so far on that position (eToro's

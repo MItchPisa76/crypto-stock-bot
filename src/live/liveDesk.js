@@ -91,6 +91,8 @@ export class LiveDesk {
     if (asset.type === 'forex') return this.opts.enabled ? 'Real money is not available for forex.' : this.venueBlockedReason(asset.venue);
     const reason = this.venueBlockedReason(asset.venue);
     if (reason) return reason;
+    const own = this.venueFor(asset.venue)?.assetVeto?.(asset); // a venue's veto for one asset (eToro: stocks in euro)
+    if (own) return own;
     if (asset.type === 'cfd') { // CFD markets: only with every CFD lock open
       const cfd = this.cfdBlockedReason(asset.venue);
       if (cfd) return cfd;

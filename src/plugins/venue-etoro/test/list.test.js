@@ -22,7 +22,7 @@ test('readTypes: stocks and ETFs are stocks, crypto by its name, currencies are 
   assert.throws(() => readTypes({ instrumentTypes: [{ instrumentTypeID: 2, instrumentTypeDescription: 'Bonds' }] }), /instrument types/);
 });
 
-test('listRows: keeps US stocks, ETFs, coins and dollar CFDs the bot can add; leaves out the rest', () => {
+test('listRows: keeps US and euro stocks, ETFs, coins and dollar CFDs the bot can add; leaves out the rest', () => {
   const { rows, total } = listRows({ totalItems: 10, items: [
     item(1001, 'AAPL', 5, { internalExchangeName: 'NASDAQ', currentRate: 190.5 }),
     item(3000, 'SPY', 6),
@@ -30,14 +30,18 @@ test('listRows: keeps US stocks, ETFs, coins and dollar CFDs the bot can add; le
     item(2, 'EURUSD', 1),                                  // a currency CFD in dollars: addable
     item(3, 'USDJPY', 1),                                  // priced in yen: not addable
     item(4000, 'BARC.L', 5),                               // London: not addable
+    item(4010, 'ENEL.MI', 5, { currentRate: 9.7 }),          // Milan, in euro: addable
+    item(4011, 'AMZN.EUR', 5),                             // Amazon in euro: addable
     item(4001, 'OLD', 5, { isDelisted: true }),
     item(4002, 'HIDE', 5, { isHiddenFromClient: true }),
     item(4003, 'NOBUY', 5, { isBuyEnabled: false }),
     { instrumentTypeID: 5, displayname: 'no symbol' },
   ] }, readTypes(TYPES));
   assert.equal(total, 10);
-  assert.deepEqual(rows.map(r => r.id), ['etoro:AAPL', 'etoro:SPY', 'etoro:BTC/USD', 'etoro:cfd:EURUSD', 'etoro:NOBUY']);
-  const [aapl, , btc, eurusd, nobuy] = rows;
+  assert.deepEqual(rows.map(r => r.id), ['etoro:AAPL', 'etoro:SPY', 'etoro:BTC/USD', 'etoro:cfd:EURUSD', 'etoro:ENEL.MI', 'etoro:AMZN.EUR', 'etoro:NOBUY']);
+  const [aapl, , btc, eurusd, enel, amzn, nobuy] = rows;
+  assert.deepEqual([enel.quote, enel.exchange, enel.last], ['EUR', 'Borsa Italiana', 9.7]);
+  assert.equal(amzn.quote, 'EUR');
   assert.equal(eurusd.type, 'cfd');
   assert.equal(eurusd.market, 'forex');
   assert.equal(aapl.type, 'stock');
