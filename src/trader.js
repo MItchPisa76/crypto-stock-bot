@@ -426,6 +426,7 @@ export class Trader {
       highs: [],
       lows: [],
       lastSignal: 'hold',
+      signalSeen: null, // the last signal that was not 'hold': { side, time } (display only, since the start)
       notified: null, // signal already alerted / sent for approval (not repeated while it lasts)
       reentryBlocked: false, // after an exit: 'buy' or 'short', that entry signal must go away once before entering again
       seenTrades: null, // how far the paper and real trade lists were checked for exits of this asset
@@ -713,6 +714,7 @@ export class Trader {
     this.#expirePending();
 
     st.lastSignal = quiet ? 'hold' : this.#signal(id, params);
+    if (st.lastSignal !== 'hold') st.signalSeen = { side: st.lastSignal, time: Date.now() };
     if (st.notified && st.lastSignal !== st.notified.side) st.notified = null;
     const exited = this.#exitedSinceLastCandle(st, id);
     if (exited) st.reentryBlocked = exited;
@@ -1390,12 +1392,13 @@ export class Trader {
     const next = getAssetParams(st.asset).timeframe;
     if (next === st.timeframe) { this.saveSoon(); this.#emit(); return next; }
 
-    const old = { timeframe: st.timeframe, tfMs: st.tfMs, closes: st.closes, highs: st.highs, lows: st.lows, priceHistory: st.priceHistory, lastTs: st.lastTs, candleCount: st.candleCount, cooldownUntil: st.cooldownUntil, lastSignal: st.lastSignal };
+    const old = { timeframe: st.timeframe, tfMs: st.tfMs, closes: st.closes, highs: st.highs, lows: st.lows, priceHistory: st.priceHistory, lastTs: st.lastTs, candleCount: st.candleCount, cooldownUntil: st.cooldownUntil, lastSignal: st.lastSignal, signalSeen: st.signalSeen };
     const wasFeeding = !!st.feed;
     if (st.feed) { st.feed.clearCallbacks(); st.feed.stop(); st.feed = null; }
     st.timeframe = next;
     st.tfMs = timeframeToMs(next);
     st.lastSignal = 'hold';
+    st.signalSeen = null;
     st.candleCount = 0;
     st.cooldownUntil = 0;
     for (const [pid, p] of this.pending) if (p.symbol === id) this.pending.delete(pid); // signals from the old candles
@@ -1489,6 +1492,7 @@ export class Trader {
     const st = this.state[id];
     for (const [pid, p] of this.pending) if (p.symbol === id) this.pending.delete(pid); // decided by the old strategy
     st.lastSignal = 'hold';
+    st.signalSeen = null;
     st.notified = null;
     st.cooldownUntil = 0;
     const wasFeeding = !!st.feed;
@@ -2115,6 +2119,7 @@ export class Trader {
           costs: this.#costsOf(s.asset), // the broker's fee and the assumed slippage per order
           priceSource: priceSource(s.asset, { demo: this.demo }), // where the prices come from: { kind, text, note }
           lastSignal: s.lastSignal,
+          signalSeen: s.signalSeen, // the last buy / sell it gave: { side, time } or null (Orbit view)
           updatedAt: s.lastTickAt || s.lastCandleTime,
           connected: s.feed ? s.feed.getHealth().connected : false,
           error: s.error,
