@@ -341,7 +341,7 @@ Keep the job small and cheap:
 - Follow the rules at the top of CLAUDE.md. Read only the files under src/live; do not explore the rest of the repository.
 - It uses: CORE-BROKERS (src/brokers); CORE-ASSETS (src/assets.js, src/assetStore.js, src/fees.js); CORE-RISK (src/risk); CORE-STRAT (src/strategy). Look up only what you need there (grep for the name), do not read them whole.
 - Used by: CORE-TRADER. Check them only if you change what this box exports or answers.
-- Tests to run before each commit: node --test src/plugins/live-twin/test/live_twin.test.js src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/lock.test.js src/plugins/venue-etoro/test/shorts.test.js test/alpaca_client.test.js test/brokers_plumbing.test.js test/cfd_markets.test.js test/currency_off.test.js test/ibkr.test.js test/live.test.js test/live_paper_parity.test.js test/saxo.test.js test/secrets.test.js test/trade_signals.test.js test/webull.test.js
+- Tests to run before each commit: node --test src/plugins/live-twin/test/live_twin.test.js src/plugins/venue-etoro/test/broker.test.js src/plugins/venue-etoro/test/lock.test.js src/plugins/venue-etoro/test/shorts.test.js src/plugins/venue-etoro/test/venue.test.js test/alpaca_client.test.js test/brokers_plumbing.test.js test/cfd_markets.test.js test/currency_off.test.js test/ibkr.test.js test/live.test.js test/live_paper_parity.test.js test/saxo.test.js test/secrets.test.js test/trade_signals.test.js test/webull.test.js
   plus any other test that imports a file you change (grep). Not the whole suite.
 - If the task needs another box, name it and say why before changing it.
 - Docs: if behaviour changes, update this box's lines in README.md, CLAUDE.md and docs/plugins.md; if its imports change, its row in ARCHITECTURE.md, then npm run prompts.
@@ -873,7 +873,7 @@ Keep the job small and cheap:
 
 ```text
 Work only on [PLUGIN-ETORO] (src/plugins/venue-etoro).
-What it does: eToro venue: stocks, crypto, CFD markets, list, Test connection, demo checks, orders for the live desk (longs; shorts and CFDs at 1x behind LIVE_CFD, eToro's limits).
+What it does: eToro venue: stocks (US; in euro on paper only), crypto, CFD markets, list, Test connection, demo checks, orders for the live desk (longs; shorts and CFDs at 1x behind LIVE_CFD, eToro's limits).
 
 Task: <write the change here>
 

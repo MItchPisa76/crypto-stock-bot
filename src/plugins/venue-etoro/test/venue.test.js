@@ -4,6 +4,11 @@ import { parseEtoro, INTERVALS } from '../ids.js';
 import { EtoroVenue } from '../venue.js';
 import { readCandles, readPortfolio, readRates, readSearch, readCash, readOrder, ShapeError } from '../replies.js';
 import { testEtoro } from '../check.js';
+import { EtoroBroker } from '../broker.js';
+import { parseAsset } from '../../../assets.js';
+import { newsKey } from '../../../news/sources.js';
+import { registerVenue, unregisterVenue } from '../../../brokers/registry.js';
+import { LiveDesk } from '../../../live/liveDesk.js';
 import register from '../index.js';
 import { DEMO_KEYS, fakeEtoro, noWait, withKeys } from './fakeEtoro.js';
 
@@ -14,15 +19,62 @@ const venueWith = (routes, opts = {}) => {
 };
 const appleSearch = { results: [{ instrumentId: 1001, internalSymbolFull: 'AAPL', displayname: 'Apple' }] };
 
-test('ids: US stocks, class shares and crypto against USD; other exchanges refused', () => {
+test('ids: US stocks, class shares, stocks in euro and crypto against USD; other exchanges refused', () => {
   assert.deepEqual(parseEtoro('aapl'), { symbol: 'AAPL', exchange: null, currency: 'USD', key: 'AAPL', wholeShares: false, type: 'stock', etoroSymbol: 'AAPL' });
   assert.equal(parseEtoro('BRK.B').type, 'stock');
   const btc = parseEtoro('btc/usd');
   assert.equal(btc.type, 'crypto');
   assert.equal(btc.key, 'BTC/USD');
   assert.equal(btc.etoroSymbol, 'BTC');
-  for (const bad of ['BARC.L', 'BMW.DE', 'BTC/EUR', '', 'A B']) assert.throws(() => parseEtoro(bad), /etoro:AAPL/);
+  for (const bad of ['BARC.L', 'NESN.ZU', 'AMZN.EXT', 'BTC/EUR', '', 'A B']) assert.throws(() => parseEtoro(bad), /etoro:AAPL/);
+  const enel = parseEtoro('enel.mi');
+  assert.deepEqual([enel.symbol, enel.type, enel.currency, enel.exchange, enel.etoroSymbol], ['ENEL.MI', 'stock', 'EUR', 'XMIL', 'ENEL.MI']);
+  for (const [id, exchange] of [['AMZN.EUR', 'XETR'], ['1COV.DE', 'XETR'], ['MC.PA', 'XPAR'], ['ASML.NV', 'XAMS']]) {
+    assert.deepEqual([parseEtoro(id).currency, parseEtoro(id).exchange], ['EUR', exchange], id);
+  }
   assert.equal(INTERVALS['1d'], 'OneDay');
+});
+
+test('stocks in euro: open at their own exchange\'s hours and holidays, not New York\'s', async () => {
+  const at = async (t, asset) => (await venueWith({}, { now: () => t }).venue.clock(asset)).isOpen;
+  const milan = parseEtoro('ENEL.MI');
+  const paris = parseEtoro('MC.PA');
+  const morning = Date.UTC(2026, 10, 24, 9, 0); // a Tuesday, 10:00 in Rome, 4:00 in New York
+  assert.equal(await at(morning, milan), true);
+  assert.equal(await at(morning, paris), true);
+  assert.equal(await at(morning, parseEtoro('AAPL')), false);
+  assert.equal(await at(Date.UTC(2026, 10, 24, 19, 0), milan), false, 'closed when New York is open');
+  assert.equal(await at(Date.UTC(2026, 3, 6, 9, 0), paris), false, 'Easter Monday');
+});
+
+test('fxRate: euro and dollars from eToro\'s EURUSD price, read once; other currencies unknown', async () => {
+  const restore = withKeys(DEMO_KEYS);
+  try {
+    const { fake, venue } = venueWith({
+      [`GET ${SEARCH}`]: { results: [{ instrumentId: 1, internalSymbolFull: 'EURUSD', displayname: 'EUR/USD' }] },
+      'GET /api/v1/market-data/instruments/rates': { rates: [{ instrumentID: 1, bid: 1.24, ask: 1.26 }] },
+    });
+    assert.equal(await venue.fxRate('EUR', 'USD'), 1.25);
+    assert.equal(await venue.fxRate('USD', 'EUR'), 0.8);
+    assert.equal(fake.calls.length, 2, 'one lookup and one price');
+    assert.equal(await venue.fxRate('GBP', 'EUR'), null);
+  } finally { restore(); }
+});
+
+test('stocks in euro stay on paper: the live desk refuses them and the broker sends nothing', async () => {
+  const restore = withKeys(DEMO_KEYS);
+  try {
+    const { fake, venue } = venueWith({});
+    registerVenue(venue);
+    const desk = new LiveDesk({ opts: { enabled: true, sandbox: true, maxOrder: 50, maxPositions: 3, maxDailyLoss: 0 }, venueFor: () => venue });
+    const asset = parseAsset('etoro:AMZN.EUR');
+    assert.equal(asset.currency, 'EUR');
+    assert.match(desk.blockedReason(asset), /paper trading only/);
+    assert.throws(() => desk.setLive(asset, true), /paper trading only/);
+    assert.equal(venue.assetVeto(venue.parse('AAPL')), null);
+    await assert.rejects(new EtoroBroker({ venue, sandbox: true, wait: noWait }).buy('AMZN.EUR', 50, 200), /Nothing was sent/);
+    assert.equal(fake.calls.length, 0);
+  } finally { unregisterVenue('etoro'); restore(); }
 });
 
 test('every request carries the two keys and a request id; the keys never go in the URL', async () => {
@@ -131,7 +183,7 @@ test('fees: an estimate (1 $ per stock order, 1% on crypto, none on CFDs) unless
   const restore = withKeys({ ETORO_FEE_PCT: undefined, ETORO_STOCK_COMMISSION: undefined });
   try {
     const { venue } = venueWith({});
-    assert.deepEqual(venue.fees({ type: 'stock' }), { pct: 0, commission: { min: 1 }, fxPct: 0, source: 'estimate' });
+    assert.deepEqual(venue.fees({ type: 'stock' }), { pct: 0, commission: { min: 1 }, fxPct: 0.0075, source: 'estimate' }, 'fxPct only counts when the account is in another currency');
     assert.equal(venue.fees({ type: 'cfd' }).commission, null);
     process.env.ETORO_STOCK_COMMISSION = '0';
     assert.equal(venue.fees({ type: 'stock' }).commission, null);
@@ -231,4 +283,10 @@ test('card: the key fields say which key is public and which is private; .env na
   assert.equal(f.ETORO_LIVE_API_KEY.label, 'Real-money API key (public key)');
   assert.equal(f.ETORO_LIVE_USER_KEY.label, 'Real-money user key (private key)');
   for (const k of ['ETORO_API_KEY', 'ETORO_USER_KEY', 'ETORO_LIVE_API_KEY', 'ETORO_LIVE_USER_KEY']) assert.equal(f[k].secret, true, `${k} is kept secret`);
+});
+
+test('news: Amazon in euro reads Amazon\'s news; a European ticker has none (Alpaca knows US tickers only)', () => {
+  assert.equal(newsKey({ type: 'stock', symbol: 'AMZN.EUR' }), 'AMZN');
+  assert.equal(newsKey({ type: 'stock', symbol: 'ENEL.MI' }), null);
+  assert.equal(newsKey({ type: 'stock', symbol: 'BRK.B' }), 'BRK.B');
 });

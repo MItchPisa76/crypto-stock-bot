@@ -291,7 +291,19 @@ Unverified (the bot reads them carefully and stops when an answer does not fit, 
 Because of these, eToro real money is locked (`demoChecks.js`) until, on the user's own machine, a Test connection on
 the demo keys has recognised every answer and one demo trade has gone through buy, stop read back and close.
 
-Not done: stocks on other exchanges (currency and calendar unknown), forex and CFDs (leverage, short), the WebSocket
+### Stocks in euro (December 2026)
+
+eToro puts the exchange at the end of the symbol. Seen on eToro's own market pages, priced in EUR: `ENEL.MI`, and `AMZN.EUR` (source of its
+price: Xetra). Pages with these endings also exist for `MC.PA`, `ASML.NV`, `SAN.MC`, `KBC.BR`, `EDP.LSB`, `NOKIA.HE`. The `.EUR` ones are US companies
+(Apple, Alphabet, Meta, Microsoft, Amazon, Tesla, NVIDIA, Palantir, AMD, Broadcom at launch). Hours from eToro's market hours page: the
+same for all these exchanges within minutes. The API has no currency field (rates have a `conversionRate` to dollars), so the bot takes it from the ending
+(`euroMarkets.js`). Conversion fee: 0.75% between a local currency account and dollars (eToro's conversion fees page).
+
+Unverified: that the API spells the symbols as the pages do; that every instrument with these endings is in euro (some ETFs could be in
+dollars); the hours and the commission of the `.EUR` stocks; whether the 0.75% also applies to a dollar account buying in euro (the bot counts it).
+Paper only: `orders` takes the amount in dollars, and the live desk counts in the asset's currency.
+
+Not done: stocks on exchanges in other currencies (London, Zurich, Nordics), forex and CFDs (leverage, short), the WebSocket
 stream (message formats differ between guides), OAuth (keys only).
 
 ### 10.1 Real CFDs and shorts (route specs read December 2026, catalogue API v1.473.0)

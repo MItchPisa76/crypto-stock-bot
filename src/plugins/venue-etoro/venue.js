@@ -2,23 +2,27 @@ import { TtlCache, sleep } from '../../brokers/util.js';
 import { marketState } from '../../calendar/exchanges.js';
 import { forexMarketOpen } from '../../exchange/forex.js';
 import { EtoroClient, KEYS } from './client.js';
+import { hoursCalendar } from './euroMarkets.js';
 import { INTERVALS, cfdMarket, parseEtoro } from './ids.js';
 import { readCandles, readRates, readSearch } from './replies.js';
 import { DemoChecks } from './demoChecks.js';
 import { loadList } from './list.js';
 
 /**
- * The eToro venue: prices, search and the market clock for etoro:AAPL, etoro:BTC/USD and the CFD markets (etoro:cfd:SPX500).
+ * The eToro venue: prices, search and the market clock for etoro:AAPL, etoro:ENEL.MI, etoro:BTC/USD and the CFD markets (etoro:cfd:SPX500).
  * Real orders are in broker.js (added by liveBroker); the Configuration card is in card.js.
  *
  * Prices come from the demo key pair when it is there, else from the real one (both read the same market data).
- * Stocks follow the NYSE calendar (src/calendar/exchanges.js, holidays included); crypto never closes; CFD markets
+ * US stocks follow the NYSE calendar (src/calendar/exchanges.js, holidays included), stocks in euro their own (euroMarkets.js); crypto never closes; CFD markets
  * are taken as open Sunday 17:00 to Friday 17:00 New York (eToro's daily breaks and holidays are not modelled).
  */
 const env = (k) => (process.env[k] || '').trim();
 // eToro allows 60 reads a minute, shared by every asset: the client paces reads ~1 s apart, so with n eToro
 // assets each gets a new price about every n seconds. The short cache only saves a second read of the same candles.
 const CANDLE_REFRESH_MS = 1_000;
+const FX_REFRESH_MS = 5 * 60_000; // one euro/dollar rate for all the assets that need it
+const CONVERSION_FEE = 0.0075; // eToro's published 0.75% when an asset is not in the account's currency
+const EURO_PAPER_ONLY = 'eToro stocks in euro are for paper trading only: the bot sends eToro its orders in dollars.';
 const SEARCH_FIELDS = 'instrumentId,internalSymbolFull,displayname';
 
 export class EtoroVenue {
@@ -26,29 +30,32 @@ export class EtoroVenue {
     this.id = 'etoro';
     this.name = 'eToro';
     this.type = 'stock';
-    this.syntax = 'etoro:AAPL, etoro:BTC/USD or etoro:cfd:SPX500';
-    this.note = 'US stocks and ETFs, crypto written as BTC/USD, and CFD markets in dollars written as cfd:SPX500, cfd:GOLD or cfd:EURUSD (real money only with LIVE_CFD=true). Prices come from the eToro public API with your demo keys.';
+    this.syntax = 'etoro:AAPL, etoro:ENEL.MI, etoro:AMZN.EUR, etoro:BTC/USD or etoro:cfd:SPX500';
+    this.note = 'US stocks and ETFs, European stocks in euro written as ENEL.MI or SAP.DE (Amazon in euro is AMZN.EUR; paper only), crypto written as BTC/USD, and CFD markets in dollars written as cfd:SPX500, cfd:GOLD or cfd:EURUSD (real money only with LIVE_CFD=true). Prices come from the eToro public API with your demo keys.';
     this.warning = 'eToro: the bot was built from eToro\'s public API documentation, and some answers could not be checked. Real money stays locked until a Test connection on the demo keys and one full demo trade have worked.';
     this.confirmText = 'ETORO REAL MONEY';
     this.liveCfd = true; // real CFDs and shorts through broker.js, behind the core's LIVE_CFD lock and the demo checks
     this.refreshFloorMs = 1_000; // one read a second, shared by the eToro assets (client.js paces them)
-    this.presets = ['AAPL', 'SPY', 'BTC/USD', 'ETH/USD'];
+    this.presets = ['AAPL', 'SPY', 'AMZN.EUR', 'ENEL.MI', 'BTC/USD', 'ETH/USD'];
     this.demo = {
       currency: 'USD',
       search: [
         { spec: 'etoro:AAPL', symbol: 'AAPL', exchange: '', currency: 'USD', name: 'Apple (demo)' },
+        { spec: 'etoro:AMZN.EUR', symbol: 'AMZN.EUR', exchange: 'XETR', currency: 'EUR', name: 'Amazon in euro (demo)' },
         { spec: 'etoro:BTC/USD', symbol: 'BTC/USD', exchange: '', currency: 'USD', name: 'Bitcoin (demo)' },
       ],
       // the add dialog's list in demo mode (made up, no keys or network)
       list: [
         ['AAPL', 'Apple (demo)', 'stock'], ['MSFT', 'Microsoft (demo)', 'stock'], ['NVDA', 'NVIDIA (demo)', 'stock'], ['SPY', 'SPDR S&P 500 ETF (demo)', 'stock'],
+        ['AMZN.EUR', 'Amazon in euro (demo)', 'stock'], ['ENEL.MI', 'Enel (demo)', 'stock'], ['SAP.DE', 'SAP (demo)', 'stock'],
         ['BTC/USD', 'Bitcoin (demo)', 'crypto'], ['ETH/USD', 'Ethereum (demo)', 'crypto'],
         ['cfd:SPX500', 'US 500 index (demo)', 'cfd', 'index'], ['cfd:GOLD', 'Gold (demo)', 'cfd', 'commodity'], ['cfd:OIL', 'Crude oil, WTI (demo)', 'cfd', 'commodity'], ['cfd:EURUSD', 'EUR/USD (demo)', 'cfd', 'forex'],
-      ].map(([symbol, name, type, market]) => ({ id: `etoro:${symbol}`, symbol, base: symbol.replace(/^cfd:/, '').split('/')[0], quote: 'USD', type, ...(market ? { market } : {}), name, exchange: null, volume24h: null, volumeUsd: null, active: true })),
+      ].map(([symbol, name, type, market]) => ({ id: `etoro:${symbol}`, symbol, base: symbol.replace(/^cfd:/, '').split('/')[0], quote: parseEtoro(symbol).currency, type, ...(market ? { market } : {}), name, exchange: null, volume24h: null, volumeUsd: null, active: true })),
     };
     Object.assign(this, { fetchFn, now, wait, requestId, makeBroker, checks });
     this.clients = {};
     this.instruments = new TtlCache(12 * 3_600_000, now);
+    this.fx = new TtlCache(FX_REFRESH_MS, now);
     this.bars = new Map();
     this.listed = new Map(); // symbol (AAPL, BTC/USD) -> { instrumentId, name } from the last full list
   }
@@ -93,7 +100,8 @@ export class EtoroVenue {
 
   async instrument(asset) {
     const d = await this.resolve(asset);
-    return { currency: 'USD', name: d.name, exchange: null, instrumentId: d.instrumentId };
+    const p = parseEtoro(d.symbol);
+    return { currency: p.currency, name: d.name, exchange: p.exchange, instrumentId: d.instrumentId };
   }
 
   async candles(asset, tf, { limit = 150 } = {}) {
@@ -132,7 +140,7 @@ export class EtoroVenue {
   async clock(asset) {
     if (asset?.type === 'crypto') return { isOpen: true, nextOpen: null };
     if (asset?.type === 'cfd') return { isOpen: forexMarketOpen(this.now()), nextOpen: null };
-    const s = marketState('XNYS', this.now());
+    const s = marketState(asset?.exchange ? hoursCalendar(asset.exchange) : 'XNYS', this.now());
     return { isOpen: s.open, nextOpen: s.open ? null : s.opensAt };
   }
 
@@ -146,9 +154,12 @@ export class EtoroVenue {
     return readSearch(body)
       .map(r => {
         const id = coin ? `${r.symbol}/USD` : cfdMarket(r.symbol) ? `cfd:${r.symbol}` : r.symbol;
-        return { spec: `etoro:${id}`, symbol: id, exchange: '', currency: 'USD', name: r.name };
+        try {
+          const p = parseEtoro(id);
+          return { spec: `etoro:${id}`, symbol: id, exchange: p.exchange || '', currency: p.currency, name: r.name };
+        } catch { return null; } // another exchange or currency: cannot be added
       })
-      .filter(r => { try { parseEtoro(r.symbol); return true; } catch { return false; } });
+      .filter(Boolean);
   }
 
   /** The full list for the add dialog (list.js); the core keeps it about an hour. */
@@ -161,10 +172,25 @@ export class EtoroVenue {
     return out;
   }
 
+  /** Rate between euro and dollars from eToro's own EURUSD price: the paper account needs it for assets in the other currency. */
+  async fxRate(from, to) {
+    if (![from, to].every(c => c === 'EUR' || c === 'USD')) return null;
+    if (from === to) return 1;
+    const dollarsPerEuro = await this.fx.wrap('EURUSD', async () => {
+      const { instrumentId } = await this.resolve('cfd:EURUSD');
+      const rate = readRates(await this.dataClient().get('/api/v1/market-data/instruments/rates', { instrumentIds: instrumentId })).get(instrumentId);
+      if (!rate) throw new Error('eToro sent no EURUSD price');
+      return rate.price;
+    });
+    return from === 'EUR' ? dollarsPerEuro : 1 / dollarsPerEuro;
+  }
+
   /**
    * Paper fees (an estimate, from eToro's published fees): 1 $ on each buy and each sell of a stock (eToro says 1 or 2 $ by
    * country and exchange: ETORO_STOCK_COMMISSION; ETFs pay none, but the bot cannot tell an ETF by its ticker), 1% each way
    * on crypto, no commission on CFDs (their overnight fees are not counted). The spread comes on top (quotes).
+   * An asset that is not in the paper account's currency also pays eToro's conversion fee (fxPct; the core leaves it out
+   * when the buy is paid from a cash in the asset's own currency). A stock in euro: the 1 $ is counted as 1 euro.
    * ETORO_FEE_PCT replaces all of them.
    */
   fees(asset) {
@@ -176,9 +202,9 @@ export class EtoroVenue {
     if (asset?.type === 'stock') {
       const n = env('ETORO_STOCK_COMMISSION') === '' ? 1 : Number(env('ETORO_STOCK_COMMISSION'));
       const min = Number.isFinite(n) && n >= 0 && n < 100 ? n : 1;
-      return { pct: 0, commission: min > 0 ? { min } : null, fxPct: 0, source: env('ETORO_STOCK_COMMISSION') ? 'config' : 'estimate' };
+      return { pct: 0, commission: min > 0 ? { min } : null, fxPct: CONVERSION_FEE, source: env('ETORO_STOCK_COMMISSION') ? 'config' : 'estimate' };
     }
-    return { pct: asset?.type === 'crypto' ? 0.01 : 0, commission: null, fxPct: 0, source: 'estimate' };
+    return { pct: asset?.type === 'crypto' ? 0.01 : 0, commission: null, fxPct: CONVERSION_FEE, source: 'estimate' };
   }
 
   liveKeys(sandbox) {
@@ -195,6 +221,9 @@ export class EtoroVenue {
     if (sandbox) return null;
     return what?.cfd ? this.checks.missingCfd() : this.checks.missing();
   }
+
+  /** The core also asks this for each asset before real money: stocks in euro stay on paper. */
+  assetVeto(asset) { return asset?.currency === 'EUR' ? EURO_PAPER_ONLY : null; }
 
   liveBroker({ sandbox }) {
     if (!this.makeBroker) throw new Error('eToro orders are not available');

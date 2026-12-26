@@ -131,7 +131,7 @@ export class EtoroBroker {
   }
 
   quoteOf() { return 'USD'; }
-  async marketOpen(market) { return (await this.venue.clock({ type: parseEtoro(market).type })).isOpen; }
+  async marketOpen(market) { return (await this.venue.clock(parseEtoro(market))).isOpen; }
 
   // ---------------------------------------------------------------- orders
 
@@ -141,6 +141,8 @@ export class EtoroBroker {
 
   async #open(market, cost, refPrice, stop, short) {
     await this.check();
+    const veto = this.venue.assetVeto(parseEtoro(market)); // the amount below is in dollars
+    if (veto) throw new Error(`${veto} Nothing was sent`);
     const side = short ? 'short' : 'long';
     const { d, list } = await this.#held(market, side);
     const before = new Set(list.map(p => p.positionId));

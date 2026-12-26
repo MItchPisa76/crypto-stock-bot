@@ -1,5 +1,6 @@
 import { toNum, toText } from '../../brokers/util.js';
 import { CFD_WORDS, cfdMarket, parseEtoro } from './ids.js';
+import { euroMarket } from './euroMarkets.js';
 import { ShapeError, arrayAt, pick } from './replies.js';
 
 /**
@@ -10,7 +11,7 @@ import { ShapeError, arrayAt, pick } from './replies.js';
  * 2. GET /api/v1/market-data/instruments?instrumentTypeIds=...: every instrument of those types in one answer
  *    (`instrumentDisplayDatas`). If that gives nothing usable, the search route page by page
  *    (`pageSize`, `pageNumber`, required `fields`; answer `{ totalItems, items }`), most viewed first.
- * Kept: US stocks and ETFs (a plain ticker, see ids.js), crypto (as BTC/USD) and the CFD markets priced in dollars
+ * Kept: US stocks and ETFs (a plain ticker, see ids.js), stocks and ETFs in euro (ENEL.MI, AMZN.EUR, see euroMarkets.js), crypto (as BTC/USD) and the CFD markets priced in dollars
  * (indices, commodities and currencies, as cfd:SPX500, see ids.js); hidden, internal and delisted instruments are
  * left out. Everything else eToro offers (other exchanges, CFDs in other currencies) cannot be added yet, so it is not listed. An empty result is an error that says what eToro sent.
  */
@@ -52,15 +53,15 @@ export function listRows(body, types) {
     if (!kind || !raw) continue;
     if (kind === 'cfd' && !cfdMarket(raw)) continue; // a CFD priced in another currency (GER40, USDJPY)
     const symbol = kind === 'crypto' ? `${raw}/USD` : kind === 'cfd' ? `cfd:${raw}` : raw;
-    try {
-      if (parseEtoro(symbol).type !== kind) continue; // e.g. a stock on another exchange (BARC.L)
-    } catch { continue; }
+    let parsed;
+    try { parsed = parseEtoro(symbol); } catch { continue; } // e.g. a stock on another exchange (BARC.L)
+    if (parsed.type !== kind) continue;
     const last = toNum(pick(r, ['currentRate']));
     rows.push({
-      id: `etoro:${symbol}`, symbol, base: raw, quote: 'USD', type: kind, ...(kind === 'cfd' ? { market: cfdMarket(raw) } : {}),
+      id: `etoro:${symbol}`, symbol, base: raw, quote: parsed.currency, type: kind, ...(kind === 'cfd' ? { market: cfdMarket(raw) } : {}),
       instrumentId: toNum(pick(r, ['instrumentId', 'instrumentID', 'InstrumentID'])), // so adding it needs no second lookup
       name: withWords(toText(pick(r, ['displayname', 'displayName', 'instrumentDisplayName', 'InstrumentDisplayName']), 80) || null, kind === 'cfd' ? CFD_WORDS[raw] : null),
-      exchange: kind === 'stock' ? toText(pick(r, ['internalExchangeName']), 20) || null : null,
+      exchange: kind === 'stock' ? euroMarket(raw)?.name || toText(pick(r, ['internalExchangeName']), 20) || null : null,
       volume24h: null, volumeUsd: null,
       active: pick(r, ['isBuyEnabled']) !== false,
       last: last !== null && last > 0 ? last : null,
@@ -88,12 +89,18 @@ export async function loadList(client) {
   if (!assets.length) ({ assets, cut } = await searchPages(client, types, seen));
   if (!assets.length) {
     const keys = seen.sample && typeof seen.sample === 'object' ? Object.keys(seen.sample).slice(0, 12).join(', ') : 'none';
-    throw Object.assign(new Error(`eToro sent ${seen.count} instruments, but none is a US stock, ETF, coin or dollar CFD the bot can add (types found: ${types.names.join('; ') || 'none'}; fields of the first one: ${keys}). You can still type an asset yourself.`), { plain: true });
+    throw Object.assign(new Error(`eToro sent ${seen.count} instruments, but none is a US or euro stock, ETF, coin or dollar CFD the bot can add (types found: ${types.names.join('; ') || 'none'}; fields of the first one: ${keys}). You can still type an asset yourself.`), { plain: true });
   }
   return {
     assets, volume: false,
-    note: `US stocks, ETFs and crypto the bot can trade on eToro, and CFD markets for paper trading, all in dollars. ${cfdNote(assets, types)}${cut ? ' The list was cut short: type an asset yourself if it is missing.' : ''}`,
+    note: `US stocks, ETFs and crypto in dollars, European stocks in euro (ENEL.MI, SAP.DE; Amazon in euro is AMZN.EUR) for paper trading, and CFD markets in dollars. ${euroNote(assets)}${cfdNote(assets, types)}${cut ? ' The list was cut short: type an asset yourself if it is missing.' : ''}`,
   };
+}
+
+/** How many euro stocks came in. */
+function euroNote(assets) {
+  const n = assets.filter(r => r.quote === 'EUR').length;
+  return n ? `${n} in euro. ` : 'eToro sent no stocks in euro. ';
 }
 
 /** How many CFD markets came in, or why none did (eToro sent no instrument type the bot reads as a CFD). */

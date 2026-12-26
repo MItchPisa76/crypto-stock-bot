@@ -14,6 +14,7 @@
  *   presets: ['AAPL', ...]       -> quick picks in the add dialog
  *   confirmText                  -> optional: text to type before real money (default: the venue id)
  *   marketList()                 -> optional: { assets, volume, note? } every asset for the add dialog (rows as in src/markets/index.js); demo.list in demo mode
+ *   assetVeto(asset)             -> optional: why this one asset cannot use real money (a text), else null
  *   liveVeto(sandbox)            -> optional: why the platform cannot use real orders now (a text), else null
  *   quotes(assets)               -> optional: Map(id -> { bid, ask, delayed? }) for the spread (src/quotes); none = spread not known
  *   priceSource(asset)           -> optional: { kind, text, note }, where the prices come from (kinds in src/quotes/source.js)
