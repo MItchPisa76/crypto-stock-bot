@@ -2,7 +2,7 @@ import { Fragment, useEffect, useState } from 'react'
 import { Dialog } from '../../../../client/src/components/Controls.jsx'
 import { PROJECT_URL, aboutRows } from './aboutText.js'
 import logo from './mitch-logo.svg'
-import littleClaude from './little-claude.svg'
+import claudeLogo from './claude-logo.svg'
 import './about.css'
 
 /** Place 'brand' (top bar, before the name): MItch's logo, which opens the About panel. */
@@ -16,7 +16,7 @@ export default function AboutLogo({ status, version }) {
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="About MitchMoneyMaker" actions={
         <>
-          <span className="about__claude"><img src={littleClaude} alt="" /> Built with Claude</span>
+          <span className="about__claude"><img src={claudeLogo} alt="" /> Built with Claude</span>
           <button className="btn" onClick={() => setOpen(false)}>Close</button>
         </>
       }>
