@@ -1,0 +1,8 @@
+{
+  "name": "about",
+  "version": "1.0.0",
+  "description": "MItch's logo next to the dashboard's name and in the browser tab. A click on it opens the About panel: version, what the bot is doing now, the license and the project page.",
+  "group": "display",
+  "needs": [],
+  "enabledByDefault": true
+}

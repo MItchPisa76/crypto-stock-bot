@@ -1,0 +1,9 @@
+/* the logo button before the dashboard's name */
+.about-logo { display: block; flex: none; padding: 0; border: 0; background: none; margin-right: -10px; } /* closer to the name than the bar's gap */
+.about-logo img { display: block; width: 40px; height: 40px; }
+
+/* the About panel */
+.about { display: flex; align-items: center; gap: 16px; margin: 6px 0 16px; }
+.about__logo { width: 96px; height: 96px; flex: none; }
+.about p { margin: 0; }
+.about__rows { margin-bottom: 16px; }
