@@ -1,0 +1,13 @@
+/* the logo button before the dashboard's name */
+.about-logo { display: block; flex: none; padding: 0; border: 0; background: none; margin-right: -10px; } /* closer to the name than the bar's gap */
+.about-logo img { display: block; width: 40px; height: 40px; }
+
+/* the About panel */
+.about { display: flex; align-items: center; gap: 16px; margin: 6px 0 16px; }
+.about__logo { width: 96px; height: 96px; flex: none; }
+.about p { margin: 0; }
+.about__rows { margin-bottom: 16px; }
+
+/* Claude's logo, a small credit in the bottom left corner, on the line of the Close button */
+.about__claude { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; font-size: 12px; color: var(--ink-3); }
+.about__claude img { width: 24px; height: 24px; }

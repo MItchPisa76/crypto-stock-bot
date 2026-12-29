@@ -10,13 +10,16 @@ const BEHAVIORS = [
 const THEME_NAME = { light: 'Light', warm: 'Warm', dark: 'Dark' }
 const NEXT = { light: 'warm', warm: 'dark', dark: 'light' }
 
-export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onRefresh, onToken, onConnections, onConfiguration, busy, parts = [] }) {
+export default function TopBar({ version, serverVersion, status, online, config, theme, onTheme, onStart, onStop, onPanic, onBehavior, onLeverage, onRefresh, onToken, onConnections, onConfiguration, busy, parts = [], brandParts = [] }) {
   const ceiling = status?.leverageCeiling || 1
   const levels = [1, 2, 3, 5, 10].filter((l) => l <= ceiling)
   if (!levels.includes(ceiling) && ceiling > 1 && ceiling < 10) levels.push(ceiling)
 
   return (
     <header className="topbar">
+      {/* plugin parts before the name (place 'brand': the about plugin's logo) */}
+      {brandParts.map((p) => <p.Component key={p.label} status={status} version={version} />)}
+
       {/* the name, with a small line under it: the version on the left, how long the bot has run on the right */}
       <span className="brand-block">
         <span className="brand">MitchMoneyMaker</span>

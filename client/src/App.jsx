@@ -217,6 +217,7 @@ export default function App() {
         onConnections={() => openTab('connections')}
         onConfiguration={() => openTab('configuration')}
         parts={(panels || []).filter((p) => p.id === 'top-bar')}
+        brandParts={(panels || []).filter((p) => p.id === 'brand')}
       />
 
       <div className="body">
