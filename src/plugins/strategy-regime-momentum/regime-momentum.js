@@ -8,7 +8,8 @@ import { last } from '../../strategy/tools.js';
  * "is the market actually trending?" with Kaufman’s efficiency ratio (net move /
  * total path). Only when the answer is yes does it look for an entry: a controlled
  * pullback that has finished while the slow trend average is still pointing the
- * right way. Exits when the regime collapses or the trend itself breaks.
+ * right way. Exits when the regime collapses hard or the trend is clearly broken
+ * (two closes under the slow EMA, or one decisive close while efficiency is already soft).
  *
  * Mirrored for shorts (CFD / long-and-short mode). Stops, trailing stop and
  * take-profit from the core still apply; this strategy does not micro-manage exits.
@@ -16,24 +17,27 @@ import { last } from '../../strategy/tools.js';
  * Every option needs a default here and an entry in OPTIONS (index.js).
  */
 export const DEFAULTS = {
-  // Regime filter (chop vs trend)
-  rmErPeriod: 20,   // candles for efficiency ratio
-  rmMinEr: 0.22,    // below this = chop, no new trades (0 = off)
+  // Regime filter (chop vs trend) – tuned more selective after ETH/EUR 1y results
+  rmErPeriod: 24,   // candles for efficiency ratio
+  rmMinEr: 0.28,    // below this = chop, no new trades (0 = off)
 
   // Trend definition
   rmTrend: 55,      // slow EMA that defines the trend
-  rmSlope: 8,       // slow EMA must be higher/lower than this many candles ago
-  rmBand: 0.15,     // % the close must sit past the slow EMA (avoids flat price on the line)
+  rmSlope: 10,      // slow EMA must be higher/lower than this many candles ago
+  rmBand: 0.20,     // % the close must sit past the slow EMA (avoids flat price on the line)
 
   // Pullback / entry timing
-  rmFast: 12,       // fast EMA – pullback is over when close is back past it
-  rmRsi: 8,         // RSI period for measuring the dip
-  rmDip: 42,        // uptrend: RSI went under this; downtrend: over 100 − this
-  rmLookback: 7,    // the dip must be at most this many candles ago
+  rmFast: 14,       // fast EMA – pullback is over when close is back past it
+  rmRsi: 9,         // RSI period for measuring the dip
+  rmDip: 38,        // uptrend: RSI went under this; downtrend: over 100 − this
+  rmLookback: 6,    // the dip must be at most this many candles ago
 
-  // Momentum confirmation (optional)
-  rmMomPeriod: 10,  // rate-of-change lookback; 0 = off
-  rmMinMom: 0.4,    // minimum % move over momPeriod in the trade direction (0 = off)
+  // Momentum confirmation
+  rmMomPeriod: 12,  // rate-of-change lookback; 0 = off
+  rmMinMom: 0.6,    // minimum % move over momPeriod in the trade direction (0 = off)
+
+  // Exit softness
+  rmExitBuffer: 0.25, // % under the slow EMA before a single close counts as a hard break
 };
 
 /**
@@ -103,21 +107,38 @@ export function regimeSetup(closes, p) {
 }
 
 /**
- * Exit rules while in a position: sell when the regime collapses or the trend breaks.
- * Does not require a full opposite setup (that would be too late).
+ * Softer exit rules while in a position:
+ * 1. Hard exit when the regime collapses (ER drops well below the entry threshold).
+ * 2. Trend break only after two closes under the slow EMA, or one decisive close
+ *    (beyond rmExitBuffer) while efficiency is already soft.
+ * This gives winners more room and reduces getting shaken out on the first mild dip.
  */
 export function regimeExit(closes, p) {
-  if (closes.length < p.rmTrend + 1) return false;
+  if (closes.length < p.rmTrend + 2) return false;
 
   const er = efficiencyRatio(closes, p.rmErPeriod);
-  if (er !== null && p.rmMinEr > 0 && er < p.rmMinEr * 0.7) return true; // regime collapsed
+  // hard exit when regime collapses
+  if (er !== null && p.rmMinEr > 0 && er < p.rmMinEr * 0.7) return true;
 
   const slow = EMA.calculate({ period: p.rmTrend, values: closes });
-  if (!slow.length) return false;
+  if (slow.length < 2) return false;
+
   const close = last(closes);
+  const prevClose = closes[closes.length - 2];
   const slowNow = last(slow);
-  // trend break: close back through the slow average
-  return close < slowNow;
+  const slowPrev = slow[slow.length - 2];
+  const buffer = (p.rmExitBuffer ?? 0.25) / 100;
+
+  const underNow = close < slowNow * (1 - buffer);
+  const underPrev = prevClose < slowPrev * (1 - buffer);
+  const softEr = er !== null && p.rmMinEr > 0 && er < p.rmMinEr * 0.9;
+
+  // two closes under the (buffered) slow EMA → trend is broken
+  if (underNow && underPrev) return true;
+  // one decisive close under it while efficiency is already soft
+  if (underNow && softEr) return true;
+
+  return false;
 }
 
 /**
