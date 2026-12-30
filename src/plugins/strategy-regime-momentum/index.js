@@ -5,7 +5,7 @@ import { regimeMomentumSignal, DEFAULTS } from './regime-momentum.js';
 /** What people can change on the Strategies tab. */
 export const OPTIONS = [
   { key: 'rmErPeriod', label: 'Regime period', type: 'int', min: 5, max: 100, hint: 'Candles for the efficiency ratio (net move / path). Higher = smoother regime.' },
-  { key: 'rmMinEr', label: 'Min efficiency (chop filter)', type: 'number', min: 0, max: 0.8, step: 0.02, hint: 'No new trades below this. 0 = off. 0.2–0.3 is selective; higher = only very clean trends.' },
+  { key: 'rmMinEr', label: 'Min efficiency (chop filter)', type: 'number', min: 0, max: 0.8, step: 0.02, hint: 'No new trades below this. 0 = off. 0.28+ is selective; higher = only very clean trends.' },
   { key: 'rmTrend', label: 'Trend average', type: 'int', min: 15, max: 300, hint: 'Slow EMA that defines the trend direction and exit line.' },
   { key: 'rmSlope', label: 'Trend slope over', type: 'int', min: 2, max: 50, hint: 'Slow EMA must be higher (or lower) than this many candles ago.' },
   { key: 'rmBand', label: 'Distance from trend (%)', type: 'number', min: 0, max: 5, step: 0.05, hint: 'Close must sit this far past the slow EMA; 0 = any distance.' },
@@ -15,12 +15,13 @@ export const OPTIONS = [
   { key: 'rmLookback', label: 'Pullback at most', type: 'int', min: 2, max: 30, hint: 'Candles ago the dip must have occurred.' },
   { key: 'rmMomPeriod', label: 'Momentum period', type: 'int', min: 0, max: 50, hint: 'Rate-of-change lookback in %; 0 = ignore momentum.' },
   { key: 'rmMinMom', label: 'Min momentum (%)', type: 'number', min: 0, max: 10, step: 0.1, hint: 'Minimum % move over momentum period in the trade direction; 0 = off.' },
+  { key: 'rmExitBuffer', label: 'Exit buffer (%)', type: 'number', min: 0, max: 2, step: 0.05, hint: 'Close must fall this far under the slow EMA before a single candle counts as a hard trend break. Two closes under still exit.' },
 ];
 
 export const STRATEGY = {
   order: 3,
   label: 'Regime momentum',
-  description: 'Trades only in clear trending regimes (efficiency ratio). Buys after a controlled pullback while the trend is intact; exits when the regime weakens or the trend breaks. Selective and mirrored for shorts.',
+  description: 'Trades only in clear trending regimes (efficiency ratio). Buys after a controlled pullback while the trend is intact; exits when the regime weakens hard or the trend is clearly broken (two closes under the slow EMA). Selective and mirrored for shorts.',
   defaults: DEFAULTS,
   options: OPTIONS,
   signal: regimeMomentumSignal,
