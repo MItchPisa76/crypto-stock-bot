@@ -1,0 +1,8 @@
+{
+  "name": "strategy-regime-momentum",
+  "version": "1.0.0",
+  "description": "regime-momentum: trades only in clear trending regimes, enters after a controlled pullback",
+  "group": "strategies",
+  "needs": [],
+  "enabledByDefault": true
+}
