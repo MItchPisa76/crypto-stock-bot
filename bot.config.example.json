@@ -1,24 +1,187 @@
 {
-  "assets": ["binance:BTC/USDT", "bybit:ETH/USDT", "kraken:SOL/USD", "alpaca:AAPL", "alpaca:TSLA"],
+  "_comment": "Default template from real compares + walk-forward (ETH/SOL Regime, BTC hold). Copy to bot.config.json. Regime defaults also live in the strategy plugin.",
+  "assets": [
+    "bitstamp:ETH/EUR",
+    "bitstamp:BTC/EUR",
+    "coinbase:ETH/EUR",
+    "coinbase:BTC/EUR",
+    "okx:ETH/USDT",
+    "okx:BTC/USDT",
+    "okx:SOL/USDT",
+    "kraken:ETH/USD",
+    "kraken:BTC/USD"
+  ],
   "timeframe": "1h",
   "behavior": "approve",
   "strategy": {
+    "name": "regime-momentum",
     "type": "ema",
     "fastPeriod": 9,
-    "slowPeriod": 21,
-    "trendPeriod": 200,
+    "slowPeriod": 34,
+    "trendPeriod": 100,
+    "rsiPeriod": 14,
     "rsiBuyMax": 70,
-    "cooldownCandles": 3
+    "rsiExit": 0,
+    "exitOnCross": true,
+    "entryWindow": 3,
+    "minGap": 0.5,
+    "gapPeriod": 14,
+    "cooldownCandles": 3,
+    "breakoutEntry": 40,
+    "breakoutExit": 15,
+    "breakoutTrend": 50,
+    "dipTrend": 100,
+    "dipRsiPeriod": 2,
+    "dipBuyBelow": 10,
+    "dipSellAbove": 70,
+    "dipExitPeriod": 5,
+    "rmErPeriod": 24,
+    "rmMinEr": 0.28,
+    "rmTrend": 55,
+    "rmSlope": 10,
+    "rmBand": 0.2,
+    "rmFast": 14,
+    "rmRsi": 9,
+    "rmDip": 38,
+    "rmLookback": 6,
+    "rmMomPeriod": 12,
+    "rmMinMom": 0.6,
+    "rmExitBuffer": 0.25,
+    "tpTrend": 55,
+    "tpSlope": 10,
+    "tpBand": 0.2,
+    "tpErPeriod": 24,
+    "tpMinEr": 0.22,
+    "tpFast": 14,
+    "tpRsi": 9,
+    "tpDip": 38,
+    "tpLookback": 6,
+    "sqPeriod": 20,
+    "sqWidth": 2,
+    "sqHistory": 120,
+    "sqQuiet": 60,
+    "sqRecent": 5,
+    "sqTrend": 55,
+    "biasMode": "hour",
+    "biasSide": "long",
+    "biasStartHour": 12,
+    "biasEndHour": 18,
+    "biasMaxHours": 12
   },
   "risk": {
     "riskPerTradePct": 0.01,
+    "maxPositionPct": 0.25,
     "stopLossPct": 0.03,
     "takeProfitPct": 0.06,
     "trailingStopPct": 0.025,
-    "maxOpenPositions": 3
+    "takeProfitRunPct": 0,
+    "maxDailyLossPct": 0.03,
+    "maxDrawdownPct": 0.1,
+    "maxOpenPositions": 3,
+    "stopAtrMult": 0,
+    "slippagePct": 0.0005
   },
   "overrides": {
-    "alpaca:AAPL": { "timeframe": "1h", "strategy": { "fastPeriod": 5, "slowPeriod": 13 }, "risk": { "stopLossPct": 0.02 } },
-    "kraken:SOL/USD": { "risk": { "stopLossPct": 0.05, "takeProfitPct": 0.1 } }
+    "bitstamp:ETH/EUR": {
+      "timeframe": "1h",
+      "strategy": {
+        "name": "regime-momentum",
+        "rmErPeriod": 24,
+        "rmMinEr": 0.28,
+        "rmTrend": 55,
+        "rmSlope": 10,
+        "rmBand": 0.2,
+        "rmFast": 14,
+        "rmRsi": 9,
+        "rmDip": 38,
+        "rmLookback": 6,
+        "rmMomPeriod": 12,
+        "rmMinMom": 0.6,
+        "rmExitBuffer": 0.25
+      },
+      "risk": {
+        "stopLossPct": 0.03,
+        "takeProfitPct": 0.06,
+        "trailingStopPct": 0.025
+      }
+    },
+    "coinbase:ETH/EUR": {
+      "timeframe": "1h",
+      "strategy": {
+        "name": "regime-momentum",
+        "rmMinEr": 0.28,
+        "rmTrend": 55,
+        "rmExitBuffer": 0.25
+      },
+      "risk": {
+        "stopLossPct": 0.03,
+        "takeProfitPct": 0.06,
+        "trailingStopPct": 0.025
+      }
+    },
+    "okx:ETH/USDT": {
+      "timeframe": "1h",
+      "strategy": {
+        "name": "regime-momentum",
+        "rmMinEr": 0.28,
+        "rmTrend": 55,
+        "rmExitBuffer": 0.25
+      },
+      "risk": {
+        "stopLossPct": 0.03,
+        "takeProfitPct": 0.06,
+        "trailingStopPct": 0.025
+      }
+    },
+    "kraken:ETH/USD": {
+      "timeframe": "1h",
+      "strategy": {
+        "name": "regime-momentum",
+        "rmMinEr": 0.28,
+        "rmTrend": 55,
+        "rmExitBuffer": 0.25
+      },
+      "risk": {
+        "stopLossPct": 0.03,
+        "takeProfitPct": 0.06,
+        "trailingStopPct": 0.025
+      }
+    },
+    "bitstamp:BTC/EUR": {
+      "timeframe": "1h",
+      "strategy": { "name": "hold" },
+      "risk": { "stopLossPct": 0.05, "takeProfitPct": 0, "trailingStopPct": 0.04 }
+    },
+    "coinbase:BTC/EUR": {
+      "timeframe": "1h",
+      "strategy": { "name": "hold" },
+      "risk": { "stopLossPct": 0.05, "takeProfitPct": 0, "trailingStopPct": 0.04 }
+    },
+    "okx:BTC/USDT": {
+      "timeframe": "1h",
+      "strategy": { "name": "hold" },
+      "risk": { "stopLossPct": 0.05, "takeProfitPct": 0, "trailingStopPct": 0.04 }
+    },
+    "kraken:BTC/USD": {
+      "timeframe": "1h",
+      "strategy": { "name": "hold" },
+      "risk": { "stopLossPct": 0.05, "takeProfitPct": 0, "trailingStopPct": 0.04 }
+    },
+    "okx:SOL/USDT": {
+      "timeframe": "1h",
+      "strategy": {
+        "name": "regime-momentum",
+        "rmMinEr": 0.32,
+        "rmTrend": 55,
+        "rmBand": 0.3,
+        "rmMinMom": 0.8,
+        "rmExitBuffer": 0.3
+      },
+      "risk": {
+        "stopLossPct": 0.04,
+        "takeProfitPct": 0.08,
+        "trailingStopPct": 0.03
+      }
+    }
   }
 }

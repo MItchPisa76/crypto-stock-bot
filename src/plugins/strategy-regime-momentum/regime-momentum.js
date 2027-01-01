@@ -14,10 +14,13 @@ import { last } from '../../strategy/tools.js';
  * Mirrored for shorts (CFD / long-and-short mode). Stops, trailing stop and
  * take-profit from the core still apply; this strategy does not micro-manage exits.
  *
+ * Defaults validated on Bitstamp ETH/EUR and OKX SOL/USDT (1h, 1y+2y compares and
+ * walk-forward). Walk-forward did not beat these fixed defaults out of sample.
+ *
  * Every option needs a default here and an entry in OPTIONS (index.js).
  */
 export const DEFAULTS = {
-  // Regime filter (chop vs trend) – tuned more selective after ETH/EUR 1y results
+  // Regime filter (chop vs trend)
   rmErPeriod: 24,   // candles for efficiency ratio
   rmMinEr: 0.28,    // below this = chop, no new trades (0 = off)
 

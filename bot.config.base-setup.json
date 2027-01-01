@@ -1,5 +1,5 @@
 {
-  "_comment": "Base setup from real compares (Bitstamp ETH/EUR + BTC/EUR, fees+slippage, next-bar fills). Copy to bot.config.json or merge overrides. Primary active edge: regime-momentum on ETH 1h. BTC prefers hold.",
+  "_comment": "Same as bot.config.example.json — validated default (Regime on ETH/SOL, hold on BTC). Prefer: cp bot.config.example.json bot.config.json",
   "assets": [
     "bitstamp:ETH/EUR",
     "bitstamp:BTC/EUR",
@@ -149,47 +149,23 @@
     },
     "bitstamp:BTC/EUR": {
       "timeframe": "1h",
-      "strategy": {
-        "name": "hold"
-      },
-      "risk": {
-        "stopLossPct": 0.05,
-        "takeProfitPct": 0,
-        "trailingStopPct": 0.04
-      }
+      "strategy": { "name": "hold" },
+      "risk": { "stopLossPct": 0.05, "takeProfitPct": 0, "trailingStopPct": 0.04 }
     },
     "coinbase:BTC/EUR": {
       "timeframe": "1h",
-      "strategy": {
-        "name": "hold"
-      },
-      "risk": {
-        "stopLossPct": 0.05,
-        "takeProfitPct": 0,
-        "trailingStopPct": 0.04
-      }
+      "strategy": { "name": "hold" },
+      "risk": { "stopLossPct": 0.05, "takeProfitPct": 0, "trailingStopPct": 0.04 }
     },
     "okx:BTC/USDT": {
       "timeframe": "1h",
-      "strategy": {
-        "name": "hold"
-      },
-      "risk": {
-        "stopLossPct": 0.05,
-        "takeProfitPct": 0,
-        "trailingStopPct": 0.04
-      }
+      "strategy": { "name": "hold" },
+      "risk": { "stopLossPct": 0.05, "takeProfitPct": 0, "trailingStopPct": 0.04 }
     },
     "kraken:BTC/USD": {
       "timeframe": "1h",
-      "strategy": {
-        "name": "hold"
-      },
-      "risk": {
-        "stopLossPct": 0.05,
-        "takeProfitPct": 0,
-        "trailingStopPct": 0.04
-      }
+      "strategy": { "name": "hold" },
+      "risk": { "stopLossPct": 0.05, "takeProfitPct": 0, "trailingStopPct": 0.04 }
     },
     "okx:SOL/USDT": {
       "timeframe": "1h",
