@@ -7,21 +7,20 @@ Built from real backtests on this bot (fees + slippage, next-bar fills).
 cp bot.config.base-setup.json bot.config.json
 ```
 
-## Ranked findings (tested window)
+## Ranked findings (tested windows)
 
-| Priority | Asset | TF | Strategy | Why |
-|----------|--------|-----|----------|-----|
-| 1 | ETH/* (EUR or USDT) | 1h | **regime-momentum** | Only active strategy that stayed positive on Bitstamp ETH/EUR 1h (1y +2y) with small DD |
-| 2 | ETH/* | 15m | **regime-momentum** | Best active; buy&hold still competitive |
-| 3 | BTC/* | 1h | **hold** | Active rules underperformed; Regime least damaging if you must trade |
-| 4 | SOL/USDT | 1h | **regime-momentum** (stricter ER) | Same idea as ETH, higher chop filter / wider risk |
-| — | ETH daily / 4h | — | **hold** (or sparse squeeze/crossover) | Regime often 0 trades; do not force |
+| Priority | Asset | TF | Strategy | Evidence |
+|----------|--------|-----|----------|----------|
+| 1 | ETH/* (EUR or USDT) | 1h | **regime-momentum** | +1.88% (1y), +1.09% (2y), best Sharpe with ≥5 trades |
+| 2 | SOL/USDT | 1h | **regime-momentum** (stricter ER) | +1.24% (1y), +1.20% (2y) |
+| 3 | BTC/* | 1h | **hold** | Active rules underperformed; Regime least damaging if forced |
+| — | ETH daily / 4h | — | **hold** | Regime often sparse; do not force |
 
-**Avoid as default on these periods:** plain crossover, breakout, buy-dips, bias-window, squeeze on 15m–1h ETH — typically large losses after costs.
+**Avoid as default:** plain crossover, breakout, buy-dips, bias-window, squeeze on 15m–1h ETH/SOL — large losses after costs in these windows.
 
-## Default strategy base (when that strategy is selected)
+Walk-forward (ETH Regime, train 180d / test 60d, defaults): OOS **+2.54%** over ~1.5y, max DD **0.31%**, 4 trades — positive but underpowered. Most folds fell back to defaults because min-trades was 10.
 
-These are the selective defaults written into the top-level `strategy` block so *any* asset that switches to that strategy starts safer than stock plugin defaults.
+## Default strategy base
 
 ### regime-momentum (primary)
 | Param | Value | Role |
@@ -35,54 +34,16 @@ These are the selective defaults written into the top-level `strategy` block so 
 | rmMomPeriod / rmMinMom | 12 / 0.6% | Momentum confirm |
 | rmExitBuffer | 0.25% | Softer trend-break exit |
 
-**SOL:** `rmMinEr` 0.32, `rmBand` 0.3, `rmMinMom` 0.8, wider stops.
+**SOL:** `rmMinEr` 0.32, `rmBand` 0.3, `rmMinMom` 0.8, stop 4%, TP 8%, trail 3%.
 
 ### hold (BTC default)
-No strategy knobs. Risk only: stop ~5%, trailing ~4%, take-profit off (let trend run).
+No strategy knobs. Risk: stop ~5%, trailing ~4%, take-profit off.
 
-### crossover (Follow the trend) — selective base, not preferred
-| Param | Value |
-|-------|-------|
-| type | ema |
-| fast / slow | 9 / 34 |
-| trendPeriod | 100 |
-| rsiBuyMax | 70 |
-| entryWindow | 3 |
-| minGap | 0.5 |
-| cooldownCandles | 3 |
-
-### breakout — selective base
-| Param | Value |
-|-------|-------|
-| breakoutEntry / Exit | 40 / 15 |
-| breakoutTrend | 50 |
-
-### buy dips
-| Param | Value |
-|-------|-------|
-| dipTrend | 100 |
-| dipRsiPeriod | 2 |
-| dipBuyBelow / SellAbove | 10 / 70 |
-| dipExitPeriod | 5 |
-
-### trend-pullback — aligned closer to Regime
-| Param | Value |
-|-------|-------|
-| tpTrend / tpSlope | 55 / 10 |
-| tpMinEr | 0.22 |
-| tpErPeriod | 24 |
-| tpFast / tpRsi / tpDip | 14 / 9 / 38 |
-| tpLookback | 6 |
-
-### squeeze breakout
-| Param | Value |
-|-------|-------|
-| sqPeriod / width | 20 / 2 |
-| sqHistory / Quiet / Recent | 120 / 60 / 5 |
-| sqTrend | 55 |
+### crossover / breakout / dip / trend-pullback / squeeze
+Selective bases in `bot.config.base-setup.json` (not preferred on these pairs after costs).
 
 ### bias window
-Defaults only until you run a Bias study: hour 12→18 UTC long, max hold 12h. **Do not use live without calendar research.**
+Only after a Bias study; not for blind live use.
 
 ## Shared risk base
 
@@ -95,27 +56,29 @@ Defaults only until you run a Bias study: hour 12→18 UTC long, max hold 12h. *
 | trailingStopPct | 2.5% (ETH) / 3–4% (SOL/BTC) |
 | maxDrawdownPct | 10% |
 | maxOpenPositions | 3 |
-| behavior | approve (paper-first) |
+| behavior | approve |
 
-## How overrides interact
+## Walk-forward for Regime
 
-Priority (weak → strong): plugin code defaults → top-level `strategy` in this file → per-asset `overrides[id].strategy` → dashboard saved values.
-
-Dashboard strategy *name* per asset is stored in runtime state (`strategies` map), not only in `bot.config.json`. After copying the file:
-
-1. Restart the bot  
-2. On each asset, pick the strategy named in the table (or rely on override `strategy.name` where supported)  
-3. Re-run compare:
+The backtester now includes a default grid for `regime-momentum` (and trend-pullback / squeeze). Because Regime trades rarely, use a lower min-trades:
 
 ```bash
-npm run backtest -- --compare --asset bitstamp:ETH/EUR --tf 1h --days 365
-npm run backtest -- --compare --asset bitstamp:BTC/EUR --tf 1h --days 365
-npm run backtest -- --compare --asset okx:SOL/USDT --tf 1h --days 365
+npm run backtest -- --walkforward --strategy regime-momentum \
+  --asset bitstamp:ETH/EUR --tf 1h --days 730 \
+  --train 180 --test 60 --min-trades 2
+```
+
+Custom grid example:
+
+```bash
+npm run backtest -- --walkforward --strategy regime-momentum \
+  --asset bitstamp:ETH/EUR --tf 1h --days 730 \
+  --train 180 --test 60 --min-trades 2 \
+  --grid "rmMinEr=0.22,0.28,0.34;rmTrend=40,55,70;rmExitBuffer=0.15,0.25,0.40;stopLossPct=0.025,0.04"
 ```
 
 ## Caveats
 
-- These defaults are **not** walk-forward optimized per asset except ETH/EUR Regime tuning.  
-- BTC **hold** beat active strategies in the tested 1h window.  
-- Past performance is not a guarantee; keep `behavior: "approve"` until paper results match.  
-- Refresh this file after multi-asset compares on OKX/Kraken/Coinbase.
+- Sparse trades → statistically weak; paper first.
+- Past windows are not a guarantee.
+- Keep `behavior: "approve"` until paper equity tracks the compares.

@@ -2,8 +2,19 @@ import { runBacktest } from './engine.js';
 import { computeMetrics } from './metrics.js';
 import { warmupFor } from '../strategy/index.js';
 
-const STRATEGY_KEYS = new Set(['type', 'fastPeriod', 'slowPeriod', 'trendPeriod', 'rsiPeriod', 'rsiBuyMax', 'rsiExit', 'exitOnCross', 'entryWindow', 'minGap', 'gapPeriod', 'cooldownCandles',
-  'breakoutEntry', 'breakoutExit', 'breakoutTrend', 'dipTrend', 'dipRsiPeriod', 'dipBuyBelow', 'dipSellAbove', 'dipExitPeriod']);
+const STRATEGY_KEYS = new Set([
+  'type', 'fastPeriod', 'slowPeriod', 'trendPeriod', 'rsiPeriod', 'rsiBuyMax', 'rsiExit', 'exitOnCross',
+  'entryWindow', 'minGap', 'gapPeriod', 'cooldownCandles',
+  'breakoutEntry', 'breakoutExit', 'breakoutTrend',
+  'dipTrend', 'dipRsiPeriod', 'dipBuyBelow', 'dipSellAbove', 'dipExitPeriod',
+  // regime-momentum
+  'rmErPeriod', 'rmMinEr', 'rmTrend', 'rmSlope', 'rmBand', 'rmFast', 'rmRsi', 'rmDip', 'rmLookback',
+  'rmMomPeriod', 'rmMinMom', 'rmExitBuffer',
+  // trend-pullback
+  'tpTrend', 'tpSlope', 'tpBand', 'tpErPeriod', 'tpMinEr', 'tpFast', 'tpRsi', 'tpDip', 'tpLookback',
+  // squeeze
+  'sqPeriod', 'sqWidth', 'sqHistory', 'sqQuiet', 'sqRecent', 'sqTrend',
+]);
 const RISK_KEYS = new Set(['stopLossPct', 'takeProfitPct', 'trailingStopPct', 'takeProfitRunPct', 'riskPerTradePct', 'maxPositionPct', 'maxOpenPositions', 'stopAtrMult', 'atrPeriod']);
 
 export const DEFAULT_GRID = {
@@ -18,6 +29,25 @@ export const DEFAULT_GRIDS = {
   crossover: DEFAULT_GRID,
   breakout: { breakoutEntry: [20, 40, 55], breakoutExit: [10, 20], stopLossPct: [0.03, 0.06] },
   dip: { dipBuyBelow: [5, 10, 20], dipSellAbove: [60, 70, 80], dipTrend: [100, 200], stopLossPct: [0.03, 0.06] },
+  // Selective strategy: small grid so 180d trains can still hit min-trades with --min-trades 2
+  'regime-momentum': {
+    rmMinEr: [0.22, 0.28, 0.34],
+    rmTrend: [40, 55, 70],
+    rmExitBuffer: [0.15, 0.25, 0.40],
+    stopLossPct: [0.025, 0.04],
+  },
+  'trend-pullback': {
+    tpMinEr: [0.15, 0.22, 0.28],
+    tpTrend: [55, 100],
+    tpDip: [35, 40],
+    stopLossPct: [0.03, 0.05],
+  },
+  squeeze: {
+    sqQuiet: [55, 65, 75],
+    sqTrend: [0, 50, 55],
+    sqRecent: [4, 6, 8],
+    stopLossPct: [0.03, 0.05],
+  },
 };
 
 /** "fastPeriod=5,9;slowPeriod=21,34;type=sma,ema" -> { fastPeriod:[5,9], ... } */
@@ -39,7 +69,7 @@ export function parseGrid(text) {
 }
 
 export function expandGrid(grid) {
-  const keys = Object.keys(grid);
+  const keys = Object.keys(grid || {});
   let combos = [{}];
   for (const k of keys) combos = combos.flatMap(c => grid[k].map(v => ({ ...c, [k]: v })));
   // skip impossible combinations
@@ -86,6 +116,8 @@ export function optimize(candles, grid, baseOpts, { objective = 'sharpe', minTra
  */
 export function walkForward(candles, { grid = DEFAULT_GRID, trainBars, testBars, objective = 'sharpe', minTrades = 10, baseOpts = {}, news = null }) {
   if (!(trainBars > 0 && testBars > 0)) throw new Error('trainBars and testBars must be > 0');
+  // Missing strategy grid (undefined) -> single combo = base defaults only
+  const useGrid = grid && Object.keys(grid).length ? grid : {};
   const folds = [];
 
   for (let start = 0; start + trainBars + testBars <= candles.length; start += testBars) {
@@ -93,7 +125,7 @@ export function walkForward(candles, { grid = DEFAULT_GRID, trainBars, testBars,
     const testEnd = trainEnd + testBars;
     const train = candles.slice(start, trainEnd);
 
-    const ranked = optimize(train, grid, baseOpts, { objective, minTrades });
+    const ranked = optimize(train, useGrid, baseOpts, { objective, minTrades });
     const best = ranked[0];
     const usable = best && best.score > -Infinity;
     const params = usable ? best.params : {};
